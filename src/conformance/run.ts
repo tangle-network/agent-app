@@ -40,6 +40,13 @@ export interface ConformanceOptions {
   computerModel?: string
   /** Where the `file` proof is saved, relative to the workspace root. */
   fileDir?: string
+  /**
+   * The box directory that holds the workspace's files (Legal's is `/home/agent/entities`). With it the `file` proof
+   * asks for one exact `write` tool call on the box instead of a sentence. A canary or smoke payer's box key allows only
+   * the Router's $0 synthetic model (`tangle/canary-echo`), which performs a scripted tool call and nothing else; a real
+   * model performs the same call. Without it the proof stays a sentence, which only a real box model can follow.
+   */
+  computerRoot?: string
   /** The budget of each turn, a cold box included. */
   turnMs?: number
   /** Fail unless the served revision starts with, or is a prefix of, this. */
@@ -136,7 +143,7 @@ export async function checkDeployedApp(options: ConformanceOptions): Promise<Che
     const proof = options.computer ?? 'digest'
     if (proof !== 'none') {
       await check('computer-turn', async () => ({
-        value: true, detail: await computerTurn(open, turnMs, proof, options.fileDir ?? 'proof', options.computerModel ?? DEFAULT_COMPUTER_MODEL),
+        value: true, detail: await computerTurn(open, turnMs, proof, options.fileDir ?? 'proof', options.computerModel ?? DEFAULT_COMPUTER_MODEL, options.computerRoot),
       }))
     }
   } else {
