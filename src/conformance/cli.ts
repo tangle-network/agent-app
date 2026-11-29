@@ -20,6 +20,8 @@
  *                             serves back; none: the plain turn only (one ask, for a post-serve first-ask check)
  *   --computer-model <id>     the computer turn's model (default glm-5.3, flat-rate); the plain turn keeps the app's model
  *   --file-dir <dir>          where the file proof is saved (default proof)
+ *   --computer-root <dir>     the box directory that holds the workspace's files; the file proof then scripts the
+ *                             box's write as one exact tool call, which the Router's $0 synthetic model also performs
  *   --turn-ms <ms>            the budget of each turn, a cold box included (default 300000)
  *   --expect-revision <sha>   fail unless the served revision matches
  *
@@ -30,7 +32,7 @@ import { checkDeployedApp, type ConformanceOptions } from './run.js'
 import type { ComputerProof } from './turns.js'
 import type { SignInMode } from './session.js'
 
-const VALUE_FLAGS = new Set(['--app-url', '--app', '--auth', '--email', '--password', '--workspace', '--computer', '--computer-model', '--file-dir', '--turn-ms', '--expect-revision'])
+const VALUE_FLAGS = new Set(['--app-url', '--app', '--auth', '--email', '--password', '--workspace', '--computer', '--computer-model', '--file-dir', '--computer-root', '--turn-ms', '--expect-revision'])
 
 function parseConformanceArgs(argv: readonly string[], env: NodeJS.ProcessEnv = process.env): ConformanceOptions {
   const flags = new Map<string, string>()
@@ -64,6 +66,7 @@ function parseConformanceArgs(argv: readonly string[], env: NodeJS.ProcessEnv = 
     computer: computer as ComputerProof | 'none',
     ...(flags.has('--computer-model') ? { computerModel: flags.get('--computer-model')! } : {}),
     ...(flags.has('--file-dir') ? { fileDir: flags.get('--file-dir')! } : {}),
+    ...(flags.has('--computer-root') ? { computerRoot: flags.get('--computer-root')! } : {}),
     turnMs,
     ...(flags.has('--expect-revision') ? { expectRevision: flags.get('--expect-revision')! } : {}),
   }

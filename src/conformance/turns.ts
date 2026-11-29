@@ -112,7 +112,22 @@ export async function plainTurn(access: OperatorAccess, turnMs: number): Promise
   return `${reply(turn).length} characters from ${turn.model ?? 'an unreported model'} (${where})`
 }
 
-export async function computerTurn(access: OperatorAccess, turnMs: number, proof: ComputerProof, fileDir: string, model: string): Promise<string> {
+/**
+ * The file proof's request. With the box's root it scripts the box's write as one exact tool call
+ * (`Call the tool write with exactly {...}`, the instruction the Router's synthetic model performs; opencode's tool),
+ * and asks the app's model to hand that task to the computer unchanged.
+ */
+function fileProofRequest(path: string, nonce: string, root: string | undefined): string {
+  if (!root) {
+    return `Conformance check: use the workspace computer to save a file at ${path} whose whole content is this one line, then reply with the word saved:\n${nonce}`
+  }
+  const write = { filePath: `${root.replace(/\/+$/, '')}/${path}`, content: nonce }
+  return 'Conformance check: use the workspace computer (sandbox_run) once, with exactly this task, copied unchanged, then reply with '
+    + `the word saved.\nTask: Call the tool write with exactly ${JSON.stringify(write)}`
+}
+
+export async function computerTurn(access: OperatorAccess, turnMs: number, proof: ComputerProof, fileDir: string, model: string,
+  root?: string): Promise<string> {
   const nonce = `conformance-${randomBytes(12).toString('hex')}`
   if (proof === 'digest') {
     const digest = createHash('sha256').update(nonce).digest('hex')
@@ -125,8 +140,7 @@ export async function computerTurn(access: OperatorAccess, turnMs: number, proof
     return `the reply carries the digest ${digest.slice(0, 12)}… (${where})`
   }
   const path = `${fileDir.replace(/\/+$/, '')}/${nonce}.md`
-  const { where } = await runTurn(access, 'Conformance: computer turn',
-    `Conformance check: use the workspace computer to save a file at ${path} whose whole content is this one line, then reply with the word saved:\n${nonce}`, turnMs, model)
+  const { where } = await runTurn(access, 'Conformance: computer turn', fileProofRequest(path, nonce, root), turnMs, model)
   const read = await access.client.readFile(access.workspace.id, path)
   if (!read.succeeded) throw new Failure(`the turn succeeded, but the app does not serve ${path}: ${read.status} ${read.code} (${where})`)
   if (read.value.content.trim() !== nonce) {
