@@ -358,3 +358,58 @@ it('reads the box tree once more when a read fails, and returns a typed unchecke
       files: { checked: false, reason: 'tree_unreadable', start: 'runtime_ledger', error: expect.any(String) } })
   } finally { await peer.close() }
 }, 20_000)
+
+// A staff owner's box key under Platform's internal policy (2026-11-29): the Router's $0 synthetic model and Zro's
+// security models, none of them a model the turn asked for.
+const STAFF_POLICY = ['tangle/canary-echo', 'abliterated/abyss1']
+
+it('refuses a computer step whose payer policy allows none of the turn models, naming both, and sends nothing', async () => {
+  const peer = await boundary({ allowed: STAFF_POLICY })
+  try {
+    const step = createComputerStep({ ...peer.computer(), parentExecutionId: 'turn-execution' })
+    const events = receipts()
+    const refusal = await step.runTask(peer.box, 'Write the summary.', taskOptions('staff-call', undefined, events.emit))
+      .then(() => null, (error: unknown) => error)
+    expect(refusal).toBeInstanceOf(SandboxRunError)
+    expect((refusal as SandboxRunError).code).toBe('sandbox_model_not_allowed')
+    const text = (refusal as SandboxRunError).message
+    expect(text).toContain("The payer's sandbox policy allows none of this turn's models")
+    expect(text).toContain('turn/model, flat/model-a')
+    expect(text).toContain('tangle/canary-echo, abliterated/abyss1')
+    // No silent substitution: the synthetic model never ran the member's task.
+    expect(peer.agentRequests).toHaveLength(0)
+    expect(events.seen.at(-1)).toMatchObject({ state: 'refused', reason: 'model_policy',
+      requested: ['turn/model', 'flat/model-a'], allowed: STAFF_POLICY })
+  } finally { await peer.close() }
+}, 20_000)
+
+it('shows the member the policy refusal on the chat route instead of an answer from a model the turn did not ask for', async () => {
+  const peer = await boundary({ allowed: STAFF_POLICY })
+  const tables = createChatTables()
+  const chatDb = openDatabase([tables.threads, tables.messages])
+  const store = createChatStore(chatDb as unknown as ChatDatabase, tables)
+  const events = sqliteD1(TURN_EVENTS_MIGRATION_SQL)
+  await store.createThread({ id: 'staff-thread', workspaceId: 'workspace' })
+  const pending: Promise<unknown>[] = []
+  try {
+    const routes = createChatTurnRoutes({
+      projectId: 'computer-lane', store, turnStore: createD1TurnEventStore(events.d1), turnTrace: false, log: () => {},
+      authorize: async () => ({ ok: true as const, tenantId: 'workspace', userId: 'staff-member', context: {} }),
+      produce: { router: () => ({
+        apiKey: Promise.resolve({ key: 'per-turn-lease', revoke: async () => {} }),
+        model: 'turn/model', baseUrl: peer.origin, systemPrompt: 'Use the workspace computer when asked.',
+        box: { acquire: async () => peer.box, computer: peer.computer() },
+      }) },
+    })
+    const response = await routes.turn(new Request('http://app.test/chat', { method: 'POST',
+      headers: { 'content-type': 'application/json' }, body: JSON.stringify({ threadId: 'staff-thread', content: 'Please use the computer.' }) }),
+    { waitUntil: promise => { pending.push(promise) } })
+    const wire = await response.text()
+    await Promise.all(pending)
+    expect(peer.agentRequests).toHaveLength(0)
+    expect(wire).toContain('sandbox_model_not_allowed')
+    expect(wire).toContain("The payer's sandbox policy allows none of this turn's models")
+  } finally {
+    chatDb.$client.close(); events.sqlite.close(); await peer.close()
+  }
+}, 20_000)
