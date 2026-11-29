@@ -1,18 +1,56 @@
-# Agent app lessons
+# Agent app bible
 
-Every agent app built on agent-app inherits these lessons.
-GTM learned each one in production, mostly by fixing it by hand.
-Before you build or change an app, check the lessons that touch your change, and rely on the enforcing checks instead of copying their fixes.
+Every agent app built on agent-app inherits this.
+Part I is the principles, in priority order: the compressed learnings of how not to break, how not to be slow, and how to pick the decision that is fastest, best and most reliable the first time. Part II is the incidents that taught each one and the check that enforces it.
+Before you build or change an app, read Part I whole; it is short on purpose. Then check the Part II rows that touch your change, and rely on the enforcing checks instead of copying their fixes.
 
-Each row gives the lesson, the incident that taught it, and the check that enforces it.
-Checks marked *launch kit* are the nine invariants in agent-app's `src/launch-invariants/` ([#963](https://github.com/tangle-network/agent-app/pull/963), [#975](https://github.com/tangle-network/agent-app/pull/975)).
-They run against each app's own routes and jobs. Every app runs them as `pnpm run invariants` (in its signoff where it has one), whose report out of 9 is that app's current status; `docs/launch-invariants.md` is the adoption guide.
-Checks marked *in review* are open pull requests, and checks marked *planned* do not exist yet.
-Until one merges, the lesson is a review rule.
+The stance throughout is the one that worked here: configure the maintained primitive rather than write a new one; load lazily; one owner per value; measure what the person feels; and prove every core verb live, as a stranger, on every release. Each principle names the incident that bought it; Part II has the evidence.
 
-Repositories: [GTM](https://github.com/tangle-network/gtm-agent), [ADC](https://github.com/tangle-network/agent-container) (agent-container), [dotfiles](https://github.com/drewstone/dotfiles) (operator tooling).
+## Part I: principles, in priority order
 
-## Data and load
+### The release proves the product
+
+1. **Every release proves the core verb end to end, as a stranger, through the shipped surface.** Sign in with nothing configured, do the one thing the product is for, and require the result. A check that opens the composer and never sends proves nothing: seven walls sat behind a green design gate for weeks, and every one of them was the product being down (Disco, 2026-11-24 → 28). Enforce: a gate step after the qualified sha, so a red names a down verb without rolling back a release that did not cause it.
+2. **A red names the event the route emitted.** Keep the stream's own words, the browser's console and every API answer in the report. "No reply within 300 s" sent three readers hunting through logs that did not exist; the route's `409 workspace_turn_in_flight … D1_ERROR: no such column` ended the hunt in one line.
+3. **Gates run before a deploy, never before a merge.** Merges always go through; a red holds the deploy and goes to its author. Gate a merged head at most once, with the command the deploy runs.
+
+### Measure what the person feels
+
+4. **Latency is the stream's first chunk and first text, measured on the signed-in origin; never the saved row.** The saved row lags the stream by the completion observer's cadence and by lock contention: it read 67 s and 194 s while the stream answered in 0.6 s and 5.3 s (Disco, 2026-11-28/29). Targets: first chunk p95 under 1 s; first text p50 at most 3 s, p95 at most 8 s for a reasoning model with tools; the saved row within 2 s of first text.
+5. **The per-turn prompt is the largest latency and cost lever.** A Director turn carried 7,212 input tokens to say "ok", 11 KB of skill mounted inline every time. Mount skills lazily (read on first use), cache the stable prefix, and count tokens per turn as a first-class metric.
+6. **Prewarm at page open, not at send.** A stranger's first message must land on a warm box; the cold start (20–40 s) is hidden behind progress words, and named as a budget.
+
+### Locks and observation
+
+7. **A lock is scoped to the human's action and dies with its holder.** A background or ticker turn never holds a workspace against a person's send; a terminal verdict in the box releases the lock in seconds, not at a 15-minute deadline. One workspace lock, held by a crashed turn and probed with the wrong credentials, refused every send for 22 hours (Disco, 2026-11-27).
+8. **The observer is the one place an answer is saved or a failure named. Observe the box's session and ledger, through the right credentials, and test both outcomes.** An observer that resolved the box through a stranger's absent personal grant saw nothing, read "running" to the deadline, and settled "not observed" while the box had answered in 6 s: the answer streamed and was never saved, and no failure was ever reported (Disco, 2026-11-29).
+9. **Read the box's own log before theorizing.** Every wrong cause this week cost about 30 minutes; the sidecar's log settled each in one read (`Model not found: zai/glm-5.4. Did you mean: zai-coding-plan/glm-5.4?`). The sidecar exposes `/runtime/logs`, `/agents/sessions/{id}` and `/agents/sessions/{id}/runs` on the host-agent URL with the box token; read them while the box is warm.
+
+### One owner, one discriminator
+
+10. **"Whose box is this" is decided in one function, used by every reader.** Personal grant or the app's account: the lock reconcile, the completion observer and the file reads all ask the same function. Three separate production failures were this one confusion (Disco #235, #240, #245).
+11. **A catalog has one owner and lives in data.** Plans, models and providers are one schema-checked file at the system that holds the credential, served over an API; every other system reads it and keeps no copy. Three copies of two plan names refused a valid plan by name (Sandbox #21099, Disco #241). A new plan is a row.
+12. **Subscriptions before free lanes, and a lane is a default only once it is measured to answer.** The Router's whole `:free` lane refused every request for every caller while an app defaulted to it for weeks (14 requests in 24 h, 0 successes). Verify a lane answers, from the caller's key class, before naming it a default.
+13. **Product serving runs on its own service identity with a capped key and its own allowance.** Never a shared identity whose cap, egress or debt takes the product down with it: a $1 cap, then a 2 TB egress wall, each ended the Director for everyone (Disco, 2026-11-24 → 27). Alarm at 80 %.
+14. **Deliver a company key the way the lane that already works delivers it, until the cleverer path is proven live from the box.** The Lab's plays hand OpenCode a plain env secret; the proxy-token path depended on a read-only `/etc/resolv.conf` and failed every personal plan's model call (2026-11-26).
+
+### The runtime is not Node, and a box is not fresh
+
+15. **Workerd's `fetch` is not Node's.** `redirect: "error"` throws at the call in a Worker and is accepted by undici, so every connect failed in 0.15 s in production while the integration suite stayed green (Sandbox #21082). Prove a provider call from inside the Worker, or against a stub and then once live, before trusting a green Node test.
+16. **A resumed box keeps the image it was created with.** Name a box for the profile digest and a generation, and move the generation when the image must change; a Runtime fix that never reached the resumed box looked like a fix that did not work (Disco #242).
+17. **An air-gapped box runs a bundled model catalog.** Name the model as that catalog knows it; a newer model is an image or catalog change, not a config flip (`glm-5.4` was on the plan and in live models.dev, and "not found" in the image).
+18. **The provider block and the resolved model id must agree, and the harness's own provider names win.** A pure-function test holds them together (ADC #21321).
+
+### Refusals, tooling, measurement
+
+19. **A refusal carries its owner's words.** Every layer passes the next layer's reason through, bounded and printable, and logs the operation and status. Disco replaced Sandbox's precise refusals with one sentence and logged nothing (#230); Sandbox replaced a `TypeError` with "unavailable" and logged nothing (#21076). Both cost hours.
+20. **A credential read fails closed and fast.** A token missing from the environment must fall through to the vault, never to an interactive prompt: `gh` with an empty token hung every GitHub write for an afternoon.
+21. **Every number names its sample; every cause follows a measurement.** State the selection rule, size and window; read the box's log before naming a cause; reproduce the exact call from the owner's credential rather than inferring from outside.
+22. **Record an upstream defect with its evidence in the PR that found it, and hand it to its owner.** The proxy-secret and observer defects are Sandbox's and agent-app's; they are named with timestamps and box logs in Disco #234 and #245, not fixed where they were found.
+
+## Part II: the incidents that taught them
+
+### Data and load
 
 | Lesson | Taught by | Enforced by |
 | --- | --- | --- |
@@ -21,7 +59,7 @@ Repositories: [GTM](https://github.com/tangle-network/gtm-agent), [ADC](https://
 | **Isolated scheduled jobs.** Each cron sweep runs alone, with retries and its own budget, so one heavy sweep cannot starve or crash the others. | Hourly crons at 13:01, 14:01, 17:01, 21:00 and 22:00Z hit the Worker memory limit together; turn recovery ran only hourly. | *launch kit* `isolated-jobs` (`createScheduledDispatch` and `checkIsolatedJobs` in `schedule.ts`: one job per scheduled invocation); GTM `tests/cron-triggers.test.ts` and `tests/orphaned-turn-streams.test.ts` ([#1496](https://github.com/tangle-network/gtm-agent/pull/1496), [#1500](https://github.com/tangle-network/gtm-agent/pull/1500), [#1504](https://github.com/tangle-network/gtm-agent/pull/1504)). |
 | **Limits alarm before they bind.** Every resource has a declared budget, a test, and an alarm at 80%. | 19 limit hits in one day: Worker memory, D1, sandbox disk, snapshot cap, operator-key rate, agent spend, Beelink disk. | *launch kit* `limit-alarms` (`createLimitAlarms` in `limit-alarms.ts`: worker memory, D1 rows per query, sandbox disk, snapshot count, key rate; silent at 79%, warns at 80%, pages at 100%). |
 
-## Turns
+### Turns
 
 | Lesson | Taught by | Enforced by |
 | --- | --- | --- |
@@ -29,7 +67,7 @@ Repositories: [GTM](https://github.com/tangle-network/gtm-agent), [ADC](https://
 | **Read a teed stream chunk by chunk.** When a Worker tees a response to watch it (a cost meter, a log, a cache), read the watching branch with `getReader().read()`. Never read it with `.text()`, `.json()`, `.arrayBuffer()` or `new Response(branch).text()`. In workerd those ask for 128 KB per read (`AllReader`), and KJ's tee pulls the source with the largest read either branch asks for (`AsyncTee::analyzeSinks`). So the other branch receives nothing until 128 KB arrive or the stream ends, which for a model stream is the whole call. Node's tee does not do this, so tests and probes run in Node never show it. | A legal intake app on the Router lane, 2026-11-25: the lane's cost meter teed each model stream and read its copy with `new Response(copy).text()`. Every reply's first words waited for the whole first model call. Live, the time from the Router's headers to the client's first word was p50 663 to 831 ms over three runs, against about 100 ms in process. Reading the copy chunk by chunk cut it to 222 ms. | *planned*: a lint that flags a `tee()` branch read whole. agent-app's own turn tee (`src/chat-routes/turn-execution.ts`) drains its branch with `getReader().read()` and is not affected. |
 | **Restart-lossless deploys, with a canary.** An orchestrator restart or deploy never kills running work. Every deploy runs a canary turn and rolls back on failure. | The orchestrator's crash recovery stopped the b81b box with 6 running turns (`inc-20261010-idle-reaper-kill`). Two more turns were lost after the first fix. | ADC `orchestrator-lifecycle-live-work.test.ts` ([ADC #10047](https://github.com/tangle-network/agent-container/pull/10047)); restart drill canary (PASS 22:15Z); GTM `scripts/ship.sh release`, which runs a startup canary, migrations, a served-revision check, a chat canary and automatic rollback. |
 
-## Auth and the edge
+### Auth and the edge
 
 | Lesson | Taught by | Enforced by |
 | --- | --- | --- |
@@ -39,7 +77,7 @@ Repositories: [GTM](https://github.com/tangle-network/gtm-agent), [ADC](https://
 | **Pasted code reaches chat.** The WAF's managed OWASP rules do not run on authenticated chat-message routes. Rate limiting and bot and DDoS protection stay on. | Code pasted into a chat message matched the managed OWASP signatures, and the edge refused the message (decision D23). The zone still blocked 2 of 6 pasted-code samples (`cat /etc/passwd`, `../../etc/hosts`) on POST `/api/chat` with its 403 page, so the D23 skip is not in effect. | *launch kit* `pasted-code-reaches-chat` (`PASTED_CODE_SAMPLES`, `isEdgeBlock`, `checkChatAcceptsCode`; [#975](https://github.com/tangle-network/agent-app/pull/975)); GTM `scripts/chat-edge-probe.mjs` ([#1519](https://github.com/tangle-network/gtm-agent/pull/1519)), a post-deploy step of `scripts/ship.sh release` that posts the samples without credentials to every message route (`/api/chat`, `/api/chat/interactions`, the operator turns route, the new-chat form) and fails the release, without a rollback, on a block page. Since zone rule `gtm_chat_command_text_v1` v3 (01:07:45Z), 24 of 24 reach the origin. The samples are a floor: other Cloudflare Managed rules still block pastes such as `${jndi:...}`, `'); DROP TABLE`, `<?php system(...)`, `onerror=` and `nc -e`, and widening the skip is a policy call. |
 | **Never share a promise across requests.** A module-level cache or single-flight map may hold a *resolved* value across requests, never a promise still in flight. On Workers, a promise's I/O belongs to the request that started it; when that request is cancelled (the member navigates), the promise never settles, and every other request awaiting it hangs until its client gives up. Concurrent requests each do their own work, or answer at once that the work is already running. | Hospitality, 2026-10-11. #966's isolate session cache shared an in-flight session read: after a cancelled navigation, `/api/workspaces`, `/models` and `/api/auth/tangle/status` hung 20.4–21.6 s (3 of 639 status calls), the composer never rendered, the canary failed and two releases rolled back. `createWorkspacePrewarmRoute` had the same shape: joined prewarms hung 43–45 s. | [`tests/app-auth.test.ts`](../tests/app-auth.test.ts) "never shares a read in flight across requests" ([#993](https://github.com/tangle-network/agent-app/pull/993)); [`src/sandbox/prewarm-route.test.ts`](../src/sandbox/prewarm-route.test.ts) "answers joined at once for a warm already running for the same key, never awaiting it" ([#995](https://github.com/tangle-network/agent-app/pull/995)). *planned*: a lint that flags a module-level `Map` or `WeakMap` whose values are promises. |
 
-## Sandboxes
+### Sandboxes
 
 | Lesson | Taught by | Enforced by |
 | --- | --- | --- |
@@ -48,7 +86,22 @@ Repositories: [GTM](https://github.com/tangle-network/gtm-agent), [ADC](https://
 | **Snapshot retention.** Platform snapshots have their own retention outside the customer's cap. A failed snapshot alarms. Recovery restores from the newest snapshot that exists, and a restore drill proves it. | b81b's newest snapshot was 3 days old, the error was recorded without a log line, and the restore pointer named a deleted snapshot. Retention also pruned customer snapshots inside a live session. | *launch kit* `limit-alarms` (snapshot count); ADC `snapshot-deferred-delete.test.ts`, `restic-snapshot-count.test.ts` ([ADC #10082](https://github.com/tangle-network/agent-container/pull/10082)); GTM `tests/snapshot-rotation.test.ts` ([#1463](https://github.com/tangle-network/gtm-agent/pull/1463)), `tests/snapshot-resolve.test.ts` and the restore drill ([#1469](https://github.com/tangle-network/gtm-agent/pull/1469), [#1476](https://github.com/tangle-network/gtm-agent/pull/1476)). |
 | **Key a cache on what the live payload carries, and do not hold request-spanning state in isolate memory.** A Worker request is not promised the isolate that served the last one. State a reuse trusts is keyed on fields the platform returns today and lives in a store the next isolate reads. | agent-app [#1175](https://github.com/tangle-network/agent-app/pull/1175) keyed every cached check on `box.startedAt`; the Sandbox API returns none on a list row or a get, so the old egress cache never hit either. [#1177](https://github.com/tangle-network/agent-app/pull/1177) re-keyed it on the filesystem incarnation, and eight consecutive Legal turns still found no check from the turn before, each in a fresh isolate. Reuse claims fell from p50 2,449 ms to 871 ms only after [#1178](https://github.com/tangle-network/agent-app/pull/1178). | `ReuseStateStore` over the Workers Cache API (`src/sandbox/reuse-state.ts`), exercised across a simulated isolate switch in `src/sandbox/index.test.ts`; read a live payload (`GET /v1/sandboxes/{id}`) before keying a cache on a field. |
 
-## Computer steps
+#### Director lanes and plans (Disco, 2026-11-24 → 29)
+
+Seven walls stood between a stranger and the Director, one behind the other; the first-message gate found each one, and each was fixed at its owner. The gate is `scripts/e2e/first-message.mjs` in disco-agent, run by `deploy.yml` after the qualified served sha; its report keeps the stream's tail, the browser console and every API answer, and replays the turn request once to read the stream to its end.
+
+| Lesson | Taught by | Enforced by |
+| --- | --- | --- |
+| **Prove the core verb as a stranger on every release.** | The design gate opened the composer, picked a seat and read history, and never sent. From 2026-11-24 every stranger's first message was refused while each release stayed green. | disco-agent #231 `scripts/e2e/first-message.mjs` and `deploy.yml`; `report.json` and the recording under the release evidence. Hardened by #236 to #239 and #244 to keep the browser console, every `/api` answer, a replay of the turn request, and the stream's first chunk and first text. |
+| **A product lane's key has a real budget and its own allowance.** | The Director's production Sandbox key was minted with a $1 lifetime cap (HTTP 402 for everyone), then the Lab identity it ran on passed its 2 TB monthly egress and pooled admission refused every new box until December. | `tangle-ops set-key-rpm … --cap-usd`; the lane moved to a capped key on the owner's account (#233) until `ADMIN_MANAGED_IDENTITIES` gives the app a service identity. `/api/health` reports `funding` from Sandbox `/v1/me` (#231). |
+| **A default lane is measured to answer before it is the default.** | The Director defaulted to `inclusionai/ling-3.2-flash:free` on the Router's free lane; all seven `:free` ids answered OpenRouter's `404 provider_routing_restricted`, and the only `:free` traffic in 24 h was the investigation's own. | The included lane is the Tangle GLM plan through Sandbox (#232, #234), per the subscription-before-free policy order. The Router's free lane is its owner's to repair. |
+| **Deliver the company key the way the working lane does.** | The plan key reached the box as a 66-character proxy token the egress proxy swaps for the real key; the same boot logged `Failed to point the guest resolver at the egress proxy … EROFS: read-only file system, open '/etc/resolv.conf'`, the token reached Z.ai raw, and OpenCode answered 500 in 2.3 s. | `ZAI_API_KEY` as a Worker secret, delivered as a plain env secret with egress allow-listed to the provider (#234), as the Lab's plays do. The proxy-secret path is Sandbox's defect, recorded with the box log. |
+| **"Whose box is this" is one function.** | A lock reconcile probed an included-plan box through a stranger's absent personal grant (409 `workspace_turn_in_flight` for 22 hours, #240), then read a column that is not there (`json_extract(m.extras)`, #235); the completion observer did the same (#245): the box answered in 6 s and the observer read "running" to the 15-minute deadline. | `recordedTurnShell` (`src/sandbox.ts`) and `completionBox` (`src/disco/native-completion.ts`) discriminate by the app's own connection id on the row or payload; the saved row is part of the gate's green. |
+| **A resumed box keeps its image.** | After the Runtime's model-id fix (ADC #21321) the next turn resumed the 19:51 box on the old image and failed exactly as before. | The included-plan box name carries the director profile digest and a generation (#242); Sandbox should re-create a resumed box whose image is stale (recorded). |
+| **Name the model as the box's catalog knows it.** | With the provider right, OpenCode answered `Model not found: zai-coding-plan/glm-5.4. Did you mean: zai-coding-plan/glm-5.4?`: glm-5.4 is on the plan and in live models.dev, not in the air-gapped image's bundled catalog, and a model override only merges into an existing entry. | `DISCO_DEFAULT_MODEL` names the model (glm-5.3) rather than taking the catalog's first (#243); glm-5.4 follows the image. ADC #21321 fixed the id itself: the resolver qualified a `zai-coding-plan` API-key model under `zai`, and the provider block now agrees with the resolved id. |
+| **Latency is the stream, and a background turn never holds a workspace against a person.** | The saved row read 67.6 s and 194 s while the stream's first chunk came at 0.6 s and first text at 5.3 s (7,212 input tokens, 5,120 cached). The workspace lock was held by a ticker turn for the smoke account's bound run and by earlier errored turns; the client retried every 5 s. | The gate reports first chunk and first text (#244). Open: a ticker turn must not take the workspace lock against a person's send, and the per-turn prompt (11 KB skill inline) is the lever on first text. |
+
+### Computer steps
 
 A computer step is the box work a Router turn asks for through `sandbox_run`. GTM's Router-first `sandbox_run` failed on every production call from [#1908](https://github.com/tangle-network/gtm-agent/pull/1908) on 2026-10-24, through three causes in turn; each rule below is one of them.
 
@@ -60,7 +113,7 @@ A computer step is the box work a Router turn asks for through `sandbox_run`. GT
 | **A computer step stopped at its cap returns what the box produced.** The step reports the box's output as it streams (`produced`), and `sandbox_run` gives the model that output, its latest part within 8,000 characters, inside its `sandbox_unconfirmed` failure; the failure record keeps only the cause. | GTM, 2026-11-22 (turn `gtm-agent:3a233fe1f5a9e9c050d78e52b261b0b6:0`): the second `sandbox_run` printed fourteen providers' rates, hit its 240 s cap, and the model received 0 characters of them. | `createSandboxRunTool` and `createComputerOutput`, which `createComputerStep`'s shell path uses and a product `run` passes `step.produced`; [`tests/chat-routes/hybrid-sandbox-cap.integration.test.ts`](../tests/chat-routes/hybrid-sandbox-cap.integration.test.ts) (real HTTP Router; output, bound and no-output cases). |
 | **Every release proves a computer turn.** The release canary runs a plain turn and a turn only the workspace computer can answer, and fails the release when the computer step fails, naming its recorded cause. | Each of the three causes above reached production and was found from failing production threads (#1919 to #1922 cite them). | The create-agent-app chat template's `scripts/release-canary.mjs`, which `pnpm deploy` runs after `wrangler deploy`, and its `tests/release-canary.e2e.test.ts`. `agent-app-conformance` ([docs/conformance.md](conformance.md)) then runs the same two turns against every deployed app every six hours and files one issue per red app. *planned*: the same two turns in each existing app's release canary (GTM `scripts/chat-canary.mjs`, Creative, Legal). |
 
-### One Router-first lane
+#### One Router-first lane
 
 Design, 2026-10-25. Around `createHybridTurnProducer`, GTM, Creative and Legal each wrote their own turn key, computer model choice, computer session, receipt and Vault copy: 490 lines in Creative, 870 in Legal and about 1,240 in GTM (default branches on 2026-10-25). Tax had no computer step at all. Every computer-step failure on 2026-10-24 was in one of those copies.
 agent-app takes over the lane through the surfaces apps already call:
@@ -83,7 +136,7 @@ The order of work: agent-app first, then GTM, Creative, Legal and Tax, where Tax
 Each app's release canary must pass both a plain turn and a computer turn.
 The target is at most 150 lines of lane code per app.
 
-## Delivery
+### Delivery
 
 | Lesson | Taught by | Enforced by |
 | --- | --- | --- |
@@ -96,7 +149,7 @@ The target is at most 150 lines of lane code per app.
 | **No prompt-text tests.** Test behavior and safety, not the wording of a prompt, skill or page. Fix a habit-type failure with a runtime capability, not another prompt edit. | [#1436](https://github.com/tangle-network/gtm-agent/pull/1436) deleted copy and prompt-text tests that asserted wording, not behavior. After two prompt-edit rounds, only 3 of 30 research runs cut at 20 calls left a deliverable. | GTM `eslint-rules/no-prompt-text-assertions.js` ([#1519](https://github.com/tangle-network/gtm-agent/pull/1519)), run by `pnpm lint` in ship verify. Calibrated on GTM's 550 test files: 43 hits, 4 of them false positives (two command names, a label and a template carrying fixture data); a per-file baseline fails any new wording assertion while the existing ones are rewritten. |
 | **A Worker's chunks must not import each other.** Cloudflare evaluates chunks in import order, so a chunk in a cycle can run before the chunk it reads. The Worker then crashes at startup or survives only because of load order. | GTM crashed at Cloudflare startup on 10-26 (`Cannot read properties of undefined (reading 'optional')`), and its bundle still had one cycle (`dist` and `supervisor`) afterwards. A 450 KB chunk size limit had split agent-interface into 7 chunks that cycled. | `workerChunkGraph()` from `@tangle-network/agent-app/worker-build` ([#1424](https://github.com/tangle-network/agent-app/pull/1424)): one agent-interface chunk, and a build error on any static chunk cycle. Every app that builds its Worker with `@cloudflare/vite-plugin` adds it ([worker-defaults](worker-defaults.md#keep-the-workers-chunks-out-of-cycles)). |
 
-## Measurement
+### Measurement
 
 | Lesson | Taught by | Enforced by |
 | --- | --- | --- |
