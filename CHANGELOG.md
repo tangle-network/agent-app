@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.76
+
+- Count a computer step's files from its own send when the runtime ledger gives no start; retry the tree once (#1637)
+
 ## 4.0.75
 
 - Lessons: a teed stream read whole holds the other branch until the stream ends (#1633)
