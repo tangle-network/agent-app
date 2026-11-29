@@ -4,7 +4,7 @@
 
 Source: `src/sandbox/index.ts`
 
-313 exports.
+316 exports.
 
 ### `adaptSandboxStream`
 
@@ -20,6 +20,14 @@ Source: `src/sandbox/index.ts`
 
 ```ts
 (slots: readonly number[], slotsAt: number, at: number) => number[]
+```
+
+### `APP_CLOCK_SKEW_MS`
+
+`const` — How far the box's clock may run behind the app's when the step counts from its own send.
+
+```ts
+30000
 ```
 
 ### `applyPromptTokenLimits`
@@ -192,10 +200,18 @@ type ComputerFileListing
 
 ### `ComputerFileReceipt`
 
-`interface` — What one step saved, and what it left on the computer only (with the reason).
+`type` — What one step saved, and what it left on the computer only (with the reason); or why it could not check.
 
 ```ts
-interface ComputerFileReceipt
+type ComputerFileReceipt
+```
+
+### `ComputerFilesUncheckedReason`
+
+`type` — Why a step's files could not be checked: the box's tree could not be read, or not completely, after one retry.
+
+```ts
+type ComputerFilesUncheckedReason
 ```
 
 ### `ComputerOutput`
@@ -236,6 +252,14 @@ interface ComputerStepRun
 
 ```ts
 interface ComputerStepSession
+```
+
+### `ComputerStepStart`
+
+`type` — When the step's run started, and whose clock says so.
+
+```ts
+type ComputerStepStart
 ```
 
 ### `ComputerVault`
@@ -1803,7 +1827,7 @@ interface SandboxTransientRetryOptions
 `function` — Save what the step wrote into the Vault and return its receipt.
 
 ```ts
-(input: { box: SandboxInstance; vault: ComputerVault; since: number | undefined; executionId: string; }) => Promise<Com…
+(input: { box: SandboxInstance; vault: ComputerVault; start: ComputerStepStart; executionId: string; }) => Promise<Comp…
 ```
 
 ### `ScopedTokenResult`
