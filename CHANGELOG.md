@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.79
+
+- Refuse a computer step the payer's sandbox policy allows none of the turn's models for; never substitute (#1640)
+
 ## 4.0.78
 
 - Put the principles first in the agent-app lessons (#1639)
