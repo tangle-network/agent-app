@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.78
+
+- Put the principles first in the agent-app lessons (#1639)
+
 ## 4.0.77
 
 - feat(conformance): --computer-root scripts the file proof's box write as one exact tool call (#1638)
