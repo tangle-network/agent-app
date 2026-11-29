@@ -4,7 +4,7 @@
 
 Source: `src/sandbox/index.ts`
 
-316 exports.
+317 exports.
 
 ### `adaptSandboxStream`
 
@@ -878,6 +878,14 @@ interface MemberSyncSeam
 interface MissingSandboxFailure
 ```
 
+### `modelPolicyRefusal`
+
+`function` — The sentence a member reads when the payer's sandbox policy allows none of the turn's models.
+
+```ts
+(requested: readonly string[], allowedModels: readonly string[]) => string
+```
+
 ### `ModelSelection`
 
 `type` — The three-state outcome of resolving a model: `{ succeeded: true, value: undefined }` means NOTHING was requested (the legitimate box-default configuration — not an error); `{ succeeded: true, value:…
@@ -912,7 +920,7 @@ type ModelSelectionSource
 
 ### `modelWithinAllowList`
 
-`function` — The first preferred model the policy allows, else the policy's own first model; `null` allows the first preference.
+`function` — The first preferred model the policy allows; `null` allows the first preference.
 
 ```ts
 (preferred: readonly string[], allowedModels: readonly string[] | null) => string | undefined
@@ -1480,7 +1488,7 @@ class SandboxModelResolutionError
 
 ### `sandboxModelWithinPolicy`
 
-`function` — The first preferred model the policy allows, else the policy's own first model.
+`function` — The first preferred model the policy allows.
 
 ```ts
 (preferred: readonly string[], allowedModels: readonly string[] | null) => string | undefined

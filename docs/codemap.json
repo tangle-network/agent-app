@@ -18525,6 +18525,12 @@
           "doc": "Describe a sandbox that disappeared after the platform listed it."
         },
         {
+          "name": "modelPolicyRefusal",
+          "kind": "function",
+          "signature": "(requested: readonly string[], allowedModels: readonly string[]) => string",
+          "doc": "The sentence a member reads when the payer's sandbox policy allows none of the turn's models."
+        },
+        {
           "name": "ModelSelection",
           "kind": "type",
           "signature": "type ModelSelection",
@@ -18552,7 +18558,7 @@
           "name": "modelWithinAllowList",
           "kind": "function",
           "signature": "(preferred: readonly string[], allowedModels: readonly string[] | null) => string | undefined",
-          "doc": "The first preferred model the policy allows, else the policy's own first model; `null` allows the first preference."
+          "doc": "The first preferred model the policy allows; `null` allows the first preference."
         },
         {
           "name": "Outcome",
@@ -18978,7 +18984,7 @@
           "name": "sandboxModelWithinPolicy",
           "kind": "function",
           "signature": "(preferred: readonly string[], allowedModels: readonly string[] | null) => string | undefined",
-          "doc": "The first preferred model the policy allows, else the policy's own first model."
+          "doc": "The first preferred model the policy allows."
         },
         {
           "name": "SandboxPermissionLevel",
