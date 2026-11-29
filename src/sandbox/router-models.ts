@@ -63,8 +63,18 @@ export async function readSandboxRouterModels(options: ReadSandboxRouterModelsOp
   return ok(allowedModels)
 }
 
-/** The first preferred model the policy allows, else the policy's own first model; `null` allows the first preference. */
+/**
+ * The first preferred model the policy allows; `null` allows the first preference. A policy that allows none of them
+ * gives `undefined`, never the policy's own first model: on 2026-11-29 that substitution ran the Router's $0 echo model
+ * for Legal's staff members' computer work, which answered without doing it. Say why with {@link modelPolicyRefusal}.
+ */
 export function modelWithinAllowList(preferred: readonly string[], allowedModels: readonly string[] | null): string | undefined {
   if (allowedModels === null) return preferred[0]
-  return preferred.find(model => allowedModels.includes(model)) ?? allowedModels[0]
+  return preferred.find(model => allowedModels.includes(model))
+}
+
+/** The sentence a member reads when the payer's sandbox policy allows none of the turn's models. */
+export function modelPolicyRefusal(requested: readonly string[], allowedModels: readonly string[]): string {
+  return `The payer's sandbox policy allows none of this turn's models (asked for ${requested.join(', ')}; `
+    + `the policy allows ${allowedModels.length ? allowedModels.join(', ') : 'no model'}), so the computer step was not run.`
 }

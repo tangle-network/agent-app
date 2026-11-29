@@ -40,7 +40,7 @@ import { createComputerOutput } from './computer-output'
 import { SandboxRunError } from './sandbox-run-error'
 import { APP_CLOCK_SKEW_MS, COMPUTER_FILES_GUIDANCE, computerFileContract, saveComputerFiles, type ComputerStepStart,
   type ComputerVault } from './computer-files'
-import { modelWithinAllowList } from './router-models'
+import { modelPolicyRefusal, modelWithinAllowList } from './router-models'
 import { isUpstreamUnavailable } from '../model-resolution/failover'
 import type { Outcome } from './outcome'
 import type { SandboxRunToolOptions, SandboxTaskOptions } from './sandbox-run-tool'
@@ -114,8 +114,11 @@ function errorText(error: unknown): string {
 }
 
 /** The models the step tries in order. `undefined` runs the product's own model; it leads when no policy constrains
- *  the turn's models, and each later entry is a fallback for a run its model's provider refused. */
-async function modelChain(models: ComputerStepOptions['models'], signal: AbortSignal): Promise<Array<string | undefined>> {
+ *  the turn's models, and each later entry is a fallback for a run its model's provider refused. A policy that allows
+ *  none of the turn's models refuses the step (`sandbox_model_not_allowed`), naming both lists; it never runs the
+ *  policy's own first model in their place. */
+async function modelChain(models: ComputerStepOptions['models'], signal: AbortSignal,
+  refused: (requested: readonly string[], allowed: readonly string[]) => void): Promise<Array<string | undefined>> {
   if (!models?.preferred.length) return [undefined]
   const policy = await models.allowed(AbortSignal.any([signal, AbortSignal.timeout(ALLOW_LIST_BUDGET_MS)]))
     .catch((error: unknown): Outcome<never> => ({ succeeded: false, error: error instanceof Error ? error : new Error(String(error)) }))
@@ -126,8 +129,13 @@ async function modelChain(models: ComputerStepOptions['models'], signal: AbortSi
   if (!policy.succeeded || policy.value === null) return [undefined, ...models.preferred.slice(1)]
   const allowed = policy.value
   const first = modelWithinAllowList(models.preferred, allowed)
+  if (first === undefined) {
+    console.warn(JSON.stringify({ event: 'agent_app_computer_model_refused', requested: models.preferred, allowed }))
+    refused(models.preferred, allowed)
+    throw new SandboxRunError('sandbox_model_not_allowed', modelPolicyRefusal(models.preferred, allowed))
+  }
   if (first !== models.preferred[0]) {
-    console.info(JSON.stringify({ event: 'agent_app_computer_model_within_policy', requested: models.preferred[0], model: first ?? null }))
+    console.info(JSON.stringify({ event: 'agent_app_computer_model_within_policy', requested: models.preferred[0], model: first }))
   }
   return [...new Set([first, ...models.preferred.filter(model => allowed.includes(model))])]
 }
@@ -187,7 +195,8 @@ export function createComputerStep(options: ComputerStepOptions): ComputerStep {
     const report = (state: string, extra: Record<string, unknown>) => taskOptions.emit('computer_receipt', {
       stepId: stepId ?? null, sessionId: session?.id ?? null, state, ...extra })
 
-    const models = await modelChain(options.models, signal)
+    const models = await modelChain(options.models, signal,
+      (requested, allowed) => report('refused', { reason: 'model_policy', requested: [...requested], allowed: [...allowed] }))
     let model = models[0]
     const framed = vault ? computerFileContract(vault.root.replace(/\/+$/, ''), frame(task)) : frame(task)
     const attempted: string[] = []

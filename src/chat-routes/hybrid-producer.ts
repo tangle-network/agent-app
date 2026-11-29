@@ -254,7 +254,11 @@ export function createHybridTurnProducer(options: HybridTurnProducerOptions): Ch
         if (event.type === 'tool' && event.status === 'error' && event.toolName === sandboxRun.name && !stop.aborted) {
           const code = event.error.code
           if (code === 'sandbox_unconfirmed') unconfirmed = true
-          if (code === 'sandbox_unavailable' || code === 'sandbox_failed' || code === 'sandbox_unconfirmed' || code === 'sandbox_empty') {
+          if (code === 'sandbox_model_not_allowed') {
+            // The member reads why the computer did not run, in the step's own words (both model lists), not a guess.
+            warnings.set(event.callId, { type: 'notice', noticeKind: 'warning', id: `sandbox-warning:${event.callId}`, code,
+              text: event.error.message })
+          } else if (code === 'sandbox_unavailable' || code === 'sandbox_failed' || code === 'sandbox_unconfirmed' || code === 'sandbox_empty') {
             const detail = details.get(event.callId)
             warnings.set(event.callId, {
               type: 'notice', noticeKind: 'warning', id: `sandbox-warning:${event.callId}`, code,
