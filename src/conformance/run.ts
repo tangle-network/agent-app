@@ -47,6 +47,11 @@ export interface ConformanceOptions {
    * model performs the same call. Without it the proof stays a sentence, which only a real box model can follow.
    */
   computerRoot?: string
+  /**
+   * The box agent's shell tool (opencode's is `bash`). With it the `digest` proof asks for one exact call of that tool
+   * instead of a sentence, so the Router's $0 synthetic model, all a canary payer's policy allows, can run it.
+   */
+  computerShell?: string
   /** The budget of each turn, a cold box included. */
   turnMs?: number
   /** Fail unless the served revision starts with, or is a prefix of, this. */
@@ -143,7 +148,7 @@ export async function checkDeployedApp(options: ConformanceOptions): Promise<Che
     const proof = options.computer ?? 'digest'
     if (proof !== 'none') {
       await check('computer-turn', async () => ({
-        value: true, detail: await computerTurn(open, turnMs, proof, options.fileDir ?? 'proof', options.computerModel ?? DEFAULT_COMPUTER_MODEL, options.computerRoot),
+        value: true, detail: await computerTurn(open, turnMs, proof, options.fileDir ?? 'proof', options.computerModel ?? DEFAULT_COMPUTER_MODEL, options.computerRoot, options.computerShell),
       }))
     }
   } else {

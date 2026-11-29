@@ -22,6 +22,8 @@
  *   --file-dir <dir>          where the file proof is saved (default proof)
  *   --computer-root <dir>     the box directory that holds the workspace's files; the file proof then scripts the
  *                             box's write as one exact tool call, which the Router's $0 synthetic model also performs
+ *   --computer-shell <tool>   the box's shell tool (opencode: bash); the digest proof then scripts its command as one
+ *                             exact call of it, which the Router's $0 synthetic model also performs
  *   --turn-ms <ms>            the budget of each turn, a cold box included (default 300000)
  *   --expect-revision <sha>   fail unless the served revision matches
  *
@@ -32,7 +34,7 @@ import { checkDeployedApp, type ConformanceOptions } from './run.js'
 import type { ComputerProof } from './turns.js'
 import type { SignInMode } from './session.js'
 
-const VALUE_FLAGS = new Set(['--app-url', '--app', '--auth', '--email', '--password', '--workspace', '--computer', '--computer-model', '--file-dir', '--computer-root', '--turn-ms', '--expect-revision'])
+const VALUE_FLAGS = new Set(['--app-url', '--app', '--auth', '--email', '--password', '--workspace', '--computer', '--computer-model', '--file-dir', '--computer-root', '--computer-shell', '--turn-ms', '--expect-revision'])
 
 function parseConformanceArgs(argv: readonly string[], env: NodeJS.ProcessEnv = process.env): ConformanceOptions {
   const flags = new Map<string, string>()
@@ -67,6 +69,7 @@ function parseConformanceArgs(argv: readonly string[], env: NodeJS.ProcessEnv = 
     ...(flags.has('--computer-model') ? { computerModel: flags.get('--computer-model')! } : {}),
     ...(flags.has('--file-dir') ? { fileDir: flags.get('--file-dir')! } : {}),
     ...(flags.has('--computer-root') ? { computerRoot: flags.get('--computer-root')! } : {}),
+    ...(flags.has('--computer-shell') ? { computerShell: flags.get('--computer-shell')! } : {}),
     turnMs,
     ...(flags.has('--expect-revision') ? { expectRevision: flags.get('--expect-revision')! } : {}),
   }

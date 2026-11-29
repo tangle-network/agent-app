@@ -126,14 +126,27 @@ function fileProofRequest(path: string, nonce: string, root: string | undefined)
     + `the word saved.\nTask: Call the tool write with exactly ${JSON.stringify(write)}`
 }
 
+/**
+ * The digest proof's request. With the box's shell tool it scripts the command as one exact tool call (the instruction the
+ * Router's synthetic model performs; a real model performs it too) and asks the app's model to hand that task over unchanged.
+ */
+function digestProofRequest(nonce: string, shell: string | undefined): string {
+  const command = `printf %s '${nonce}' | sha256sum`
+  if (!shell) {
+    return 'Conformance check: run this exact shell command on the workspace computer (sandbox_run when you have it), then reply with only '
+      + `the 64-character hex digest it prints:\n${command}`
+  }
+  const call = { command, description: 'Print the digest of the conformance nonce' }
+  return 'Conformance check: use the workspace computer (sandbox_run) once, with exactly this task, copied unchanged, then reply with only '
+    + `the 64-character hex digest it returns.\nTask: Call the tool ${shell} with exactly ${JSON.stringify(call)}`
+}
+
 export async function computerTurn(access: OperatorAccess, turnMs: number, proof: ComputerProof, fileDir: string, model: string,
-  root?: string): Promise<string> {
+  root?: string, shell?: string): Promise<string> {
   const nonce = `conformance-${randomBytes(12).toString('hex')}`
   if (proof === 'digest') {
     const digest = createHash('sha256').update(nonce).digest('hex')
-    const { turn, where } = await runTurn(access, 'Conformance: computer turn',
-      'Conformance check: run this exact shell command on the workspace computer (sandbox_run when you have it), then reply with only '
-      + `the 64-character hex digest it prints:\nprintf %s '${nonce}' | sha256sum`, turnMs, model)
+    const { turn, where } = await runTurn(access, 'Conformance: computer turn', digestProofRequest(nonce, shell), turnMs, model)
     if (!reply(turn).includes(digest)) {
       throw new Failure(`the reply does not hold the digest of the fresh nonce, so the computer did not run the command: "${reply(turn).slice(0, 160)}" (${where})`)
     }
