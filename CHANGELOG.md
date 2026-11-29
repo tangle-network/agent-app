@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.75
+
+- Lessons: a teed stream read whole holds the other branch until the stream ends (#1633)
+
 ## 4.0.74
 
 - fix(sandbox): keep a skill directory's files with their skill in the turn profile (#1636)
