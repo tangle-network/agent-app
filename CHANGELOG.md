@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.80
+
+- feat(conformance): --computer-shell scripts the digest proof's command as one exact tool call (#1641)
+
 ## 4.0.79
 
 - Refuse a computer step the payer's sandbox policy allows none of the turn's models for; never substitute (#1640)
