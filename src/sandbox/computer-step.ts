@@ -18,8 +18,10 @@
  *   finished run's answer from the runtime's completed turn, and replays an
  *   unfinished one's events to its end; it never sends a second run;
  * - copies what the box agent wrote under the Vault root since its run started
- *   (the runtime ledger's start time) into the app's Vault (`files`), whenever it
- *   observes the run's end, and appends the receipt line the model may relay;
+ *   (the runtime ledger's start time, else its own send on the app's clock, and
+ *   the receipt names which) into the app's Vault (`files`), whenever it observes
+ *   the run's end, and appends the receipt line the model may relay; a tree it
+ *   cannot read after one retry is a typed unchecked receipt, never a silent drop;
  * - with `questions`, lets the box agent ask the member: each ask streams to the
  *   turn as a `computer_interaction` event, and the member's answer reaches the
  *   box through the runtime's interaction registry (the app's interaction route);
@@ -36,7 +38,8 @@ import { runSandboxPrompt } from './prompt-result'
 import { isComputerInteractionEvent } from './prompt-events'
 import { createComputerOutput } from './computer-output'
 import { SandboxRunError } from './sandbox-run-error'
-import { COMPUTER_FILES_GUIDANCE, computerFileContract, saveComputerFiles, type ComputerVault } from './computer-files'
+import { APP_CLOCK_SKEW_MS, COMPUTER_FILES_GUIDANCE, computerFileContract, saveComputerFiles, type ComputerStepStart,
+  type ComputerVault } from './computer-files'
 import { modelWithinAllowList } from './router-models'
 import { isUpstreamUnavailable } from '../model-resolution/failover'
 import type { Outcome } from './outcome'
@@ -138,16 +141,27 @@ function refusedForModel(error: unknown): boolean {
   return false
 }
 
-/** When the step's first run started, from the runtime's execution ledger: the box's clock, as its files' times are. */
-async function runStartedAt(box: SandboxInstance, sessionId: string | undefined, executionIds: readonly string[]): Promise<number | undefined> {
-  if (!sessionId || executionIds.length === 0) return undefined
+/**
+ * When the step's first run started: the runtime ledger's start, the box's clock as its files' times are; else the
+ * step's own send on the app's clock less {@link APP_CLOCK_SKEW_MS}, with why the ledger gave none.
+ */
+async function stepStart(box: SandboxInstance, sessionId: string | undefined, executionIds: readonly string[],
+  sentAt: number): Promise<ComputerStepStart> {
+  const fromAppClock = (ledger: string): ComputerStepStart => {
+    console.warn(JSON.stringify({ event: 'agent_app_computer_start_from_app_clock', sessionId: sessionId ?? null, executionIds, ledger }))
+    return { source: 'app_clock', at: sentAt - APP_CLOCK_SKEW_MS, ledger }
+  }
+  if (!sessionId) return fromAppClock('the step ran without a runtime session')
+  if (executionIds.length === 0) return fromAppClock('the step sent no named execution')
   try {
     const started = (await box.session(sessionId).runs())
       .filter(run => executionIds.includes(run.executionId)).map(run => run.startedAt).filter(Number.isFinite)
-    return started.length ? Math.min(...started) : undefined
+    return started.length
+      ? { source: 'runtime_ledger', at: Math.min(...started) }
+      : fromAppClock("the runtime ledger lists no start time for the step's runs")
   } catch (error) {
     console.warn(JSON.stringify({ event: 'agent_app_computer_run_ledger_unread', sessionId, error: errorText(error) }))
-    return undefined
+    return fromAppClock(`the runtime ledger could not be read: ${errorText(error)}`)
   }
 }
 
@@ -205,6 +219,8 @@ export function createComputerStep(options: ComputerStepOptions): ComputerStep {
       })
     }
     let answer: string
+    // The step's own send on the app's clock: its files' start when the runtime ledger reports none.
+    const sentAt = Date.now()
     for (let attempt = 0; ; attempt++) {
       model = models[attempt]
       try {
@@ -226,10 +242,13 @@ export function createComputerStep(options: ComputerStepOptions): ComputerStep {
     // An empty answer stays empty, so the tool reports `sandbox_empty`; a file receipt must not hide it.
     if (!answer.trim()) return answer
     const files = vault
-      ? await saveComputerFiles({ box, vault, since: await runStartedAt(box, session?.id, attempted), executionId: stepId ?? 'unnamed-step' })
+      ? await saveComputerFiles({ box, vault, start: await stepStart(box, session?.id, attempted, sentAt), executionId: stepId ?? 'unnamed-step' })
       : undefined
     const final = files ? `${answer}\n\n${files.text}` : answer
-    report('settled', { model: model ?? null, saved: files?.saved ?? [], computerOnly: files?.computerOnly.length ?? 0 })
+    report('settled', { model: model ?? null, saved: files?.saved ?? [], computerOnly: files?.computerOnly.length ?? 0,
+      files: files ? { checked: files.checked, start: files.start.source,
+        ...(files.start.source === 'app_clock' ? { ledger: files.start.ledger } : {}),
+        ...(files.checked ? {} : { reason: files.reason, error: files.error }) } : null })
     return final
   }
   return { runTask, ...(vault ? { guidance: COMPUTER_FILES_GUIDANCE } : {}) }

@@ -17883,6 +17883,12 @@
           "doc": "Record one cold arrival at `at`."
         },
         {
+          "name": "APP_CLOCK_SKEW_MS",
+          "kind": "const",
+          "signature": "30000",
+          "doc": "How far the box's clock may run behind the app's when the step counts from its own send."
+        },
+        {
           "name": "applyPromptTokenLimits",
           "kind": "function",
           "signature": "(profile: AgentProfile, limits: SandboxPromptTokenLimits) => AgentProfile",
@@ -18010,9 +18016,15 @@
         },
         {
           "name": "ComputerFileReceipt",
-          "kind": "interface",
-          "signature": "interface ComputerFileReceipt",
-          "doc": "What one step saved, and what it left on the computer only (with the reason)."
+          "kind": "type",
+          "signature": "type ComputerFileReceipt",
+          "doc": "What one step saved, and what it left on the computer only (with the reason); or why it could not check."
+        },
+        {
+          "name": "ComputerFilesUncheckedReason",
+          "kind": "type",
+          "signature": "type ComputerFilesUncheckedReason",
+          "doc": "Why a step's files could not be checked: the box's tree could not be read, or not completely, after one retry."
         },
         {
           "name": "ComputerOutput",
@@ -18043,6 +18055,12 @@
           "kind": "interface",
           "signature": "interface ComputerStepSession",
           "doc": "The box session one computer step runs in."
+        },
+        {
+          "name": "ComputerStepStart",
+          "kind": "type",
+          "signature": "type ComputerStepStart",
+          "doc": "When the step's run started, and whose clock says so."
         },
         {
           "name": "ComputerVault",
@@ -19217,7 +19235,7 @@
         {
           "name": "saveComputerFiles",
           "kind": "function",
-          "signature": "(input: { box: SandboxInstance; vault: ComputerVault; since: number | undefined; executionId: string; }) => Promise<Com…",
+          "signature": "(input: { box: SandboxInstance; vault: ComputerVault; start: ComputerStepStart; executionId: string; }) => Promise<Comp…",
           "doc": "Save what the step wrote into the Vault and return its receipt."
         },
         {

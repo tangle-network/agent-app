@@ -35,16 +35,31 @@ export interface ComputerVault {
 /** Path relative to the root, mapped to the file's size and modification time. */
 export type ComputerFileListing =
   | { succeeded: true; files: Record<string, { size: number; mtime: number }> }
-  | { succeeded: false; error: string }
+  | { succeeded: false; reason: 'tree_unreadable' | 'tree_truncated'; error: string }
 
-/** What one step saved, and what it left on the computer only (with the reason). */
-export interface ComputerFileReceipt {
-  checked: boolean
-  saved: string[]
-  computerOnly: Array<{ path: string; reason: string }>
-  /** The receipt line appended to the step's answer. */
-  text: string
-}
+/**
+ * When the step's run started, and whose clock says so. The runtime's execution ledger is the box's own clock, the one
+ * its files' times are on. When the ledger has no start for the step's runs (it lists none, refuses to answer, or the
+ * SDK rejects an entry), the step counts from its own send on the app's clock: `at` is that send less
+ * {@link APP_CLOCK_SKEW_MS}, and `ledger` says why the ledger was not used. A call that reattaches to a run an earlier
+ * request sent counts from its own send, so on that clock it misses what the run wrote before the call.
+ */
+export type ComputerStepStart =
+  | { source: 'runtime_ledger'; at: number }
+  | { source: 'app_clock'; at: number; ledger: string }
+
+/** Why a step's files could not be checked: the box's tree could not be read, or not completely, after one retry. */
+export type ComputerFilesUncheckedReason = 'tree_unreadable' | 'tree_truncated'
+
+/** What one step saved, and what it left on the computer only (with the reason); or why it could not check. */
+export type ComputerFileReceipt =
+  | { checked: true; start: ComputerStepStart; saved: string[]; computerOnly: Array<{ path: string; reason: string }>
+      /** The receipt line appended to the step's answer. */
+      text: string }
+  | { checked: false; start: ComputerStepStart; reason: ComputerFilesUncheckedReason; error: string
+      saved: []; computerOnly: []
+      /** The receipt line appended to the step's answer: no file is confirmed to be in the Vault. */
+      text: string }
 
 /** Appended to the Router model's prompt whenever a computer step copies files into the Vault. */
 export const COMPUTER_FILES_GUIDANCE =
@@ -78,7 +93,7 @@ export function computerFileContract(root: string, task: string): string {
 export async function listComputerFiles(box: SandboxInstance, root: string): Promise<ComputerFileListing> {
   try {
     const tree = await box.fs.tree(root)
-    if (tree.stats.truncated) return { succeeded: false, error: 'the workspace tree is too large to list completely' }
+    if (tree.stats.truncated) return { succeeded: false, reason: 'tree_truncated', error: 'the workspace tree is too large to list completely' }
     // The sidecar reports the root and every path relative to the box workspace (`/home/agent`): for the root
     // `/home/agent/entities` it echoes root `entities` and file `entities/proof/a.md`. Strip the echoed root whether it
     // arrives relative or absolute; `.` means the paths are already relative (Legal #551 found the doubled path).
@@ -92,35 +107,48 @@ export async function listComputerFiles(box: SandboxInstance, root: string): Pro
     }
     return { succeeded: true, files }
   } catch (error) {
-    return { succeeded: false, error: message(error) }
+    return { succeeded: false, reason: 'tree_unreadable', error: message(error) }
   }
 }
 
 // Filesystem mtimes are coarser than the runtime's clock; a file written in the run's first second still counts.
 const MTIME_TOLERANCE_MS = 1_000
+/**
+ * How far the box's clock may run behind the app's when the step counts from its own send. A file the box wrote up to
+ * this long before the send still counts, so a file an earlier step wrote in that window is saved again, which
+ * `vault.save` already tolerates (it is idempotent for a path and content).
+ */
+export const APP_CLOCK_SKEW_MS = 30_000
+// One failed or truncated tree read is read again after this pause, then the step reports it could not check.
+const TREE_RETRY_DELAY_MS = 500
 
 /**
- * Save what the step wrote into the Vault and return its receipt. `since` is when the step's run started, from the
- * runtime's execution ledger (`session.runs()`): the box's own clock, so the files it changed since then are this
- * step's, with no listing kept from before the send. A live call, a reattached call and a later sweep each copy the
- * same files; `vault.save` must be idempotent for a path and content.
+ * Save what the step wrote into the Vault and return its receipt. `start` is when the step's run started: from the
+ * runtime's execution ledger (`session.runs()`), the box's own clock, or from the app's clock when the ledger has none.
+ * The files changed since then are this step's, with no listing kept from before the send. A live call, a reattached
+ * call and a later sweep each copy the same files; `vault.save` must be idempotent for a path and content.
  */
 export async function saveComputerFiles(input: {
   box: SandboxInstance
   vault: ComputerVault
-  since: number | undefined
+  start: ComputerStepStart
   executionId: string
 }): Promise<ComputerFileReceipt> {
-  const { box, vault, since, executionId } = input
+  const { box, vault, start, executionId } = input
   const root = vault.root.replace(/\/+$/, '')
-  const unchecked = (error: string): ComputerFileReceipt => {
-    console.warn(JSON.stringify({ event: 'agent_app_computer_files_unchecked', executionId, error }))
-    return { checked: false, saved: [], computerOnly: [],
+  const since = start.at
+  let after = await listComputerFiles(box, root)
+  if (!after.succeeded) {
+    console.warn(JSON.stringify({ event: 'agent_app_computer_files_tree_retry', executionId, reason: after.reason, error: after.error }))
+    await new Promise(resolve => setTimeout(resolve, TREE_RETRY_DELAY_MS))
+    after = await listComputerFiles(box, root)
+  }
+  if (!after.succeeded) {
+    console.error(JSON.stringify({ event: 'agent_app_computer_files_unchecked', executionId, reason: after.reason,
+      error: after.error, startSource: start.source }))
+    return { checked: false, start, reason: after.reason, error: after.error, saved: [], computerOnly: [],
       text: 'Workspace vault: the app could not check which files this step saved, so none is confirmed to be in it.' }
   }
-  if (since === undefined || !Number.isFinite(since)) return unchecked('the runtime ledger did not report when the step started')
-  const after = await listComputerFiles(box, root)
-  if (!after.succeeded) return unchecked(after.error)
 
   const maxFiles = vault.maxFiles ?? DEFAULT_MAX_FILES
   const refuse = vault.refuse ?? defaultRefusal
@@ -142,7 +170,8 @@ export async function saveComputerFiles(input: {
       computerOnly.push({ path, reason: 'saving it to the vault failed' })
     }
   }
-  console.info(JSON.stringify({ event: 'agent_app_computer_files', executionId, saved: saved.length, computerOnly: computerOnly.length }))
+  console.info(JSON.stringify({ event: 'agent_app_computer_files', executionId, saved: saved.length, computerOnly: computerOnly.length,
+    startSource: start.source, ...(start.source === 'app_clock' ? { ledger: start.ledger } : {}) }))
 
   const lines: string[] = []
   if (saved.length > 0) lines.push(`Workspace vault: the app saved ${saved.join(', ')} into it after this step.`)
@@ -150,5 +179,5 @@ export async function saveComputerFiles(input: {
     lines.push(`Only on the computer, not in the workspace vault: ${computerOnly.map(file => `${root}/${file.path} (${file.reason})`).join('; ')}.`)
   }
   if (lines.length === 0) lines.push(`Workspace vault: nothing the computer wrote under ${root} in this step was saved into it.`)
-  return { checked: true, saved, computerOnly, text: lines.join('\n') }
+  return { checked: true, start, saved, computerOnly, text: lines.join('\n') }
 }
