@@ -57,10 +57,11 @@ export async function readSandboxModelPolicy(
 }
 
 /**
- * The first preferred model the policy allows, else the policy's own first
- * model. A policy that names none allows the first preference.
+ * The first preferred model the policy allows. A policy that names none allows
+ * the first preference; a policy that allows none of them gives `undefined`,
+ * never the policy's own first model (see `modelWithinAllowList`).
  */
 export function sandboxModelWithinPolicy(preferred: readonly string[], allowedModels: readonly string[] | null): string | undefined {
   if (allowedModels === null) return preferred[0]
-  return preferred.find((model) => allowedModels.includes(model)) ?? allowedModels[0]
+  return preferred.find((model) => allowedModels.includes(model))
 }
