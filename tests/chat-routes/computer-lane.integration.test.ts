@@ -28,7 +28,9 @@ type RouterPayload = { messages: Array<{ role: string; content: unknown }>; tool
  * file under the Vault root; a repeated turn id is the same run, as the sidecar
  * makes it.
  */
-async function boundary(options: { policy?: 'down'; allowed?: string[]; refused?: string[] } = {}) {
+async function boundary(options: { policy?: 'down'; allowed?: string[]; refused?: string[]
+  /** `no-start`: the box's execution ledger lists the step's run without a start time. */
+  ledger?: 'no-start' } = {}) {
   const disk = mkdtempSync(join(tmpdir(), 'computer-lane-'))
   // The policy reader keeps answers per key, so each boundary has a payer of its own.
   const payerKey = `payer-key-${crypto.randomUUID()}`
@@ -41,6 +43,8 @@ async function boundary(options: { policy?: 'down'; allowed?: string[]; refused?
   const routerRequests: Array<{ authorization?: string; payload: RouterPayload }> = []
   const held: Array<() => void> = []
   let agentRuns = 0
+  let treeReads = 0
+  let treeFailures = 0
   let holdNextRun = false
   let origin = ''
   const runtime = createSidecarRuntimePeer({ disk, onRun: (run: RuntimeRun, peer) => {
@@ -49,6 +53,7 @@ async function boundary(options: { policy?: 'down'; allowed?: string[]; refused?
       // As the Router refuses a disabled provider, relayed by the box agent at its run's end.
       return peer.fail(run, `opencode execution failed: Tangle-funded openai inference is unavailable for "${model}": the company credential is off (HTTP 403 provider_disabled)`)
     }
+    if (options.ledger === 'no-start') delete (run as Partial<RuntimeRun>).startedAt
     // The box agent's own work: one file under the Vault root, written once per run.
     agentRuns++
     const work = () => {
@@ -78,6 +83,10 @@ async function boundary(options: { policy?: 'down'; allowed?: string[]; refused?
       }
       if (url.pathname === '/v1/backends') return json({ backends: [{ type: 'opencode', capabilities: { interactions: ['question'] } }] })
       const prefix = '/v1/sandboxes/lane-box/runtime'
+      if (url.pathname === `${prefix}/files/tree`) {
+        treeReads++
+        if (treeFailures > 0) { treeFailures--; return json({ error: 'the tree walk failed' }, 500) }
+      }
       if (url.pathname.startsWith(prefix) && runtime.handle(request, response, url.pathname.slice(prefix.length), url, body)) return
       if (request.method === 'POST' && ['/chat/completions', '/v1/chat/completions'].includes(url.pathname)) {
         const payload = JSON.parse(body) as RouterPayload
@@ -113,6 +122,9 @@ async function boundary(options: { policy?: 'down'; allowed?: string[]; refused?
   return { origin, root, box: box as SandboxInstance, shell, vault, vaultFiles, computer, routerRequests, runtime, held,
     get agentRequests() { return agentRequests() },
     get agentRuns() { return agentRuns },
+    get treeReads() { return treeReads },
+    /** The next `count` tree reads fail as an unreachable box's do. */
+    failTree: (count: number) => { treeFailures = count },
     holdNextRun: () => { holdNextRun = true },
     close: async (closer?: Server) => {
       for (const release of held.splice(0)) release()
@@ -123,8 +135,14 @@ async function boundary(options: { policy?: 'down'; allowed?: string[]; refused?
   }
 }
 
-const taskOptions = (callId: string, signal = new AbortController().signal) =>
-  ({ callId, signal, timeoutMs: 10_000, emit: () => {} })
+const taskOptions = (callId: string, signal = new AbortController().signal, emit: (kind: string, data?: unknown) => void = () => {}) =>
+  ({ callId, signal, timeoutMs: 10_000, emit })
+
+/** The step's `computer_receipt` events, in order. */
+function receipts() {
+  const seen: Array<Record<string, unknown>> = []
+  return { seen, emit: (kind: string, data?: unknown) => { if (kind === 'computer_receipt') seen.push(data as Record<string, unknown>) } }
+}
 
 it('copies the files a computer step wrote into the Vault and gives the Router model only the verified receipt', async () => {
   const peer = await boundary()
@@ -298,5 +316,45 @@ it('moves to the next allowed model when the box refuses a disabled provider, un
     const [first, second] = peer.agentRequests.map(request => request.executionId)
     expect(second).toBe(`${first}-f2`)
     expect(peer.runtime.runs.get(second!)?.terminal).toBe('completed')
+  } finally { await peer.close() }
+}, 20_000)
+
+it('saves the files a step wrote when the runtime ledger gives no start time, from the app clock, and names that source', async () => {
+  const peer = await boundary({ ledger: 'no-start' })
+  try {
+    const step = createComputerStep({ ...peer.computer(), parentExecutionId: 'turn-execution' })
+    const events = receipts()
+    const answer = await step.runTask(peer.box, 'Write the summary.', taskOptions('ledger-call', undefined, events.emit))
+    // The ledger lists the run without a start time, which the SDK refuses as an invalid execution.
+    await expect(peer.box.session('computer-lane-session').runs()).rejects.toThrow(/invalid execution/)
+    expect([...peer.vaultFiles.keys()]).toEqual(['proof/a.md'])
+    expect(answer).toContain('Workspace vault: the app saved proof/a.md into it after this step.')
+    expect(answer).not.toContain('could not check')
+    // The earlier turn's file, an hour old, is outside the app clock's skew margin.
+    expect(peer.vaultFiles.has('notes/earlier.md')).toBe(false)
+    expect(events.seen.at(-1)).toMatchObject({ state: 'settled', saved: ['proof/a.md'],
+      files: { checked: true, start: 'app_clock', ledger: expect.stringContaining('invalid execution') } })
+  } finally { await peer.close() }
+}, 20_000)
+
+it('reads the box tree once more when a read fails, and returns a typed unchecked outcome when it still cannot', async () => {
+  const peer = await boundary()
+  try {
+    const step = createComputerStep({ ...peer.computer(), parentExecutionId: 'turn-execution' })
+    const events = receipts()
+    peer.failTree(1)
+    const retried = await step.runTask(peer.box, 'Write the summary.', taskOptions('tree-call-1', undefined, events.emit))
+    expect(peer.treeReads).toBe(2)
+    expect(retried).toContain('Workspace vault: the app saved proof/a.md into it after this step.')
+    expect(events.seen.at(-1)).toMatchObject({ files: { checked: true, start: 'runtime_ledger' } })
+
+    peer.vaultFiles.clear()
+    peer.failTree(2)
+    const unchecked = await step.runTask(peer.box, 'Write the summary.', taskOptions('tree-call-2', undefined, events.emit))
+    expect(peer.treeReads).toBe(4)
+    expect(peer.vaultFiles.size).toBe(0)
+    expect(unchecked).toContain('Workspace vault: the app could not check which files this step saved, so none is confirmed to be in it.')
+    expect(events.seen.at(-1)).toMatchObject({ state: 'settled', saved: [],
+      files: { checked: false, reason: 'tree_unreadable', start: 'runtime_ledger', error: expect.any(String) } })
   } finally { await peer.close() }
 }, 20_000)
