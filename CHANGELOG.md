@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.81
+
+- chore(deps): raise agent-eval floor to ^2.0.29 (#1642)
+
 ## 4.0.80
 
 - feat(conformance): --computer-shell scripts the digest proof's command as one exact tool call (#1641)
