@@ -161,7 +161,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
     setOpen(false)
   }
   return (
-    <div ref={containerRef} className={pickerRootClass(fullWidth || field)}>
+    <div ref={containerRef} className={pickerRootClass(fullWidth || field)} data-session-picker="choice">
       <PickerTrigger variant={variant} icon={selected?.icon} trailing={locked ? <LockGlyph className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : undefined}
         {...triggerProps}
         id={id}
