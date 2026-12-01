@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.82
+
+- fix(peer): admit Runtime 11 alongside existing Runtime releases (#1643)
+
 ## 4.0.81
 
 - chore(deps): raise agent-eval floor to ^2.0.29 (#1642)
