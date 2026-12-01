@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.83
+
+- fix(css): scope compact session styles to their picker roots (#1645)
+
 ## 4.0.82
 
 - fix(peer): admit Runtime 11 alongside existing Runtime releases (#1643)
