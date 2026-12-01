@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.84
+
+- chore(deps): bump cross-spawn from 7.0.6 to 7.1.2 (#1644)
+
 ## 4.0.83
 
 - fix(css): scope compact session styles to their picker roots (#1645)
