@@ -184,13 +184,13 @@
 }
 @container session-controls (max-width: 18rem) {
   .inline-session-pickers > div { min-width: 2rem; }
-  .inline-session-pickers > div:has(.choice-value) { flex: 0 0 2rem; }
-  .inline-session-pickers > div:has(.choice-value) > button { justify-content: center; gap: 0; }
+  .inline-session-pickers > div[data-session-picker="choice"] { flex: 0 0 2rem; }
+  .inline-session-pickers > div[data-session-picker="choice"] > button { justify-content: center; gap: 0; }
   .inline-session-pickers .choice-value { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
-  .inline-session-pickers > div:has(.effort-prefix) { flex-shrink: 0; max-width: 5rem; }
+  .inline-session-pickers > div[data-session-picker="labeled-effort"] { flex-shrink: 0; max-width: 5rem; }
 }
 @container session-controls (max-width: 10rem) {
-  .inline-session-pickers > div:has(.effort-prefix) { flex: 0 0 2rem; }
+  .inline-session-pickers > div[data-session-picker="labeled-effort"] { flex: 0 0 2rem; }
 }
 /* Agent arrival/stream semantics remain app-owned. Timing comes from Brand. */
 @keyframes agent-stream-in {

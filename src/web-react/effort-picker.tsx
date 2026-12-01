@@ -210,7 +210,7 @@ export function EffortPicker({ value, onChange, levels = DEFAULT_EFFORT_LEVELS, 
   const selected = rendered.find((l) => l.id === value)
 
   return (
-    <div ref={containerRef} className={pickerRootClass(fullWidth || field)}>
+    <div ref={containerRef} className={pickerRootClass(fullWidth || field)} data-session-picker={label ? 'labeled-effort' : undefined}>
       <PickerTrigger variant={variant} icon={<BrainGlyph className="h-3.5 w-3.5 shrink-0" />}
         {...triggerProps}
         id={id}
