@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.86
+
+- fix(peer): admit Runtime 12 alongside existing Runtime releases (#1646)
+
 ## 4.0.85
 
 - chore(deps): bump minimatch from 11.0.5 to 11.0.10 (#1647)
