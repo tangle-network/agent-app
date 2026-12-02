@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.85
+
+- chore(deps): bump minimatch from 11.0.5 to 11.0.10 (#1647)
+
 ## 4.0.84
 
 - chore(deps): bump cross-spawn from 7.0.6 to 7.1.2 (#1644)
