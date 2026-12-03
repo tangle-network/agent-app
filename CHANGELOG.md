@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.89
+
+- Match the account button by name ending so it works across sidebar-ui versions (#1650)
+
 ## 4.0.88
 
 - feat: qualify Runtime 15 for Agent App consumers (#1649)
