@@ -15,8 +15,8 @@ describe('CommandPalette launched from shared navigation', () => {
     if (drawerOpen) await user.click(opener)
     const drawer = drawerOpen ? screen.getByRole('dialog', { name: 'Navigation' }) : null
     const account = drawer
-      ? within(drawer).getByRole('button', { name: 'User menu' })
-      : screen.getAllByRole('button', { name: 'User menu' })[0]!
+      ? within(drawer).getByRole('button', { name: /User menu$/ })
+      : screen.getAllByRole('button', { name: /User menu$/ })[0]!
     // Repeat a complete transition to catch stale close/restore state.
     for (let cycle = 0; cycle < 2; cycle += 1) {
       await user.click(account)
