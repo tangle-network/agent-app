@@ -876,7 +876,7 @@
     "@tangle-network/agent-interface": "^5.10.28",
     "@tangle-network/agent-knowledge": "^23.0.0",
     "@tangle-network/agent-profile-materialize": "^1.0.0",
-    "@tangle-network/agent-runtime": "^1.0.0 || ^2.0.0 || ^3.0.0 || ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0 || ^13.0.0",
+    "@tangle-network/agent-runtime": "^1.0.0 || ^2.0.0 || ^3.0.0 || ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0 || ^13.0.1",
     "@tangle-network/brand": "^1.31.1",
     "@tangle-network/browser-agent-driver": ">=0.36.1 <0.38.0",
     "@tangle-network/hub-sdk": "^1.0.6",
