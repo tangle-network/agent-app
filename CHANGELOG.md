@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.88
+
+- feat: qualify Runtime 15 for Agent App consumers (#1649)
+
 ## 4.0.87
 
 - Support Runtime 13 and Eval 3 as Agent App peers (#1648)
