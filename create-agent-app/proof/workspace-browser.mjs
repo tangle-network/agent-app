@@ -286,7 +286,7 @@ try {
   const mobile = await assertStyled(page)
   await page.screenshot({ path: join(evidence, 'workspace-mobile.png'), fullPage: true })
   markPhase('mobile-account-menu')
-  await page.getByRole('button', { name: 'User menu', exact: true }).click()
+  await page.getByRole('button', { name: /User menu$/ }).click()
   await page.getByRole('menu').waitFor()
   assert.equal(await page.getByRole('menuitem', { name: /Settings$/ }).count(), 0, 'Apps without settings must omit the destination')
   await page.screenshot({ path: join(evidence, 'workspace-mobile-account.png'), fullPage: true })
