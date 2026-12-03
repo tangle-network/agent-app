@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.87
+
+- Support Runtime 13 and Eval 3 as Agent App peers (#1648)
+
 ## 4.0.86
 
 - fix(peer): admit Runtime 12 alongside existing Runtime releases (#1646)
