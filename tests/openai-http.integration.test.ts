@@ -42,6 +42,7 @@ it('preserves fragmented UTF-8, tool arguments, usage and per-request reasoning 
     for await (const event of createOpenAICompatStreamTurn(options)(messages)) chatEvents.push(event)
     expect(chatEvents).toEqual([
       { type: 'text', text: 'Café ' },
+      { type: 'text_end' },
       { type: 'tool_call_start', toolCallId: 'call-1', toolName: 'lookup' },
       { type: 'usage', usage: { promptTokens: 7, completionTokens: 3 } },
       { type: 'tool_call', call: { toolCallId: 'call-1', toolName: 'lookup', args: { q: 'lease' } } },
@@ -53,7 +54,8 @@ it('preserves fragmented UTF-8, tool arguments, usage and per-request reasoning 
       for await (const event of stream(messages)) events.push(event)
       expect(events).toEqual([
         { type: 'reasoning', text: 'First' }, { type: 'reasoning', text: '\n\nSecond' },
-        { type: 'text', text: 'Café ' }, { type: 'usage', usage: { promptTokens: 7, completionTokens: 3 } },
+        { type: 'text', text: 'Café ' }, { type: 'text_end' },
+        { type: 'usage', usage: { promptTokens: 7, completionTokens: 3 } },
       ])
     }
     expect(requests.map(request => request.path)).toEqual(['/v1/chat/completions', '/v1/responses', '/v1/responses'])
@@ -62,6 +64,43 @@ it('preserves fragmented UTF-8, tool arguments, usage and per-request reasoning 
     expect(requests[0]!.body.tools).toEqual(tools)
     expect(requests[1]!.body.input).toEqual(messages)
     expect(requests[1]!.body.tools).toEqual([{ type: 'function', name: 'lookup', parameters, strict: false }])
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+  }
+})
+
+it('emits text_end on Responses output_text.done before the next function call starts', async () => {
+  const events = [
+    { type: 'response.output_text.delta', item_id: 'msg_1', output_index: 0, content_index: 0, delta: "I'll check the Illinois rules." },
+    { type: 'response.output_text.done', item_id: 'msg_1', output_index: 0, content_index: 0, text: "I'll check the Illinois rules." },
+    { type: 'response.output_item.done', output_index: 0, item: { id: 'msg_1', type: 'message', content: [{ type: 'output_text', text: "I'll check the Illinois rules." }] } },
+    { type: 'response.output_item.added', output_index: 1, item: { id: 'fc_1', type: 'function_call', call_id: 'call_1', name: 'lookup', arguments: '' } },
+    { type: 'response.function_call_arguments.done', item_id: 'fc_1', output_index: 1, arguments: '{"q":"IL"}' },
+    { type: 'response.output_item.done', output_index: 1, item: { id: 'fc_1', type: 'function_call', call_id: 'call_1', name: 'lookup', arguments: '{"q":"IL"}' } },
+    { type: 'response.completed', response: { status: 'completed', output: [
+      { id: 'msg_1', type: 'message', content: [{ type: 'output_text', text: "I'll check the Illinois rules." }] },
+      { id: 'fc_1', type: 'function_call', call_id: 'call_1', name: 'lookup', arguments: '{"q":"IL"}' },
+    ] } },
+  ]
+  const server = createServer((request, response) => {
+    request.resume().on('end', () => {
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      response.end(events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n')
+    })
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const turn = createOpenAIResponsesTurn({
+      baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+      apiKey: 'local-integration-only',
+      model: 'fixture-model',
+    })
+    const seen = []
+    for await (const event of turn([{ role: 'user', content: 'check' }])) seen.push(event)
+    const types = seen.map(event => event.type)
+    expect(types.indexOf('text_end')).toBeGreaterThan(types.indexOf('text'))
+    expect(types.indexOf('text_end')).toBeLessThan(types.indexOf('tool_call_start'))
+    expect(seen.filter(event => event.type === 'text_end')).toHaveLength(1)
   } finally {
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
   }

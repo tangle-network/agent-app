@@ -19,6 +19,54 @@ describe('toLoopEvents', () => {
     expect(evs).toEqual([
       { type: 'text', text: 'Hel' },
       { type: 'text', text: 'lo' },
+      { type: 'text_end' },
+    ])
+  })
+
+  it('emits text_end when finish_reason arrives or the stream moves to tool calls', async () => {
+    const finished = await collect(
+      toLoopEvents(
+        chunks(
+          { choices: [{ delta: { content: 'Done.' } }] },
+          { choices: [{ delta: {}, finish_reason: 'stop' }] },
+        ),
+      ),
+    )
+    expect(finished).toEqual([
+      { type: 'text', text: 'Done.' },
+      { type: 'text_end' },
+    ])
+    const beforeTool = await collect(
+      toLoopEvents(
+        chunks(
+          { choices: [{ delta: { content: "I'll check." } }] },
+          { choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', function: { name: 'lookup', arguments: '{}' } }] } }] },
+        ),
+      ),
+    )
+    expect(beforeTool).toEqual([
+      { type: 'text', text: "I'll check." },
+      { type: 'text_end' },
+      { type: 'tool_call_start', toolCallId: 'c1', toolName: 'lookup' },
+      { type: 'tool_call', call: { toolCallId: 'c1', toolName: 'lookup', args: {} } },
+    ])
+  })
+
+  it('maps a Responses text_end marker to a LoopEvent without waiting for the next item', async () => {
+    const evs = await collect(
+      toLoopEvents(
+        chunks(
+          { choices: [{ delta: { content: "I'll check the rules." } }] },
+          { text_end: true },
+          { choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', function: { name: 'lookup', arguments: '{}' } }] } }] },
+        ),
+      ),
+    )
+    expect(evs).toEqual([
+      { type: 'text', text: "I'll check the rules." },
+      { type: 'text_end' },
+      { type: 'tool_call_start', toolCallId: 'c1', toolName: 'lookup' },
+      { type: 'tool_call', call: { toolCallId: 'c1', toolName: 'lookup', args: {} } },
     ])
   })
 
@@ -51,6 +99,7 @@ describe('toLoopEvents', () => {
     )
     expect(evs).toEqual([
       { type: 'text', text: 'ok ' },
+      { type: 'text_end' },
       { type: 'tool_call_start', toolCallId: 'a', toolName: 'schedule_followup' },
       { type: 'tool_call_start', toolCallId: 'b', toolName: 'render_ui' },
       { type: 'tool_call', call: { toolCallId: 'a', toolName: 'schedule_followup', args: {} } },
@@ -83,6 +132,7 @@ describe('toLoopEvents', () => {
     )
     expect(evs).toEqual([
       { type: 'text', text: 'hi' },
+      { type: 'text_end' },
       { type: 'usage', usage: { promptTokens: 12, completionTokens: 34 } },
     ])
   })
@@ -101,6 +151,7 @@ describe('toLoopEvents', () => {
       { type: 'reasoning', text: 'hmm ' },
       { type: 'reasoning', text: 'ok' },
       { type: 'text', text: 'answer' },
+      { type: 'text_end' },
     ])
   })
 
@@ -115,6 +166,7 @@ describe('toLoopEvents', () => {
     )
     expect(evs).toEqual([
       { type: 'text', text: 'hi' },
+      { type: 'text_end' },
       { type: 'usage', usage: { promptTokens: 12, completionTokens: 34 } },
     ])
   })
@@ -148,6 +200,7 @@ describe('createOpenAICompatStreamTurn', () => {
     expect(body.tools).toHaveLength(1)
     expect(evs).toEqual([
       { type: 'text', text: 'Hi' },
+      { type: 'text_end' },
       { type: 'tool_call_start', toolCallId: 'c1', toolName: 'submit_proposal' },
       { type: 'tool_call', call: { toolCallId: 'c1', toolName: 'submit_proposal', args: { type: 'research', title: 't' } } },
     ])
