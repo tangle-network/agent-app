@@ -18597,6 +18597,12 @@
           "doc": "The box key the next provisioning attempt should use, or undefined to keep using the workspace's own key."
         },
         {
+          "name": "PreparedSandboxEnvironment",
+          "kind": "type",
+          "signature": "type PreparedSandboxEnvironment",
+          "doc": "App-owned release contents used only when provisioning a new workspace."
+        },
+        {
           "name": "PREWARM_CLAIM_TABLE_DDL",
           "kind": "const",
           "signature": "\"CREATE TABLE IF NOT EXISTS sandbox_prewarm_claims (\\n key TEXT PRIMARY KEY,\\n expires_at INTEGER NOT NULL\\n)\"",

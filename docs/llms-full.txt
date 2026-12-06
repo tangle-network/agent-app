@@ -23938,6 +23938,14 @@ type PeekWorkspaceSandboxOutcome
 (recovery: WorkspaceSandboxRecoveryState<WorkspaceSandboxSnapshot> | undefined) => string | undefined
 ```
 
+### `PreparedSandboxEnvironment`
+
+`type` — App-owned release contents used only when provisioning a new workspace.
+
+```ts
+type PreparedSandboxEnvironment
+```
+
 ### `PREWARM_CLAIM_TABLE_DDL`
 
 `const` — Paste into a migration.
