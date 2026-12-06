@@ -46,13 +46,23 @@ export interface SandboxScope {
 export interface SandboxRestoreSpec {
   fromSnapshot: string
   fromSandboxId: string
+  /** Base image for a workspace that restores this snapshot. */
+  environment?: string
 }
 
 /** App-owned release contents used only when provisioning a new workspace. */
-export type PreparedSandboxEnvironment = SandboxRestoreSpec | {
-  publicTemplateId: string
-  publicTemplateVersionId: string
-}
+export type PreparedSandboxEnvironment =
+  | ((SandboxRestoreSpec | { environment: string; fromSnapshot?: never; fromSandboxId?: never }) & {
+      publicTemplateId?: never
+      publicTemplateVersionId?: never
+    })
+  | {
+      publicTemplateId: string
+      publicTemplateVersionId: string
+      environment?: never
+      fromSnapshot?: never
+      fromSandboxId?: never
+    }
 
 /** Describe the failure details when resuming a stopped sandbox instance */
 export interface StoppedSandboxResumeFailure {

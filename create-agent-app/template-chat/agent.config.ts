@@ -21,7 +21,7 @@ import systemPrompt from './prompts/system.md'
 export const config = {
   /** Product/agent name — cookie prefix, sandbox box names, email subjects. */
   name: '__PROJECT_NAME__',
-  /** Set to the app release's snapshot and source sandbox, or a pinned public template version. */
+  /** Select the release image, its workspace snapshot, or a pinned public template version. */
   preparedEnvironment: undefined,
 
   /**

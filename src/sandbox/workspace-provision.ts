@@ -365,9 +365,11 @@ async function prepareWorkspacePayload(
   const source = restore ?? (recoveryRestore === undefined ? shell.preparedEnvironment : undefined)
   signal?.throwIfAborted()
 
+  const baseEnvironment: Pick<NonNullable<CreatePayload>, 'environment'> =
+    source && 'publicTemplateId' in source ? {} : { environment: resources.image }
   const payload = {
     name,
-    ...(source && 'publicTemplateId' in source ? {} : { image: resources.image }),
+    ...baseEnvironment,
     // Stamp the deferred-corpus hash so a later REUSE can skip re-writing an
     // unchanged skill corpus (materializeDeferredFilesForExistingBox reads it).
     metadata: {
