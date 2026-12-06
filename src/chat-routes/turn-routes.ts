@@ -174,7 +174,10 @@ export function createChatTurnRoutes<TContext = void, TResource = unknown>(
     try {
       const response = await forwardTurnToHost(host, request.clone())
       void request.body?.cancel().catch(() => {})
-      return response
+      // A Durable Object stub's response has immutable headers. Product Workers set security and CORS headers on
+      // every route response, so return the stream in a response this Worker owns (legal-agent POST /api/chat
+      // answered 500 "Can't modify immutable headers." on 2026-12-06 while its hosted turn ran to completion).
+      return new Response(response.body, response)
     } catch (err) {
       if ((err as { remote?: unknown } | null)?.remote === true) throw err
       // No second execution owner after the opt-in host might have published H.
