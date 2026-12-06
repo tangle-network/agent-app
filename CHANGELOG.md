@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.93
+
+- fix(docs): regenerate codemap for catalog signoff (#1466)
+
 ## 4.0.92
 
 - Use the selected release image for app workspaces (#1653)
