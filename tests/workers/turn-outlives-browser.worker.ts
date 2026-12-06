@@ -12,6 +12,7 @@ import { createChatTurnRoutes, type ChatTurnMessageStore, type ChatTurnRequestCo
 import { createBufferedTurnTap, createD1TurnEventStore, TURN_EVENTS_MIGRATION_SQL } from '../../src/stream/turn-buffer'
 import { peekDurableTurnLock, type TurnStreamNamespaceLike } from '../../src/turn-stream/adapters'
 import { TurnStreamDO, type TurnStreamDOState } from '../../src/turn-stream/do'
+import { addSecurityHeaders } from '../../src/web/core'
 
 interface Env { DB: D1Database; TURN_STREAM_DO: TurnStreamNamespaceLike & { newUniqueId(): unknown }; TURN_STREAM_AUTH_SECRET: string }
 type Where = 'worker' | 'object'
@@ -244,7 +245,8 @@ export default {
       await env.DB.batch(ddl.split(';').map(sql => sql.trim()).filter(Boolean).map(sql => env.DB.prepare(sql)))
       return new Response(null, { status: 204 })
     }
-    if (route === 'chat') return routes(env, 'worker').turn(request, observed(env, 'worker', promise => ctx.waitUntil(promise)))
+    // As a product Worker does, set response headers on whatever the route returns, the hosted turn's response included.
+    if (route === 'chat') return addSecurityHeaders(await routes(env, 'worker').turn(request, observed(env, 'worker', promise => ctx.waitUntil(promise))))
     if (route === 'replay') return routes(env, 'worker').replay(request, { turnId })
     if (route === 'state') {
       const answers = await env.DB.prepare("SELECT content FROM proof_messages WHERE role = 'assistant' AND thread_id = ? ORDER BY rowid")
