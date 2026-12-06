@@ -329,6 +329,14 @@ const RETRY_STATUS = new Set([408, 425, 429, 500, 502, 503, 504])
 // credential for it is out of quota, rejected or suspended (tangle-router
 // `X-Tangle-Failure-Category`). The turn moves to its next fallback model at once.
 const DEAD_CREDENTIAL_CATEGORIES = new Set(['provider_quota_exhausted', 'provider_key_invalid', 'provider_account_suspended'])
+/** True when the Router says this model must not be resent: `x-should-retry: false`,
+ *  or a dead-credential code on either failure-category or error-code (quota refusals
+ *  often carry only the latter — #1634). */
+function routerSaysNever(response: Response): boolean {
+  if (response.headers.get('x-should-retry') === 'false') return true
+  return [response.headers.get('x-tangle-failure-category'), response.headers.get('x-tangle-error-code')]
+    .some((code) => DEAD_CREDENTIAL_CATEGORIES.has(code ?? ''))
+}
 const MAX_RETRY_DELAY_MS = 8_000
 // How long a request that may resend keeps resending a retryable answer. The Router answers 503 without calling a
 // model while Platform cannot verify the turn's key: Platform's event loop stalled 16 s (10:30) and a
@@ -935,7 +943,7 @@ function createRouterTurnTransport(
         }
         // Nothing has streamed yet, so a resend repeats no word and no tool.
         if (spent(attempt) || !RETRY_STATUS.has(response.status)) return response
-        if (DEAD_CREDENTIAL_CATEGORIES.has(response.headers.get('x-tangle-failure-category') ?? '')) return response
+        if (routerSaysNever(response)) return response
         const retryAfter = Number(response.headers.get('retry-after'))
         await response.body?.cancel().catch(() => { })
         await wait(Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, MAX_RETRY_DELAY_MS) : backoff(), `http_${response.status}`)

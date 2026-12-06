@@ -291,6 +291,24 @@ describe('runRouterTurn', () => {
     expect(busy.requests.map(request => request.body.model)).toEqual(['primary', 'primary'])
   })
 
+  it('does not resend when the Router sends x-should-retry: false and x-tangle-error-code', async () => {
+    // Real Router refusal for an out-of-credit model (2026-11-25): 503, no failure-category.
+    const refused = () => new Response('{"error":{"message":"provider quota exhausted"}}', {
+      status: 503,
+      headers: {
+        'x-should-retry': 'false',
+        'x-tangle-error-code': 'provider_quota_exhausted',
+        'retry-after': '30',
+      },
+    })
+    const chain = router(refused, sse([text('From the fallback.')]))
+    const ok = await runRouterTurn({ apiKey: 'k', model: 'primary', fallbackModels: ['backup'], fetchImpl: chain.fetchImpl,
+      retry: { attempts: 5, baseDelayMs: 1 }, systemPrompt: 's', userMessage: 'u' })
+    expect(ok).toMatchObject({ text: 'From the fallback.' })
+    expect(chain.requests.map(request => request.body.model)).toEqual(['primary', 'backup'])
+    expect(chain.calls).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps the cause at the end of a long service error', async () => {
     // Tax 2026-10-12: the Router's breaker message put its reason past 200 characters.
     const body = JSON.stringify({ error: { message: `No provider served model "gpt-6-luna" (provider_quota_exhausted). Refused by breaker without calling: every candidate credential is held open after an earlier refusal (${'provider_quota_exhausted, '.repeat(6)}cause_at_the_end).` } })
