@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.91
+
+- fix(turn-stream): return a hosted turn's response with Worker-owned headers (#1652)
+
 ## 4.0.90
 
 - Start new app workspaces from a prepared release environment (#1651)
