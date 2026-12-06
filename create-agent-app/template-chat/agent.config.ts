@@ -13,6 +13,7 @@
  */
 
 import type { Harness } from '@tangle-network/agent-app/harness'
+import type { PreparedSandboxEnvironment } from '@tangle-network/agent-app/sandbox'
 // Imported as a Text module: wrangler's `[[rules]]` and the vitest plugin in
 // `vitest.config.ts` both load `.md` files as strings (see declarations.d.ts).
 import systemPrompt from './prompts/system.md'
@@ -20,6 +21,8 @@ import systemPrompt from './prompts/system.md'
 export const config = {
   /** Product/agent name — cookie prefix, sandbox box names, email subjects. */
   name: '__PROJECT_NAME__',
+  /** Set to the app release's snapshot and source sandbox, or a pinned public template version. */
+  preparedEnvironment: undefined,
 
   /**
    * The system prompt, verbatim from `prompts/system.md`. State intents and
@@ -75,6 +78,7 @@ export const config = {
   },
 } as const satisfies {
   name: string
+  preparedEnvironment?: PreparedSandboxEnvironment | undefined
   systemPrompt: string
   model: { default: string; fallbacks: readonly string[]; effort: 'auto' | 'low' | 'medium' | 'high' }
   harness: Harness

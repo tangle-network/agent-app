@@ -48,6 +48,12 @@ export interface SandboxRestoreSpec {
   fromSandboxId: string
 }
 
+/** App-owned release contents used only when provisioning a new workspace. */
+export type PreparedSandboxEnvironment = SandboxRestoreSpec | {
+  publicTemplateId: string
+  publicTemplateVersionId: string
+}
+
 /** Describe the failure details when resuming a stopped sandbox instance */
 export interface StoppedSandboxResumeFailure {
   box: SandboxInstance
@@ -189,6 +195,8 @@ export interface SandboxRuntimeConfig {
   // is about to be created, so a product can resolve the restore point lazily
   // (listing snapshots is a Sandbox API round trip a reused box never needs).
   restore?: (ctx: SandboxBuildContext) => SandboxRestoreSpec | undefined | Promise<SandboxRestoreSpec | undefined>
+  /** Seed a new workspace with a pinned, tenant-free app release. Workspace recovery takes precedence. */
+  preparedEnvironment?: PreparedSandboxEnvironment
   // Per-identity box NAME. Defaults to name(scope.workspaceId) when absent.
   boxKey?: (scope: SandboxScope) => string
   // Per-workspace child-key mint: overrides the resolved model apiKey before create.

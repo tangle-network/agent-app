@@ -362,11 +362,12 @@ async function prepareWorkspacePayload(
 
   const storage = shell.storage?.(buildCtx)
   const restore = recoveryRestore === undefined ? await shell.restore?.(buildCtx) : recoveryRestore
+  const source = restore ?? (recoveryRestore === undefined ? shell.preparedEnvironment : undefined)
   signal?.throwIfAborted()
 
   const payload = {
     name,
-    image: resources.image,
+    ...(source && 'publicTemplateId' in source ? {} : { image: resources.image }),
     // Stamp the deferred-corpus hash so a later REUSE can skip re-writing an
     // unchanged skill corpus (materializeDeferredFilesForExistingBox reads it).
     metadata: {
@@ -384,7 +385,7 @@ async function prepareWorkspacePayload(
     // matching resolveSandboxPromptBackend's dispatch seam.
     backend: { type: parseBackendType(harness), profile, ...(model ? backendModelFields(model) : {}) },
     ...(storage ? { storage } : {}),
-    ...(restore ? restore : {}),
+    ...source,
     ...(shell.egressPolicy ? { egressPolicy: shell.egressPolicy } : {}),
     ...(shell.cwd !== undefined ? { cwd: shell.cwd } : {}),
     ...(shell.webTerminalEnabled ? { webTerminalEnabled: true } : {}),

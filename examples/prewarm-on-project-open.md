@@ -11,6 +11,15 @@ answer, so tax, gtm, legal, creative and workcomp stop each writing their own.
 
 ## The shape
 
+For an app with a large skill library or toolchain, prepare a clean build sandbox with the app's public resources once per release. Snapshot it before attaching any customer's workspace, credentials or conversations.
+
+```ts
+const { snapshotId } = await buildBox.snapshot()
+const preparedEnvironment = { fromSandboxId: buildBox.id, fromSnapshot: snapshotId }
+```
+
+Put that value in the chat starter's `agent.config.ts` or the app's `SandboxRuntimeConfig.preparedEnvironment`. A published template can instead supply `{ publicTemplateId, publicTemplateVersionId }`. The prewarmer below calls the same provisioner as the first turn. Measure from the customer's first action to a working tool or response, and include idle capacity when deciding when to prewarm.
+
 ```ts
 import { createSandboxPrewarmer } from '@tangle-network/agent-app/sandbox'
 

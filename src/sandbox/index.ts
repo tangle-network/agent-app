@@ -105,6 +105,7 @@ export type {
   SandboxResourceConfig,
   SandboxBuildContext,
   SandboxScope,
+  PreparedSandboxEnvironment,
   SandboxRestoreSpec,
   StoppedSandboxResumeFailure,
   MissingSandboxFailure,
