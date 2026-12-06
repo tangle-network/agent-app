@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.92
+
+- Use the selected release image for app workspaces (#1653)
+
 ## 4.0.91
 
 - fix(turn-stream): return a hosted turn's response with Worker-owned headers (#1652)
