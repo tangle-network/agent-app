@@ -706,10 +706,11 @@ export function createD1TurnEventStore(
         return
       }
       // COALESCE preserves a scopeId set on the initial 'running' write when a
-      // later 'complete'/'error' write passes none.
+      // later 'complete'/'error' write passes none. A late `running` renew must
+      // never overwrite `complete`/`error` (disconnect → delayed stale update; #1528).
       await db
         .prepare(
-          `INSERT INTO turn_status (turnId, status, scopeId, updatedAt) VALUES (?, ?, ?, ?) ON CONFLICT(turnId) DO UPDATE SET status = excluded.status, scopeId = COALESCE(excluded.scopeId, turn_status.scopeId)${options.preserveUpdatedAt ? '' : ', updatedAt = excluded.updatedAt'}`,
+          `INSERT INTO turn_status (turnId, status, scopeId, updatedAt) VALUES (?, ?, ?, ?) ON CONFLICT(turnId) DO UPDATE SET status = excluded.status, scopeId = COALESCE(excluded.scopeId, turn_status.scopeId)${options.preserveUpdatedAt ? '' : ', updatedAt = excluded.updatedAt'} WHERE excluded.status != 'running' OR turn_status.status = 'running'`,
         )
         .bind(turnId, status, scopeId ?? null, at)
         .run()
@@ -801,6 +802,9 @@ export function createMemoryTurnEventStore(
         const stale = status.get(turnId) === 'running' && (updatedAt.get(turnId) ?? Number.POSITIVE_INFINITY) < options.onlyIfRunningBefore
         if (!stale) return
       }
+      const current = status.get(turnId)
+      // Ordinary renewals must not resurrect a settled turn (#1528).
+      if (s === 'running' && (current === 'complete' || current === 'error')) return
       const existed = status.has(turnId)
       status.set(turnId, s)
       if (scopeId) scopes.set(turnId, scopeId)

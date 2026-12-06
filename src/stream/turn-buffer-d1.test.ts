@@ -59,6 +59,28 @@ describe('createD1TurnEventStore.append', () => {
     expect(await store.read('terminal', 0)).toEqual([{ seq: 1, event: 'before' }])
     sqlite.close()
   })
+
+  it('keeps complete after disconnect → reconnect when a delayed running renew arrives', async () => {
+    // Producer finishes, client reconnects and follows the terminal fence, then a
+    // stale lease renew from the disconnected producer must not reopen the turn.
+    const { sqlite, db } = d1Like()
+    const store = createD1TurnEventStore(db as never)
+    await store.setStatus('turn-stale', 'running', 'thread-1')
+    await store.append('turn-stale', [{ seq: 1, event: JSON.stringify({ type: 'text', text: 'done' }) }])
+    await store.setStatus('turn-stale', 'complete', 'thread-1')
+    expect(await store.getStatus('turn-stale')).toBe('complete')
+
+    // Reconnect reads the settled turn.
+    expect(await store.read('turn-stale', 0)).toEqual([{ seq: 1, event: JSON.stringify({ type: 'text', text: 'done' }) }])
+    expect(await store.listRunning('thread-1')).toEqual([])
+
+    // Delayed stale update: a renew that raced after complete.
+    await store.setStatus('turn-stale', 'running', 'thread-1')
+    expect(await store.getStatus('turn-stale')).toBe('complete')
+    expect(await store.listRunning('thread-1')).toEqual([])
+    expect(await store.read('turn-stale', 0)).toEqual([{ seq: 1, event: JSON.stringify({ type: 'text', text: 'done' }) }])
+    sqlite.close()
+  })
 })
 
 describe('settling an orphaned stream', () => {
