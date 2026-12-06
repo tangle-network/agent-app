@@ -4,7 +4,7 @@
 
 Source: `src/sandbox/index.ts`
 
-317 exports.
+318 exports.
 
 ### `adaptSandboxStream`
 
@@ -972,6 +972,14 @@ type PeekWorkspaceSandboxOutcome
 
 ```ts
 (recovery: WorkspaceSandboxRecoveryState<WorkspaceSandboxSnapshot> | undefined) => string | undefined
+```
+
+### `PreparedSandboxEnvironment`
+
+`type` — App-owned release contents used only when provisioning a new workspace.
+
+```ts
+type PreparedSandboxEnvironment
 ```
 
 ### `PREWARM_CLAIM_TABLE_DDL`
