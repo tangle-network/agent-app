@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.94
+
+- fix(runtime): honor Router x-should-retry false on resend (#1634)
+- fix(runtime): emit text_end when a streamed text item finishes (#1632)
+
 ## 4.0.93
 
 - fix(docs): regenerate codemap for catalog signoff (#1466)
