@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.95
+
+- fix(runtime): separate consecutive Responses message items (#1635)
+
 ## 4.0.94
 
 - fix(runtime): honor Router x-should-retry false on resend (#1634)
