@@ -20,9 +20,9 @@ describe('tool_call_start', () => {
       { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: 'sk":"x"}' } }] } }] },
       { choices: [{ delta: { tool_calls: [{ index: 1, id: 'call-2', function: { name: 'memory.recall', arguments: '{}' } }] } }] },
     )))
-    expect(events.map((e) => e.type)).toEqual(['text', 'tool_call_start', 'tool_call_start', 'tool_call', 'tool_call'])
-    expect(events[1]).toEqual({ type: 'tool_call_start', toolCallId: 'call-1', toolName: 'sandbox_run' })
-    expect(events[3]).toMatchObject({ type: 'tool_call', call: { toolName: 'sandbox_run', args: { task: 'x' } } })
+    expect(events.map((e) => e.type)).toEqual(['text', 'text_end', 'tool_call_start', 'tool_call_start', 'tool_call', 'tool_call'])
+    expect(events[2]).toEqual({ type: 'tool_call_start', toolCallId: 'call-1', toolName: 'sandbox_run' })
+    expect(events[4]).toMatchObject({ type: 'tool_call', call: { toolName: 'sandbox_run', args: { task: 'x' } } })
   })
 })
 

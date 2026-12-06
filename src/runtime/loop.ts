@@ -54,6 +54,12 @@ export type {
  */
 export type LoopEvent =
   | { type: 'text'; text: string }
+  /** The current text item is finished. Responses emits this on
+   *  `output_text.done` / message `output_item.done`; chat-completions emits it
+   *  when `finish_reason` arrives or the stream moves to tool calls. Consumers
+   *  that buffer text (citation guards, sentence hold-back) can release without
+   *  waiting for the next item. Never drives the loop. */
+  | { type: 'text_end' }
   | { type: 'reasoning'; text: string }
   /** The model has begun a tool call: its name is known, its arguments are
    *  still streaming. Emitted once per call, before its `tool_call`. Lets a

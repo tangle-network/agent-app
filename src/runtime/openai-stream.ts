@@ -54,6 +54,9 @@ export interface OpenAIStreamChunk {
     prompt_tokens_details?: { cached_tokens?: number | null } | null
     completion_tokens_details?: { reasoning_tokens?: number | null } | null
   } | null
+  /** Synthetic marker from the Responses adapter: a text item finished
+   *  (`output_text.done` or message `output_item.done`). Mapped to `text_end`. */
+  text_end?: true
 }
 
 interface PartialToolCall {
@@ -84,6 +87,14 @@ export async function* toLoopEvents(chunks: AsyncIterable<OpenAIStreamChunk>): A
   const calls = new Map<number, PartialToolCall>()
   let usage: Extract<LoopEvent, { type: 'usage' }>['usage'] | undefined
   let finishReason: string | undefined
+  // Text released since the last `text_end`. Chat emits one end when the stream
+  // moves to tools or finishes; Responses may mark several items via `text_end`.
+  let textSinceEnd = false
+  const endOpenText = function*(): Generator<LoopEvent> {
+    if (!textSinceEnd) return
+    textSinceEnd = false
+    yield { type: 'text_end' }
+  }
   for await (const chunk of chunks) {
     // Usage can ride a chunk with an empty choices array — read it before the
     // choice guard. Each report is cumulative, so the last one is the call's.
@@ -99,14 +110,23 @@ export async function* toLoopEvents(chunks: AsyncIterable<OpenAIStreamChunk>): A
         ...(typeof reasoningTokens === 'number' ? { reasoningTokens } : {}),
       }
     }
+    if (chunk.text_end) {
+      yield* endOpenText()
+      continue
+    }
     const choice = chunk.choices?.[0]
     if (!choice) continue
-    finishReason = choice.finish_reason ?? finishReason
+    const arrivingFinish = choice.finish_reason ?? undefined
     const content = choice.delta?.content
-    if (content) yield { type: 'text', text: content }
+    if (content) {
+      textSinceEnd = true
+      yield { type: 'text', text: content }
+    }
     const reasoning = choice.delta?.reasoning_content ?? choice.delta?.thinking
     if (reasoning) yield { type: 'reasoning', text: reasoning }
-    for (const tc of choice.delta?.tool_calls ?? []) {
+    const toolDeltas = choice.delta?.tool_calls ?? []
+    if (toolDeltas.length > 0) yield* endOpenText()
+    for (const tc of toolDeltas) {
       const cur = calls.get(tc.index) ?? { name: '', args: '', announced: false }
       if (tc.id) cur.id = tc.id
       if (tc.function?.name) cur.name += tc.function.name
@@ -118,7 +138,12 @@ export async function* toLoopEvents(chunks: AsyncIterable<OpenAIStreamChunk>): A
         yield { type: 'tool_call_start', ...(cur.id ? { toolCallId: cur.id } : {}), toolName: cur.name }
       }
     }
+    if (arrivingFinish) {
+      finishReason = arrivingFinish
+      yield* endOpenText()
+    }
   }
+  yield* endOpenText()
   if (usage) yield { type: 'usage', usage, ...(finishReason ? { finishReason } : {}) }
   for (const [, c] of [...calls.entries()].sort((a, b) => a[0] - b[0])) {
     if (!c.name) continue
@@ -557,7 +582,7 @@ async function* streamResponses(
   // arrive, and each done event's final text sends whatever the deltas missed. A function call starts as soon as its name
   // arrives; its arguments go out once, when the response ends, as the final ones: `function_call_arguments.done`, else
   // `output_item.done`, else the response's output, else what `output_item.added` carried, else the deltas.
-  const items: Array<{ id?: string; at?: number; named?: boolean; args: string; final: Array<string | undefined>; sent: string[] }> = []
+  const items: Array<{ id?: string; at?: number; named?: boolean; args: string; final: Array<string | undefined>; sent: string[]; textEnded?: boolean }> = []
   const itemFor = (id?: string, at?: number) => {
     let item = id === undefined && at === undefined ? items.at(-1)
       : items.find(i => id !== undefined && i.id === id) ?? items.find(i => at !== undefined && i.at === at)
@@ -571,9 +596,18 @@ async function* streamResponses(
     item.sent[part] = next
     return next.length > sent.length ? [{ choices: [{ delta: { content: next.slice(sent.length) } }] }] : []
   }
-  const sighted = (item: ResponsesItem | undefined, at: number | undefined, rank: number): OpenAIStreamChunk[] => {
+  /** Mark a message item's text finished once, so consumers can release held text before the next item. */
+  const endText = (id: string | undefined, at: number | undefined): OpenAIStreamChunk[] => {
+    const item = itemFor(id, at)
+    if (item.textEnded) return []
+    if (!item.sent.some((part) => (part?.length ?? 0) > 0)) return []
+    item.textEnded = true
+    return [{ text_end: true }]
+  }
+  const sighted = (item: ResponsesItem | undefined, at: number | undefined, rank: number, endMessage = false): OpenAIStreamChunk[] => {
     if (item?.type === 'message') {
-      return (item.content ?? []).flatMap((part, i) => part.type === 'output_text' ? text(item.id, at, i, '', part.text) : [])
+      const chunks = (item.content ?? []).flatMap((part, i) => part.type === 'output_text' ? text(item.id, at, i, '', part.text) : [])
+      return endMessage ? [...chunks, ...endText(item.id, at)] : chunks
     }
     if (item?.type !== 'function_call') return []
     const call = itemFor(item.id, at)
@@ -598,6 +632,7 @@ async function* streamResponses(
           break
         case 'response.output_text.done':
           yield* text(event.item_id, event.output_index, event.content_index, '', event.text)
+          yield* endText(event.item_id, event.output_index)
           break
         case 'response.reasoning_summary_text.delta': {
           if (!event.delta) break
@@ -612,7 +647,7 @@ async function* streamResponses(
           yield* sighted(event.item, event.output_index, 3)
           break
         case 'response.output_item.done':
-          yield* sighted(event.item, event.output_index, 1)
+          yield* sighted(event.item, event.output_index, 1, true)
           break
         case 'response.function_call_arguments.delta':
           if (event.delta) itemFor(event.item_id, event.output_index).args += event.delta
