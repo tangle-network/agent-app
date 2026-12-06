@@ -50,6 +50,7 @@ export function createSandboxShell(env: AppEnv): SandboxRuntimeConfig {
       return { apiKey, baseUrl }
     },
     name: (workspaceId) => `${appSlug}-${workspaceId}`.slice(0, 63),
+    ...(config.preparedEnvironment ? { preparedEnvironment: config.preparedEnvironment } : {}),
     metadata: (harness) => ({ app: appSlug, harness }),
     connectedIntegrationIds: async () => [],
     env: async () => ({}),
