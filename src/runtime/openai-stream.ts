@@ -578,6 +578,10 @@ async function* streamResponses(
     if (served) report(served)
   }
   let lastSummary: string | null = null
+  // Which message item last contributed text, and the cumulative text so a later
+  // message item can get a `\n\n` lead (commentary + final_answer; #1635).
+  let lastTextItemKey: string | null = null
+  let textSoFar = ''
   // Output items by id, else output index; an event naming neither belongs to the latest item. Text streams as its deltas
   // arrive, and each done event's final text sends whatever the deltas missed. A function call starts as soon as its name
   // arrives; its arguments go out once, when the response ends, as the final ones: `function_call_arguments.done`, else
@@ -591,10 +595,18 @@ async function* streamResponses(
   }
   const text = (id: string | undefined, at: number | undefined, part = 0, delta = '', final?: string): OpenAIStreamChunk[] => {
     const item = itemFor(id, at)
+    const key = id !== undefined ? `id:${id}` : `at:${at ?? items.indexOf(item)}`
     const sent = item.sent[part] ?? ''
     const next = final === undefined ? sent + delta : final.startsWith(sent) ? final : sent
+    const piece = next.slice(sent.length)
     item.sent[part] = next
-    return next.length > sent.length ? [{ choices: [{ delta: { content: next.slice(sent.length) } }] }] : []
+    if (!piece) return []
+    // First characters of a later message item: separate from the previous item
+    // the way reasoning summaries already separate on index change.
+    const lead = lastTextItemKey !== null && lastTextItemKey !== key && !/\s$/.test(textSoFar) ? '\n\n' : ''
+    lastTextItemKey = key
+    textSoFar += lead + piece
+    return [{ choices: [{ delta: { content: lead + piece } }] }]
   }
   /** Mark a message item's text finished once, so consumers can release held text before the next item. */
   const endText = (id: string | undefined, at: number | undefined): OpenAIStreamChunk[] => {
