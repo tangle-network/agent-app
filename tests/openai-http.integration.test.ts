@@ -69,6 +69,42 @@ it('preserves fragmented UTF-8, tool arguments, usage and per-request reasoning 
   }
 })
 
+it('separates two message items in one Responses call with a blank line', async () => {
+  const events = [
+    { type: 'response.output_text.delta', item_id: 'msg_0', output_index: 0, content_index: 0, delta: 'A.' },
+    { type: 'response.output_text.done', item_id: 'msg_0', output_index: 0, content_index: 0, text: 'A.' },
+    { type: 'response.output_item.done', output_index: 0, item: { id: 'msg_0', type: 'message', content: [{ type: 'output_text', text: 'A.' }] } },
+    { type: 'response.output_text.delta', item_id: 'msg_1', output_index: 1, content_index: 0, delta: 'B' },
+    { type: 'response.output_text.done', item_id: 'msg_1', output_index: 1, content_index: 0, text: 'B' },
+    { type: 'response.output_item.done', output_index: 1, item: { id: 'msg_1', type: 'message', content: [{ type: 'output_text', text: 'B' }] } },
+    { type: 'response.completed', response: { status: 'completed', output: [
+      { id: 'msg_0', type: 'message', content: [{ type: 'output_text', text: 'A.' }] },
+      { id: 'msg_1', type: 'message', content: [{ type: 'output_text', text: 'B' }] },
+    ] } },
+  ]
+  const server = createServer((request, response) => {
+    request.resume().on('end', () => {
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      response.end(events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n')
+    })
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const turn = createOpenAIResponsesTurn({
+      baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+      apiKey: 'local-integration-only',
+      model: 'fixture-model',
+    })
+    let content = ''
+    for await (const event of turn([{ role: 'user', content: 'ask' }])) {
+      if (event.type === 'text') content += event.text
+    }
+    expect(content).toBe('A.\n\nB')
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+  }
+})
+
 it('emits text_end on Responses output_text.done before the next function call starts', async () => {
   const events = [
     { type: 'response.output_text.delta', item_id: 'msg_1', output_index: 0, content_index: 0, delta: "I'll check the Illinois rules." },
