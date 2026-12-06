@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.90
+
+- Start new app workspaces from a prepared release environment (#1651)
+
 ## 4.0.89
 
 - Match the account button by name ending so it works across sidebar-ui versions (#1650)
