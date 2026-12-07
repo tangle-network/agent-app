@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.96
+
+- fix(stream): keep terminal turn_status over delayed running renews (#1528)
+
 ## 4.0.95
 
 - fix(runtime): separate consecutive Responses message items (#1635)
