@@ -208,6 +208,20 @@ describe('pumpBufferedTurn — pluggable coalesce + scope discovery', () => {
     expect(await store.listRunning!('thread-9')).toEqual(['b'])
   })
 
+  it('never overwrites complete or error with a delayed running renew', async () => {
+    const store = createMemoryTurnEventStore()
+    await store.setStatus('settled', 'running', 'thread-9')
+    await store.setStatus('settled', 'complete', 'thread-9')
+    await store.setStatus('settled', 'running', 'thread-9')
+    expect(await store.getStatus('settled')).toBe('complete')
+    expect(await store.listRunning!('thread-9')).toEqual([])
+
+    await store.setStatus('failed', 'running', 'thread-9')
+    await store.setStatus('failed', 'error', 'thread-9')
+    await store.setStatus('failed', 'running', 'thread-9')
+    expect(await store.getStatus('failed')).toBe('error')
+  })
+
   it('expires an abandoned running lease without hiding a concurrent live turn', async () => {
     let now = 0
     const options = { runningTurnLeaseMs: 100, now: () => now }
