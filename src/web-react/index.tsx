@@ -79,6 +79,7 @@ export * from './insight-card'
 export { ReviewInbox, type ReviewInboxItem, type ReviewInboxFeedback, type ReviewInboxProps } from './review-inbox'
 export { ReviewFeedbackForm, type ReviewFeedbackFormProps, type ReviewFeedbackFormHandle, type ReviewFeedbackDraft, type ReviewVerdict } from '../hub-approvals-react/feedback'
 export * from './use-dictation'
+export * from '../voice/react'
 export {
   usePopover,
   usePending,

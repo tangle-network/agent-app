@@ -3,6 +3,19 @@ import type { ReactNode } from 'react'
 import type { ComposerFileRejection } from './composer-file-accept'
 import type { ComposerMentionProp } from './use-file-mentions'
 import type { DictationAudio } from './use-dictation'
+import type { VoiceProvider } from '../voice/types'
+
+export interface ComposerVoice {
+  provider: Pick<VoiceProvider, 'transcribe'>
+  language?: string
+}
+
+export function appendDictatedText(draft: string, transcript: string): string {
+  const text = transcript.trim()
+  if (!text) return draft
+  if (!draft.trim()) return text
+  return `${draft}${/\s$/.test(draft) ? '' : ' '}${text}`
+}
 
 /** Prompt-part descriptor an uploaded file carries (the upload route's
  *  `UploadedChatFile.part`), echoed back in the turn body on send. Mirrors
@@ -294,9 +307,12 @@ export interface ChatComposerProps {
    *  button (browsers without `MediaRecorder`/`getUserMedia` render none).
    *  Click starts the capture; the button flips to a stop control with the
    *  running elapsed seconds; stop hands the recorded audio blob here. The
-   *  composer owns capture only — turning the audio into text (e.g. the
-   *  Whisper provider from `sequences-react`) is the host's. */
+   *  By default the host turns that audio into text (e.g. the Whisper provider
+   *  from `sequences-react`); `voice` composes a provider into the draft. */
   onDictate?: (audio: DictationAudio) => void
+  /** Transcribe captured audio through a provider and append it to the live
+   *  draft. Existing onDictate callbacks still run. */
+  voice?: ComposerVoice
   /** Capture failures (a denied mic prompt, no device), after the composer has
    *  shown its own dismissible notice. For hosts that log or track. */
   onDictateError?: (message: string) => void

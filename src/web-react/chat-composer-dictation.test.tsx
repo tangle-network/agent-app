@@ -150,3 +150,72 @@ describe('ChatComposer dictation', () => {
     expect((screen.getByLabelText('Stop dictation') as HTMLButtonElement).disabled).toBe(false)
   })
 })
+
+
+describe('ChatComposer provider dictation', () => {
+  it('keeps the host callback and appends a late transcript to the current draft', async () => {
+    stubMic()
+    let resolve!: (value: { text: string }) => void
+    const transcription = new Promise<{ text: string }>(res => { resolve = res })
+    const transcribe = vi.fn(() => transcription)
+    const onDictate = vi.fn()
+    render(<ChatComposer
+      onSend={vi.fn()}
+      initialValue="Original draft"
+      onDictate={onDictate}
+      voice={{ provider: { transcribe }, language: 'en' }}
+    />)
+
+    await act(async () => { fireEvent.click(screen.getByLabelText('Dictate message')) })
+    await act(async () => { fireEvent.click(screen.getByLabelText('Stop dictation')) })
+    expect(onDictate).toHaveBeenCalledTimes(1)
+    expect(transcribe).toHaveBeenCalledWith({ audio: expect.any(Blob), language: 'en', signal: expect.any(AbortSignal) })
+    expect(screen.getByRole('status').textContent).toContain('Transcribing')
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true)
+
+    fireEvent.change(screen.getByLabelText('Message input'), { target: { value: 'Typed while waiting' } })
+    await act(async () => resolve({ text: '  Spoken words.  ' }))
+    expect((screen.getByLabelText('Message input') as HTMLTextAreaElement).value).toBe('Typed while waiting Spoken words.')
+    expect(screen.queryByRole('status')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('cancels a pending transcript without changing the draft', async () => {
+    stubMic()
+    let resolve!: (value: { text: string }) => void
+    const transcription = new Promise<{ text: string }>(res => { resolve = res })
+    render(<ChatComposer
+      onSend={vi.fn()}
+      initialValue="Keep this"
+      voice={{ provider: { transcribe: vi.fn(() => transcription) } }}
+    />)
+
+    await act(async () => { fireEvent.click(screen.getByLabelText('Dictate message')) })
+    await act(async () => { fireEvent.click(screen.getByLabelText('Stop dictation')) })
+    fireEvent.click(screen.getByLabelText('Cancel transcription'))
+    await act(async () => resolve({ text: 'Too late' }))
+
+    expect((screen.getByLabelText('Message input') as HTMLTextAreaElement).value).toBe('Keep this')
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByLabelText('Dictate message')).toBeTruthy()
+  })
+
+  it('shows a useful transcription failure and keeps the draft editable', async () => {
+    stubMic()
+    const onDictateError = vi.fn()
+    render(<ChatComposer
+      onSend={vi.fn()}
+      initialValue="Keep typing"
+      onDictateError={onDictateError}
+      voice={{ provider: { transcribe: vi.fn(async () => { throw new Error('provider secret detail') }) } }}
+    />)
+
+    await act(async () => { fireEvent.click(screen.getByLabelText('Dictate message')) })
+    await act(async () => { fireEvent.click(screen.getByLabelText('Stop dictation')) })
+
+    expect(screen.getByRole('alert').textContent).toContain('Dictation could not be transcribed')
+    expect(screen.getByRole('alert').textContent).not.toContain('provider secret detail')
+    expect(onDictateError).toHaveBeenCalledWith('Dictation could not be transcribed. Try again or type your message.')
+    expect((screen.getByLabelText('Message input') as HTMLTextAreaElement).value).toBe('Keep typing')
+  })
+})

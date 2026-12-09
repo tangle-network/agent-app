@@ -4,7 +4,7 @@
 
 Source: `src/web-react/index.tsx`
 
-557 exports.
+561 exports.
 
 ### `acceptRejectionReason`
 
@@ -340,6 +340,14 @@ interface ApiAccessScope
 
 ```ts
 interface ApiAccessWorkspace
+```
+
+### `appendDictatedText`
+
+`function`
+
+```ts
+(draft: string, transcript: string) => string
 ```
 
 ### `ATTACHMENT_ACCEPT`
@@ -956,6 +964,14 @@ type ComposerSendResult
 
 ```ts
 interface ComposerSkillOption
+```
+
+### `ComposerVoice`
+
+`interface`
+
+```ts
+interface ComposerVoice
 ```
 
 ### `consumeChatStream`
@@ -4292,6 +4308,22 @@ interface UseWorkspacePrewarmOptions
 
 ```ts
 (columns: readonly RecordGridColumn[], values: Readonly<Record<string, RecordGridValue>>) => RecordGridRowOutcome
+```
+
+### `VoiceNoteButton`
+
+`function`
+
+```ts
+({ provider, text, options, disabled, className, onError }: VoiceNoteButtonProps) => Element
+```
+
+### `VoiceNoteButtonProps`
+
+`interface`
+
+```ts
+interface VoiceNoteButtonProps
 ```
 
 ### `weakerProvenanceStanding`
