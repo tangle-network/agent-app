@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.97
+
+- feat: compose provider-neutral voice UX (#1660)
+
 ## 4.0.96
 
 - fix(stream): keep terminal turn_status over delayed running renews (#1528)
