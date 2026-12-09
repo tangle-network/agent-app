@@ -57,7 +57,7 @@ import { useComposerCommands } from './use-composer-commands'
 import { useComposerFileIntake } from './use-composer-file-intake'
 import { useComposerSend } from './use-composer-send'
 import { SendGlyph, StopGlyph, ArrowUpGlyph, PaperclipGlyph, FolderGlyph, CloseGlyph, RetryGlyph, UploadGlyph, MicGlyph } from './composer-glyphs'
-import type { ChatComposerProps } from './chat-composer-types'
+import { appendDictatedText, type ChatComposerProps } from './chat-composer-types'
 
 
 /**
@@ -131,6 +131,7 @@ function useChatComposerViewState({
   onSelectedSkillChange,
   onDictate,
   onDictateError,
+  voice,
 
   focusShortcut = true,
   onFocusWithin,
@@ -172,17 +173,11 @@ function useChatComposerViewState({
     [isControlled, onValueChange],
   )
 
-  // Dictation: capture only. The hook reports every failure in words; the
-  // composer shows them in its own dismissible notice (the same shape as a
-  // rejected send) AND forwards them for hosts that log.
+  // Capture stays shared; an optional provider adds transcription without
+  // replacing the host's existing audio callback.
   const [dictateError, setDictateError] = useState<string | null>(null)
-  const handleDictated = useCallback(
-    (audio: DictationAudio) => {
-      setDictateError(null)
-      onDictate?.(audio)
-    },
-    [onDictate],
-  )
+  const [dictationBusy, setDictationBusy] = useState(false)
+  const transcriptionRef = useRef<AbortController | null>(null)
   const handleDictateError = useCallback(
     (message: string) => {
       setDictateError(message)
@@ -190,7 +185,46 @@ function useChatComposerViewState({
     },
     [onDictateError],
   )
-  const dictation = useDictation({ onDictate: handleDictated, onError: handleDictateError })
+  const cancelTranscription = useCallback(() => {
+    transcriptionRef.current?.abort()
+    transcriptionRef.current = null
+    setDictationBusy(false)
+  }, [])
+  useEffect(() => () => {
+    transcriptionRef.current?.abort()
+    transcriptionRef.current = null
+  }, [])
+  const handleDictated = useCallback(
+    (audio: DictationAudio) => {
+      setDictateError(null)
+      onDictate?.(audio)
+      if (!voice) return
+      const controller = new AbortController()
+      transcriptionRef.current = controller
+      setDictationBusy(true)
+      void voice.provider.transcribe({ audio: audio.blob, language: voice.language, signal: controller.signal }).then(result => {
+        if (transcriptionRef.current !== controller) return
+        const transcript = result.text.trim()
+        if (!transcript) throw new Error('empty transcript')
+        setText(appendDictatedText(textRef.current, transcript))
+      }).catch(() => {
+        if (transcriptionRef.current !== controller || controller.signal.aborted) return
+        handleDictateError('Dictation could not be transcribed. Try again or type your message.')
+      }).finally(() => {
+        if (transcriptionRef.current !== controller) return
+        transcriptionRef.current = null
+        setDictationBusy(false)
+      })
+    },
+    [handleDictateError, onDictate, setText, voice],
+  )
+  const capturedDictation = useDictation({ onDictate: handleDictated, onError: handleDictateError })
+  const dictation = {
+    ...capturedDictation,
+    enabled: Boolean(onDictate || voice),
+    busy: dictationBusy,
+    cancelTranscription,
+  }
 
   // Keep the textarea height in sync with the content for BOTH typed and
   // external (controlled) value changes — one effect covers both paths. It also
@@ -260,9 +294,10 @@ function useChatComposerViewState({
   // shows Stop while streaming, so `canSubmitWhileBusy` opens Enter, not a
   // second visible control.
   const sendBlockedByStream = isStreaming && !canSubmitWhileBusy
-  const canSend = hasSendable && !sendBlockedByStream && !disabled && !sendDisabled
+  const effectiveSendDisabled = sendDisabled || dictationBusy
+  const canSend = hasSendable && !sendBlockedByStream && !disabled && !effectiveSendDisabled
 
-  const { failedSend, setFailedSend, send, retryFailedSend } = useComposerSend({ text, textRef, textareaRef, setText, pendingFiles, sendFailureMessage, sendBlockedByStream, disabled, sendDisabled, canSubmitAttachmentsOnly, onSend, onSendParts, onSendFailed, clearOnSend, attachmentsNotReadyMessage, selectedSkillId })
+  const { failedSend, setFailedSend, send, retryFailedSend } = useComposerSend({ text, textRef, textareaRef, setText, pendingFiles, sendFailureMessage, sendBlockedByStream, disabled, sendDisabled: effectiveSendDisabled, canSubmitAttachmentsOnly, onSend, onSendParts, onSendFailed, clearOnSend, attachmentsNotReadyMessage, selectedSkillId })
 
   // Cmd/Ctrl+L focuses the composer from anywhere — the shortcut the hint
   // advertises. Scoped to when the shortcut is enabled and not disabled.
@@ -771,8 +806,22 @@ function ComposerInputCard({ cardRef, floating, mention, textareaInput, MentionE
                 elapsed seconds (not the pulsing dot, which reduced motion
                 collapses) are the signal, and the stop control is never
                 disabled: a `disabled` flip mid-capture must not strand the mic. */}
-            {onDictate && dictation.supported ? (
-              dictation.recording ? (
+            {dictation.enabled && dictation.supported ? (
+              dictation.busy ? (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                  <span role="status" className="text-xs text-muted-foreground">Transcribing…</span>
+                  <button
+                    type="button"
+                    onClick={dictation.cancelTranscription}
+                    aria-label="Cancel transcription"
+                    title="Cancel transcription"
+                    className="shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <CloseGlyph className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : dictation.recording ? (
                 <div className="flex shrink-0 items-center gap-1.5">
                   <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-destructive" />
                   <span

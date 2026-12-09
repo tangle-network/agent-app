@@ -73,3 +73,39 @@ export const Dictation: Story = {
     return <Demo />
   },
 }
+
+
+export const ProviderDictation: Story = {
+  render: () => {
+    function Demo() {
+      const [value, setValue] = useState('I would like to')
+      return (
+        <ChatComposer
+          value={value}
+          onValueChange={setValue}
+          onSend={message => console.log('send', message)}
+          voice={{
+            language: 'en',
+            provider: {
+              transcribe: async () => {
+                await new Promise(resolve => setTimeout(resolve, 500))
+                return { text: 'schedule my next check-in.' }
+              },
+            },
+          }}
+        />
+      )
+    }
+    return <Demo />
+  },
+}
+
+export const ProviderDictationFailure: Story = {
+  render: () => (
+    <ChatComposer
+      initialValue="My draft is still editable."
+      onSend={message => console.log('send', message)}
+      voice={{ provider: { transcribe: async () => { throw new Error('Synthetic provider failure') } } }}
+    />
+  ),
+}

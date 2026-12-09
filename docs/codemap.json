@@ -28349,6 +28349,104 @@
       ]
     },
     {
+      "id": "./voice",
+      "source": "src/voice/index.ts",
+      "dependsOn": [
+        "media"
+      ],
+      "error": null,
+      "exports": [
+        {
+          "name": "createConfiguredRouterVoiceProvider",
+          "kind": "function",
+          "signature": "(options: Omit<RouterVoiceProviderOptions, \"client\"> & { baseUrl: () => string; headers?: ((headers: Record<string, str…",
+          "doc": null
+        },
+        {
+          "name": "createRouterVoiceProvider",
+          "kind": "function",
+          "signature": "(options: RouterVoiceProviderOptions) => VoiceProvider",
+          "doc": null
+        },
+        {
+          "name": "RouterVoiceProviderOptions",
+          "kind": "interface",
+          "signature": "interface RouterVoiceProviderOptions",
+          "doc": null
+        },
+        {
+          "name": "VoiceAudio",
+          "kind": "interface",
+          "signature": "interface VoiceAudio",
+          "doc": null
+        },
+        {
+          "name": "VoiceCapabilities",
+          "kind": "interface",
+          "signature": "interface VoiceCapabilities",
+          "doc": null
+        },
+        {
+          "name": "VoiceProvider",
+          "kind": "interface",
+          "signature": "interface VoiceProvider",
+          "doc": null
+        },
+        {
+          "name": "VoiceSynthesisRequest",
+          "kind": "interface",
+          "signature": "interface VoiceSynthesisRequest",
+          "doc": null
+        },
+        {
+          "name": "VoiceTranscript",
+          "kind": "interface",
+          "signature": "interface VoiceTranscript",
+          "doc": null
+        },
+        {
+          "name": "VoiceTranscriptionInputKind",
+          "kind": "type",
+          "signature": "type VoiceTranscriptionInputKind",
+          "doc": null
+        },
+        {
+          "name": "VoiceTranscriptionRequest",
+          "kind": "type",
+          "signature": "type VoiceTranscriptionRequest",
+          "doc": null
+        },
+        {
+          "name": "VoiceTranscriptSegment",
+          "kind": "interface",
+          "signature": "interface VoiceTranscriptSegment",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "id": "./voice/react",
+      "source": "src/voice/react.tsx",
+      "dependsOn": [
+        "media"
+      ],
+      "error": null,
+      "exports": [
+        {
+          "name": "VoiceNoteButton",
+          "kind": "function",
+          "signature": "({ provider, text, options, disabled, className, onError }: VoiceNoteButtonProps) => Element",
+          "doc": null
+        },
+        {
+          "name": "VoiceNoteButtonProps",
+          "kind": "interface",
+          "signature": "interface VoiceNoteButtonProps",
+          "doc": null
+        }
+      ]
+    },
+    {
       "id": "./web",
       "source": "src/web/index.ts",
       "dependsOn": [],
@@ -28731,6 +28829,7 @@
         "theme",
         "trace",
         "turn-trace",
+        "voice",
         "web",
         "work-product"
       ],
@@ -28987,6 +29086,12 @@
           "kind": "interface",
           "signature": "interface ApiAccessWorkspace",
           "doc": "A workspace a key can be limited to."
+        },
+        {
+          "name": "appendDictatedText",
+          "kind": "function",
+          "signature": "(draft: string, transcript: string) => string",
+          "doc": null
         },
         {
           "name": "ATTACHMENT_ACCEPT",
@@ -29449,6 +29554,12 @@
           "kind": "interface",
           "signature": "interface ComposerSkillOption",
           "doc": "A skill the host has made eligible for this turn."
+        },
+        {
+          "name": "ComposerVoice",
+          "kind": "interface",
+          "signature": "interface ComposerVoice",
+          "doc": null
         },
         {
           "name": "consumeChatStream",
@@ -31953,6 +32064,18 @@
           "doc": "Validate a whole value bag against the columns."
         },
         {
+          "name": "VoiceNoteButton",
+          "kind": "function",
+          "signature": "({ provider, text, options, disabled, className, onError }: VoiceNoteButtonProps) => Element",
+          "doc": null
+        },
+        {
+          "name": "VoiceNoteButtonProps",
+          "kind": "interface",
+          "signature": "interface VoiceNoteButtonProps",
+          "doc": null
+        },
+        {
           "name": "weakerProvenanceStanding",
           "kind": "function",
           "signature": "(a: ProvenanceStanding, b: ProvenanceStanding) => ProvenanceStanding",
@@ -32101,6 +32224,7 @@
         "theme",
         "trace",
         "turn-trace",
+        "voice",
         "web",
         "work-product"
       ],
@@ -32395,6 +32519,7 @@
         "theme",
         "trace",
         "turn-trace",
+        "voice",
         "web",
         "work-product"
       ],
@@ -32465,6 +32590,7 @@
         "theme",
         "trace",
         "turn-trace",
+        "voice",
         "web",
         "work-product"
       ],

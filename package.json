@@ -747,6 +747,16 @@
       "import": "./dist/media/index.js",
       "default": "./dist/media/index.js"
     },
+    "./voice": {
+      "types": "./dist/voice/index.d.ts",
+      "import": "./dist/voice/index.js",
+      "default": "./dist/voice/index.js"
+    },
+    "./voice/react": {
+      "types": "./dist/voice/react.d.ts",
+      "import": "./dist/voice/react.js",
+      "default": "./dist/voice/react.js"
+    },
     "./media/drizzle": {
       "types": "./dist/media/drizzle.d.ts",
       "import": "./dist/media/drizzle.js",

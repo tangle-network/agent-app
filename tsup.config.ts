@@ -7,6 +7,8 @@ export default defineConfig({
     'web/entry-server': 'src/web/entry-server.tsx',
     'media/drizzle': 'src/media/drizzle.ts',
     'media/index': 'src/media/index.ts',
+    'voice/index': 'src/voice/index.ts',
+    'voice/react': 'src/voice/react.tsx',
     'web-react/document': 'src/web-react/document.tsx',
     'theme/dom': 'src/theme/dom.ts',
     'eval/research-plan': 'src/eval/research-plan.ts',
