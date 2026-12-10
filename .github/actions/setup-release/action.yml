@@ -31,6 +31,7 @@ runs:
           [[ "$store" != *$'\n'* && "$store" != *$'\r'* ]]
           test -d "$store" && test -w "$store"
           store=$(realpath -e -- "$store")
+          export pnpm_config_store_dir="$store"
           # Provisioning owns both pnpm namespaces; verify rather than replace them.
           resolved=$(realpath -m -- "$(pnpm store path --silent)")
           case "$resolved/" in "$store/"*) ;; *) echo '::error::pnpm ignored the runner canonical store.'; exit 1 ;; esac
