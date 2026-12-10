@@ -4,6 +4,9 @@ inputs:
   node-version-file:
     description: The caller's existing Node version file.
     default: .nvmrc
+  store-dir:
+    description: Optional canonical pnpm store for hosted or provisioned runners.
+    default: ''
 runs:
   using: composite
   steps:
@@ -19,10 +22,11 @@ runs:
       shell: bash
       env:
         PNPM_LOCK: ${{ hashFiles('pnpm-lock.yaml') }}
+        SETUP_STORE_DIR: ${{ inputs.store-dir }}
       run: |
         set -euo pipefail
         if [[ -n "$PNPM_LOCK" ]]; then
-          store="${pnpm_config_store_dir:-${npm_config_store_dir:-}}"
+          store="${SETUP_STORE_DIR:-${pnpm_config_store_dir:-${npm_config_store_dir:-}}}"
           case "$store" in /*) ;; *) echo '::error::Provision the runner canonical pnpm store before releasing.'; exit 1 ;; esac
           [[ "$store" != *$'\n'* && "$store" != *$'\r'* ]]
           test -d "$store" && test -w "$store"

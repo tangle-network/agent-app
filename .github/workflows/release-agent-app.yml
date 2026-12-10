@@ -13,6 +13,7 @@ on:
       suites-command: {type: string, required: true}
       signoff-report: {type: string, default: ''}
       release-env: {type: string, default: '{}'}
+      store-dir: {type: string, default: ''}
       node-version-file: {type: string, default: .nvmrc}
       release-timeout-minutes: {type: number, default: 40}
       suites-timeout-minutes: {type: number, default: 45}
@@ -97,6 +98,7 @@ jobs:
       - uses: tangle-network/agent-app/.github/actions/setup-release@766d1ccfd1c16ed4d193ffb505cfd9dad14a7681
         with:
           node-version-file: ${{ inputs.node-version-file }}
+          store-dir: ${{ inputs.store-dir }}
       - name: Record release start
         id: clock
         shell: bash
@@ -296,6 +298,7 @@ jobs:
       - uses: tangle-network/agent-app/.github/actions/setup-release@766d1ccfd1c16ed4d193ffb505cfd9dad14a7681
         with:
           node-version-file: ${{ inputs.node-version-file }}
+          store-dir: ${{ inputs.store-dir }}
       - name: Full post-release suites from the native owner
         env:
           SUITES_COMMAND: ${{ inputs.suites-command }}
