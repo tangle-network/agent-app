@@ -8,6 +8,12 @@ follows below; [Part II](#part-ii--patterns) covers state, provenance, motion,
 density, and reachability. Use the [legibility rubric](./legibility-rubric.md)
 against the rendered product.
 
+## Open a worker or artifact from chat
+
+Keep the director conversation in the maintained workspace. A recorded assignment opens the worker who received it, and a file opens the version the producer saved. Keep the parent mounted so the reader can return to the same message and keyboard target.
+
+Compose the handoff and reader from the public `@tangle-network/ui/chat` entry point. Use the producer’s stream and timeline projection for worker conversations. Supply a real file read for documents. Keep inaccessible, waiting, partial and empty states distinct. The [Brand design bible](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#open-the-work-from-a-conversation) maps each state to its component. The [interactive worker and document example](https://github.com/tangle-network/brand/blob/main/packages/ui/src/chat/work-reader.stories.tsx) exercises the complete interaction at desktop and phone widths.
+
 ## Operational pages
 
 Compose the page inside the product's existing navigation and route. Start with
