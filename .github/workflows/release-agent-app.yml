@@ -95,7 +95,7 @@ jobs:
           git merge-base --is-ancestor HEAD "refs/remotes/origin/$DEFAULT_BRANCH"
           test -z "$(git status --porcelain)"
           echo "validated=true" >> "$GITHUB_OUTPUT"
-      - uses: tangle-network/agent-app/.github/actions/setup-release@766d1ccfd1c16ed4d193ffb505cfd9dad14a7681
+      - uses: tangle-network/agent-app/.github/actions/setup-release@721e7eb515d808a3f2b835fa2b689af1b34bea5e
         with:
           node-version-file: ${{ inputs.node-version-file }}
           store-dir: ${{ inputs.store-dir }}
@@ -295,7 +295,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: tangle-network/agent-app/.github/actions/setup-release@766d1ccfd1c16ed4d193ffb505cfd9dad14a7681
+      - uses: tangle-network/agent-app/.github/actions/setup-release@721e7eb515d808a3f2b835fa2b689af1b34bea5e
         with:
           node-version-file: ${{ inputs.node-version-file }}
           store-dir: ${{ inputs.store-dir }}
