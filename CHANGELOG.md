@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.99
+
+- Guide agent app authors from a conversation to the worker or artifact (#1667)
+
 ## 4.0.98
 
 - chore(release): pin the verified store-exporting action (#1666)
