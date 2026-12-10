@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.98
+
+- chore(release): pin the verified store-exporting action (#1666)
+- fix(release): honor the explicit store in pnpm (#1665)
+- chore(release): pin the store-exporting setup action (#1664)
+- feat(release): accept a canonical store for hosted runners (#1663)
+- chore(release): pin the store-aware setup action (#1662)
+- feat(release): accept a canonical store for hosted runners (#1661)
+
 ## 4.0.97
 
 - feat: compose provider-neutral voice UX (#1660)
