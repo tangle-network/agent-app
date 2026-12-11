@@ -174,7 +174,7 @@ export function createRouterTurnProducer(options: RouterTurnProducerOptions): Om
     }
     if (final && final.failure) result.failure = final.failure
     if (result.failure) {
-      parts.push(noticePart('error', 'router-error', result.failure.message, result.failure.code))
+      parts.push(noticePart('error', 'router-error', result.failure.message, result.failure.code, result.failure.detail))
       push({ type: 'error', data: { message: result.failure.message, code: result.failure.code } })
     }
   }).finally(async () => {

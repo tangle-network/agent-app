@@ -12,6 +12,7 @@ import {
 } from '../src/operator'
 import type { RequestApiKey } from '../src/platform/api-key-auth'
 import type { ChatMessageRow } from '../src/chat-store'
+import { plainTurn } from '../src/conformance/turns'
 
 // Chat-store rows are accepted as they are, typed parts included.
 const _chatStoreRowsFit: (rows: ChatMessageRow[]) => ChatOperatorMessage[] = (rows) => rows
@@ -174,6 +175,22 @@ describe('chat operator adapter', () => {
     const { client } = setup({ reply: () => ({ content: '', parts: [{ type: 'notice', noticeKind: 'turn-failure', code: 'sandbox_unavailable', text: 'The sandbox did not start' }] }) })
     const started = await client.startTurn('ws-a', { content: 'Draft the memo' })
     expect(started).toMatchObject({ succeeded: true, value: { state: 'failed', reply: null, failure: { code: 'sandbox_unavailable', message: 'The sandbox did not start' } } })
+  })
+
+  it('carries bounded provider detail through the operator API to the synthetic canary', async () => {
+    const { client } = setup({ reply: () => ({ content: '', parts: [{
+      type: 'notice', noticeKind: 'error', code: 'model_http_400', text: 'The model service did not answer.',
+      detail: 'Unknown model: requested/default. Check the serving catalog and provider route.',
+    }] }) })
+    const started = await client.startTurn('ws-a', { content: 'Check the model' })
+    expect(started).toMatchObject({ succeeded: true, value: { state: 'failed', failure: {
+      code: 'model_http_400', detail: 'Unknown model: requested/default. Check the serving catalog and provider route.',
+    } } })
+
+    const failure = await plainTurn({ client, workspace: { id: 'ws-a', name: 'Canary' }, scopes: ['operator:run'] }, 1_000)
+      .catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(Error)
+    expect((failure as Error).message).toContain('Unknown model: requested/default. Check the serving catalog and provider route.')
   })
 
   it('reports an error notice from the sandbox producer as a failed turn with its typed reason', async () => {

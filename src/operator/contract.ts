@@ -182,7 +182,7 @@ export interface OperatorTurn {
   completedAt?: string
   /** The settled answer; null until the turn settles. */
   reply: { content: string; mediaType: string } | null
-  failure: { code?: string; message: string } | null
+  failure: { code?: string; message: string; detail?: string } | null
   assets: OperatorAssetRef[]
   files: OperatorFileChange[]
   /** Decisions open on this turn's conversation. */
