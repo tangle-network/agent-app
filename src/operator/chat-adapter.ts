@@ -121,8 +121,8 @@ export interface ChatOperatorAdapterOptions<Identity> {
     attachments?: ChatAttachmentInput[]
   }): Promise<Response>
   /** Optional authoritative status of this user-turn anchor. When supplied,
-   *  missing/running status without a live lease never promotes a partial reply to success. */
-  turnStatus?(ctx: OperatorContext<Identity>, workspaceId: string, threadId: string, user: ChatOperatorMessage): Promise<'running' | 'complete' | 'error' | null>
+   *  'working' means the app owns this exact execution even when its stream lease is unavailable. */
+  turnStatus?(ctx: OperatorContext<Identity>, workspaceId: string, threadId: string, user: ChatOperatorMessage): Promise<'working' | 'running' | 'complete' | 'error' | null>
   /** Turn ids still running on a thread, or null when the app cannot tell. */
   runningTurns?(ctx: OperatorContext<Identity>, workspaceId: string, threadId: string): Promise<string[] | null>
   /** Decisions open in the workspace, or on one conversation when `threadId` is set. */
@@ -289,14 +289,16 @@ export function createChatOperatorAdapter<Identity>(options: ChatOperatorAdapter
     const window = nextUser < 0 ? later : later.slice(0, nextUser)
     const assistant = [...window].reverse().find((message) => message.role === 'assistant') ?? null
     const latest = nextUser < 0
-    const running = latest && options.runningTurns ? await options.runningTurns(ctx, workspaceId, threadId) : []
     const status = options.turnStatus ? await options.turnStatus(ctx, workspaceId, threadId, messages[userIndex]!) : undefined
-    const terminal = status === undefined || status === 'complete' || status === 'error'
+    const settled = status === 'complete' || status === 'error'
+    const running = !settled && status !== 'working' && latest && options.runningTurns
+      ? await options.runningTurns(ctx, workspaceId, threadId) : []
+    const terminal = status === undefined || settled
     const turn: OperatorTurn = {
       workspaceId, threadId, turnId, state: 'unknown', url: threadUrl(workspaceId, threadId),
       reply: null, failure: null, assets: [], files: [], approvals: [],
     }
-    let state: OperatorTurnState = running === null ? 'unknown' : running.length > 0 ? 'working' : 'unknown'
+    let state: OperatorTurnState = status === 'working' || (running?.length ?? 0) > 0 ? 'working' : 'unknown'
     if (assistant) {
       turn.files = fileChanges(assistant)
       turn.assets = options.assets?.refs?.(assistant, workspaceId) ?? []
