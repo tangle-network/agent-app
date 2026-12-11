@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.103
+
+- fix: keep passive transcript rows inside the originating operator turn (#1672)
+
 ## 4.0.102
 
 - fix: report an application-owned operator turn as working (#1671)
