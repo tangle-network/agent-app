@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.101
+
+- style: bound conformance failure formatting
+- fix: retain provider detail in conformance failures
+
 ## 4.0.100
 
 - Guide agent apps through an observed worker and its evidence (#1669)
