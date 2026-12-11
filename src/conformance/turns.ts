@@ -99,7 +99,9 @@ async function runTurn(access: OperatorAccess, title: string, content: string, t
   const turn = settled.value
   if (turn.state === 'failed') {
     const detail = turn.failure?.detail ? `: ${redactErrorMessage(turn.failure.detail)}` : ''
-    throw new Failure(`the turn failed${turn.failure?.code ? ` (${turn.failure.code})` : ''}: ${(turn.failure?.message ?? 'no message').slice(0, 300)}${detail} (${where})`)
+    const code = turn.failure?.code ? ` (${turn.failure.code})` : ''
+    const message = (turn.failure?.message ?? 'no message').slice(0, 300)
+    throw new Failure(`the turn failed${code}: ${message}${detail} (${where})`)
   }
   if (turn.state === 'input-required' || turn.approvals.length > 0) throw new Failure(`the turn is waiting on a decision, which no one can answer in a conformance run (${where})`)
   if (turn.state !== 'succeeded') throw new Failure(`the turn had not settled after ${Math.round(turnMs / 1000)} s (state ${turn.state}; ${where})`)
