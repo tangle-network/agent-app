@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.100
+
+- Guide agent apps through an observed worker and its evidence (#1669)
+- Point agent app builders to the illustrated investigation and report layout (#1668)
+
 ## 4.0.99
 
 - Guide agent app authors from a conversation to the worker or artifact (#1667)
