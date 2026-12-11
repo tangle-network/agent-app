@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.102
+
+- fix: report an application-owned operator turn as working (#1671)
+
 ## 4.0.101
 
 - style: bound conformance failure formatting
