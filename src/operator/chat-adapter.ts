@@ -142,7 +142,7 @@ export interface ChatOperatorAdapterOptions<Identity> {
    * A reply's failure. Defaults to an `error` notice (the sandbox producer's
    * `errorNotice` mode), a `turn-failure` notice or an `error` part.
    */
-  failureOf?(message: ChatOperatorMessage): { code?: string; message: string } | null
+  failureOf?(message: ChatOperatorMessage): NonNullable<OperatorTurn['failure']> | null
   /**
    * Whether stored rows' `inputTokens` include cache reads, for
    * `operatorTurnUsage`. A row does not say which writer or version stored
@@ -165,15 +165,16 @@ function partsOf(message: ChatOperatorMessage): ReadonlyArray<Record<string, unk
   return (message.parts ?? []) as ReadonlyArray<Record<string, unknown>>
 }
 
-function defaultFailure(message: ChatOperatorMessage): { code?: string; message: string } | null {
+function defaultFailure(message: ChatOperatorMessage): NonNullable<OperatorTurn['failure']> | null {
   for (const part of partsOf(message)) {
     const errorNotice = part.type === 'notice' && part.noticeKind === 'error'
     const notice = errorNotice || (part.type === 'notice' && (part.noticeKind === 'turn-failure' || part.kind === 'turn-failure'))
     if (!notice && part.type !== 'error') continue
-    const detail = text(part.message) ?? text(part.text) ?? text(part.error) ?? 'The turn failed'
+    const messageText = text(part.message) ?? text(part.text) ?? text(part.error) ?? 'The turn failed'
+    const detail = text(part.detail)
     // An error notice always names a reason, so a caller can tell failures apart.
     const code = typeof part.code === 'string' ? part.code : errorNotice ? 'turn.error' : undefined
-    return { ...(code ? { code } : {}), message: detail }
+    return { ...(code ? { code } : {}), message: messageText, ...(detail ? { detail } : {}) }
   }
   return null
 }

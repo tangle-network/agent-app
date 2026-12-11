@@ -174,6 +174,7 @@ it('persists a typed error notice when the Router refuses before returning any t
     expect(messages[1]?.content).toBe('')
     expect(messages[1]?.parts).toContainEqual(expect.objectContaining({
       type: 'notice', noticeKind: 'error', code: 'model_http_401',
+      detail: '{"error":{"code":"invalid_api_key","message":"Local Router denied this credential."}}',
     }))
   } finally { await peer.close() }
 })
