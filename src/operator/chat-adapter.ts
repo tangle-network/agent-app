@@ -23,6 +23,8 @@ import { classifyTurnOutcome } from '../turn-health/classify.js'
 export interface ChatOperatorMessage {
   id: string
   role: 'user' | 'assistant' | 'system' | 'tool'
+  /** A stored user-role notification or note can explicitly opt out of starting a turn. */
+  startsTurn?: boolean
   content: string
   /** Typed chat parts, such as chat-store's, are read field by field. */
   parts: ReadonlyArray<object> | null
@@ -282,10 +284,11 @@ export function createChatOperatorAdapter<Identity>(options: ChatOperatorAdapter
 
   async function turnOf(ctx: OperatorContext<Identity>, workspaceId: string, threadId: string, turnId: string): Promise<OperatorTurn | null> {
     const messages = await options.threads.listMessages(threadId, ctx)
-    const userIndex = messages.findIndex((message) => message.role === 'user' && messageHasTurnId(message, turnId))
+    const startsTurn = (message: ChatOperatorMessage) => message.role === 'user' && message.startsTurn !== false
+    const userIndex = messages.findIndex((message) => startsTurn(message) && messageHasTurnId(message, turnId))
     if (userIndex < 0) return null
     const later = messages.slice(userIndex + 1)
-    const nextUser = later.findIndex((message) => message.role === 'user')
+    const nextUser = later.findIndex(startsTurn)
     const window = nextUser < 0 ? later : later.slice(0, nextUser)
     const assistant = [...window].reverse().find((message) => message.role === 'assistant') ?? null
     const latest = nextUser < 0
