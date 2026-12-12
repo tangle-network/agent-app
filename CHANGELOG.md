@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.0.104
+
+- Pin publication to the shared release setup (#1677)
+- Use the shared pnpm setup for Agent App publication (#1676)
+- fix: resolve chart styles when a consumer builds Tailwind (#1674)
+- Distinguish similar sessions and bring workspace actions to History (#1673)
+
 ## 4.0.103
 
 - fix: keep passive transcript rows inside the originating operator turn (#1672)
