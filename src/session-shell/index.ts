@@ -75,6 +75,7 @@ export type RailPrefetch = 'none' | 'intent' | 'render' | 'viewport'
 export interface SessionRailSubItem<TIcon = unknown> {
   id: string
   label: string
+  detail?: string
   href: string
   prefetch?: RailPrefetch
   /** Live working indicator — the session is mid-turn. */
@@ -140,6 +141,53 @@ export function sessionLabel(session: SessionSummary, untitled = UNTITLED_SESSIO
   return session.title?.trim() || untitled
 }
 
+// In the standard rail, about 18 characters survive the unread dot and menu.
+// Compare that much of the displayed title without cutting surrogate pairs.
+const visibleTitleLength = 18
+
+/** Distinguish sessions whose titles look alike in a narrow list. Never use a
+ *  timestamp as identity or change the title used for search and rename. */
+export function sessionRowDetails(sessions: readonly SessionSummary[], untitled = UNTITLED_SESSION_LABEL) {
+  const groups = new Map<string, SessionSummary[]>()
+  for (const session of sessions) {
+    const label = sessionLabel(session, untitled).replace(/\s+/g, ' ').toLowerCase()
+    const key = Array.from(label).slice(0, visibleTitleLength).join('')
+    const group = groups.get(key)
+    if (group) group.push(session)
+    else groups.set(key, [session])
+  }
+
+  const details = new Map<string, string>()
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
+    const dates = group.map(({ updatedAt }) => {
+      const at = Date.parse(updatedAt ?? '')
+      return Number.isFinite(at) ? new Date(at) : null
+    })
+    const years = new Set(dates.flatMap(date => date ? [date.getUTCFullYear()] : []))
+    const minutes = dates.flatMap(date => date ? [Math.floor(date.getTime() / 60000)] : [])
+    const withSeconds = new Set(minutes).size < minutes.length
+    const day = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'UTC', day: 'numeric', month: 'short', year: years.size > 1 ? 'numeric' : undefined,
+    })
+    const sameTime = new Map<string, string[]>()
+    group.forEach(({ id }, index) => {
+      const date = dates[index]
+      const stamp = date ? `${day.format(date)} · ${date.toISOString().slice(11, withSeconds ? 19 : 16)} UTC` : 'Time unknown'
+      const ids = sameTime.get(stamp)
+      if (ids) ids.push(id)
+      else sameTime.set(stamp, [id])
+    })
+    for (const [stamp, ids] of sameTime) {
+      // Keep the tie-breaker stable when history changes sort direction.
+      ids.sort().forEach((id, index) => {
+        details.set(id, ids.length === 1 ? stamp : `${stamp} · ${index + 1} of ${ids.length}`)
+      })
+    }
+  }
+  return details
+}
+
 export interface BuildSessionSubItemsOptions<TIcon = unknown> {
   sessions: SessionSummary[]
   /** The product's route for one session. The shell never builds a URL itself. */
@@ -194,9 +242,11 @@ export function buildSessionSubItems<TIcon = unknown>({
     return built.length ? built : undefined
   }
 
+  const details = sessionRowDetails(sessions, untitledLabel)
   const rows: SessionRailSubItem<TIcon>[] = sessions.map((session) => ({
     id: session.id,
     label: sessionLabel(session, untitledLabel),
+    detail: details.get(session.id),
     href: hrefForSession(session.id),
     prefetch,
     isLoading: respondingSessionIds?.has(session.id) ?? false,

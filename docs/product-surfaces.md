@@ -638,6 +638,8 @@ Use compact rows for scanning and larger gaps between related groups. Keep the s
 
 For History, keep titles and timestamps in the shared panel’s reading column. A workspace that has already loaded every session in newest-first order passes that list to `LocalSessionHistoryPanel` from `@tangle-network/agent-app/web-react`. Searching, sorting and clearing the search then require zero additional list requests. A server-paged workspace uses `SessionHistoryPanel` with its query and pagination adapter so search reaches older sessions.
 
+Session titles with the same opening get an absolute update time in both the recent list and default History. The rail needs Sandbox UI 11.0.17 or newer to render the second line. The date is display text only. Keep routing, rename and selection bound to the original session ID. A product that supplies its own History timestamp formatter keeps control of that text.
+
 ---
 
 ## Pattern 6 — The capability rule

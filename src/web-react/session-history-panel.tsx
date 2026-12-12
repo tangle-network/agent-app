@@ -1,7 +1,7 @@
 /** History search, rows, and bulk actions over caller-owned session data. */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { sessionLabel, UNTITLED_SESSION_LABEL, type SessionRailAction, type SessionSort, type SessionSummary } from '../session-shell/index'
-import { Button, Checkbox, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@tangle-network/ui/primitives'
+import { sessionLabel, sessionRowDetails, UNTITLED_SESSION_LABEL, type SessionRailAction, type SessionSort, type SessionSummary } from '../session-shell/index'
+import { Button, Checkbox, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton } from '@tangle-network/ui/primitives'
 import { ShellHeader } from '@tangle-network/sandbox-ui/workspace'
 import { ActionDialog, ActionDialogButton } from './action-dialog'
 import { OVERLAY_SHADOW, PopoverSurface, usePopover } from './controls'
@@ -114,12 +114,14 @@ function SkeletonRows() {
       <span role="status" aria-live="polite" aria-busy={true} className="sr-only">
         Loading sessions…
       </span>
-      <div className="flex flex-col gap-0.5" aria-hidden>
+      <div className="@container/history flex flex-col gap-0.5" aria-hidden>
         {Array.from({ length: 8 }).map((_, i) => (
           <div key={i} className="flex items-center gap-3 px-3 py-2.5">
-            <div className="h-4 w-4 animate-pulse rounded bg-muted" />
-            <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
-            <div className="ml-auto h-3 w-12 animate-pulse rounded bg-muted" />
+            <Skeleton className="size-4" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5 @lg/history:flex-row @lg/history:items-center">
+              <Skeleton className={i % 2 === 0 ? 'h-5 w-3/5' : 'h-5 w-2/5'} />
+              <Skeleton className="h-4 w-20 @lg/history:ml-auto" />
+            </div>
           </div>
         ))}
       </div>
@@ -272,17 +274,20 @@ function SessionHistoryPanelView({ className, showHeader, column, title, newSess
   hrefForSession, respondingSessionIds, untitledLabel, formatTimestamp, onRename, onDelete,
   renameLabel, extraActions, sentinelRef, bulkTarget, bulkBusy, setBulkTarget, setBulkError,
   bulkError, confirmBulkAction }: SessionHistoryPanelViewState) {
+  const details = useMemo(() => formatTimestamp === formatSessionTimestamp
+    ? sessionRowDetails(history.items, untitledLabel)
+    : undefined, [formatTimestamp, history.items, untitledLabel])
   return ((
     <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${className ?? ''}`}>
       {/* A ShellHeader row, so its divider continues the rail's. */}
       {showHeader && (
       <ShellHeader as="header" className="bg-transparent px-4 sm:px-6">
         <div className={`flex items-center gap-3 px-3 ${column}`}>
-        <h1 className="flex-1 truncate text-sm font-semibold text-foreground">{title}</h1>
+        <h1 className="flex-1 truncate text-lg font-semibold text-foreground">{title}</h1>
         {newSessionHref && (
           <Link
             to={newSessionHref}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition hover:opacity-90"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:opacity-90"
           >
             <span aria-hidden className="text-sm leading-none">+</span>
             New chat
@@ -347,7 +352,7 @@ function SessionHistoryPanelView({ className, showHeader, column, title, newSess
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label htmlFor="agent-app-session-age" className="text-xs text-muted-foreground">
+                  <label htmlFor="agent-app-session-age" className="text-sm text-muted-foreground">
                     Session age
                   </label>
                   <Input
@@ -361,7 +366,7 @@ function SessionHistoryPanelView({ className, showHeader, column, title, newSess
                     size="sm"
                     className="w-20 tabular-nums"
                   />
-                  <span className="text-xs text-muted-foreground">days</span>
+                  <span className="text-sm text-muted-foreground">days</span>
                   <Button
                     type="button"
                     variant="outline"
@@ -389,8 +394,8 @@ function SessionHistoryPanelView({ className, showHeader, column, title, newSess
         <div className={`px-4 pb-8 pt-1 sm:px-6 ${column}`}>
           {!hasAnySessions ? (
             <div className="flex min-h-[50vh] flex-col items-center justify-center gap-2 text-center">
-              <p className="text-sm font-medium text-foreground">{emptyTitle}</p>
-              <p className="max-w-xs text-xs text-muted-foreground">{emptyDescription}</p>
+              <p className="text-base font-medium text-foreground">{emptyTitle}</p>
+              <p className="max-w-xs text-sm text-muted-foreground">{emptyDescription}</p>
             </div>
           ) : history.isLoadingFirst ? (
             <SkeletonRows />
@@ -414,7 +419,7 @@ function SessionHistoryPanelView({ className, showHeader, column, title, newSess
                   Link={Link}
                   responding={respondingSessionIds?.has(session.id) ?? false}
                   untitledLabel={untitledLabel}
-                  timestamp={formatTimestamp(session.updatedAt)}
+                  timestamp={details?.get(session.id) ?? formatTimestamp(session.updatedAt)}
                   onRename={onRename}
                   onDelete={onDelete}
                   selectable={Boolean(onBulkAction)}
@@ -438,7 +443,7 @@ function SessionHistoryPanelView({ className, showHeader, column, title, newSess
               ) : history.hasMore ? (
                 <div ref={sentinelRef} className="flex items-center justify-center py-6">
                   {history.isLoadingMore && (
-                    <span role="status" aria-live="polite" aria-busy={true} className="text-xs text-muted-foreground">
+                    <span role="status" aria-live="polite" aria-busy={true} className="text-sm text-muted-foreground">
                       Loading…
                     </span>
                   )}
@@ -542,27 +547,31 @@ function SessionRow({
   // An unread dot next to a live responding indicator is two signals for one
   // state; the working indicator wins while the turn runs.
   const showUnread = Boolean(session.unread) && !responding
+  const title = sessionLabel(session, untitledLabel)
+  const name = timestamp ? `${title}, ${timestamp}` : title
 
   return (
-    <div className={`group relative flex items-center gap-2 rounded-lg px-3 py-2.5 transition-colors hover:bg-accent ${selected ? 'bg-primary/10' : ''}`}>
+    <div className={`@container/history group relative flex items-center gap-2 rounded-lg px-3 py-2.5 transition-colors hover:bg-accent ${selected ? 'bg-primary/10' : ''}`}>
       {selectable && (
         <Checkbox
           checked={selected}
           onCheckedChange={(checked) => onSelectedChange(checked === true)}
-          aria-label={`Select ${sessionLabel(session, untitledLabel)}`}
+          aria-label={`Select ${name}`}
         />
       )}
       <Link to={href} className="flex min-w-0 flex-1 items-center gap-3">
         {showUnread && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />}
         <MessageIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span
-          className={`truncate text-sm ${responding ? 'text-muted-foreground' : 'text-foreground'} ${showUnread ? 'font-semibold' : ''}`}
-          {...(responding ? { role: 'status', 'aria-label': 'Agent responding' } : {})}
-        >
-          {sessionLabel(session, untitledLabel)}
+        <span className="flex min-w-0 flex-1 flex-col gap-1 @lg/history:flex-row @lg/history:items-center @lg/history:gap-4" title={name}>
+          <span
+            className={`line-clamp-2 min-w-0 text-base [overflow-wrap:anywhere] ${responding ? 'text-muted-foreground' : 'text-foreground'} ${showUnread ? 'font-semibold' : ''}`}
+            {...(responding ? { role: 'status', 'aria-label': 'Agent responding' } : {})}
+          >
+            {title}
+          </span>
+          {timestamp && <span className="shrink-0 text-sm tabular-nums text-muted-foreground @lg/history:ml-auto">{timestamp}</span>}
         </span>
       </Link>
-      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{timestamp}</span>
       {hasMenu && (
         <div ref={containerRef} className="relative shrink-0">
           <Button
@@ -571,6 +580,7 @@ function SessionRow({
             size="icon-sm"
             {...triggerProps}
             aria-label="Session actions"
+            aria-description={name}
             aria-controls={menuOpen ? panelId : undefined}
             onClick={() => setMenuOpen((open) => !open)}
             // Visible by default and hover-revealed only from `sm:` up: a
@@ -596,7 +606,7 @@ function SessionRow({
                   setMenuOpen(false)
                   onRename(session)
                 }}
-                className="block w-full px-3 py-1.5 text-left text-xs text-foreground transition hover:bg-accent"
+                className="block w-full px-3 py-2 pointer-coarse:min-h-11 text-left text-sm text-foreground transition hover:bg-accent"
               >
                 {renameLabel}
               </button>
@@ -610,7 +620,7 @@ function SessionRow({
                   setMenuOpen(false)
                   action.onSelect()
                 }}
-                className={`block w-full px-3 py-1.5 text-left text-xs transition ${
+                className={`block w-full px-3 py-2 pointer-coarse:min-h-11 text-left text-sm transition ${
                   action.destructive
                     ? 'text-destructive hover:bg-destructive/10'
                     : 'text-foreground hover:bg-accent'
@@ -627,7 +637,7 @@ function SessionRow({
                   setMenuOpen(false)
                   onDelete(session)
                 }}
-                className="block w-full px-3 py-1.5 text-left text-xs text-destructive transition hover:bg-destructive/10"
+                className="block w-full px-3 py-2 pointer-coarse:min-h-11 text-left text-sm text-destructive transition hover:bg-destructive/10"
               >
                 {deleteLabel}
               </button>
