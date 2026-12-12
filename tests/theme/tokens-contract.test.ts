@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import postcss from 'postcss'
+import { build } from 'vite'
 import { describe, expect, it } from 'vitest'
 
 import preset from '../../src/theme/tailwind-preset'
@@ -91,4 +92,23 @@ describe('legacy compatibility', () => {
     expect(extension.colors.primary.DEFAULT).toBe('hsl(var(--primary))')
     expect(extension.colors.warning.foreground).toBe('hsl(var(--warning-foreground))')
   })
+})
+
+it('keeps chart controls and the theme in the stylesheet emitted by Vite', async () => {
+  // Vite discards nonconsecutive imports before Tailwind sees them.
+  const output = await build({
+    configFile: false,
+    logLevel: 'error',
+    build: {
+      write: false,
+      cssMinify: false,
+      rolldownOptions: { input: join(root, 'dist/theme/tailwind.css') },
+    },
+  })
+  const bundles = Array.isArray(output) ? output : [output]
+  const css = bundles.flatMap(bundle => 'output' in bundle
+    ? bundle.output.flatMap(file => file.type === 'asset' && file.fileName.endsWith('.css') ? [String(file.source)] : [])
+    : []).join('\n')
+  expect(css.includes('.fw-slider')).toBe(true)
+  expect(css.includes('--agent-app-accent-hsl')).toBe(true)
 })
