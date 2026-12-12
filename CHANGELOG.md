@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.105
+
+- fix(journeys): capture the phone viewport before scaling the film (#1678)
+
 ## 4.0.104
 
 - Pin publication to the shared release setup (#1677)
