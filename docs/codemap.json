@@ -30508,7 +30508,7 @@
         {
           "name": "LocalSessionHistoryPanel",
           "kind": "function",
-          "signature": "({ sessions, ...props }: Pick<SessionHistoryPanelProps, \"className\" | \"emptyTitle\" | \"hrefForSession\" | \"newSessionHref…",
+          "signature": "({ sessions, ...props }: Pick<SessionHistoryPanelProps, \"title\" | \"onDelete\" | \"className\" | \"emptyTitle\" | \"hrefForSes…",
           "doc": "Search a complete, newest-first session list already loaded by the workspace."
         },
         {
