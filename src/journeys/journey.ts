@@ -66,7 +66,7 @@ interface Recorded {
   label: string
   identity: string
   device: JourneyDevice
-  /** The recorded video's frame size. */
+  /** The rendered video’s frame size before the caption bar. */
   size: { width: number; height: number }
   context: BrowserContext
   page: Page
@@ -161,13 +161,15 @@ export class Journey {
     const storageState = identity === 'anon' ? undefined : (await storageStateFor(this.config, identity, opts)).path
     const rawDir = join(this.rawDir, label)
     const device = opts.device ?? 'desktop'
-    // A phone records at its 2x pixels, so its text stays legible in the video.
+    // Playwright captures CSS pixels and pads oversized recordings with gray.
+    // Render at 2x in video.ts so phone captions have the full width.
+    const viewport = device === 'phone' ? PHONE : DESKTOP
     const size = device === 'phone' ? { width: PHONE.width * 2, height: PHONE.height * 2 } : DESKTOP
     const context = await this.browser.newContext({
       baseURL: this.config.baseUrl,
       storageState,
-      ...(device === 'phone' ? PHONE_CONTEXT : { viewport: DESKTOP }),
-      recordVideo: { dir: rawDir, size },
+      ...(device === 'phone' ? PHONE_CONTEXT : { viewport }),
+      recordVideo: { dir: rawDir, size: viewport },
       locale: 'en-US',
       timezoneId: 'America/Denver',
     })
