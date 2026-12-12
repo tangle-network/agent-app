@@ -5203,6 +5203,7 @@
       "source": "src/conformance/index.ts",
       "dependsOn": [
         "operator",
+        "redact",
         "signoff"
       ],
       "error": null,
@@ -5250,6 +5251,7 @@
       "source": "src/conformance/cli.ts",
       "dependsOn": [
         "operator",
+        "redact",
         "signoff"
       ],
       "error": null,
@@ -21534,6 +21536,12 @@
           "kind": "interface",
           "signature": "interface SessionRowActions",
           "doc": "Per-row rename/delete wiring."
+        },
+        {
+          "name": "sessionRowDetails",
+          "kind": "function",
+          "signature": "(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>",
+          "doc": "Distinguish sessions whose titles look alike in a narrow list."
         },
         {
           "name": "SessionSort",

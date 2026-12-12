@@ -246,7 +246,7 @@ export function buildSessionSubItems<TIcon = unknown>({
   const rows: SessionRailSubItem<TIcon>[] = sessions.map((session) => ({
     id: session.id,
     label: sessionLabel(session, untitledLabel),
-    detail: details.get(session.id),
+    ...(details.has(session.id) ? { detail: details.get(session.id) } : {}),
     href: hrefForSession(session.id),
     prefetch,
     isLoading: respondingSessionIds?.has(session.id) ?? false,

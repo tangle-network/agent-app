@@ -33,8 +33,8 @@ _157 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./chatgpt-react`](api/chatgpt-react.md) | 5 | `agent-enrollment`, `web-react` |
 | [`./chatgpt-react/styles`](api/chatgpt-react-styles.md) | 0 | `agent-enrollment`, `web-react` |
 | [`./config`](api/config.md) | 13 | `knowledge`, `runtime` |
-| [`./conformance`](api/conformance.md) | 6 | `operator`, `signoff` |
-| [`./conformance/cli`](api/conformance-cli.md) | 0 | `operator`, `signoff` |
+| [`./conformance`](api/conformance.md) | 6 | `operator`, `redact`, `signoff` |
+| [`./conformance/cli`](api/conformance-cli.md) | 0 | `operator`, `redact`, `signoff` |
 | [`./copy-quality`](api/copy-quality.md) | 15 | `work-product` |
 | [`./crypto`](api/crypto.md) | 11 | `billing` |
 | [`./design-canvas`](api/design-canvas.md) | 99 | `tools`, `web` |
@@ -107,7 +107,7 @@ _157 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./sequences`](api/sequences.md) | 113 | `tools`, `web` |
 | [`./sequences-react`](api/sequences-react.md) | 106 | `sequences`, `web-react` |
 | [`./sequences/drizzle`](api/sequences-drizzle.md) | 13 | `tools`, `web` |
-| [`./session-shell`](api/session-shell.md) | 58 | — |
+| [`./session-shell`](api/session-shell.md) | 59 | — |
 | [`./settings-react`](api/settings-react.md) | 41 | `teams`, `teams-react`, `web-react`, `workspace-export` |
 | [`./signoff`](api/signoff.md) | 89 | `launch-invariants` |
 | [`./signoff/cli`](api/signoff-cli.md) | 1 | `launch-invariants` |
@@ -416,7 +416,7 @@ Depends on: `knowledge`, `runtime`
 
 Source: `src/conformance/index.ts` · 6 exports
 
-Depends on: `operator`, `signoff`
+Depends on: `operator`, `redact`, `signoff`
 
 `checkDeployedApp`, `CheckName`, `CheckResult`, `ComputerProof`, `ConformanceOptions`, `SignInMode`
 
@@ -426,7 +426,7 @@ Depends on: `operator`, `signoff`
 
 Source: `src/conformance/cli.ts` · 0 exports
 
-Depends on: `operator`, `signoff`
+Depends on: `operator`, `redact`, `signoff`
 
 _No public exports._
 
@@ -1106,9 +1106,9 @@ Depends on: `tools`, `web`
 
 ## `./session-shell`
 
-Source: `src/session-shell/index.ts` · 58 exports
+Source: `src/session-shell/index.ts` · 59 exports
 
-`activeSessionIdFromPath`, `ActiveSessionIdOptions`, `assertNavHrefsRegistered`, `buildCommandPaletteItems`, `BuildCommandPaletteItemsOptions`, `buildSessionNavItem`, `BuildSessionNavItemOptions`, `buildSessionSubItems`, `BuildSessionSubItemsOptions`, `checkNavHrefs`, `COMMAND_PALETTE_ACTIONS_GROUP`, `COMMAND_PALETTE_SESSIONS_GROUP`, `CommandPaletteAction`, `CommandPaletteGroup`, `CommandPaletteItem`, `ComposedSidebarSessions`, `composeSidebarSessions`, `ComposeSidebarSessionsOptions`, `DEFAULT_RAIL_COOKIE_NAME`, `filterCommandPaletteItems`, `flattenRouteTable`, `groupCommandPaletteItems`, `mergeSessionPages`, `NavDestination`, `NavHrefCheckOptions`, `NavHrefItem`, `NavHrefProblem`, `NavHrefProblemReason`, `NavHrefReport`, `NavRouteDef`, `NavRouteTable`, `NavScope`, `NavScopeBases`, `railCollapsedCookie`, `RailCookieOptions`, `RailPrefetch`, `readRailCollapsedCookie`, `RegisteredRoute`, `resolveActiveNavId`, `ResolveActiveNavIdOptions`, `ResolvedNavDestination`, `resolveNavDestinations`, `resolveNavHref`, `resolveScopedActiveNavId`, `ResolveScopedActiveNavIdOptions`, `resolveSessionUnread`, `ResolveSessionUnreadOptions`, `scoreCommandPaletteItem`, `sessionLabel`, `SessionPage`, `SessionRailAction`, `SessionRailNavItem`, `SessionRailSubItem`, `SessionRowActions`, `SessionSort`, `SessionSummary`, `UNTITLED_SESSION_LABEL`, `writeRailCollapsedCookie`
+`activeSessionIdFromPath`, `ActiveSessionIdOptions`, `assertNavHrefsRegistered`, `buildCommandPaletteItems`, `BuildCommandPaletteItemsOptions`, `buildSessionNavItem`, `BuildSessionNavItemOptions`, `buildSessionSubItems`, `BuildSessionSubItemsOptions`, `checkNavHrefs`, `COMMAND_PALETTE_ACTIONS_GROUP`, `COMMAND_PALETTE_SESSIONS_GROUP`, `CommandPaletteAction`, `CommandPaletteGroup`, `CommandPaletteItem`, `ComposedSidebarSessions`, `composeSidebarSessions`, `ComposeSidebarSessionsOptions`, `DEFAULT_RAIL_COOKIE_NAME`, `filterCommandPaletteItems`, `flattenRouteTable`, `groupCommandPaletteItems`, `mergeSessionPages`, `NavDestination`, `NavHrefCheckOptions`, `NavHrefItem`, `NavHrefProblem`, `NavHrefProblemReason`, `NavHrefReport`, `NavRouteDef`, `NavRouteTable`, `NavScope`, `NavScopeBases`, `railCollapsedCookie`, `RailCookieOptions`, `RailPrefetch`, `readRailCollapsedCookie`, `RegisteredRoute`, `resolveActiveNavId`, `ResolveActiveNavIdOptions`, `ResolvedNavDestination`, `resolveNavDestinations`, `resolveNavHref`, `resolveScopedActiveNavId`, `ResolveScopedActiveNavIdOptions`, `resolveSessionUnread`, `ResolveSessionUnreadOptions`, `scoreCommandPaletteItem`, `sessionLabel`, `SessionPage`, `SessionRailAction`, `SessionRailNavItem`, `SessionRailSubItem`, `SessionRowActions`, `sessionRowDetails`, `SessionSort`, `SessionSummary`, `UNTITLED_SESSION_LABEL`, `writeRailCollapsedCookie`
 
 [Full API →](api/session-shell.md)
 
