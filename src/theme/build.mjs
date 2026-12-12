@@ -197,6 +197,19 @@ function stylesheet() {
   })
   return css.toString()
 }
+// The standalone styles export is self-contained. The Tailwind entry must
+// resolve package imports alongside the components in the consumer's lockfile.
+// Otherwise an older embedded chart rule can hide a newer playback control.
+function tailwindEntry() {
+  const entry = postcss.parse(readFileSync(join(here, 'tailwind.css'), 'utf8'))
+  entry.walkAtRules('import', rule => {
+    if (rule.params === "'./tokens.css'") {
+      rule.replaceWith(...postcss.parse(readFileSync(join(here, 'tokens.css'), 'utf8')).nodes)
+    }
+  })
+  return entry.toString()
+}
+
 const mode = process.argv[2]
 if (mode === '--write') {
   for (const [file, text] of outputs) writeFileSync(join(here, file), text)
@@ -211,8 +224,8 @@ if (mode === '--write') {
     const dir = join(here, '../../dist/theme')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'tokens.css'), css)
-    // The Tailwind source entry imports the sibling tokens.css written above.
-    copyFileSync(join(here, 'tailwind.css'), join(dir, 'tailwind.css'))
+    copyFileSync(join(here, 'compat.generated.css'), join(dir, 'compat.generated.css'))
+    writeFileSync(join(dir, 'tailwind.css'), tailwindEntry())
   }
 } else {
   throw new Error('Usage: node src/theme/build.mjs --write|--check|--dist|--stdout')
