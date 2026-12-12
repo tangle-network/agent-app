@@ -4,7 +4,7 @@
 
 Source: `src/session-shell/index.ts`
 
-58 exports.
+59 exports.
 
 ### `activeSessionIdFromPath`
 
@@ -436,6 +436,14 @@ interface SessionRailSubItem
 
 ```ts
 interface SessionRowActions
+```
+
+### `sessionRowDetails`
+
+`function` — Distinguish sessions whose titles look alike in a narrow list.
+
+```ts
+(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>
 ```
 
 ### `SessionSort`

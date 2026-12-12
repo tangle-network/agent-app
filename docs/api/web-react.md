@@ -2227,7 +2227,7 @@ interface LinkLikeProps
 `function` — Search a complete, newest-first session list already loaded by the workspace.
 
 ```ts
-({ sessions, ...props }: Pick<SessionHistoryPanelProps, "className" | "emptyTitle" | "hrefForSession" | "newSessionHref…
+({ sessions, ...props }: Pick<SessionHistoryPanelProps, "title" | "onDelete" | "className" | "emptyTitle" | "hrefForSes…
 ```
 
 ### `mediaTypeForMentionPath`

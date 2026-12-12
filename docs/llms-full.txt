@@ -6695,7 +6695,7 @@ interface TangleModelConfig
 
 ## `./conformance`
 
-Source: `src/conformance/index.ts` · depends on `operator`, `signoff`
+Source: `src/conformance/index.ts` · depends on `operator`, `redact`, `signoff`
 
 ### `checkDeployedApp`
 
@@ -6748,7 +6748,7 @@ type SignInMode
 
 ## `./conformance/cli`
 
-Source: `src/conformance/cli.ts` · depends on `operator`, `signoff`
+Source: `src/conformance/cli.ts` · depends on `operator`, `redact`, `signoff`
 
 _No public exports._
 
@@ -27822,6 +27822,14 @@ interface SessionRailSubItem
 interface SessionRowActions
 ```
 
+### `sessionRowDetails`
+
+`function` — Distinguish sessions whose titles look alike in a narrow list.
+
+```ts
+(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>
+```
+
 ### `SessionSort`
 
 `type` — Sort order for the history view.
@@ -39379,7 +39387,7 @@ interface LinkLikeProps
 `function` — Search a complete, newest-first session list already loaded by the workspace.
 
 ```ts
-({ sessions, ...props }: Pick<SessionHistoryPanelProps, "className" | "emptyTitle" | "hrefForSession" | "newSessionHref…
+({ sessions, ...props }: Pick<SessionHistoryPanelProps, "title" | "onDelete" | "className" | "emptyTitle" | "hrefForSes…
 ```
 
 ### `mediaTypeForMentionPath`
