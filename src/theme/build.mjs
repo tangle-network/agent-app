@@ -211,8 +211,13 @@ if (mode === '--write') {
     const dir = join(here, '../../dist/theme')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'tokens.css'), css)
-    // The Tailwind source entry imports the sibling tokens.css written above.
-    copyFileSync(join(here, 'tailwind.css'), join(dir, 'tailwind.css'))
+    // Keep the standalone export self-contained. The Tailwind entry resolves
+    // package imports from the app's lockfile, alongside the components.
+    // Leave the layer declaration in its own file so the imports stay consecutive.
+    copyFileSync(join(here, 'tokens.css'), join(dir, 'tokens.source.css'))
+    copyFileSync(join(here, 'compat.generated.css'), join(dir, 'compat.generated.css'))
+    const tailwind = readFileSync(join(here, 'tailwind.css'), 'utf8')
+    writeFileSync(join(dir, 'tailwind.css'), tailwind.replace("'./tokens.css'", "'./tokens.source.css'"))
   }
 } else {
   throw new Error('Usage: node src/theme/build.mjs --write|--check|--dist|--stdout')

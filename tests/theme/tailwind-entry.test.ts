@@ -26,6 +26,7 @@ const shippedJs = (dir: string) =>
     .join('\n')
 
 let css = ''
+let stylesheets: string[] = []
 let scratch = ''
 
 beforeAll(async () => {
@@ -38,7 +39,10 @@ beforeAll(async () => {
   const from = join(scratch, 'app.css')
   const source = `@import 'tailwindcss' source(none);\n@import ${JSON.stringify(entry)};\n@config './tailwind.config.mjs';\n`
   writeFileSync(from, source)
-  css = (await postcss([tailwindcss()]).process(source, { from })).css
+  const result = await postcss([tailwindcss()]).process(source, { from })
+  css = result.css
+  stylesheets = result.messages.flatMap(message =>
+    message.type === 'dependency' && typeof message.file === 'string' ? [message.file] : [])
 }, 120_000)
 
 afterAll(() => {
@@ -73,6 +77,12 @@ describe('agent-app Tailwind source entry', () => {
     expect(css).toContain('--agent-app-accent-hsl')
     expect(css).toContain('.tangle-prose')
     expect(css).toContain('.text-\\[var\\(--text-dim\\)\\]')
+  })
+
+  it('resolves the installed waterfall stylesheet at app build time', () => {
+    // A snapshot taken when publishing the shell can hide controls in a newer chart.
+    expect(stylesheets.some(file => file.endsWith('flow-waterfall.css'))).toBe(true)
+    expect(css).toContain('.fw-slider')
   })
 
   it('emits each utility once', () => {
