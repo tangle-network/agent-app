@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.106
+
+- Agent surfaces: payment copy stays true when a product offers a free start (#1679)
+
 ## 4.0.105
 
 - fix(journeys): capture the phone viewport before scaling the film (#1678)
