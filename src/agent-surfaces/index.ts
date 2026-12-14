@@ -244,7 +244,7 @@ function signupSection(config: AgentSurfaceConfig): string[] {
     '## 1. Get a scoped key (one owner approval)',
     '',
     'Tangle issues each agent one key, owned by a person who approves it once. The same key works for every Tangle product the owner approves: Tangle Sandbox, Tangle Router and the agent apps such as Tangle GTM Agent. If you already hold one from another Tangle product\'s setup, reuse it and skip to step 2.',
-    `Ask your owner which email address their Tangle account uses (or should use). Nothing is charged by signing up, and there is no free credit: ${config.name} work is paid from the owner's prepaid balance.`,
+    `Ask your owner which email address their Tangle account uses (or should use). Nothing is charged by signing up. ${config.name} work is paid from the owner's prepaid balance; a call the balance cannot pay is refused, and its error says how to continue.`,
     '',
     'Save this script as `tangle-signup.mjs` (Node.js 18 or newer, no dependencies):',
     '',
@@ -435,7 +435,7 @@ export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, 
             scope: 'One key for every product the owner approved; use it as Bearer at each product.',
             revocable_at: `${TANGLE_PLATFORM_ORIGIN}/app/keys`,
           },
-          payment: 'Prepaid credit on the owner account. No free credit; paid calls are refused until the owner adds credits.',
+          payment: 'Prepaid credit on the owner account. A paid call the account cannot fund is refused, and its error names how to continue: adding credits, or a free start when the product offers one.',
           add_credits: `${TANGLE_PLATFORM_ORIGIN}/app/billing`,
         }
       : { kind: 'manual', steps: config.signup.steps }
