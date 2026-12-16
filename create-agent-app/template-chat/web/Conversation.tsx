@@ -8,6 +8,12 @@ import {
 import { json, post, threadHref, toUiMessage, type Message, type Thread } from './api'
 import { useInlineUploads } from './uploads'
 
+function attachmentLabels(message: ChatUiMessage) {
+  const names = (message.parts ?? []).filter((part) => part.type === 'file' || part.type === 'image')
+    .map((part) => String(part.filename ?? part.name ?? 'Attachment'))
+  return names.length ? <p className="mt-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">Attachments: {names.join(', ')}</p> : null
+}
+
 export function Conversation({ initialThreadId, onThread, onChanged }: {
   initialThreadId: string | null
   onThread: (id: string) => void
@@ -195,11 +201,10 @@ export function Conversation({ initialThreadId, onThread, onChanged }: {
       >
         <div ref={transcript.contentRef} className="mx-auto w-full max-w-[820px]">
           <>{opening && <p role="status" className="text-sm text-muted-foreground">Loading conversation…</p>}</>
-          <ChatMessages messages={messages} loading={busy && asks.pending.length === 0} error={error} renderExtras={(message) => {
-            const names = (message.parts ?? []).filter((part) => part.type === 'file' || part.type === 'image')
-              .map((part) => String(part.filename ?? part.name ?? 'Attachment'))
-            return names.length ? <p className="mt-2 text-xs text-muted-foreground">Attachments: {names.join(', ')}</p> : null
-          }} onRetry={() => location.reload()} chrome="quiet" renderEmpty={() => busy || opening ? null : <p className="text-muted-foreground">Send a message to continue this thread.</p>} />
+          <ChatMessages messages={messages} loading={busy && asks.pending.length === 0} error={error}
+            renderExtras={attachmentLabels} renderUserExtras={attachmentLabels}
+            onRetry={() => location.reload()} chrome="quiet"
+            renderEmpty={() => busy || opening ? null : <p className="text-muted-foreground">Send a message to continue this thread.</p>} />
           {asks.interactions.map((interaction) => interaction.kind === 'plan'
             ? <InteractionPlanCard key={interaction.id} interaction={interaction} canWrite={!needsReload} submitAnswer={submitAnswer} onResolved={asks.markResolved} />
             : <InteractionQuestionCard key={interaction.id} interaction={interaction} canWrite={!needsReload} submitAnswer={submitAnswer} onResolved={asks.markResolved} />)}

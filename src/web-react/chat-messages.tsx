@@ -417,6 +417,7 @@ export function ChatMessages({
   resolveAttachmentUrl,
   workProductCards,
   viewerId,
+  renderUserExtras,
 }: ChatMessagesProps) {
   // Brand's one transcript scale for both roles: they differ only by alignment
   // and surface. `large` raises the shared size token, never one role's size.
@@ -480,6 +481,7 @@ export function ChatMessages({
                   />
                 </div>
               )}
+              {renderUserExtras?.(msg)}
             </div>
             {quiet && (
               <div data-testid="message-meta-lane" className={`${QUIET_META_LANE_CLASS} justify-end`}>
