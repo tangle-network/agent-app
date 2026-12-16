@@ -7,17 +7,19 @@ import { confirmWrite } from '../../web-react/async'
 
 function Subscriptions({ empty = false, needsSandbox = false, apiKeys = false, partial = false }: { empty?: boolean; needsSandbox?: boolean; apiKeys?: boolean; partial?: boolean }) {
   const [data, setData] = useState<ModelPlansDocument>({
-    providers: [{ id: 'example', label: 'Example subscription' }, ...(apiKeys ? [
-      { id: 'provider-api', label: 'Provider API key', kind: 'api-key' as const },
-      { id: 'research-api', label: 'Research API key', kind: 'api-key' as const },
-    ] : [])],
+    providers: apiKeys ? [
+      ...['OpenAI', 'Anthropic', 'Google', 'DeepSeek', 'Z.ai', 'Moonshot'].map(name => ({
+        id: 'key/' + (name === 'Z.ai' ? 'zai-api' : name.toLowerCase()), label: name + ' API key', kind: 'api-key' as const,
+      })),
+      { id: 'key/zai-coding-plan', label: 'GLM 5.4 Coding Plan', kind: 'subscription' },
+    ] : needsSandbox ? [] : [{ id: 'example', label: 'Example subscription' }],
     selectedPlanId: empty ? null : 'research',
     ...(needsSandbox && { personalSandbox: { connected: false, connectHref: '/auth/tangle/personal-sandbox' } }),
     ...(partial && { warning: 'Router could not load the models for some connections.' }),
     plans: partial ? [
-      { id: 'research', provider: 'provider-api', displayName: 'Research key', kind: 'api-key', scope: 'personal', canRevoke: true,
+      { id: 'research', provider: 'key/anthropic', displayName: 'Research key', kind: 'api-key', scope: 'personal', canRevoke: true,
         model: 'Research model', createdAt: '2026-03-01T09:40:00Z', lastUsedAt: null },
-      { id: 'paused', provider: 'provider-api', displayName: 'Archived key', kind: 'api-key', scope: 'personal', canRevoke: true,
+      { id: 'paused', provider: 'key/anthropic', displayName: 'Archived key', kind: 'api-key', scope: 'personal', canRevoke: true,
         unavailableReason: 'No models available', createdAt: '2026-03-01T09:40:00Z', lastUsedAt: null },
     ] : empty ? [] : [
       { id: 'research', provider: 'example', displayName: 'Research account', scope: 'personal', canRevoke: true,
@@ -26,7 +28,7 @@ function Subscriptions({ empty = false, needsSandbox = false, apiKeys = false, p
         model: 'Engineering model', createdAt: '2026-03-03T09:40:00Z', lastUsedAt: null },
     ],
   })
-  return <div className="mx-auto max-w-2xl p-4"><ModelPlansSection plans={{
+  return <div className="mx-auto max-w-4xl p-2 sm:p-6"><ModelPlansSection plans={{
     state: { status: 'ready', value: data, retry() {} }, data, selected: data.plans.find(plan => plan.id === data.selectedPlanId),
     pending: null, error: '',
     async select(id) { setData(current => ({ ...current, selectedPlanId: id })); return confirmWrite(null) },
