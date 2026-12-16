@@ -295,7 +295,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
                 o.value === value ? 'bg-primary/10' : o.disabled ? '' : 'hover:bg-accent'
               }`}
             >
-              {o.icon && <span aria-hidden className="grid size-6 shrink-0 place-items-center">{o.icon}</span>}
+              {o.icon && <span className="grid size-6 shrink-0 place-items-center">{o.icon}</span>}
               <span className="min-w-0 flex-1">
                 <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_LABEL}`}>{o.label}</span>
                 {o.description && <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_DETAIL}`}>{o.description}</span>}
@@ -525,7 +525,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
             {...triggerProps}
             aria-controls={open ? panelId : undefined}
             onClick={() => setOpen(!open)}
-            title="Model settings — pick the harness and how hard it thinks"
+            title="Choose a harness and reasoning effort"
             className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted"
             data-state={open ? 'open' : 'closed'}
           >

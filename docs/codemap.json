@@ -5220,12 +5220,20 @@
       "id": "./conformance",
       "source": "src/conformance/index.ts",
       "dependsOn": [
+        "chat-routes",
+        "launch-invariants",
         "operator",
         "redact",
         "signoff"
       ],
       "error": null,
       "exports": [
+        {
+          "name": "checkCrashRecovery",
+          "kind": "function",
+          "signature": "<TTurn>(options: CrashRecoveryConformanceOptions<TTurn>) => Promise<CrashRecoveryConformanceReport>",
+          "doc": "Compose an opt-in crash/Stop/child-quiescence drill over product adapters."
+        },
         {
           "name": "checkDeployedApp",
           "kind": "function",
@@ -5257,6 +5265,72 @@
           "doc": null
         },
         {
+          "name": "CrashRecoveryCheckName",
+          "kind": "type",
+          "signature": "type CrashRecoveryCheckName",
+          "doc": null
+        },
+        {
+          "name": "CrashRecoveryCheckResult",
+          "kind": "interface",
+          "signature": "interface CrashRecoveryCheckResult",
+          "doc": "Fixed codes only: adapter errors, prose, tool output, usage and timings never enter a report."
+        },
+        {
+          "name": "CrashRecoveryChildStatus",
+          "kind": "type",
+          "signature": "type CrashRecoveryChildStatus",
+          "doc": null
+        },
+        {
+          "name": "CrashRecoveryConformanceAdapters",
+          "kind": "interface",
+          "signature": "interface CrashRecoveryConformanceAdapters",
+          "doc": "Product adapters drive its real turn and trusted recovery owner; this runner never settles or releases work."
+        },
+        {
+          "name": "CrashRecoveryConformanceOptions",
+          "kind": "interface",
+          "signature": "interface CrashRecoveryConformanceOptions",
+          "doc": null
+        },
+        {
+          "name": "CrashRecoveryConformanceReport",
+          "kind": "interface",
+          "signature": "interface CrashRecoveryConformanceReport",
+          "doc": null
+        },
+        {
+          "name": "CrashRecoveryFailureCode",
+          "kind": "type",
+          "signature": "type CrashRecoveryFailureCode",
+          "doc": null
+        },
+        {
+          "name": "CrashRecoveryObservation",
+          "kind": "interface",
+          "signature": "interface CrashRecoveryObservation",
+          "doc": "Trusted-owner evidence normalized by the product."
+        },
+        {
+          "name": "CrashRecoveryOwnerStatus",
+          "kind": "type",
+          "signature": "type CrashRecoveryOwnerStatus",
+          "doc": null
+        },
+        {
+          "name": "CrashRecoveryTerminal",
+          "kind": "interface",
+          "signature": "interface CrashRecoveryTerminal",
+          "doc": "One terminal fact, without transcript, error, usage or timing content."
+        },
+        {
+          "name": "CrashRecoveryTurnIdentity",
+          "kind": "interface",
+          "signature": "interface CrashRecoveryTurnIdentity",
+          "doc": "The product's opaque identity for one admitted generation of a turn."
+        },
+        {
           "name": "SignInMode",
           "kind": "type",
           "signature": "type SignInMode",
@@ -5268,6 +5342,8 @@
       "id": "./conformance/cli",
       "source": "src/conformance/cli.ts",
       "dependsOn": [
+        "chat-routes",
+        "launch-invariants",
         "operator",
         "redact",
         "signoff"
@@ -21623,6 +21699,24 @@
           "doc": "Confirms a settings write from its response, or rejects it with the server's typed failure."
         },
         {
+          "name": "ConnectionEditor",
+          "kind": "function",
+          "signature": "({ label, value, sources, onChange, children, disabled, title }: { label: string; value: string; sources: readonly Conn…",
+          "doc": "Compact containers get a picker above the fields."
+        },
+        {
+          "name": "ConnectionSecret",
+          "kind": "function",
+          "signature": "({ name, label, disabled, hint, maxLength, minLength }: { name: string; label: string; disabled?: boolean | undefined;…",
+          "doc": "Credentials stay in a password input."
+        },
+        {
+          "name": "ConnectionSource",
+          "kind": "interface",
+          "signature": "interface ConnectionSource",
+          "doc": "A connection is selected by its opaque ID, never by a provider label."
+        },
+        {
           "name": "DeleteCount",
           "kind": "interface",
           "signature": "interface DeleteCount",
@@ -21716,6 +21810,12 @@
           "name": "ModelPlansSection",
           "kind": "function",
           "signature": "({ plans, computeNotice }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocument | null; s…",
+          "doc": null
+        },
+        {
+          "name": "providerSource",
+          "kind": "function",
+          "signature": "(provider: { id: string; label: string; kind?: \"api-key\" | \"subscription\" | undefined; }) => ConnectionSource",
           "doc": null
         },
         {
@@ -21829,7 +21929,7 @@
         {
           "name": "useModelPlans",
           "kind": "function",
-          "signature": "({ endpoint, enabled, refreshOnFocus }?: { endpoint?: string | undefined; enabled?: boolean | undefined; refreshOnFocus…",
+          "signature": "({ endpoint, enabled, refreshOnFocus, request }?: { endpoint?: string | undefined; enabled?: boolean | undefined; refre…",
           "doc": "A model plan selection belongs to the signed-in account."
         },
         {

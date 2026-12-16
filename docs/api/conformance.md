@@ -4,7 +4,15 @@
 
 Source: `src/conformance/index.ts`
 
-6 exports.
+18 exports.
+
+### `checkCrashRecovery`
+
+`function` — Compose an opt-in crash/Stop/child-quiescence drill over product adapters.
+
+```ts
+<TTurn>(options: CrashRecoveryConformanceOptions<TTurn>) => Promise<CrashRecoveryConformanceReport>
+```
 
 ### `checkDeployedApp`
 
@@ -44,6 +52,94 @@ type ComputerProof
 
 ```ts
 interface ConformanceOptions
+```
+
+### `CrashRecoveryCheckName`
+
+`type`
+
+```ts
+type CrashRecoveryCheckName
+```
+
+### `CrashRecoveryCheckResult`
+
+`interface` — Fixed codes only: adapter errors, prose, tool output, usage and timings never enter a report.
+
+```ts
+interface CrashRecoveryCheckResult
+```
+
+### `CrashRecoveryChildStatus`
+
+`type`
+
+```ts
+type CrashRecoveryChildStatus
+```
+
+### `CrashRecoveryConformanceAdapters`
+
+`interface` — Product adapters drive its real turn and trusted recovery owner; this runner never settles or releases work.
+
+```ts
+interface CrashRecoveryConformanceAdapters
+```
+
+### `CrashRecoveryConformanceOptions`
+
+`interface`
+
+```ts
+interface CrashRecoveryConformanceOptions
+```
+
+### `CrashRecoveryConformanceReport`
+
+`interface`
+
+```ts
+interface CrashRecoveryConformanceReport
+```
+
+### `CrashRecoveryFailureCode`
+
+`type`
+
+```ts
+type CrashRecoveryFailureCode
+```
+
+### `CrashRecoveryObservation`
+
+`interface` — Trusted-owner evidence normalized by the product.
+
+```ts
+interface CrashRecoveryObservation
+```
+
+### `CrashRecoveryOwnerStatus`
+
+`type`
+
+```ts
+type CrashRecoveryOwnerStatus
+```
+
+### `CrashRecoveryTerminal`
+
+`interface` — One terminal fact, without transcript, error, usage or timing content.
+
+```ts
+interface CrashRecoveryTerminal
+```
+
+### `CrashRecoveryTurnIdentity`
+
+`interface` — The product's opaque identity for one admitted generation of a turn.
+
+```ts
+interface CrashRecoveryTurnIdentity
 ```
 
 ### `SignInMode`

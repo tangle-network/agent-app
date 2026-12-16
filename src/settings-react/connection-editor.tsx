@@ -36,6 +36,7 @@ export function ConnectionEditor({ label, value, sources, onChange, children, di
         <Label htmlFor={id}>{label}</Label>
         <ChoicePicker id={id} variant="field" aria-label={label} value={value} options={sources}
           onChange={onChange} disabled={disabled} placeholder="Choose a provider" fullWidth/>
+        {current && title && <p className="text-sm leading-snug text-muted-foreground">{title}</p>}
       </div>
       <div role="group" aria-label={label} className="hidden min-w-0 flex-col gap-2 border-r border-card-edge bg-raised p-2 @min-[35rem]:flex">
         {sources.length > 6 && <div className="relative m-1">
@@ -62,7 +63,7 @@ export function ConnectionEditor({ label, value, sources, onChange, children, di
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium leading-snug [overflow-wrap:anywhere]">{item.label}</span>
                   {item.group !== item.description &&
-                    <span className="block text-xs font-normal leading-snug text-muted-foreground">{item.description}</span>}
+                    <span className="block text-sm font-normal leading-snug text-muted-foreground">{item.description}</span>}
                 </span>
                 {active && <Check aria-hidden className="size-4 shrink-0 text-primary"/>}
               </Button>
@@ -93,7 +94,8 @@ export function providerSource(provider: { id: string; label: string; kind?: 'su
   const Fallback = api ? KeyRound : Ticket
   return {
     value: provider.id, label: name, description: api ? 'API key' : 'Subscription', group: api ? 'API key' : 'Subscription',
-    icon: known ? <ProviderLogo provider={vendor === 'moonshot' ? 'kimi' : vendor} size={22}/> : <Fallback aria-hidden className="size-5 text-primary"/>,
+    icon: known ? <span aria-hidden><ProviderLogo provider={vendor === 'moonshot' ? 'kimi' : vendor} size={22}/></span>
+      : <Fallback aria-hidden className="size-5 text-primary"/>,
   }
 }
 

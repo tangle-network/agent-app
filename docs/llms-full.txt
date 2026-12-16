@@ -6719,7 +6719,15 @@ interface TangleModelConfig
 
 ## `./conformance`
 
-Source: `src/conformance/index.ts` · depends on `operator`, `redact`, `signoff`
+Source: `src/conformance/index.ts` · depends on `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff`
+
+### `checkCrashRecovery`
+
+`function` — Compose an opt-in crash/Stop/child-quiescence drill over product adapters.
+
+```ts
+<TTurn>(options: CrashRecoveryConformanceOptions<TTurn>) => Promise<CrashRecoveryConformanceReport>
+```
 
 ### `checkDeployedApp`
 
@@ -6761,6 +6769,94 @@ type ComputerProof
 interface ConformanceOptions
 ```
 
+### `CrashRecoveryCheckName`
+
+`type`
+
+```ts
+type CrashRecoveryCheckName
+```
+
+### `CrashRecoveryCheckResult`
+
+`interface` — Fixed codes only: adapter errors, prose, tool output, usage and timings never enter a report.
+
+```ts
+interface CrashRecoveryCheckResult
+```
+
+### `CrashRecoveryChildStatus`
+
+`type`
+
+```ts
+type CrashRecoveryChildStatus
+```
+
+### `CrashRecoveryConformanceAdapters`
+
+`interface` — Product adapters drive its real turn and trusted recovery owner; this runner never settles or releases work.
+
+```ts
+interface CrashRecoveryConformanceAdapters
+```
+
+### `CrashRecoveryConformanceOptions`
+
+`interface`
+
+```ts
+interface CrashRecoveryConformanceOptions
+```
+
+### `CrashRecoveryConformanceReport`
+
+`interface`
+
+```ts
+interface CrashRecoveryConformanceReport
+```
+
+### `CrashRecoveryFailureCode`
+
+`type`
+
+```ts
+type CrashRecoveryFailureCode
+```
+
+### `CrashRecoveryObservation`
+
+`interface` — Trusted-owner evidence normalized by the product.
+
+```ts
+interface CrashRecoveryObservation
+```
+
+### `CrashRecoveryOwnerStatus`
+
+`type`
+
+```ts
+type CrashRecoveryOwnerStatus
+```
+
+### `CrashRecoveryTerminal`
+
+`interface` — One terminal fact, without transcript, error, usage or timing content.
+
+```ts
+interface CrashRecoveryTerminal
+```
+
+### `CrashRecoveryTurnIdentity`
+
+`interface` — The product's opaque identity for one admitted generation of a turn.
+
+```ts
+interface CrashRecoveryTurnIdentity
+```
+
 ### `SignInMode`
 
 `type` — Sign-in for the conformance runner: the two ways a member reaches an agent app, and one question both answer, "does the app accept this session?".
@@ -6772,7 +6868,7 @@ type SignInMode
 
 ## `./conformance/cli`
 
-Source: `src/conformance/cli.ts` · depends on `operator`, `redact`, `signoff`
+Source: `src/conformance/cli.ts` · depends on `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff`
 
 _No public exports._
 
@@ -27923,6 +28019,30 @@ interface ConfirmChange
 { (request: Response | Promise<Response>): Promise<MutationOutcome<unknown>>; <T>(request: Response | Promise<Response>…
 ```
 
+### `ConnectionEditor`
+
+`function` — Compact containers get a picker above the fields.
+
+```ts
+({ label, value, sources, onChange, children, disabled, title }: { label: string; value: string; sources: readonly Conn…
+```
+
+### `ConnectionSecret`
+
+`function` — Credentials stay in a password input.
+
+```ts
+({ name, label, disabled, hint, maxLength, minLength }: { name: string; label: string; disabled?: boolean | undefined;…
+```
+
+### `ConnectionSource`
+
+`interface` — A connection is selected by its opaque ID, never by a provider label.
+
+```ts
+interface ConnectionSource
+```
+
 ### `DeleteCount`
 
 `interface` — One thing the delete removes or stops, such as `{ count: 12, label: 'chats' }`.
@@ -28049,6 +28169,14 @@ interface ModelPlansDocument
 
 ```ts
 ({ plans, computeNotice }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocument | null; s…
+```
+
+### `providerSource`
+
+`function`
+
+```ts
+(provider: { id: string; label: string; kind?: "api-key" | "subscription" | undefined; }) => ConnectionSource
 ```
 
 ### `settingFailure`
@@ -28200,7 +28328,7 @@ interface TimezonePickerProps
 `function` — A model plan selection belongs to the signed-in account.
 
 ```ts
-({ endpoint, enabled, refreshOnFocus }?: { endpoint?: string | undefined; enabled?: boolean | undefined; refreshOnFocus…
+({ endpoint, enabled, refreshOnFocus, request }?: { endpoint?: string | undefined; enabled?: boolean | undefined; refre…
 ```
 
 ### `useSettingField`
