@@ -12,7 +12,7 @@ _157 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./agent-profiles/d1`](api/agent-profiles-d1.md) | 8 | `runtime`, `tools` |
 | [`./agent-profiles/drizzle`](api/agent-profiles-drizzle.md) | 1 | `runtime`, `tools` |
 | [`./agent-profiles/switch`](api/agent-profiles-switch.md) | 2 | `runtime`, `tools` |
-| [`./agent-surfaces`](api/agent-surfaces.md) | 18 | — |
+| [`./agent-surfaces`](api/agent-surfaces.md) | 21 | — |
 | [`./agent-surfaces/cli`](api/agent-surfaces-cli.md) | 0 | — |
 | [`./alerting`](api/alerting.md) | 8 | — |
 | [`./app-auth`](api/app-auth.md) | 13 | `email`, `platform` |
@@ -228,9 +228,9 @@ Depends on: `runtime`, `tools`
 
 ## `./agent-surfaces`
 
-Source: `src/agent-surfaces/index.ts` · 18 exports
+Source: `src/agent-surfaces/index.ts` · 21 exports
 
-`AGENT_MANIFEST_SCHEMA_VERSION`, `AgentSignup`, `agentSignupScript`, `AgentSurfaceConfig`, `AgentSurfaceError`, `AgentSurfaceFile`, `agentSurfaceFiles`, `AgentSurfaceHandler`, `AgentSurfaceLink`, `AgentSurfaceStep`, `createAgentSurfaceHandler`, `prefersMarkdown`, `renderAgentManifest`, `renderAgentSetupSkill`, `renderHomeMarkdown`, `renderLlmsTxt`, `TANGLE_PLATFORM_ORIGIN`, `withVaryAccept`
+`AGENT_MANIFEST_SCHEMA_VERSION`, `AgentSignup`, `agentSignupScript`, `AgentSurfaceConfig`, `AgentSurfaceEndpoint`, `AgentSurfaceError`, `AgentSurfaceFile`, `agentSurfaceFiles`, `AgentSurfaceHandler`, `AgentSurfaceLink`, `AgentSurfaceStep`, `createAgentSurfaceHandler`, `prefersMarkdown`, `renderAgentManifest`, `renderAgentSetupSkill`, `renderHomeMarkdown`, `renderLlmsFullTxt`, `renderLlmsTxt`, `TANGLE_HUB_LLMS_URL`, `TANGLE_PLATFORM_ORIGIN`, `withVaryAccept`
 
 [Full API →](api/agent-surfaces.md)
 

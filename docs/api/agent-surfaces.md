@@ -4,7 +4,7 @@
 
 Source: `src/agent-surfaces/index.ts`
 
-18 exports.
+21 exports.
 
 ### `AGENT_MANIFEST_SCHEMA_VERSION`
 
@@ -36,6 +36,14 @@ type AgentSignup
 
 ```ts
 interface AgentSurfaceConfig
+```
+
+### `AgentSurfaceEndpoint`
+
+`interface` — One HTTP operation an agent can call, relative to the product origin.
+
+```ts
+interface AgentSurfaceEndpoint
 ```
 
 ### `AgentSurfaceError`
@@ -126,12 +134,28 @@ interface AgentSurfaceStep
 (config: AgentSurfaceConfig) => string
 ```
 
-### `renderLlmsTxt`
+### `renderLlmsFullTxt`
 
-`function` — llms.txt index for the product.
+`function` — llms-full.txt: the llms.txt index followed by the whole setup skill (signup, install, first call, verification, errors, pricing), so a model that reads one file gets everything an integration needs.
 
 ```ts
 (config: AgentSurfaceConfig) => string
+```
+
+### `renderLlmsTxt`
+
+`function` — llms.txt index for the product (llmstxt.org format).
+
+```ts
+(config: AgentSurfaceConfig) => string
+```
+
+### `TANGLE_HUB_LLMS_URL`
+
+`const` — Index of every Tangle product's llms.txt; each product links to it.
+
+```ts
+"https://tangle.tools/llms.txt"
 ```
 
 ### `TANGLE_PLATFORM_ORIGIN`

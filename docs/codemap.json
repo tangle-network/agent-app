@@ -609,6 +609,12 @@
           "doc": null
         },
         {
+          "name": "AgentSurfaceEndpoint",
+          "kind": "interface",
+          "signature": "interface AgentSurfaceEndpoint",
+          "doc": "One HTTP operation an agent can call, relative to the product origin."
+        },
+        {
           "name": "AgentSurfaceError",
           "kind": "interface",
           "signature": "interface AgentSurfaceError",
@@ -675,10 +681,22 @@
           "doc": "Markdown for the product's home page, served for `Accept: text/markdown`."
         },
         {
+          "name": "renderLlmsFullTxt",
+          "kind": "function",
+          "signature": "(config: AgentSurfaceConfig) => string",
+          "doc": "llms-full.txt: the llms.txt index followed by the whole setup skill (signup, install, first call, verification, errors, pricing), so a model that reads one file gets everything an integration needs."
+        },
+        {
           "name": "renderLlmsTxt",
           "kind": "function",
           "signature": "(config: AgentSurfaceConfig) => string",
-          "doc": "llms.txt index for the product."
+          "doc": "llms.txt index for the product (llmstxt.org format)."
+        },
+        {
+          "name": "TANGLE_HUB_LLMS_URL",
+          "kind": "const",
+          "signature": "\"https://tangle.tools/llms.txt\"",
+          "doc": "Index of every Tangle product's llms.txt; each product links to it."
         },
         {
           "name": "TANGLE_PLATFORM_ORIGIN",
