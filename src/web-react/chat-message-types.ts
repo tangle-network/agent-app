@@ -90,8 +90,11 @@ export interface ChatMessagesProps {
   models?: CatalogModel[]
   /** Override the shared Markdown renderer for assistant content, for example to resolve product-specific links. */
   renderMarkdown?: (content: string) => ReactNode
-  /** Extra per-message content (artifacts, custom panels) appended after the body. */
+  /** Extra content appended by the assistant renderer, such as artifacts or custom panels. */
   renderExtras?: (message: ChatUiMessage) => ReactNode
+  /** Below the viewer's own user bubble and attachments, before the quiet copy lane.
+   *  Includes messages without an author. Named messages require a matching viewerId. */
+  renderUserExtras?: (message: ChatUiMessage) => ReactNode
   /** Canonical durable plan/question card wiring. Apps inject only transport,
    * access, and optional visual callbacks; card selection/dedupe stays shared. */
   durableCards?: Omit<DurableChatCardsProps, 'parts' | 'renderMarkdown'>
