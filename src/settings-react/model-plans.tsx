@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useId, useState, type FormEvent } from 'react'
 import { Button, Input, Label, SettingsNote, SettingsSection } from '@tangle-network/ui/primitives'
-import { ChoicePicker } from '../web-react/agent-session-controls'
+import { ArrowUpRight, Box, ChevronDown, Plus } from 'lucide-react'
+import { ConnectionEditor, ConnectionSecret, providerSource } from './connection-editor'
 import { useAsyncResource } from '../web-react/async/use-async-resource'
 import { confirmSettingResponse } from './setting-outcome'
 import { ConfirmAction } from './confirm-action'
@@ -95,13 +96,15 @@ export function ModelPlanPicker({ plans, manageHref, computeNotice }: { plans: P
   const inherited = data.plans.find(plan => plan.id === data.inheritedPlanId)
   const defaultLabel = data.inheritedPlanId === undefined ? 'App default'
     : inherited ? 'Account default · ' + inherited.displayName + (data.inheritedModel ? ' · ' + data.inheritedModel : '') : 'Account default'
+  if (!data.plans.length && !data.selectedPlanId && !manageHref && !data.warning && !computeNotice && !plans.error) return null
   return <div className="grid min-w-0 gap-2">
-    <InferenceConnectionPicker label={labelText} defaultLabel={defaultLabel} disabled={!!plans.pending}
+    {(data.plans.length > 0 || data.selectedPlanId || manageHref) && <InferenceConnectionPicker label={labelText} defaultLabel={defaultLabel} disabled={!!plans.pending}
       value={data.selectedPlanId ? { connectionId: data.selectedPlanId, model: data.selectedModel ?? undefined } : null}
       manage={manageHref && <a className="text-sm underline" href={manageHref} target="_blank" rel="noreferrer">{mixed ? 'Manage connections' : 'Manage subscriptions'}</a>}
-      connections={data.plans.map(plan => ({ id: plan.id, label: plan.displayName, model: plan.model, models: plan.models, unavailableReason: plan.unavailableReason,
+      connections={data.plans.map(plan => ({ id: plan.id, label: plan.displayName,
+        icon: providerSource({id: plan.provider, label: providerLabel(plan, data), kind: plan.kind}).icon, model: plan.model, models: plan.models, unavailableReason: plan.unavailableReason,
         description: [scopeLabel(plan), providerLabel(plan, data), plan.model].filter(Boolean).join(' · ') }))}
-      onChange={choice => void plans.select(choice?.connectionId ?? null, choice?.model)}/>
+      onChange={choice => void plans.select(choice?.connectionId ?? null, choice?.model)}/>}
     {data.warning && <SettingsNote tone="warning" role="status">{data.warning}</SettingsNote>}
     {computeNotice && <p className="text-sm text-muted-foreground">{computeNotice}</p>}
     {plans.error && <p role="alert" className="text-sm text-destructive">{plans.error}</p>}
@@ -110,7 +113,7 @@ export function ModelPlanPicker({ plans, manageHref, computeNotice }: { plans: P
 
 function ConnectPlan({ plans, data }: { plans: Plans; data: ModelPlansDocument }) {
   const id = useId()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!data.plans.length)
   const [provider, setProvider] = useState(data.providers[0]?.id ?? '')
   const mixed = data.providers.some(item => item.kind === 'api-key')
   const selected = data.providers.find(item => item.id === provider)
@@ -122,39 +125,55 @@ function ConnectPlan({ plans, data }: { plans: Plans; data: ModelPlansDocument }
     const fields = new FormData(form)
     const keyInput = form.elements.namedItem('key') as HTMLInputElement
     keyInput.value = ''
-    const result = await plans.connect(provider, String(fields.get('name')).trim(), String(fields.get('key')).trim(), apiKey ? String(fields.get('model')).trim() : undefined)
+    const result = await plans.connect(provider, String(fields.get('name')).trim() || selected.label,
+      String(fields.get('key')).trim(), apiKey ? String(fields.get('model')).trim() : undefined)
     if (result.succeeded) setOpen(false)
   }
-  if (data.personalSandbox?.connected === false) {
-    const url = data.personalSandbox.connectHref && new URL(data.personalSandbox.connectHref, window.location.origin)
-    return <div className="grid justify-items-start gap-2">
-      <p className="text-sm text-muted-foreground">Connect your Sandbox to add a personal model subscription.</p>
-      {url && url.origin === window.location.origin &&
-        <Button asChild variant="outline"><a href={url.pathname + url.search}>Connect your Sandbox</a></Button>}
-    </div>
-  }
-  if (!data.providers.length) return null
-  if (!open) return <Button type="button" variant="outline" onClick={() => setOpen(true)}>{mixed ? 'Add connection' : 'Connect a subscription'}</Button>
-  return <form method="post" autoComplete="off" onSubmit={submit} className="grid max-w-md gap-3"
-    aria-label={mixed ? 'Add inference connection' : 'Connect a personal subscription'}>
-    <div className="grid gap-1.5"><Label htmlFor={id + '-provider'}>Provider</Label>
-      <ChoicePicker id={id + '-provider'} variant="field" fullWidth aria-label="Subscription provider" value={provider}
-        disabled={!!plans.pending} onChange={setProvider} options={data.providers.map(item => ({ value: item.id, label: item.label }))} /></div>
-    <div className="grid gap-1.5"><Label htmlFor={id + '-name'}>{mixed ? 'Connection name' : 'Subscription name'}</Label>
-      <Input id={id + '-name'} name="name" autoComplete="off" required /></div>
-     {apiKey && <div className="grid gap-1.5"><Label htmlFor={id + '-model'}>Model ID</Label>
-      <Input key={provider} id={id + '-model'} name="model" required autoComplete="off" spellCheck={false} autoCapitalize="none"/></div>}
-    <div className="grid gap-1.5"><Label htmlFor={id + '-key'}>{apiKey ? 'Provider API key' : 'Subscription API key'}</Label>
-      <Input key={provider} id={id + '-key'} name="key" type="password" autoComplete="new-password" spellCheck={false}
-        autoCapitalize="none" aria-describedby={id + '-help'} disabled={!!plans.pending || !selected} required />
-      <p className="text-sm text-muted-foreground" id={id + '-help'}>{selected
-        ? 'Use an API key from your provider. Never enter a password, browser cookie or session token.'
-        : 'Choose an available provider.'}</p></div>
-    <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={!!plans.pending || !selected}>{plans.pending === 'connect' ? 'Connecting…' : 'Connect'}</Button>
-      <Button type="button" variant="ghost" disabled={!!plans.pending} onClick={() => setOpen(false)}>Cancel</Button>
-    </div>
-  </form>
+  const sandbox = data.personalSandbox?.connected === false ? data.personalSandbox : undefined
+  const href = sandbox?.connectHref
+  const link = href && typeof window !== 'undefined' && URL.canParse(href, window.location.origin)
+    ? new URL(href, window.location.origin) : null
+  const available = data.providers.map(providerSource)
+  return <div className="grid min-w-0 gap-4">
+    {!!available.length && (open ?
+      <form method="post" autoComplete="off" onSubmit={submit} className="grid min-w-0 gap-3"
+        aria-label={mixed ? 'Add inference connection' : 'Connect a personal subscription'}>
+        <ConnectionEditor label="Provider" value={provider} sources={available} onChange={setProvider} disabled={!!plans.pending}
+          title={apiKey ? 'Your provider bills you for model usage.' : 'Use your subscription for conversations.'}>
+          <ConnectionSecret key={provider} name="key" label={apiKey ? 'Provider API key' : 'Subscription API key'}
+            disabled={!!plans.pending || !selected}/>
+          {apiKey && <div className="grid min-w-0 gap-2">
+            <Label htmlFor={id + '-model'}>Model ID</Label>
+            <Input key={provider} id={id + '-model'} name="model" required autoComplete="off" spellCheck={false}
+              placeholder="Model ID from your provider" autoCapitalize="none" disabled={!!plans.pending}/>
+          </div>}
+          <details className="group min-w-0">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm text-muted-foreground">
+              <ChevronDown aria-hidden className="size-4 group-open:rotate-180"/>Give this connection a name
+            </summary>
+            <div className="mt-1 grid min-w-0 gap-2">
+              <Label htmlFor={id + '-name'}>{mixed ? 'Connection name' : 'Subscription name'}</Label>
+              <Input id={id + '-name'} name="name" autoComplete="off" placeholder={selected?.label} disabled={!!plans.pending}/>
+            </div>
+          </details>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <Button type="submit" size="lg" disabled={!!plans.pending || !selected}>
+              {plans.pending === 'connect' ? 'Connecting…' : apiKey ? 'Connect key' : 'Connect subscription'}
+            </Button>
+            <Button type="button" variant="ghost" disabled={!!plans.pending} onClick={() => setOpen(false)}>Cancel</Button>
+          </div>
+        </ConnectionEditor>
+      </form> :
+      <div><Button type="button" variant="outline" onClick={() => setOpen(true)}>
+        <Plus aria-hidden/>{mixed ? 'Add connection' : 'Connect a subscription'}
+      </Button></div>)}
+    {sandbox && <div className="flex min-w-0 flex-wrap items-center gap-3">
+      <Box aria-hidden className="size-5 text-muted-foreground"/>
+      <p className="min-w-0 flex-1 basis-44 text-sm text-muted-foreground">Link your Sandbox account to use a model subscription.</p>
+      {link && link.origin === window.location.origin && /^https?:$/.test(link.protocol) &&
+        <Button asChild variant="outline"><a href={link.href}>Connect your Sandbox<ArrowUpRight aria-hidden/></a></Button>}
+    </div>}
+  </div>
 }
 
 function timestamp(value: string) {
@@ -166,14 +185,23 @@ export function ModelPlansSection({ plans, computeNotice }: { plans: Plans; comp
   const data = plans.data
   const mixed = data?.providers.some(provider => provider.kind === 'api-key')
   return <SettingsSection id="subscriptions" title={mixed ? 'Inference connections' : 'Model subscriptions'}>
-    <div className="grid min-w-0 gap-5 p-4">
+    <div className="grid min-w-0 gap-4 p-2 sm:p-4">
       <ModelPlanPicker plans={plans} computeNotice={computeNotice} />
       {data && <>
         {data.plans.length > 0 && <ul aria-label={mixed ? 'Saved connections' : 'Saved subscriptions'} className="grid min-w-0 divide-y">
           {data.plans.map(plan => <li key={plan.id} className="min-w-0 py-3">
-            <details>
-              <summary className="cursor-pointer break-words font-medium">
-                {plan.displayName} <span className="text-sm font-normal text-muted-foreground">· {scopeLabel(plan)} · {providerLabel(plan, data)}</span>
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 font-medium">
+                <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-raised">
+                  {providerSource({id: plan.provider, label: providerLabel(plan, data), kind: plan.kind}).icon}
+                </span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  {plan.displayName}
+                  <span className="block text-sm font-normal text-muted-foreground">
+                    {[scopeLabel(plan), providerLabel(plan, data), plan.model].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+                <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"/>
               </summary>
               <dl className="my-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
                 {plan.unavailableReason && <><dt className="text-muted-foreground">Status</dt><dd>{plan.unavailableReason}</dd></>}
@@ -190,7 +218,6 @@ export function ModelPlansSection({ plans, computeNotice }: { plans: Plans; comp
             </details>
           </li>)}
         </ul>}
-        {!data.plans.length && !data.warning && <SettingsNote tone="muted">{mixed ? 'You have no saved connections.' : 'You have no saved subscriptions.'}</SettingsNote>}
         <div><ConnectPlan plans={plans} data={data} /></div>
       </>}
     </div>

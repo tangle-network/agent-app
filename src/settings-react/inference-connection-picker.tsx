@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import { Layers, KeyRound } from 'lucide-react'
 import { Label } from '@tangle-network/ui/primitives'
 import { ChoicePicker } from '../web-react/agent-session-controls'
 
@@ -6,6 +7,7 @@ export interface InferenceConnectionOption {
   id: string
   label: string
   description?: string
+  icon?: ReactNode
   model?: string
   models?: readonly string[]
   unavailableReason?: string
@@ -37,7 +39,8 @@ export function InferenceConnectionPicker({ value, connections, onChange, label,
     </div>
     <ChoicePicker id={id} aria-label={label} variant="field" fullWidth disabled={disabled}
       value={value?.connectionId ?? ''} placeholder="Selected connection unavailable"
-      options={[{value:'',label:defaultLabel}, ...connections.map(c => ({ value:c.id, label:c.label, description:c.unavailableReason ?? c.description, disabled: Boolean(c.unavailableReason) }))]}
+      options={[{value:'',label:defaultLabel,icon:<Layers aria-hidden className="size-5 shrink-0 text-primary"/>},
+        ...connections.map(c => ({ value:c.id, label:c.label, icon: c.icon ?? <KeyRound aria-hidden className="size-5 shrink-0"/>, description:c.unavailableReason ?? c.description, disabled: Boolean(c.unavailableReason) }))]}
       onChange={id => {
         const choice = connections.find(c => c.id === id)
         onChange(choice ? { connectionId: choice.id, ...(choice.model ? { model: choice.model } : {}) } : null)

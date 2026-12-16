@@ -125,7 +125,9 @@ For account settings, render `ModelPlansSection` with `useModelPlans({ endpoint 
 
 When sign-in can change in another tab, supply a stable `request` function to `useModelPlans`. Keep the request on the same origin, preserve its redirect policy and abort signal, and attach the workspace identity the person opened. Check that identity against the current session before reading a plan or saving a key. Reject a mismatch and ask the person to reload. The session determines access. A browser header can only narrow it.
 
-The [first provider story](../src/stories/settings/ModelSubscriptions.stories.tsx) starts without a connection. Changing providers clears the key and model fields. The connection name stays editable.
+The [first provider story](../src/stories/settings/ModelSubscriptions.stories.tsx) starts without a connection. Changing providers clears the key and model fields. The connection name stays editable. Wider panels keep a searchable provider list beside the form. In a narrow panel, use the provider picker above the fields.
+
+`ConnectionEditor` accepts public labels and opaque choice IDs. Key `ConnectionSecret` by provider so changing provider destroys the previous input. Read the password field only at submit and clear it before sending. A missing Sandbox link can coexist with Router keys. The server advertises only the sources the current user can connect.
 
 For a composer, play editor or team canvas, place `InferenceConnectionPicker` beside the profile picker. Its controlled value is `{ connectionId, model? }`. Keep a draft in component state until the user submits. A cleared conversation override inherits the account preference. The working two-picker example is in [the profile run story](../src/stories/settings/ModelSubscriptions.stories.tsx).
 

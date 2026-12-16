@@ -34,7 +34,7 @@
  * translation is needed here.
  */
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   isHarness,
   isModelCompatibleWithHarness,
@@ -49,6 +49,8 @@ import { PickerTrigger, PICKER_OPTION_LABEL, PICKER_OPTION_DETAIL } from './pick
 import { HarnessGlyph } from './harness-glyphs'
 import { HARNESS_BRAND } from '@tangle-network/sandbox-ui/dashboard'
 import { AgentSettingsPopover } from './agent-settings-popover'
+import { Input } from '@tangle-network/ui/primitives'
+import { Search } from 'lucide-react'
 
 /** Each harness's name, which the trigger shows, and the qualifier its menu row
  *  adds beneath it. Unknown ids fall back to the raw value so a new backend
@@ -144,7 +146,16 @@ export interface ChoicePickerProps {
 
 export function ChoicePicker({ value, onChange, options, placeholder = '', fullWidth = false, lockReason, variant = 'chip', disabled = false,
   id, title, 'aria-label': ariaLabel, 'aria-describedby': ariaDescribedBy }: ChoicePickerProps) {
-  const [requestedOpen, setOpen] = useState(false)
+  const [requestedOpen, setRequestedOpen] = useState(false)
+  const [filter, setFilter] = useState('')
+  const find = useRef<HTMLInputElement>(null)
+  const searchable = options.length > 6
+  const needle = searchable ? filter.trim().toLowerCase() : ''
+  const visible = needle ? options.filter(o => [o.label, o.description].join(' ').toLowerCase().includes(needle)) : options
+  const setOpen = useCallback((next: boolean) => {
+    setRequestedOpen(next)
+    if (!next) setFilter('')
+  }, [])
   const open = requestedOpen && !disabled
   const [hintOpen, setHintOpen] = useState(false)
   const { containerRef, triggerRef, panelRef, triggerProps } = usePopover(open, setOpen)
@@ -179,6 +190,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
       setOpen(true)
       requestAnimationFrame(() => {
         if (document.activeElement !== triggerRef.current) return
+        if (find.current && !direction) { find.current.focus(); return }
         const rows = choices()
         const current = rows.find(row => row.getAttribute('aria-checked') === 'true')
         const target = current ?? rows.at(direction < 0 ? -1 : 0)
@@ -186,11 +198,22 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
       })
       return
     }
+    if (event.target === find.current && !direction) {
+      if (key === 'Escape' && filter) { event.preventDefault(); event.stopPropagation(); setFilter(''); return }
+      if (key === 'Enter' && !event.nativeEvent.isComposing) {
+        event.preventDefault()
+        const rows = choices()
+        if (rows.length === 1) rows[0]?.click()
+        else rows[0]?.focus()
+      }
+      return
+    }
     if (!direction && key !== 'Home' && key !== 'End') return
     event.preventDefault()
     const rows = choices()
     const index = rows.findIndex(row => row === document.activeElement)
-    if (key === 'Home' || (direction > 0 && index < 0)) rows[0]?.focus()
+    if (index === 0 && direction < 0 && find.current) find.current.focus()
+    else if (key === 'Home' || (direction > 0 && index < 0)) rows[0]?.focus()
     else if (key === 'End' || index < 0) rows.at(-1)?.focus()
     else rows[(index + direction + rows.length) % rows.length]?.focus()
   }
@@ -246,14 +269,21 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
       <PopoverSurface
         open={!locked && open}
         id={panelId}
-        role="menu"
+        contentKey={needle}
         triggerRef={triggerRef}
         panelRef={panelRef}
         matchTriggerWidth
         side={field ? 'below' : undefined}
-        className={`max-h-64 min-w-[248px] max-w-[min(24rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-card-edge bg-popover p-1 ${OVERLAY_SHADOW}`}
+        className={`flex max-h-80 min-w-[min(15.5rem,calc(100vw-2rem))] max-w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-card-edge bg-popover p-1 ${OVERLAY_SHADOW}`}
       >
-          {options.map((o) => (
+        {searchable && <div className="relative shrink-0 p-1">
+          <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/>
+          <Input ref={find} type="text" autoComplete="off" value={filter} placeholder="Search" className="pl-9"
+            aria-label={`Search ${ariaLabel ?? title ?? 'choices'}`} aria-controls={panelId + '-options'}
+            onChange={event => setFilter(event.currentTarget.value)}/>
+        </div>}
+        <div id={panelId + '-options'} role="menu" aria-label={ariaLabel ?? title} className="min-h-0 overflow-y-auto overscroll-contain">
+          {visible.map((o) => (
             <button
               key={o.value}
               type="button" disabled={o.disabled}
@@ -261,18 +291,20 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
               aria-checked={o.value === value}
               title={o.description ? `${o.label}. ${o.description}` : o.label}
               onClick={() => choose(o.value)}
-              className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${
+              className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition focus-visible:[outline-offset:-2px] disabled:cursor-not-allowed disabled:opacity-60 ${
                 o.value === value ? 'bg-primary/10' : o.disabled ? '' : 'hover:bg-accent'
               }`}
             >
-              {o.icon}
+              {o.icon && <span aria-hidden className="grid size-6 shrink-0 place-items-center">{o.icon}</span>}
               <span className="min-w-0 flex-1">
-                <span className={`block truncate ${PICKER_OPTION_LABEL}`}>{o.label}</span>
-                {o.description && <span className={`block truncate ${PICKER_OPTION_DETAIL}`}>{o.description}</span>}
+                <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_LABEL}`}>{o.label}</span>
+                {o.description && <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_DETAIL}`}>{o.description}</span>}
               </span>
               {o.value === value && <CheckGlyph className="h-3.5 w-3.5 shrink-0 text-primary" />}
             </button>
           ))}
+        </div>
+        {!visible.length && <p role="status" className="px-3 py-4 text-sm text-muted-foreground">No matches</p>}
       </PopoverSurface>
     </div>
   )
