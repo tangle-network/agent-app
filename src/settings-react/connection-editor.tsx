@@ -36,6 +36,7 @@ export function ConnectionEditor({ label, value, sources, onChange, children, di
         <Label htmlFor={id}>{label}</Label>
         <ChoicePicker id={id} variant="field" aria-label={label} value={value} options={sources}
           onChange={onChange} disabled={disabled} placeholder="Choose a provider" fullWidth/>
+        {current && title && <p className="text-sm leading-snug text-muted-foreground">{title}</p>}
       </div>
       <div role="group" aria-label={label} className="hidden min-w-0 flex-col gap-2 border-r border-card-edge bg-raised p-2 @min-[35rem]:flex">
         {sources.length > 6 && <div className="relative m-1">
