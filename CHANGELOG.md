@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.111
+
+- feat(conformance): add fenced crash recovery drills (#1684)
+
 ## 4.0.110
 
 - Keep model settings with the signed-in viewer and clear secrets on provider changes (#1683)
