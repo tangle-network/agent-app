@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.112
+
+- Show available model providers before asking for a key (#1685)
+
 ## 4.0.111
 
 - feat(conformance): add fenced crash recovery drills (#1684)
