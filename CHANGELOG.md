@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.107
+
+- Generated llms.txt gains a working call, endpoints, the Tangle index and llms-full.txt (#1680)
+
 ## 4.0.106
 
 - Agent surfaces: payment copy stays true when a product offers a free start (#1679)
