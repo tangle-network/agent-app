@@ -33,8 +33,8 @@ _157 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./chatgpt-react`](api/chatgpt-react.md) | 5 | `agent-enrollment`, `web-react` |
 | [`./chatgpt-react/styles`](api/chatgpt-react-styles.md) | 0 | `agent-enrollment`, `web-react` |
 | [`./config`](api/config.md) | 13 | `knowledge`, `runtime` |
-| [`./conformance`](api/conformance.md) | 6 | `operator`, `redact`, `signoff` |
-| [`./conformance/cli`](api/conformance-cli.md) | 0 | `operator`, `redact`, `signoff` |
+| [`./conformance`](api/conformance.md) | 18 | `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff` |
+| [`./conformance/cli`](api/conformance-cli.md) | 0 | `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff` |
 | [`./copy-quality`](api/copy-quality.md) | 15 | `work-product` |
 | [`./crypto`](api/crypto.md) | 11 | `billing` |
 | [`./design-canvas`](api/design-canvas.md) | 99 | `tools`, `web` |
@@ -108,7 +108,7 @@ _157 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./sequences-react`](api/sequences-react.md) | 106 | `sequences`, `web-react` |
 | [`./sequences/drizzle`](api/sequences-drizzle.md) | 13 | `tools`, `web` |
 | [`./session-shell`](api/session-shell.md) | 59 | — |
-| [`./settings-react`](api/settings-react.md) | 41 | `teams`, `teams-react`, `web-react`, `workspace-export` |
+| [`./settings-react`](api/settings-react.md) | 45 | `teams`, `teams-react`, `web-react`, `workspace-export` |
 | [`./signoff`](api/signoff.md) | 89 | `launch-invariants` |
 | [`./signoff/cli`](api/signoff-cli.md) | 1 | `launch-invariants` |
 | [`./signoff/proof`](api/signoff-proof.md) | 22 | `launch-invariants` |
@@ -414,11 +414,11 @@ Depends on: `knowledge`, `runtime`
 
 ## `./conformance`
 
-Source: `src/conformance/index.ts` · 6 exports
+Source: `src/conformance/index.ts` · 18 exports
 
-Depends on: `operator`, `redact`, `signoff`
+Depends on: `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff`
 
-`checkDeployedApp`, `CheckName`, `CheckResult`, `ComputerProof`, `ConformanceOptions`, `SignInMode`
+`checkCrashRecovery`, `checkDeployedApp`, `CheckName`, `CheckResult`, `ComputerProof`, `ConformanceOptions`, `CrashRecoveryCheckName`, `CrashRecoveryCheckResult`, `CrashRecoveryChildStatus`, `CrashRecoveryConformanceAdapters`, `CrashRecoveryConformanceOptions`, `CrashRecoveryConformanceReport`, `CrashRecoveryFailureCode`, `CrashRecoveryObservation`, `CrashRecoveryOwnerStatus`, `CrashRecoveryTerminal`, `CrashRecoveryTurnIdentity`, `SignInMode`
 
 [Full API →](api/conformance.md)
 
@@ -426,7 +426,7 @@ Depends on: `operator`, `redact`, `signoff`
 
 Source: `src/conformance/cli.ts` · 0 exports
 
-Depends on: `operator`, `redact`, `signoff`
+Depends on: `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff`
 
 _No public exports._
 
@@ -1114,11 +1114,11 @@ Source: `src/session-shell/index.ts` · 59 exports
 
 ## `./settings-react`
 
-Source: `src/settings-react/index.ts` · 41 exports
+Source: `src/settings-react/index.ts` · 45 exports
 
 Depends on: `teams`, `teams-react`, `web-react`, `workspace-export`
 
-`ConfirmAction`, `ConfirmActionProps`, `ConfirmChange`, `confirmSettingResponse`, `DeleteCount`, `DeleteWorkspaceSection`, `DeleteWorkspaceSectionProps`, `ExportSection`, `ExportSectionProps`, `InferenceConnectionOption`, `InferenceConnectionPicker`, `InferenceSelection`, `InvitationsSection`, `InvitationsSectionProps`, `MembersSection`, `MembersSectionProps`, `ModelPlan`, `ModelPlanPicker`, `ModelPlansDocument`, `ModelPlansSection`, `settingFailure`, `SettingFailure`, `SettingFailureCode`, `SettingField`, `SettingFieldRowProps`, `SettingFieldState`, `SettingsIcon`, `SettingsLayout`, `SettingsLayoutProps`, `SettingsLinkComponent`, `SettingsLinkProps`, `SettingsNav`, `SettingsNavProps`, `SettingsNavSection`, `SettingsSaveBar`, `SettingsSaveBarProps`, `TimezonePicker`, `TimezonePickerProps`, `useModelPlans`, `useSettingField`, `UseSettingFieldOptions`
+`ConfirmAction`, `ConfirmActionProps`, `ConfirmChange`, `confirmSettingResponse`, `ConnectionEditor`, `ConnectionSecret`, `ConnectionSource`, `DeleteCount`, `DeleteWorkspaceSection`, `DeleteWorkspaceSectionProps`, `ExportSection`, `ExportSectionProps`, `InferenceConnectionOption`, `InferenceConnectionPicker`, `InferenceSelection`, `InvitationsSection`, `InvitationsSectionProps`, `MembersSection`, `MembersSectionProps`, `ModelPlan`, `ModelPlanPicker`, `ModelPlansDocument`, `ModelPlansSection`, `providerSource`, `settingFailure`, `SettingFailure`, `SettingFailureCode`, `SettingField`, `SettingFieldRowProps`, `SettingFieldState`, `SettingsIcon`, `SettingsLayout`, `SettingsLayoutProps`, `SettingsLinkComponent`, `SettingsLinkProps`, `SettingsNav`, `SettingsNavProps`, `SettingsNavSection`, `SettingsSaveBar`, `SettingsSaveBarProps`, `TimezonePicker`, `TimezonePickerProps`, `useModelPlans`, `useSettingField`, `UseSettingFieldOptions`
 
 [Full API →](api/settings-react.md)
 
