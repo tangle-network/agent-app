@@ -58,6 +58,8 @@ With settlement at lease expiry and a 15-minute cadence, the worst case is 15 mi
 
 `checkTurnSettlement` adds the cross-cutting rules: one terminal state, settlement within 15 minutes of the owner stopping, failures attributed to the request time, every failure typed and retryable.
 
+For an opt-in synthetic composition of crash, Stop and child quiescence, `checkCrashRecovery` in `/conformance` reuses the terminal checks over product-owned trusted-owner adapters. It requires uncertain evidence to stay held, exact original-generation identity, successor fencing, one settlement and no replacement-turn dispatch. It does not add another lifecycle owner or receipt ledger; see [conformance](conformance.md#opt-in-crashrecovery-composition).
+
 ## Slices
 
 1. **Shared orphan settlement (this change).** `settleOrphanedTurns` in `/stream` ends every running stream nothing renewed past its 5-minute lease: a typed, retryable terminal event naming the phase it stopped in, then status `error`, written only while the row is still running and stale, without moving its update time. It returns each turn's detection lag. The store gains `listStaleRunning` and `readTail`, both bounded. Products replace their own orphan sweeps with it (GTM's `orphaned-turn-streams.ts` is the model) and schedule it alone at least every 15 minutes. Products whose durable owner does not renew the row answer `isOwned`.
