@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.113
+
+- Preserve billing context and readable labels in provider menus (#1686)
+
 ## 4.0.112
 
 - Show available model providers before asking for a key (#1685)
