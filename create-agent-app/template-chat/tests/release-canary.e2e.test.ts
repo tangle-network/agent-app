@@ -93,7 +93,7 @@ async function protocolPeers(computer: 'answers' | 'fails' | 'unplaced') {
 }
 
 /** This app's Worker over HTTP, on the real migration, with the hybrid lane bound to the peers. */
-async function servedApp(peer: { origin: string }) {
+async function servedApp(peer: { origin: string }, key: string = MEMORY_TURN_STREAM_AUTH_SECRET) {
   const sqlite = new Database(':memory:')
   sqlite.pragma('foreign_keys = ON')
   const migrations = join(ROOT, 'migrations')
@@ -103,6 +103,7 @@ async function servedApp(peer: { origin: string }) {
   let app: ChatApp | undefined
   let env: AppEnv | undefined
   const pending: Promise<unknown>[] = []
+  const paths: string[] = []
   const worker = createChatWorker({
     buildChatApp: () => app!,
     buildGatewayApp: () => { throw new Error('The canary does not use the gateway') },
@@ -110,6 +111,7 @@ async function servedApp(peer: { origin: string }) {
   })
   const server = createServer(async (incoming, outgoing) => {
     try {
+      paths.push(incoming.url!)
       const chunks: Buffer[] = []
       for await (const chunk of incoming) chunks.push(Buffer.from(chunk))
       const headers = new Headers()
@@ -133,7 +135,7 @@ async function servedApp(peer: { origin: string }) {
   env = {
     DB: null as unknown as AppEnv['DB'], BETTER_AUTH_URL: origin, BETTER_AUTH_SECRET: 'canary-test-secret-not-for-production',
     TURN_STREAM: createMemoryTurnStreamHarness((state, secret) => new TurnStreamDO(state, { TURN_STREAM_AUTH_SECRET: secret })).namespace,
-    TURN_STREAM_AUTH_SECRET: MEMORY_TURN_STREAM_AUTH_SECRET,
+    TURN_STREAM_AUTH_SECRET: key, CF_VERSION_METADATA: { id: 'served-version' },
     TANGLE_API_KEY: 'loopback-only-router-key', TANGLE_ROUTER_URL: peer.origin,
     SANDBOX_API_KEY: 'loopback-only-sandbox-key', SANDBOX_GATEWAY_URL: peer.origin,
   }
@@ -160,14 +162,14 @@ async function servedApp(peer: { origin: string }) {
     },
   })
   return {
-    origin,
+    origin, paths,
     close: async () => { await Promise.allSettled(pending); await close(server); sqlite.close() },
   }
 }
 
-function runCanary(env: Record<string, string>): Promise<{ code: number | null; output: string }> {
+function runCanary(env: Record<string, string>, script = CANARY): Promise<{ code: number | null; output: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [CANARY], { env: { PATH: process.env.PATH ?? '', ...env } })
+    const child = spawn(process.execPath, [script], { env: { PATH: process.env.PATH ?? '', ...env } })
     let output = ''
     child.stdout.on('data', chunk => { output += String(chunk) })
     child.stderr.on('data', chunk => { output += String(chunk) })
@@ -179,11 +181,40 @@ function runCanary(env: Record<string, string>): Promise<{ code: number | null; 
 const member = { CANARY_EMAIL: 'release-canary@example.test', CANARY_PASSWORD: 'canary-fixture-password', CANARY_TURN_MS: '20000' }
 
 describe('release canary', () => {
+  it.each(['', 'short', 'a-key-that-is-long-enough-but-does-not-match-the-object'])(
+    'fails before sign-in or dispatch when lock authentication is broken (%#)', async key => {
+      const peer = await protocolPeers('answers')
+      const served = await servedApp(peer, key)
+      try {
+        const run = await runCanary({ ...member, CANARY_URL: served.origin })
+        expect(run.code).toBe(1)
+        expect(run.output).toContain('chat lock check failed (503)')
+        expect(served.paths).toEqual(['/api/health'])
+        expect(peer.dispatched).toEqual([])
+      } finally { await served.close(); await peer.close() }
+    }, 30_000)
+
+  it('can verify a signed read without a canary account or a model call', async () => {
+    const peer = await protocolPeers('answers')
+    const served = await servedApp(peer)
+    try {
+      const run = await runCanary({ CANARY_URL: served.origin }, join(ROOT, 'scripts', 'check-chat.mjs'))
+      expect(run.output).toContain('canary chat lock PASS')
+      expect(run.code).toBe(0)
+      expect(served.paths).toEqual(['/api/health'])
+      expect(peer.dispatched).toEqual([])
+      const response = await fetch(`${served.origin}/api/health?workspaceId=someone-else`)
+      expect(response.headers.get('cache-control')).toBe('no-store')
+      expect(await response.json()).toEqual({ revision: 'served-version', chatLock: 'ready' })
+    } finally { await served.close(); await peer.close() }
+  }, 30_000)
+
   it('passes a release whose plain answer and computer step both succeed', async () => {
     const peer = await protocolPeers('answers')
     const served = await servedApp(peer)
     try {
       const run = await runCanary({ ...member, CANARY_URL: served.origin })
+      expect(run.output).toMatch(/canary chat lock PASS/)
       expect(run.output).toMatch(/canary answer PASS/)
       expect(run.output).toMatch(/canary computer PASS/)
       expect(run.code).toBe(0)

@@ -9,6 +9,7 @@
 import type { TurnStreamNamespaceLike, TurnStreamLocationHint } from '@tangle-network/agent-app/turn-stream'
 
 export interface AppEnv {
+  CF_VERSION_METADATA?: { id: string }
   /** Shared durable workspace single-flight lock, used by every chat entrypoint. */
   TURN_STREAM?: TurnStreamNamespaceLike
   TURN_STREAM_AUTH_SECRET?: string

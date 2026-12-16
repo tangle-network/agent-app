@@ -1,5 +1,6 @@
 /** Shared D1 replay and authenticated workspace locks from the application's bindings. */
 import { createD1TurnEventStore, type TurnEventStore, type D1LikeForTurns } from '../stream/turn-buffer'
+import { unconfiguredLock, validTurnSecret } from '../turn-stream/lock-configuration'
 import { createDurableTurnLock, type TurnStreamNamespaceLike, type TurnStreamAuth, type TurnStreamLocationHint } from '../turn-stream/adapters'
 import type { CreateChatTurnRoutesOptions } from './turn-route-contracts'
 
@@ -26,7 +27,7 @@ export function turnStorageBindings(options: { turnStore: TurnEventStore | ChatT
   if (!('append' in options.turnStore)) return options.turnStore
   const env = options.env
   const namespace = env?.TURN_STREAM ?? env?.TURN_STREAM_DO
-  if (!env?.DB || !namespace || !env.TURN_STREAM_AUTH_SECRET) return undefined
+  if (!env?.DB || !namespace || !validTurnSecret(env.TURN_STREAM_AUTH_SECRET)) return undefined
   return { db: env.DB, region: env.D1_REGION, lock: { namespace, auth: { secret: env.TURN_STREAM_AUTH_SECRET } } }
 }
 
@@ -34,12 +35,12 @@ export function resolveTurnStorage<TContext, TResource>(options: CreateChatTurnR
   const bindings = turnStorageBindings(options)
   const env = options.env
   const namespace = env?.TURN_STREAM ?? env?.TURN_STREAM_DO
-  const lockBindings = bindings ?? (namespace && env?.TURN_STREAM_AUTH_SECRET ? {
+  const lockBindings = bindings ?? (env && namespace && validTurnSecret(env.TURN_STREAM_AUTH_SECRET) ? {
     region: env.D1_REGION, lock: { namespace, auth: { secret: env.TURN_STREAM_AUTH_SECRET } },
   } : undefined)
   return {
     turnStore: 'append' in options.turnStore ? options.turnStore : createD1TurnEventStore(options.turnStore.db),
     turnLock: options.turnLock === false ? undefined : options.turnLock ?? (lockBindings ? createDefaultTurnLock<TContext>(lockBindings)
-      : env ? { acquire: () => ({ acquired: false as const, response: Response.json({ error: 'Durable turn locking is not configured', code: 'chat.lock_not_configured' }, { status: 503 }) }), release: () => {} } : undefined),
+      : env ? { acquire: unconfiguredLock, release: () => {} } : undefined),
   }
 }

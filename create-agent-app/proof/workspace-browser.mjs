@@ -26,7 +26,8 @@ const origin = `http://127.0.0.1:${port}`
 const email = 'workspace-proof@example.test'
 const password = randomBytes(24).toString('hex')
 const authSecret = randomBytes(32).toString('hex')
-const sensitiveValues = new Set([password, authSecret])
+const turnSecret = randomBytes(32).toString('hex')
+const sensitiveValues = new Set([password, authSecret, turnSecret])
 const failures = []
 const recordings = []
 let turnRequests = 0
@@ -174,6 +175,10 @@ try {
   run(['exec', 'wrangler', 'd1', 'migrations', 'apply', pkg.name, '--local', '--config', config, '--persist-to', state])
   markPhase('initial-worker-start')
   await startWorker()
+  markPhase('missing-chat-key')
+  const unavailable = await fetch(`${origin}/api/health`)
+  assert.equal(unavailable.status, 503, 'sign-in can work while chat signing is unavailable')
+  assert.equal((await unavailable.json()).chatLock, 'unavailable')
   markPhase('api-json-404s')
   for (const path of ['/api/not-a-route', '/v1/not-a-route']) {
     const response = await fetch(origin + path, { headers: { Accept: 'text/html' } })
@@ -297,8 +302,13 @@ try {
   await context.close()
   markPhase('worker-restart-stop')
   await stopWorker()
+  writeFileSync(vars, `BETTER_AUTH_SECRET=${authSecret}\nTURN_STREAM_AUTH_SECRET=${turnSecret}\n`, { mode: 0o600 })
   markPhase('worker-restart-start')
   await startWorker()
+  markPhase('signed-chat-read')
+  const ready = await fetch(`${origin}/api/health`)
+  assert.equal(ready.status, 200)
+  assert.equal((await ready.json()).chatLock, 'ready')
   ;({ context, page } = await pageInNewContext())
   markPhase('fresh-browser-history-login')
   await page.goto(historyUrl)

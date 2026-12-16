@@ -30,6 +30,9 @@ if (!base || !email || !password) {
   refuse('set CANARY_URL, CANARY_EMAIL and CANARY_PASSWORD; a release with no canary is unverified')
 }
 
+// Check admission before sign-in, creating a thread, or spending a model token.
+await import('./check-chat.mjs')
+
 async function signIn() {
   const post = (path, body) => fetch(`${base}${path}`, {
     method: 'POST', headers: { 'content-type': 'application/json', origin: base }, body: JSON.stringify(body),

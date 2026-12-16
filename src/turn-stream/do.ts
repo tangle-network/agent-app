@@ -40,6 +40,7 @@ import {
   type TurnStreamEvent,
   type TurnStreamTokenClaims,
 } from './core'
+import { validTurnSecret } from './lock-configuration'
 
 // ── structural Cloudflare surface ───────────────────────────────────────────
 
@@ -199,7 +200,7 @@ export class TurnStreamDO {
       )
     }
     const secret = this.resolveAuthSecret()
-    if (!secret || secret.length < 32) {
+    if (!validTurnSecret(secret)) {
       return Response.json(
         { error: 'turn-stream DO requires authSecret (option or TURN_STREAM_AUTH_SECRET, >= 32 chars); refusing unauthenticated mode' },
         { status: 500 },
