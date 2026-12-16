@@ -458,6 +458,21 @@ export const MultiPartyAttorneyView: Story = {
   args: { messages: multiPartyThread, viewerId: multiPartyAuthors.attorney.id },
 }
 
+/** Sender details follow the viewer's own messages, even in a shared conversation. */
+export const ViewerMessageDetails: Story = {
+  args: {
+    messages: multiPartyThread,
+    viewerId: multiPartyAuthors.client.id,
+    chrome: 'quiet',
+    renderUserExtras: (message) => (
+      <details className="mt-1.5 text-right text-xs text-muted-foreground">
+        <summary>Sender details</summary>
+        {message.author?.name} · {message.author?.role}
+      </details>
+    ),
+  },
+}
+
 /** Quiet chrome keeps every name; the copy lane sits on each sender's side. */
 export const QuietMultiParty: Story = {
   name: 'Quiet multi-party',
