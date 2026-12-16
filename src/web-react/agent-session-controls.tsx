@@ -245,7 +245,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
         }
       >
         <span className={`flex min-w-0 items-center ${field ? 'flex-1 gap-2' : 'gap-1.5'}`}>
-          {variant !== 'chip' && selected?.icon}
+          {variant !== 'chip' && selected?.icon && <span aria-hidden className="inline-flex shrink-0">{selected.icon}</span>}
           <span title={selected?.label} className={`choice-value truncate ${value ? '' : 'text-muted-foreground'}`}>{selected?.label ?? placeholder}</span>
         </span>
       </PickerTrigger>
@@ -283,11 +283,12 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
             onChange={event => setFilter(event.currentTarget.value)}/>
         </div>}
         <div id={panelId + '-options'} role="menu" aria-label={ariaLabel ?? title} className="min-h-0 overflow-y-auto overscroll-contain">
-          {visible.map((o) => (
+          {visible.map((o, index) => (
             <button
               key={o.value}
               type="button" disabled={o.disabled}
               role="menuitemradio"
+              aria-labelledby={panelId + '-label-' + index}
               aria-checked={o.value === value}
               title={o.description ? `${o.label}. ${o.description}` : o.label}
               onClick={() => choose(o.value)}
@@ -296,7 +297,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
               }`}
             >
               {o.icon && <span className="grid size-6 shrink-0 place-items-center">{o.icon}</span>}
-              <span className="min-w-0 flex-1">
+              <span id={panelId + '-label-' + index} className="min-w-0 flex-1">
                 <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_LABEL}`}>{o.label}</span>
                 {o.description && <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_DETAIL}`}>{o.description}</span>}
               </span>
@@ -525,7 +526,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
             {...triggerProps}
             aria-controls={open ? panelId : undefined}
             onClick={() => setOpen(!open)}
-            title="Choose a harness and reasoning effort"
+            title="Model settings"
             className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted"
             data-state={open ? 'open' : 'closed'}
           >
