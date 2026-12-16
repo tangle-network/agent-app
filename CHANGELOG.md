@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.108
+
+- Verify chat admission and fail closed before dispatch (#1681)
+
 ## 4.0.107
 
 - Generated llms.txt gains a working call, endpoints, the Tangle index and llms-full.txt (#1680)
