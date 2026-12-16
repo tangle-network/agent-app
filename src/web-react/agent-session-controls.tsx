@@ -34,7 +34,7 @@
  * translation is needed here.
  */
 
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   isHarness,
   isModelCompatibleWithHarness,
@@ -157,11 +157,45 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
   const hideHint = () => setHintOpen(false)
   const selected = options.find((o) => o.value === value)
   const choose = (next: string) => {
+    triggerRef.current?.focus({ preventScroll: true })
     onChange(next)
     setOpen(false)
   }
+  // A portaled menu is outside the form's tab order. Enter it after placement
+  // and put Tab back on the trigger so the browser advances to the next field.
+  const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (locked || disabled || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return
+    const { key } = event
+    if (open && key === 'Tab') {
+      triggerRef.current?.focus({ preventScroll: true })
+      setOpen(false)
+      return
+    }
+    const direction = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0
+    const choices = () => Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>('button[role="menuitemradio"]:enabled') ?? [])
+    if (!open) {
+      if (!direction && key !== 'Enter' && key !== ' ') return
+      event.preventDefault()
+      setOpen(true)
+      requestAnimationFrame(() => {
+        if (document.activeElement !== triggerRef.current) return
+        const rows = choices()
+        const current = rows.find(row => row.getAttribute('aria-checked') === 'true')
+        const target = current ?? rows.at(direction < 0 ? -1 : 0)
+        target?.focus()
+      })
+      return
+    }
+    if (!direction && key !== 'Home' && key !== 'End') return
+    event.preventDefault()
+    const rows = choices()
+    const index = rows.findIndex(row => row === document.activeElement)
+    if (key === 'Home' || (direction > 0 && index < 0)) rows[0]?.focus()
+    else if (key === 'End' || index < 0) rows.at(-1)?.focus()
+    else rows[(index + direction + rows.length) % rows.length]?.focus()
+  }
   return (
-    <div ref={containerRef} className={pickerRootClass(fullWidth || field)} data-session-picker="choice">
+    <div ref={containerRef} className={pickerRootClass(fullWidth || field)} data-session-picker="choice" onKeyDown={navigate}>
       <PickerTrigger variant={variant} icon={selected?.icon} trailing={locked ? <LockGlyph className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : undefined}
         {...triggerProps}
         id={id}
@@ -225,7 +259,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
               type="button" disabled={o.disabled}
               role="menuitemradio"
               aria-checked={o.value === value}
-              title={o.description ? `${o.label} — ${o.description}` : o.label}
+              title={o.description ? `${o.label}. ${o.description}` : o.label}
               onClick={() => choose(o.value)}
               className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-60 ${
                 o.value === value ? 'bg-primary/10' : o.disabled ? '' : 'hover:bg-accent'
