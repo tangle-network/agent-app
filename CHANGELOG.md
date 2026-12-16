@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.114
+
+- Restore compact model settings and name provider choices once (#1687)
+
 ## 4.0.113
 
 - Preserve billing context and readable labels in provider menus (#1686)
