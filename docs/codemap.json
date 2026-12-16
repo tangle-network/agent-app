@@ -1,6 +1,6 @@
 {
   "generator": "agent-docs",
-  "title": "agent-app",
+  "title": "@tangle-network/agent-app",
   "source": "tsup.config `entry`",
   "slug": "tangle-network/agent-app",
   "entries": [

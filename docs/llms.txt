@@ -1,4 +1,4 @@
-# agent-app
+# @tangle-network/agent-app
 
 > Build agent applications with typed chat, tools, sandboxes, integrations, billing, and evaluation.
 
