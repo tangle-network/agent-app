@@ -14,6 +14,9 @@ import {
   prefersMarkdown,
   renderAgentManifest,
   renderAgentSetupSkill,
+  renderLlmsFullTxt,
+  renderLlmsTxt,
+  TANGLE_HUB_LLMS_URL,
 } from '../src/agent-surfaces/index'
 import { runAgentSurfacesCli } from '../src/agent-surfaces/generate'
 
@@ -245,6 +248,58 @@ describe('agent signup script', () => {
   })
 })
 
+describe('llms.txt', () => {
+  const withEndpoints: AgentSurfaceConfig = {
+    ...product,
+    status: 'https://widget.tangle.tools/status',
+    openapi: 'https://widget.tangle.tools/openapi.json',
+    endpoints: [
+      { method: 'POST', path: '/v1/widgets', summary: 'Create a widget.', auth: 'key' },
+      { method: 'GET', path: '/health', summary: 'Read health.', auth: 'none' },
+    ],
+  }
+
+  it('follows llmstxt.org: H1, summary blockquote, link sections, Optional last', () => {
+    const llms = renderLlmsTxt(withEndpoints)
+    const lines = llms.split('\n')
+    expect(lines[0]).toBe('# Tangle Widget')
+    expect(lines[2]).toBe('> Widgets for agents.')
+    const headings = lines.filter((line) => line.startsWith('## '))
+    expect(headings).toEqual(['## Start here', '## Pricing', '## Other Tangle products', '## Optional'])
+    expect(headings.at(-1)).toBe('## Optional')
+    // Every link is absolute so an agent can fetch it without a base URL.
+    for (const [, url] of llms.matchAll(/\]\(([^)]+)\)/g)) expect(url).toMatch(/^https:\/\//)
+  })
+
+  it('carries a minimal working call: key source, env var, install, first call and its expected output', () => {
+    const llms = renderLlmsTxt(withEndpoints)
+    expect(llms).toContain('The key comes from one owner approval (step 1 of the setup skill); export it as `TANGLE_API_KEY`.')
+    expect(llms).toContain('```bash\nnpm install widget\n```')
+    expect(llms).toContain('```bash\nnode call.mjs\n```\n\nExpected: ok')
+    // The worked example sits before the first link section.
+    expect(llms.indexOf('node call.mjs')).toBeLessThan(llms.indexOf('## Start here'))
+  })
+
+  it('lists the endpoints with their auth, and links status, full text and the Tangle hub', () => {
+    const llms = renderLlmsTxt(withEndpoints)
+    expect(llms).toContain('Endpoints on https://widget.tangle.tools (full schema: https://widget.tangle.tools/openapi.json)')
+    expect(llms).toContain('- `POST /v1/widgets` (key): Create a widget.')
+    expect(llms).toContain('- `GET /health` (no key): Read health.')
+    expect(llms).toContain('- [Status](https://widget.tangle.tools/status)')
+    expect(llms).toContain('- [Full text](https://widget.tangle.tools/llms-full.txt)')
+    expect(llms).toContain(`- [Tangle product index](${TANGLE_HUB_LLMS_URL})`)
+    expect(renderLlmsTxt(product)).not.toContain('Endpoints on')
+  })
+
+  it('llms-full.txt is the index followed by the whole setup skill, without frontmatter', () => {
+    const full = renderLlmsFullTxt(withEndpoints)
+    expect(full.startsWith(renderLlmsTxt(withEndpoints).trimEnd())).toBe(true)
+    expect(full).toContain('# Set up Tangle Widget')
+    expect(full).toContain('## Common errors')
+    expect(full).not.toContain('name: tangle-widget-setup')
+  })
+})
+
 describe('agent surface handler', () => {
   const handler = createAgentSurfaceHandler(product, { markdownPages: { '/docs': '# Docs' } })
 
@@ -257,11 +312,17 @@ describe('agent surface handler', () => {
     expect(llms?.split('\n')[0]).toBe('# Tangle Widget')
     expect(llms).toContain('[Agent setup skill](https://widget.tangle.tools/agent-setup.md)')
 
+    const full = handler.handle(new Request('https://widget.tangle.tools/llms-full.txt'))
+    expect(full?.status).toBe(200)
+    expect(full?.headers.get('content-type')).toBe('text/plain; charset=utf-8')
+    expect(await full?.text()).toBe(renderLlmsFullTxt(product))
+
     const manifest = (await handler
       .handle(new Request('https://widget.tangle.tools/.well-known/tangle-agent.json'))
       ?.json()) as Record<string, unknown>
     expect(manifest).toMatchObject({
       agent_setup: 'https://widget.tangle.tools/agent-setup.md',
+      llms_full: 'https://widget.tangle.tools/llms-full.txt',
       safe_discovery_calls: ['GET /health'],
       signup: { kind: 'device_authorization', contract: 'https://id.tangle.tools/.well-known/tangle-agent.json' },
       pricing: { quote: 'https://widget.tangle.tools/v1/pricing' },

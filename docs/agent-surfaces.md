@@ -6,7 +6,8 @@ One typed config generates everything an agent reads, so the docs page, `llms.tx
 | Path | What it is |
 |---|---|
 | `/agent-setup.md` | A SKILL.md (Claude Code and Codex format) that also reads as a copy-paste prompt: one owner approval, a scoped key, install, first call, verification, errors, next steps. |
-| `/llms.txt` | The llms.txt index; its first link is the setup skill. |
+| `/llms.txt` | The [llms.txt](https://llmstxt.org) index: the setup skill first, then a minimal working call (key source, env var, install, first call, expected output), the product's `endpoints`, its status page, the [Tangle product index](https://tangle.tools/llms.txt), and `## Optional` last. |
+| `/llms-full.txt` | The index followed by the whole setup skill in one plain-text file. A product that ships static files must also serve this path with `text/plain; charset=utf-8`, since llms.txt links to it. |
 | `/.well-known/tangle-agent.json` | The Tangle agent manifest, including the signup contract and quotable pricing. |
 | `/` with `Accept: text/markdown` | The home page as markdown. Both representations carry `Vary: Accept`. |
 
@@ -81,6 +82,8 @@ Set up the Tangle product at <product origin> for me.
 - Every `install`, `firstCall` and `verify` command must have run successfully as written, with its real output in `expect`.
 - `errors` lists failures an agent actually hits, with the exact HTTP status or message, its cause and its fix.
 - `pricing.quoteUrl` must answer without a credential, so an agent can quote a price before it signs up.
+- `endpoints` lists the calls a first integration needs, each with `auth: 'key'` or `'none'` as the live service enforces it; keep it in step with the product's OpenAPI and test that in the product.
+- `firstCall[0]` is printed in llms.txt as the minimal working call, so keep it short and runnable as written.
 
 Measure a config by handing the raw `/agent-setup.md` to a fresh, non-Anthropic coding agent in a clean sandbox with no other context.
 It passes when the agent reaches a verified first call with one human input: the owner's approval.
