@@ -4,7 +4,7 @@
 
 Source: `src/settings-react/index.ts`
 
-41 exports.
+45 exports.
 
 ### `ConfirmAction`
 
@@ -36,6 +36,30 @@ interface ConfirmChange
 
 ```ts
 { (request: Response | Promise<Response>): Promise<MutationOutcome<unknown>>; <T>(request: Response | Promise<Response>…
+```
+
+### `ConnectionEditor`
+
+`function` — Compact containers get a picker above the fields.
+
+```ts
+({ label, value, sources, onChange, children, disabled, title }: { label: string; value: string; sources: readonly Conn…
+```
+
+### `ConnectionSecret`
+
+`function` — Credentials stay in a password input.
+
+```ts
+({ name, label, disabled, hint, maxLength, minLength }: { name: string; label: string; disabled?: boolean | undefined;…
+```
+
+### `ConnectionSource`
+
+`interface` — A connection is selected by its opaque ID, never by a provider label.
+
+```ts
+interface ConnectionSource
 ```
 
 ### `DeleteCount`
@@ -164,6 +188,14 @@ interface ModelPlansDocument
 
 ```ts
 ({ plans, computeNotice }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocument | null; s…
+```
+
+### `providerSource`
+
+`function`
+
+```ts
+(provider: { id: string; label: string; kind?: "api-key" | "subscription" | undefined; }) => ConnectionSource
 ```
 
 ### `settingFailure`

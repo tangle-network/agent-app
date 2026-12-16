@@ -49,7 +49,7 @@ export function ConnectionEditor({ label, value, sources, onChange, children, di
           {filter && <Button className="absolute right-0 top-1/2 -translate-y-1/2" type="button" variant="ghost" size="icon-sm"
             aria-label="Clear provider search" onClick={() => search('')}><X aria-hidden className="size-4"/></Button>}
         </div>}
-        <div className="grid max-h-[24rem] min-w-0 content-start gap-1 overflow-y-auto overscroll-contain">
+        <div className="grid max-h-[29rem] min-w-0 content-start gap-1 overflow-y-auto overscroll-contain">
           {visible.map((item, index) => {
             const active = current?.value === item.value
             return <div key={item.value} className="min-w-0">
@@ -57,11 +57,12 @@ export function ConnectionEditor({ label, value, sources, onChange, children, di
                 <p className="px-3 pb-1 pt-2 text-sm text-muted-foreground">{item.group}</p>}
               <Button type="button" size="lg" variant={active ? 'secondary' : 'ghost'} disabled={disabled}
                 aria-pressed={active} onClick={() => onChange(item.value)}
-                className="h-auto w-full min-w-0 justify-start gap-3 whitespace-normal px-3 py-2.5 text-left">
+                className="h-auto w-full min-w-0 justify-start gap-3 whitespace-normal px-3 py-2 text-left">
                 <span aria-hidden className="grid size-6 shrink-0 place-items-center">{item.icon}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{item.label}</span>
-                  <span className="mt-0.5 block truncate text-xs font-normal text-muted-foreground">{item.description}</span>
+                  <span className="block text-sm font-medium leading-snug [overflow-wrap:anywhere]">{item.label}</span>
+                  {item.group !== item.description &&
+                    <span className="block text-xs font-normal leading-snug text-muted-foreground">{item.description}</span>}
                 </span>
                 {active && <Check aria-hidden className="size-4 shrink-0 text-primary"/>}
               </Button>
@@ -70,7 +71,7 @@ export function ConnectionEditor({ label, value, sources, onChange, children, di
           {!visible.length && <p role="status" className="px-3 py-4 text-sm text-muted-foreground">No matching provider</p>}
         </div>
       </div>
-      <div className="grid min-w-0 content-start gap-4 p-4 @min-[35rem]:p-5">
+      <div className="grid min-w-0 content-start gap-4 p-4 @min-[35rem]:p-6">
         {current && <div className="hidden min-w-0 items-center gap-3 @min-[35rem]:flex">
           <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl border border-card-edge bg-raised">{current.icon}</span>
           <div className="min-w-0">
@@ -91,8 +92,8 @@ export function providerSource(provider: { id: string; label: string; kind?: 'su
   const known = /^(?:anthropic|openai|openrouter|google|zai|deepseek|mistral|moonshot|xai|groq|cohere)$/.test(vendor)
   const Fallback = api ? KeyRound : Ticket
   return {
-    value: provider.id, label: name, description: api ? 'API key' : 'Subscription',
-    icon: known ? <ProviderLogo provider={vendor} size={22}/> : <Fallback aria-hidden className="size-5 text-primary"/>,
+    value: provider.id, label: name, description: api ? 'API key' : 'Subscription', group: api ? 'API key' : 'Subscription',
+    icon: known ? <ProviderLogo provider={vendor === 'moonshot' ? 'kimi' : vendor} size={22}/> : <Fallback aria-hidden className="size-5 text-primary"/>,
   }
 }
 
@@ -110,7 +111,7 @@ export function ConnectionSecret({ name, label, disabled, hint, maxLength, minLe
     </div>
     <div className="flex items-start gap-2 text-sm text-muted-foreground" id={id + '-hint'}>
       <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0"/>
-      <p>{hint ?? 'Use a provider key. Keep your login password and browser cookies private.'}</p>
+      <p>{hint ?? 'Use a key from your provider. Never paste your password.'}</p>
     </div>
   </div>
 }

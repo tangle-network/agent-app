@@ -34,7 +34,7 @@
  * translation is needed here.
  */
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   isHarness,
   isModelCompatibleWithHarness,
@@ -152,10 +152,10 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
   const searchable = options.length > 6
   const needle = searchable ? filter.trim().toLowerCase() : ''
   const visible = needle ? options.filter(o => [o.label, o.description].join(' ').toLowerCase().includes(needle)) : options
-  const setOpen = (next: boolean) => {
+  const setOpen = useCallback((next: boolean) => {
     setRequestedOpen(next)
     if (!next) setFilter('')
-  }
+  }, [])
   const open = requestedOpen && !disabled
   const [hintOpen, setHintOpen] = useState(false)
   const { containerRef, triggerRef, panelRef, triggerProps } = usePopover(open, setOpen)
@@ -199,6 +199,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
       return
     }
     if (event.target === find.current && !direction) {
+      if (key === 'Escape' && filter) { event.preventDefault(); event.stopPropagation(); setFilter(''); return }
       if (key === 'Enter' && !event.nativeEvent.isComposing) {
         event.preventDefault()
         const rows = choices()
@@ -296,8 +297,8 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
             >
               {o.icon && <span aria-hidden className="grid size-6 shrink-0 place-items-center">{o.icon}</span>}
               <span className="min-w-0 flex-1">
-                <span className={`block truncate ${PICKER_OPTION_LABEL}`}>{o.label}</span>
-                {o.description && <span className={`block truncate ${PICKER_OPTION_DETAIL}`}>{o.description}</span>}
+                <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_LABEL}`}>{o.label}</span>
+                {o.description && <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_DETAIL}`}>{o.description}</span>}
               </span>
               {o.value === value && <CheckGlyph className="h-3.5 w-3.5 shrink-0 text-primary" />}
             </button>

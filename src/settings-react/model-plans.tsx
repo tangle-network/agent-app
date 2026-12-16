@@ -125,7 +125,8 @@ function ConnectPlan({ plans, data }: { plans: Plans; data: ModelPlansDocument }
     const fields = new FormData(form)
     const keyInput = form.elements.namedItem('key') as HTMLInputElement
     keyInput.value = ''
-    const result = await plans.connect(provider, String(fields.get('name')).trim() || selected.label, String(fields.get('key')).trim(), apiKey ? String(fields.get('model')).trim() : undefined)
+    const result = await plans.connect(provider, String(fields.get('name')).trim() || selected.label,
+      String(fields.get('key')).trim(), apiKey ? String(fields.get('model')).trim() : undefined)
     if (result.succeeded) setOpen(false)
   }
   const sandbox = data.personalSandbox?.connected === false ? data.personalSandbox : undefined
@@ -138,7 +139,7 @@ function ConnectPlan({ plans, data }: { plans: Plans; data: ModelPlansDocument }
       <form method="post" autoComplete="off" onSubmit={submit} className="grid min-w-0 gap-3"
         aria-label={mixed ? 'Add inference connection' : 'Connect a personal subscription'}>
         <ConnectionEditor label="Provider" value={provider} sources={available} onChange={setProvider} disabled={!!plans.pending}
-          title={apiKey ? 'Use a model from your provider account.' : 'Use your subscription for conversations.'}>
+          title={apiKey ? 'Your provider bills you for model usage.' : 'Use your subscription for conversations.'}>
           <ConnectionSecret key={provider} name="key" label={apiKey ? 'Provider API key' : 'Subscription API key'}
             disabled={!!plans.pending || !selected}/>
           {apiKey && <div className="grid min-w-0 gap-2">
@@ -146,14 +147,19 @@ function ConnectPlan({ plans, data }: { plans: Plans; data: ModelPlansDocument }
             <Input key={provider} id={id + '-model'} name="model" required autoComplete="off" spellCheck={false}
               placeholder="Model ID from your provider" autoCapitalize="none" disabled={!!plans.pending}/>
           </div>}
-          <div className="grid min-w-0 gap-2">
-            <Label htmlFor={id + '-name'}>{mixed ? 'Connection name' : 'Subscription name'}
-              <span className="font-normal text-muted-foreground">Optional</span>
-            </Label>
-            <Input id={id + '-name'} name="name" autoComplete="off" placeholder={selected?.label} disabled={!!plans.pending}/>
-          </div>
+          <details className="group min-w-0">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm text-muted-foreground">
+              <ChevronDown aria-hidden className="size-4 group-open:rotate-180"/>Give this connection a name
+            </summary>
+            <div className="mt-1 grid min-w-0 gap-2">
+              <Label htmlFor={id + '-name'}>{mixed ? 'Connection name' : 'Subscription name'}</Label>
+              <Input id={id + '-name'} name="name" autoComplete="off" placeholder={selected?.label} disabled={!!plans.pending}/>
+            </div>
+          </details>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <Button type="submit" disabled={!!plans.pending || !selected}>{plans.pending === 'connect' ? 'Connecting…' : 'Connect'}</Button>
+            <Button type="submit" size="lg" disabled={!!plans.pending || !selected}>
+              {plans.pending === 'connect' ? 'Connecting…' : apiKey ? 'Connect key' : 'Connect subscription'}
+            </Button>
             <Button type="button" variant="ghost" disabled={!!plans.pending} onClick={() => setOpen(false)}>Cancel</Button>
           </div>
         </ConnectionEditor>
@@ -179,7 +185,7 @@ export function ModelPlansSection({ plans, computeNotice }: { plans: Plans; comp
   const data = plans.data
   const mixed = data?.providers.some(provider => provider.kind === 'api-key')
   return <SettingsSection id="subscriptions" title={mixed ? 'Inference connections' : 'Model subscriptions'}>
-    <div className="grid min-w-0 gap-5 p-4">
+    <div className="grid min-w-0 gap-4 p-2 sm:p-4">
       <ModelPlanPicker plans={plans} computeNotice={computeNotice} />
       {data && <>
         {data.plans.length > 0 && <ul aria-label={mixed ? 'Saved connections' : 'Saved subscriptions'} className="grid min-w-0 divide-y">
