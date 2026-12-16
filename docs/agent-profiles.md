@@ -123,6 +123,10 @@ A researcher can keep one profile for their instructions, tools and permissions,
 
 For account settings, render `ModelPlansSection` with `useModelPlans({ endpoint })` from `@tangle-network/agent-app/settings-react`. The endpoint belongs to your app and authenticates the signed-in user. It returns display names, connection IDs, scope and eligible models. The hook supports adding a connection, changing a preference and revoking a connection. Send credentials only to the account service responsible for them.
 
+When sign-in can change in another tab, supply a stable `request` function to `useModelPlans`. Keep the request on the same origin, preserve its redirect policy and abort signal, and attach the workspace identity the person opened. Check that identity against the current session before reading a plan or saving a key. Reject a mismatch and ask the person to reload. The session determines access. A browser header can only narrow it.
+
+The [first provider story](../src/stories/settings/ModelSubscriptions.stories.tsx) starts without a connection. Changing providers clears the key and model fields. The connection name stays editable.
+
 For a composer, play editor or team canvas, place `InferenceConnectionPicker` beside the profile picker. Its controlled value is `{ connectionId, model? }`. Keep a draft in component state until the user submits. A cleared conversation override inherits the account preference. The working two-picker example is in [the profile run story](../src/stories/settings/ModelSubscriptions.stories.tsx).
 
 At execution time, authorize the selected connection against the current actor, app, model and workload. Resolve the profile's stage and apply its authorized inference settings:

@@ -7,7 +7,10 @@ import { confirmWrite } from '../../web-react/async'
 
 function Subscriptions({ empty = false, needsSandbox = false, apiKeys = false, partial = false }: { empty?: boolean; needsSandbox?: boolean; apiKeys?: boolean; partial?: boolean }) {
   const [data, setData] = useState<ModelPlansDocument>({
-    providers: [{ id: 'example', label: 'Example subscription' }, ...(apiKeys ? [{ id:'provider-api', label:'Provider API key', kind:'api-key' as const }] : [])],
+    providers: [{ id: 'example', label: 'Example subscription' }, ...(apiKeys ? [
+      { id: 'provider-api', label: 'Provider API key', kind: 'api-key' as const },
+      { id: 'research-api', label: 'Research API key', kind: 'api-key' as const },
+    ] : [])],
     selectedPlanId: empty ? null : 'research',
     ...(needsSandbox && { personalSandbox: { connected: false, connectHref: '/auth/tangle/personal-sandbox' } }),
     ...(partial && { warning: 'Router could not load the models for some connections.' }),
@@ -43,6 +46,7 @@ const meta: Meta<typeof Subscriptions> = {
 }
 export default meta
 export const WithPersonalAndWorkspacePlans: StoryObj<typeof Subscriptions> = {}
+export const ChooseFirstProvider: StoryObj<typeof Subscriptions> = { args: { empty: true, apiKeys: true } }
 export const ApiKeyConnections: StoryObj<typeof Subscriptions> = { args: { apiKeys: true } }
 export const SavedKeysWithoutCompute: StoryObj<typeof Subscriptions> = { args: { apiKeys: true, needsSandbox: true, partial: true } }
 export const FirstConnection: StoryObj<typeof Subscriptions> = { args: { empty: true } }
