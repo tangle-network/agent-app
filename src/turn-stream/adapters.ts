@@ -508,19 +508,19 @@ export function createDurableTurnLock<TContext>(options: CreateDurableTurnLockOp
       }
 
       let acquired: TurnLockAcquireResult
+      let diagnostics: Record<string, unknown> | undefined
       try {
         acquired = await acquireDurableTurnLock(namespace, input, options.auth)
+        if (!acquired.acquired && reconcile) {
+          const reconciled = await reconcile(args, acquired.active)
+          diagnostics = reconciled.diagnostics
+          if (reconciled.released) {
+            acquired = await acquireDurableTurnLock(namespace, input, options.auth)
+          }
+        }
       } catch (error) {
         if (error instanceof LockAuthenticationError) return unconfiguredLock()
         throw error
-      }
-      let diagnostics: Record<string, unknown> | undefined
-      if (!acquired.acquired && reconcile) {
-        const reconciled = await reconcile(args, acquired.active)
-        diagnostics = reconciled.diagnostics
-        if (reconciled.released) {
-          acquired = await acquireDurableTurnLock(namespace, input, options.auth)
-        }
       }
       if (!acquired.acquired) {
         return {

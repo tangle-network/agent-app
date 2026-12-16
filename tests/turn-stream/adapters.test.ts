@@ -27,6 +27,27 @@ describe('custom workspace lock admission', () => {
     await valid.release(admitted.handle)
   })
 
+  it('also fails closed when the key changes between stale lock recovery and the second acquire', async () => {
+    const { namespace } = createMemoryTurnStreamHarness()
+    const auth = { secret: authSecret }
+    const args = { identity: { tenantId: 'studio', sessionId: 'inbox' }, executionId: 'first-turn', context: undefined, body: {} }
+    const owner = createDurableTurnLock({ namespace, auth, scopeOf: () => 'workspace' })
+    const first = await owner.acquire(args)
+    if (!first.acquired) throw new Error('Expected a held lock')
+    const next = createDurableTurnLock({
+      namespace, auth, scopeOf: () => 'workspace',
+      reconcile: async () => {
+        await owner.release(first.handle)
+        auth.secret = 'different-key-with-sufficient-length'
+        return { released: true }
+      },
+    })
+    const result = await next.acquire({ ...args, executionId: 'second-turn' })
+    if (result.acquired) throw new Error('A mismatched key admitted work')
+    expect(result.response.status).toBe(503)
+    expect(await result.response.json()).toMatchObject({ code: 'chat.lock_not_configured' })
+  })
+
   it.each(['', 'x'.repeat(31)])('refuses an invalid signing key before dispatch or object access (%#)', async secret => {
     const { namespace, fetch } = forwarding()
     const lock = createDurableTurnLock({ namespace, auth: { secret }, scopeOf: () => 'workspace' })
