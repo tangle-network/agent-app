@@ -6,6 +6,7 @@
  */
 
 import { base64UrlEncodeText, constantTimeEqual, hmacSha256Base64Url } from '../crypto/web-token'
+import { validTurnSecret } from './lock-configuration'
 
 // ── events ──────────────────────────────────────────────────────────────────
 
@@ -70,7 +71,7 @@ export async function mintTurnStreamToken(
   ttlMs: number = TURN_STREAM_TOKEN_TTL_MS,
   claims?: TurnStreamTokenClaims,
 ): Promise<string> {
-  if (!secret || secret.length < 32) throw new Error('turn-stream token secret must be at least 32 characters')
+  if (!validTurnSecret(secret)) throw new Error('turn-stream token secret must be at least 32 characters')
   const expiresAt = now() + ttlMs
   const payload = `${claims ? 'v2' : 'v1'}.${base64UrlEncodeText(channelName)}.${expiresAt.toString(36)}${claims ? `.${encodeTurnStreamClaims(claims)}` : ''}`
   return `${payload}.${await hmacSha256Base64Url(payload, secret)}`
@@ -86,7 +87,7 @@ export async function verifyTurnStreamToken(
   now: () => number = Date.now,
   claims?: TurnStreamTokenClaims,
 ): Promise<boolean> {
-  if (!secret || secret.length < 32) return false
+  if (!validTurnSecret(secret)) return false
   const parts = token.split('.')
   const version = parts[0]
   if (!(version === 'v1' && parts.length === 4 || version === 'v2' && parts.length === 5)) return false

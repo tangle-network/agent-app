@@ -20,6 +20,7 @@
  */
 
 export { DetachedTurnStreamDO as TurnStreamDO } from './turn-lock'
+import { chatHealth } from './turn-lock'
 
 import { chatAgentSurfaces } from './agent-surfaces'
 import { createArtifactIndex } from './files'
@@ -91,6 +92,7 @@ export function createChatWorker(assembly: WorkerAssembly = defaultAssembly): Ex
       const url = new URL(request.url)
       const { pathname } = url
       const method = request.method
+      if (method === 'GET' && pathname === '/api/health') return chatHealth(env)
 
       const isGatewayPath = pathname === '/api/operator/v1'
         || pathname.startsWith('/api/operator/v1/')

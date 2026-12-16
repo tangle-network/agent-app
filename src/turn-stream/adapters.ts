@@ -6,6 +6,7 @@
  */
 
 import { connectDurableTurnCancellation, type TurnCancellationConnection, type TurnCancellationIdentity } from './cancellation'
+import { unconfiguredLock, validTurnSecret } from './lock-configuration'
 import { reconcileStaleTurnLock, type ReconcileStaleTurnLockOptions, type StaleTurnLockOwnerProbeResult } from '../chat-routes/stale-turn-lock'
 import type { TurnEventStore, TurnStatus } from '../stream/turn-buffer'
 import {
@@ -167,6 +168,8 @@ export interface AcquireDurableTurnLockInput {
   cancellation?: { turnStreamId: string }
 }
 
+class LockAuthenticationError extends Error {}
+
 /** Acquire a durable turn lock in the specified namespace with given input parameters */
 export async function acquireDurableTurnLock(
   namespace: TurnStreamNamespaceLike,
@@ -179,6 +182,7 @@ export async function acquireDurableTurnLock(
     ...input,
     lockId,
   }, auth)
+  if (result.status === 401) throw new LockAuthenticationError('turn-stream lock acquire failed with status 401')
   if (result.status !== 200 && result.status !== 409) {
     throw new Error(`turn-stream lock acquire failed with status ${result.status}`)
   }
@@ -486,6 +490,7 @@ export function createDurableTurnLock<TContext>(options: CreateDurableTurnLockOp
         : { workspaceId: target.tenantId, scope: 'workspace' }, options.auth)
     },
     async acquire(args) {
+      if (!validTurnSecret(options.auth?.secret)) return unconfiguredLock()
       const workspaceId = args.identity.tenantId
       const threadId = args.identity.sessionId
       const scope = options.scopeOf(args)
@@ -502,14 +507,20 @@ export function createDurableTurnLock<TContext>(options: CreateDurableTurnLockOp
         ...(cancellable ? { cancellation: { turnStreamId: args.turnStreamId! } } : {}),
       }
 
-      let acquired = await acquireDurableTurnLock(namespace, input, options.auth)
+      let acquired: TurnLockAcquireResult
       let diagnostics: Record<string, unknown> | undefined
-      if (!acquired.acquired && reconcile) {
-        const reconciled = await reconcile(args, acquired.active)
-        diagnostics = reconciled.diagnostics
-        if (reconciled.released) {
-          acquired = await acquireDurableTurnLock(namespace, input, options.auth)
+      try {
+        acquired = await acquireDurableTurnLock(namespace, input, options.auth)
+        if (!acquired.acquired && reconcile) {
+          const reconciled = await reconcile(args, acquired.active)
+          diagnostics = reconciled.diagnostics
+          if (reconciled.released) {
+            acquired = await acquireDurableTurnLock(namespace, input, options.auth)
+          }
         }
+      } catch (error) {
+        if (error instanceof LockAuthenticationError) return unconfiguredLock()
+        throw error
       }
       if (!acquired.acquired) {
         return {
@@ -631,7 +642,7 @@ export function createTurnStreamUpgradeHandler(
   options: CreateTurnStreamUpgradeHandlerOptions,
 ): (request: Request) => Promise<Response | null> {
   const path = options.path ?? '/api/session-stream'
-  if (!options.authSecret || options.authSecret.length < 32) {
+  if (!validTurnSecret(options.authSecret)) {
     throw new Error('createTurnStreamUpgradeHandler requires authSecret (>= 32 chars) — the DO fails closed without tokens')
   }
   return async (request) => {

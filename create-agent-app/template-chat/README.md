@@ -99,6 +99,8 @@ implied by a local build or no-model browser proof.
 
 ## Release canary
 
+Set `TURN_STREAM_AUTH_SECRET` to a separate random value of at least 32 characters with `wrangler secret put TURN_STREAM_AUTH_SECRET`. The canary first verifies a signed read through `GET /api/health`. To check just that path, run `CANARY_URL=https://your-app.example pnpm check:chat`. It needs no sign-in, writes no messages and calls no model. The full canary still requires both turns.
+
 `pnpm deploy` ends with `pnpm canary` (`scripts/release-canary.mjs`), which runs
 two turns on the deployed origin as a canary member: a plain answer, and a
 command only the workspace computer can run. The release fails when either turn

@@ -31,6 +31,7 @@ Discovery: **Where does this app live and what may it spend?**
 
 - [ ] `wrangler d1 create <name>` and set `database_id` in `wrangler.toml`.
 - [ ] Copy `.dev.vars.example` to `.dev.vars`. Set a fresh `BETTER_AUTH_SECRET`, `TANGLE_API_KEY`, `SANDBOX_API_KEY`, and `SANDBOX_GATEWAY_URL`. Never commit credentials.
+- [ ] Give `TURN_STREAM_AUTH_SECRET` a separate random value of at least 32 characters locally and set it with `wrangler secret put TURN_STREAM_AUTH_SECRET` in production. Run `CANARY_URL=https://your-app.example pnpm check:chat` to verify a signed read without creating a user, thread or model request.
 - [ ] Keep `BETTER_AUTH_URL` equal to the Worker origin. The frontend and API use the same origin and cookies.
 - [ ] Run `pnpm db:migrate:local` for auth, chat, turn buffer, API keys, usage, claims, and spending reservations.
 - [ ] Upgrading an existing app: apply `0002_agent_gateway.sql` and `0003_gateway_reservations.sql` as needed. Add `sandbox_prewarm_claims` in a new migration. Never edit an already-applied `0001_init.sql`.
