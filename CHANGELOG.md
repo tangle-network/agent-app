@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.110
+
+- Keep model settings with the signed-in viewer and clear secrets on provider changes (#1683)
+
 ## 4.0.109
 
 - Show sender details with the original message and files (#1682)
