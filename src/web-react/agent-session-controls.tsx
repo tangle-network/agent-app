@@ -283,11 +283,12 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
             onChange={event => setFilter(event.currentTarget.value)}/>
         </div>}
         <div id={panelId + '-options'} role="menu" aria-label={ariaLabel ?? title} className="min-h-0 overflow-y-auto overscroll-contain">
-          {visible.map((o) => (
+          {visible.map((o, index) => (
             <button
               key={o.value}
               type="button" disabled={o.disabled}
               role="menuitemradio"
+              aria-labelledby={panelId + '-label-' + index}
               aria-checked={o.value === value}
               title={o.description ? `${o.label}. ${o.description}` : o.label}
               onClick={() => choose(o.value)}
@@ -295,8 +296,8 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
                 o.value === value ? 'bg-primary/10' : o.disabled ? '' : 'hover:bg-accent'
               }`}
             >
-              {o.icon && <span aria-hidden className="grid size-6 shrink-0 place-items-center">{o.icon}</span>}
-              <span className="min-w-0 flex-1">
+              {o.icon && <span className="grid size-6 shrink-0 place-items-center">{o.icon}</span>}
+              <span id={panelId + '-label-' + index} className="min-w-0 flex-1">
                 <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_LABEL}`}>{o.label}</span>
                 {o.description && <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_DETAIL}`}>{o.description}</span>}
               </span>
