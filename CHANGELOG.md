@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.109
+
+- Show sender details with the original message and files (#1682)
+
 ## 4.0.108
 
 - Verify chat admission and fail closed before dispatch (#1681)
