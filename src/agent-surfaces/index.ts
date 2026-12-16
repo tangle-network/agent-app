@@ -7,7 +7,10 @@
  * - `/agent-setup.md`: a SKILL.md (Claude Code and Codex skill format) that
  *   doubles as a copy-paste prompt. It takes a fresh agent from nothing to a
  *   verified first call: one owner approval, a scoped key, install, call.
- * - `/llms.txt`: the llms.txt index, pointing at the setup skill first.
+ * - `/llms.txt`: the llms.txt index: the setup skill first, then a minimal
+ *   working call, the product's endpoints and the Tangle hub index.
+ * - `/llms-full.txt`: the index followed by the whole setup skill, in one
+ *   plain-text file for models that read everything at once.
  * - `/.well-known/tangle-agent.json`: the Tangle agent manifest.
  * - Markdown for `Accept: text/markdown` on the product's pages, with
  *   `Vary: Accept` on both representations so caches keep them apart.
@@ -42,6 +45,20 @@ export interface AgentSurfaceLink {
   label: string
   url: string
 }
+
+/** One HTTP operation an agent can call, relative to the product origin. */
+export interface AgentSurfaceEndpoint {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  /** Path on the product origin, e.g. `/v1/chat/completions`. */
+  path: string
+  /** What the call does, in one plain sentence. */
+  summary: string
+  /** `key` when the call needs the API key; `none` when it is public. */
+  auth: 'key' | 'none'
+}
+
+/** Index of every Tangle product's llms.txt; each product links to it. */
+export const TANGLE_HUB_LLMS_URL = 'https://tangle.tools/llms.txt'
 
 /**
  * How an agent obtains a key. `device` uses Platform's agent signup: the owner
@@ -92,6 +109,13 @@ export interface AgentSurfaceConfig {
   next: AgentSurfaceLink[]
   docs?: string
   openapi?: string
+  /** Public status page or endpoint. */
+  status?: string
+  /**
+   * The operations an agent needs most, listed in llms.txt and llms-full.txt.
+   * Keep it to the calls a first integration uses; OpenAPI holds the rest.
+   */
+  endpoints?: AgentSurfaceEndpoint[]
   mcp?: { url: string; auth: string }
   related?: Array<{ name: string; manifest?: string; url?: string }>
   /** Extra manifest fields a product already publishes (kept verbatim). */
@@ -341,6 +365,7 @@ export function renderAgentSetupSkill(config: AgentSurfaceConfig): string {
     '',
     `- Agent manifest: ${origin}/.well-known/tangle-agent.json`,
     `- llms.txt: ${origin}/llms.txt`,
+    `- llms-full.txt: ${origin}/llms-full.txt`,
     `- This setup skill: ${origin}/agent-setup.md`,
     ...(config.openapi ? [`- OpenAPI: ${config.openapi}`] : []),
     ...(config.mcp ? [`- MCP server: ${config.mcp.url} (${config.mcp.auth})`] : []),
@@ -349,7 +374,44 @@ export function renderAgentSetupSkill(config: AgentSurfaceConfig): string {
   return lines.join('\n')
 }
 
-/** llms.txt index for the product. The setup skill is the first link. */
+function quickStartLines(config: AgentSurfaceConfig): string[] {
+  const call = config.firstCall[0]
+  if (!call) return []
+  const install = config.install[0]
+  const keySource =
+    config.signup.kind === 'device'
+      ? 'one owner approval (step 1 of the setup skill)'
+      : 'the owner (step 1 of the setup skill)'
+  return [
+    `Minimal working call. The key comes from ${keySource}; export it as \`${config.apiKeyEnv}\`.`,
+    ...(install ? ['', `${install.title}:`, '', fence(install)] : []),
+    '',
+    `${call.title}:`,
+    '',
+    fence(call),
+    '',
+    `Expected: ${call.expect}`,
+    '',
+  ]
+}
+
+function endpointLines(config: AgentSurfaceConfig): string[] {
+  const endpoints = config.endpoints ?? []
+  if (endpoints.length === 0) return []
+  const origin = trimOrigin(config.origin)
+  return [
+    `Endpoints on ${origin}${config.openapi ? ` (full schema: ${config.openapi})` : ''}. Calls marked "key" need \`Authorization: Bearer $${config.apiKeyEnv}\`:`,
+    '',
+    ...endpoints.map((endpoint) => `- \`${endpoint.method} ${endpoint.path}\` (${endpoint.auth === 'key' ? 'key' : 'no key'}): ${endpoint.summary}`),
+    '',
+  ]
+}
+
+/**
+ * llms.txt index for the product (llmstxt.org format). The setup skill is the
+ * first link; a minimal working call and the endpoints sit above the link
+ * sections; the Tangle hub index is linked; `## Optional` comes last.
+ */
 export function renderLlmsTxt(config: AgentSurfaceConfig): string {
   const origin = trimOrigin(config.origin)
   return [
@@ -359,6 +421,8 @@ export function renderLlmsTxt(config: AgentSurfaceConfig): string {
     '',
     `To set this product up from scratch, fetch ${origin}/agent-setup.md and follow it. It is a complete prompt and a SKILL.md: one owner approval, a scoped key, install, first call, verification.`,
     '',
+    ...quickStartLines(config),
+    ...endpointLines(config),
     '## Start here',
     '',
     `- [Agent setup skill](${origin}/agent-setup.md): from nothing to a verified first call`,
@@ -366,20 +430,37 @@ export function renderLlmsTxt(config: AgentSurfaceConfig): string {
     ...(config.openapi ? [`- [OpenAPI](${config.openapi}): HTTP API schema`] : []),
     ...(config.mcp ? [`- [MCP server](${config.mcp.url}): ${config.mcp.auth}`] : []),
     ...(config.docs ? [`- [Documentation](${config.docs})`] : []),
+    `- [Full text](${origin}/llms-full.txt): this index and the whole setup skill in one file`,
+    ...(config.status ? [`- [Status](${config.status})`] : []),
     '',
     '## Pricing',
     '',
     `- ${config.pricing.summary}`,
-    ...(config.pricing.quoteUrl ? [`- [Machine-readable prices](${config.pricing.quoteUrl}): no key needed`] : []),
+    ...(config.pricing.quoteUrl ? [`- [Current prices](${config.pricing.quoteUrl}): no key needed`] : []),
+    ...(config.pricing.url && config.pricing.url !== config.pricing.quoteUrl ? [`- [Pricing](${config.pricing.url})`] : []),
     '',
-    '## Optional',
+    '## Other Tangle products',
     '',
-    ...config.next.map((link) => `- [${link.label}](${link.url})`),
+    `- [Tangle product index](${TANGLE_HUB_LLMS_URL}): every Tangle product's llms.txt`,
     ...(config.related ?? []).map(
       (surface) => `- [${surface.name}](${surface.manifest ?? surface.url ?? ''})`,
     ),
     '',
+    '## Optional',
+    '',
+    ...config.next.map((link) => `- [${link.label}](${link.url})`),
+    '',
   ].join('\n')
+}
+
+/**
+ * llms-full.txt: the llms.txt index followed by the whole setup skill (signup,
+ * install, first call, verification, errors, pricing), so a model that reads
+ * one file gets everything an integration needs.
+ */
+export function renderLlmsFullTxt(config: AgentSurfaceConfig): string {
+  const skill = renderAgentSetupSkill(config).replace(/^---\n[\s\S]*?\n---\n\n/, '')
+  return [renderLlmsTxt(config).trimEnd(), '', '---', '', skill].join('\n')
 }
 
 /** Markdown for the product's home page, served for `Accept: text/markdown`. */
@@ -427,7 +508,7 @@ export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, 
           request: {
             agent_name: 'string, 1-64 characters',
             owner_email: 'optional; Tangle emails this owner the approval link',
-            budget_usd: `optional lifetime spend cap shared by every granted product, 1-1000, default ${config.signup.budgetUsd ?? 25}`,
+            budget_usd: `optional lifetime spend cap shared by every granted product, 1-1000; the setup skill asks for ${config.signup.budgetUsd ?? 25}, and Platform's default when it is omitted is in the contract above`,
             products: config.signup.products ?? 'optional; default every agent-ready product, or ["*"]',
           },
           human_inputs: ['The owner approves the request once.'],
@@ -435,7 +516,7 @@ export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, 
             scope: 'One key for every product the owner approved; use it as Bearer at each product.',
             revocable_at: `${TANGLE_PLATFORM_ORIGIN}/app/keys`,
           },
-          payment: 'Prepaid credit on the owner account. A paid call the account cannot fund is refused, and its error names how to continue: adding credits, or a free start when the product offers one.',
+          payment: 'Prepaid credit on the owner account. A paid call the account cannot fund is refused, and its error names how to continue.',
           add_credits: `${TANGLE_PLATFORM_ORIGIN}/app/billing`,
         }
       : { kind: 'manual', steps: config.signup.steps }
@@ -446,10 +527,12 @@ export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, 
     description: config.summary,
     homepage: `${origin}/`,
     llms: `${origin}/llms.txt`,
+    llms_full: `${origin}/llms-full.txt`,
     agent_setup: `${origin}/agent-setup.md`,
     ...(config.docs ? { docs: config.docs } : {}),
     ...(config.openapi ? { openapi: config.openapi } : {}),
     ...(config.mcp ? { mcp: config.mcp } : {}),
+    ...(config.status ? { status: config.status } : {}),
     environment: { api_key: config.apiKeyEnv },
     signup,
     pricing: {
@@ -466,6 +549,7 @@ export function agentSurfaceFiles(config: AgentSurfaceConfig): AgentSurfaceFile[
   return [
     { path: 'agent-setup.md', contentType: MARKDOWN, body: renderAgentSetupSkill(config) },
     { path: 'llms.txt', contentType: 'text/plain; charset=utf-8', body: renderLlmsTxt(config) },
+    { path: 'llms-full.txt', contentType: 'text/plain; charset=utf-8', body: renderLlmsFullTxt(config) },
     { path: 'index.md', contentType: MARKDOWN, body: renderHomeMarkdown(config) },
     {
       path: '.well-known/tangle-agent.json',
