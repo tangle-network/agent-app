@@ -1,0 +1,87 @@
+{
+  "source": "3fec163d80ebd5e511ca787abc496cefac005d2e",
+  "sourcePatchSHA256": "39d869c519f3938ab0b5957da97d3cc693e10d7bdc814d60cef4ba8fc8c261f7",
+  "checks": {
+    "typecheck": "passed",
+    "linuxDomPassed": 7,
+    "browserBundleSHA256": "fc9973093c1ae96661050e7bc06f0d56a5a0d31509caddfbd38cca19ea3caea8",
+    "linuxGateLogSHA256": "9cff2a03a493858bfe7c4b8cba42957c557d06c75d9c8f70ed63024899674ad4",
+    "linuxTranscriptRows": [
+      {
+        "chrome": "labeled",
+        "identity": "client",
+        "before": 0,
+        "after": 2,
+        "assistant": 2,
+        "copies": 0
+      },
+      {
+        "chrome": "labeled",
+        "identity": "peer",
+        "before": 0,
+        "after": 2,
+        "assistant": 2,
+        "copies": 0
+      },
+      {
+        "chrome": "labeled",
+        "identity": "unresolved",
+        "before": 0,
+        "after": 0,
+        "assistant": 2,
+        "copies": 0
+      },
+      {
+        "chrome": "labeled",
+        "identity": "direct",
+        "before": 0,
+        "after": 1,
+        "afterFile": true
+      },
+      {
+        "chrome": "quiet",
+        "identity": "client",
+        "before": 0,
+        "after": 2,
+        "assistant": 2,
+        "copies": 6
+      },
+      {
+        "chrome": "quiet",
+        "identity": "peer",
+        "before": 0,
+        "after": 2,
+        "assistant": 2,
+        "copies": 6
+      },
+      {
+        "chrome": "quiet",
+        "identity": "unresolved",
+        "before": 0,
+        "after": 0,
+        "assistant": 2,
+        "copies": 6
+      },
+      {
+        "chrome": "quiet",
+        "identity": "direct",
+        "before": 0,
+        "after": 1,
+        "afterFile": true
+      }
+    ]
+  },
+  "browser": {
+    "engine": "Chromium 159.0.8154.6",
+    "viewportWidths": [
+      390,
+      1440
+    ],
+    "viewCount": 24,
+    "keyboardPointerPairs": 12,
+    "horizontallyOverflowingViews": 0,
+    "uncaughtErrors": 0,
+    "externalRequests": 0,
+    "captures": "One direct-message example before and after the owner patch. No authenticated session or inference."
+  }
+}
