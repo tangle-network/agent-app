@@ -1,8 +1,8 @@
 # Conformance
 
 `agent-app-conformance` checks the basics of a deployed agent app from outside, as a customer meets them, so a broken app is found by us within hours and not by a customer.
-One runner serves every product: it speaks only the browser sign-in and the [operator API](operator-api.md) that every app mounts the same way, so it knows nothing about an app's own routes.
-It is a live check against a production origin, never a test of a fixture, and it is not the [launch-invariants](launch-invariants.md) report, which reads a repository. The [release canary](../create-agent-app/template-chat/README.md#release-canary) gates one release of a generated app; this monitors every deployed app, every few hours.
+One deployed runner serves every product: it speaks only the browser sign-in and the [operator API](operator-api.md) that every app mounts the same way, so it knows nothing about an app's own routes.
+`checkDeployedApp` is a live check against a production origin, never a test of a fixture, and it is not the [launch-invariants](launch-invariants.md) report, which reads a repository. The [release canary](../create-agent-app/template-chat/README.md#release-canary) gates one release of a generated app; this monitors every deployed app, every few hours. The separate opt-in crash/recovery composition below checks a product's synthetic drill through callbacks.
 
 ```sh
 CONFORMANCE_EMAIL=… CONFORMANCE_PASSWORD=… \
@@ -43,3 +43,35 @@ The schedule is owned by tangle-tools `system-crons/run-app-conformance.py`, whi
 Bump `runner.version` there when this CLI changes.
 
 Exit 0 when every check passes, 1 when any fails or is blocked, 2 on a usage error.
+
+## Opt-in crash/recovery composition
+
+`checkCrashRecovery` from `@tangle-network/agent-app/conformance` runs a structural crash, Stop and child-quiescence drill over product adapters. It is for a pinned synthetic production stack, with no provider calls or customer content. The product owns the turn, crash, Stop, successor-generation and trusted-owner recovery operations; the runner only sequences them and validates normalized observations. It does not implement a Router, Cloudflare or Sandbox owner and keeps no dispatch witness or receipt ledger.
+
+```ts
+const report = await checkCrashRecovery({
+  turnId: 'synthetic-original-turn',
+  stopTurnId: 'synthetic-stop-turn',
+  adapters: {
+    start: async ({ turnId, scenario }) => startSyntheticTurn(turnId, scenario),
+    crash: crashSyntheticOwner,
+    stop: stopSyntheticTurn,
+    recover: recoverExactOriginalGeneration,
+    installSuccessor: installSyntheticSuccessorLock,
+    observe: observeTrustedOwner,
+  },
+})
+if (!report.pass) throw new Error('crash/recovery conformance failed')
+```
+
+`start` must admit the exact supplied ID. The crash scenario observes a live owner and active in-process tool and sandbox children, crashes into an explicitly unknown owner observation, reconciles the original generation, then installs a successor lock, observes it immediately, and runs the stale original recovery again. The Stop scenario must settle as `stopped`, and its idempotent recovery pass must not add a terminal. Every mutation is gated on the complete preceding proof: crash and Stop require their live/active baselines; recovery requires exact unknown/held/no-terminal evidence; successor installation requires exact abandoned/released/failed/quiescent evidence; stale recovery requires a held changed successor generation with one valid failure; and Stop recovery requires exact abandoned/released/stopped/quiescent evidence. An invalid prerequisite skips the dependent mutations while the independent other scenario continues. `recover` and `installSuccessor` compose the product's existing lifecycle primitives; they are not recovery implementations supplied by this package.
+
+Each `observe` result supplies only:
+
+- `identity`: the original `turnId` and opaque `generation`; `currentGeneration` names the generation holding the lock now.
+- `owner`: `live`, `abandoned` or `unknown`; `lock`: `held`, `released` or `unknown`. Unknown and absent/unreachable evidence stay held. Only exact abandoned-owner evidence can pass crash recovery.
+- `inProcessTools` and `sandboxChildren`: `active`, `quiescent`, `absent` or `unknown`. The drill must reach both children while live and prove both quiescent afterward. An absent sandbox is not quiescence or owner-abandonment proof.
+- `terminals`: normalized `answered`, `failed` or `stopped` facts. A crash failure needs a typed retryable failure; duplicate terminals fail through the shared settlement checker.
+- `dispatchedTurnIds`: actual dispatches, including duplicates, rather than observations or idempotent replays. Anything beyond the one pinned original ID fails the no-new-turn-retry check.
+
+The report contains the supplied turn IDs, fixed check names and fixed failure codes. Adapter exceptions become `adapter-error`; their messages, transcript content, tool output, usage receipts and elapsed timings are never included and cannot substitute for owner proof. A passing report proves the adapter composition only; live vendor recovery remains separate evidence.
