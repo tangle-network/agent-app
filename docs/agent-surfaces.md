@@ -15,7 +15,7 @@ The signup section is rendered by the module, not by product config.
 Every product therefore describes Platform's agent signup the same way: the agent calls `POST https://id.tangle.tools/cross-site/device/start` with `agent_name`, `owner_email` and a `budget_usd` cap, the owner approves once, and the agent receives one key, `Agent: <name>`, for every Tangle product the owner approved.
 The cap is shared across those products, and revoking the key under Keys stops it everywhere.
 By default a request asks for every agent-ready product; `--products sandbox,router` (`products` in the request) narrows it, and `*` also covers products added later.
-Work is paid from the owner's prepaid balance. A call the balance cannot pay is refused, and its error says how to continue: adding credits, or a free start when the product offers one.
+Work is paid from the owner's prepaid balance. A call the balance cannot pay is refused, and its error says how to continue.
 An agent that already holds a Tangle agent key reuses it instead of signing up again.
 A product Platform cannot yet grant uses `signup: { kind: 'manual', steps }`.
 

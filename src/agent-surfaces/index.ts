@@ -508,7 +508,7 @@ export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, 
           request: {
             agent_name: 'string, 1-64 characters',
             owner_email: 'optional; Tangle emails this owner the approval link',
-            budget_usd: `optional lifetime spend cap shared by every granted product, 1-1000, default ${config.signup.budgetUsd ?? 25}`,
+            budget_usd: `optional lifetime spend cap shared by every granted product, 1-1000; the setup skill asks for ${config.signup.budgetUsd ?? 25}, and Platform's default when it is omitted is in the contract above`,
             products: config.signup.products ?? 'optional; default every agent-ready product, or ["*"]',
           },
           human_inputs: ['The owner approves the request once.'],
@@ -516,7 +516,7 @@ export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, 
             scope: 'One key for every product the owner approved; use it as Bearer at each product.',
             revocable_at: `${TANGLE_PLATFORM_ORIGIN}/app/keys`,
           },
-          payment: 'Prepaid credit on the owner account. A paid call the account cannot fund is refused, and its error names how to continue: adding credits, or a free start when the product offers one.',
+          payment: 'Prepaid credit on the owner account. A paid call the account cannot fund is refused, and its error names how to continue.',
           add_credits: `${TANGLE_PLATFORM_ORIGIN}/app/billing`,
         }
       : { kind: 'manual', steps: config.signup.steps }
