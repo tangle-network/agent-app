@@ -315,7 +315,7 @@ interface TimezonePickerProps
 `function` — A model plan selection belongs to the signed-in account.
 
 ```ts
-({ endpoint, enabled, refreshOnFocus }?: { endpoint?: string | undefined; enabled?: boolean | undefined; refreshOnFocus…
+({ endpoint, enabled, refreshOnFocus, request }?: { endpoint?: string | undefined; enabled?: boolean | undefined; refre…
 ```
 
 ### `useSettingField`

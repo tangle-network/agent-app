@@ -34,15 +34,19 @@ export interface ModelPlansDocument {
 type ModelPlanMutation = 'connect' | 'select' | 'revoke'
 
 /** A model plan selection belongs to the signed-in account. Reads after every write confirm its persisted value. */
-export function useModelPlans({ endpoint = '/api/model-plans', enabled = true, refreshOnFocus = false }: {
+export function useModelPlans({ endpoint = '/api/model-plans', enabled = true, refreshOnFocus = false, request = fetch }: {
   endpoint?: string; enabled?: boolean; refreshOnFocus?: boolean
+  /** A stable, same-origin app transport can enforce the open workspace on reads and writes. */
+  request?: (path: string, init: RequestInit) => Promise<Response>
 } = {}) {
   const [pending, setPending] = useState<ModelPlanMutation | null>(null)
   const [error, setError] = useState('')
   const state = useAsyncResource<ModelPlansDocument>({
-    enabled, deps: [endpoint], isEmpty: () => false,
+    enabled, deps: [endpoint, request], isEmpty: () => false,
     load: async ({ signal }) => {
-      const response = await fetch(endpoint, { signal, credentials: 'same-origin', mode: 'same-origin', cache: 'no-store' })
+      const response = await request(endpoint, {
+        signal, credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+      })
       if (!response.ok) throw new Error('Your model subscriptions could not be loaded.')
       const data = await response.json() as ModelPlansDocument
       if (!Array.isArray(data.plans) || !Array.isArray(data.providers)) throw new Error('Your model subscriptions could not be read.')
@@ -59,7 +63,7 @@ export function useModelPlans({ endpoint = '/api/model-plans', enabled = true, r
     setError('')
     try {
       // A credential must never follow a redirect or leave the application's origin.
-      const result = await confirmSettingResponse(fetch(endpoint + path, {
+      const result = await confirmSettingResponse(request(endpoint + path, {
         method, credentials: 'same-origin', mode: 'same-origin', redirect: 'error',
         ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
       }))
@@ -109,10 +113,12 @@ function ConnectPlan({ plans, data }: { plans: Plans; data: ModelPlansDocument }
   const [open, setOpen] = useState(false)
   const [provider, setProvider] = useState(data.providers[0]?.id ?? '')
   const mixed = data.providers.some(item => item.kind === 'api-key')
-  const apiKey = data.providers.find(item => item.id === provider)?.kind === 'api-key'
+  const selected = data.providers.find(item => item.id === provider)
+  const apiKey = selected?.kind === 'api-key'
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
+    if (!selected || plans.pending) return
     const fields = new FormData(form)
     const keyInput = form.elements.namedItem('key') as HTMLInputElement
     keyInput.value = ''
@@ -129,18 +135,23 @@ function ConnectPlan({ plans, data }: { plans: Plans; data: ModelPlansDocument }
   }
   if (!data.providers.length) return null
   if (!open) return <Button type="button" variant="outline" onClick={() => setOpen(true)}>{mixed ? 'Add connection' : 'Connect a subscription'}</Button>
-  return <form aria-label={mixed ? 'Add inference connection' : 'Connect a personal subscription'} className="grid max-w-md gap-3" onSubmit={submit}>
+  return <form method="post" autoComplete="off" onSubmit={submit} className="grid max-w-md gap-3"
+    aria-label={mixed ? 'Add inference connection' : 'Connect a personal subscription'}>
     <div className="grid gap-1.5"><Label htmlFor={id + '-provider'}>Provider</Label>
       <ChoicePicker id={id + '-provider'} variant="field" fullWidth aria-label="Subscription provider" value={provider}
-        onChange={setProvider} options={data.providers.map(item => ({ value: item.id, label: item.label }))} /></div>
+        disabled={!!plans.pending} onChange={setProvider} options={data.providers.map(item => ({ value: item.id, label: item.label }))} /></div>
     <div className="grid gap-1.5"><Label htmlFor={id + '-name'}>{mixed ? 'Connection name' : 'Subscription name'}</Label>
       <Input id={id + '-name'} name="name" autoComplete="off" required /></div>
      {apiKey && <div className="grid gap-1.5"><Label htmlFor={id + '-model'}>Model ID</Label>
-      <Input id={id + '-model'} name="model" required autoComplete="off" spellCheck={false}/></div>}
+      <Input key={provider} id={id + '-model'} name="model" required autoComplete="off" spellCheck={false} autoCapitalize="none"/></div>}
     <div className="grid gap-1.5"><Label htmlFor={id + '-key'}>{apiKey ? 'Provider API key' : 'Subscription API key'}</Label>
-      <Input id={id + '-key'} name="key" type="password" autoComplete="off" spellCheck={false} required /></div>
+      <Input key={provider} id={id + '-key'} name="key" type="password" autoComplete="new-password" spellCheck={false}
+        autoCapitalize="none" aria-describedby={id + '-help'} disabled={!!plans.pending || !selected} required />
+      <p className="text-sm text-muted-foreground" id={id + '-help'}>{selected
+        ? 'Use an API key from your provider. Never enter a password, browser cookie or session token.'
+        : 'Choose an available provider.'}</p></div>
     <div className="flex flex-wrap gap-2">
-      <Button type="submit" disabled={!!plans.pending}>{plans.pending === 'connect' ? 'Connecting…' : 'Connect'}</Button>
+      <Button type="submit" disabled={!!plans.pending || !selected}>{plans.pending === 'connect' ? 'Connecting…' : 'Connect'}</Button>
       <Button type="button" variant="ghost" disabled={!!plans.pending} onClick={() => setOpen(false)}>Cancel</Button>
     </div>
   </form>
