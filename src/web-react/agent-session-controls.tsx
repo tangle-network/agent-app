@@ -245,7 +245,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
         }
       >
         <span className={`flex min-w-0 items-center ${field ? 'flex-1 gap-2' : 'gap-1.5'}`}>
-          {variant !== 'chip' && selected?.icon}
+          {variant !== 'chip' && selected?.icon && <span aria-hidden className="inline-flex shrink-0">{selected.icon}</span>}
           <span title={selected?.label} className={`choice-value truncate ${value ? '' : 'text-muted-foreground'}`}>{selected?.label ?? placeholder}</span>
         </span>
       </PickerTrigger>
@@ -295,7 +295,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
                 o.value === value ? 'bg-primary/10' : o.disabled ? '' : 'hover:bg-accent'
               }`}
             >
-              {o.icon && <span className="grid size-6 shrink-0 place-items-center">{o.icon}</span>}
+              {o.icon && <span aria-hidden className="grid size-6 shrink-0 place-items-center">{o.icon}</span>}
               <span className="min-w-0 flex-1">
                 <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_LABEL}`}>{o.label}</span>
                 {o.description && <span className={`block [overflow-wrap:anywhere] ${PICKER_OPTION_DETAIL}`}>{o.description}</span>}
@@ -525,7 +525,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
             {...triggerProps}
             aria-controls={open ? panelId : undefined}
             onClick={() => setOpen(!open)}
-            title="Choose a harness and reasoning effort"
+            title="Model settings"
             className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted"
             data-state={open ? 'open' : 'closed'}
           >
