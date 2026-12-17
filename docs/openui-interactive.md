@@ -33,6 +33,15 @@ The default Cloudflare handler runs the same check before a direct vault write.
 Products with their own direct handler should call `validateOpenUIJsonNode` before persistence.
 The validator reports the path of an unsupported nested node so the agent can correct the call.
 
+## Reading a complete fenced value
+
+Use `parseOpenUISegments` for replies that contain a node or a list of nodes.
+It selects array entries with a string `type` and falls back to JSON text when it finds none.
+For an envelope with several views or a host that must validate every array entry, use `splitOpenUIFences` from `@tangle-network/agent-app/openui`.
+It returns prose as `{ type: 'markdown', text }` and each closed fence as `{ type: 'openui', source }` in reading order.
+The source includes the exact body, even when it contains invalid JSON.
+Decode and validate the whole value before offering any action on it. An unfinished fence stays in the prose while the reply streams.
+
 ## The seam that costs no model turn
 
 This is the whole point.

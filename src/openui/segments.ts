@@ -24,7 +24,36 @@ export type OpenUISegment<TNode extends OpenUINode = OpenUINode> =
   | { type: 'markdown'; text: string }
   | { type: 'openui'; nodes: TNode[] }
 
-const FENCE = /```openui\s*\n([\s\S]*?)```/g
+/** Prose or the complete, unvalidated source of one OpenUI fence. */
+export type OpenUIFenceSegment =
+  | { type: 'markdown'; text: string }
+  | { type: 'openui'; source: string }
+
+const FENCE = /```openui[^\S\n]*\n([\s\S]*?)```/g
+
+/**
+ * Split a reply before JSON decoding or node selection.
+ *
+ * Use this when the host validates the whole value, including envelopes,
+ * number tokens or mixed arrays. Source includes all whitespace between the
+ * opening line and closing delimiter, even for malformed JSON. An unfinished
+ * fence remains prose until its closing delimiter arrives.
+ */
+export function splitOpenUIFences(content: string): OpenUIFenceSegment[] {
+  const segments: OpenUIFenceSegment[] = []
+  function prose(text: string) {
+    const trimmed = text.trim()
+    if (trimmed) segments.push({ type: 'markdown', text: trimmed })
+  }
+  let cursor = 0
+  for (const match of content.matchAll(FENCE)) {
+    prose(content.slice(cursor, match.index))
+    segments.push({ type: 'openui', source: match[1]! })
+    cursor = match.index + match[0].length
+  }
+  prose(content.slice(cursor))
+  return segments
+}
 
 function isNodeLike(value: unknown): boolean {
   return (
@@ -39,11 +68,6 @@ function isNodeLike(value: unknown): boolean {
 function nodesFrom(parsed: unknown): unknown[] {
   const candidates = Array.isArray(parsed) ? parsed : [parsed]
   return candidates.filter(isNodeLike)
-}
-
-function pushText<TNode extends OpenUINode>(segments: Array<OpenUISegment<TNode>>, text: string): void {
-  const trimmed = text.trim()
-  if (trimmed) segments.push({ type: 'markdown', text: trimmed })
 }
 
 /**
@@ -61,30 +85,20 @@ function pushText<TNode extends OpenUINode>(segments: Array<OpenUISegment<TNode>
 export function parseOpenUISegments<TNode extends OpenUINode = OpenUINode>(
   content: string,
 ): Array<OpenUISegment<TNode>> {
-  const segments: Array<OpenUISegment<TNode>> = []
-  let lastIndex = 0
-
-  // `FENCE` carries the `g` flag and therefore `lastIndex` state; reset it so
-  // concurrent/repeat calls cannot resume mid-string from a previous scan.
-  FENCE.lastIndex = 0
-  let match: RegExpExecArray | null
-  while ((match = FENCE.exec(content)) !== null) {
-    if (match.index > lastIndex) pushText(segments, content.slice(lastIndex, match.index))
-    const body = match[1] ?? ''
+  return splitOpenUIFences(content).map((part): OpenUISegment<TNode> => {
+    if (part.type === 'markdown') return part
+    // The original node parser consumed leading blank lines in the opener.
+    const body = part.source.replace(/^\s*\n/, '')
     let nodes: unknown[] = []
     try {
       nodes = nodesFrom(JSON.parse(body) as unknown)
     } catch {
       nodes = []
     }
-    if (nodes.length > 0) segments.push({ type: 'openui', nodes: nodes as TNode[] })
-    else pushText(segments, `\`\`\`json\n${body}\`\`\``)
-    lastIndex = match.index + match[0].length
-  }
-
-  if (lastIndex < content.length) pushText(segments, content.slice(lastIndex))
-  if (segments.length === 0 && content.trim()) segments.push({ type: 'markdown', text: content })
-  return segments
+    return nodes.length > 0
+      ? { type: 'openui', nodes: nodes as TNode[] }
+      : { type: 'markdown', text: `\`\`\`json\n${body}\`\`\`` }
+  })
 }
 
 /** Whether a message carries any agent-authored page at all. */
