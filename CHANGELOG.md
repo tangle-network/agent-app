@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.121
+
+- Open evidence from each reply and reuse saved workbook previews (#1698)
+
 ## 4.0.120
 
 - fix(stream): coalesce a sandbox stream's raw part updates and tokens in a detached turn (#1697)
