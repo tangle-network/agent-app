@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.118
+
+- Match composer control checks to the shipped size and refresh the operator reference (#1693)
+
 ## 4.0.117
 
 - Keep profile pickers interactive inside dialogs and sheets (#1692)
