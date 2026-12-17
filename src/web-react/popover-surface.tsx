@@ -2,6 +2,11 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
+// A modal can make all body siblings inert and trap focus inside its root.
+// A menu opened there needs to stay in that tree, even in the top layer.
+const modalOwner = (trigger: HTMLElement | null) =>
+  trigger?.closest?.<HTMLElement>('dialog[open], [aria-modal="true"], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')
+
 /**
  * Keyboard + pointer model for a trigger-and-popover pair, dependency-free.
  * Outside-mousedown and Escape both close; Escape also returns focus to the
@@ -37,8 +42,19 @@ export function usePopover(open: boolean, setOpen: (open: boolean) => void) {
       if (ownPath && hitPath && (hitPath === ownPath || hitPath.startsWith(`${ownPath}${POPOVER_PATH_SEPARATOR}`))) return
       setOpen(false)
     }
+    const modal = modalOwner(triggerRef.current)
+    let reserved: KeyboardEvent | undefined
+    function reserveEscape(e: KeyboardEvent) {
+      // A modal can dismiss itself during document capture. Reserve Escape
+      // first, letting an inner filter handle it before the menu closes.
+      if (e.key !== 'Escape' || e.defaultPrevented || !modal?.contains(e.target as Node)) return
+      const target = e.target as Node
+      if (!panelRef.current?.contains(target) && !containerRef.current?.contains(target)) return
+      reserved = e
+      e.preventDefault()
+    }
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
+      if (e.key === 'Escape' && (!e.defaultPrevented || reserved === e)) {
         const ownPath = panelRef.current?.getAttribute(POPOVER_SURFACE_ATTR)
         const focusedPath = document.activeElement?.closest(`[${POPOVER_SURFACE_ATTR}]`)?.getAttribute(POPOVER_SURFACE_ATTR)
         if (ownPath && focusedPath?.startsWith(`${ownPath}${POPOVER_PATH_SEPARATOR}`)) return
@@ -48,8 +64,10 @@ export function usePopover(open: boolean, setOpen: (open: boolean) => void) {
       }
     }
     document.addEventListener('mousedown', onMouseDown)
+    if (modal) window.addEventListener('keydown', reserveEscape, true)
     document.addEventListener('keydown', onKeyDown)
     return () => {
+      if (modal) window.removeEventListener('keydown', reserveEscape, true)
       document.removeEventListener('mousedown', onMouseDown)
       document.removeEventListener('keydown', onKeyDown)
     }
@@ -128,7 +146,7 @@ export interface PopoverSurfaceProps {
 /**
  * The floating panel every canonical picker opens.
  *
- * It renders through a PORTAL to `document.body` and anchors itself to the
+ * It portals to the owning modal or `document.body` and anchors itself to the
  * trigger in viewport coordinates, because an in-place `absolute` panel's
  * visibility is decided by markup this package does not own. Measured in
  * production: the shipped chat composer docks these controls inside a
@@ -136,8 +154,8 @@ export interface PopoverSurfaceProps {
  * clips every positioned descendant whose containing block sits inside it —
  * so a correct 420x457 menu with correct coordinates painted zero pixels and
  * could not be clicked. An ancestor `transform`/`filter`/`contain` would trap
- * it the same way through the stacking context instead of the clip. Leaving
- * the DOM subtree is the only placement a host cannot re-break.
+ * it the same way through the stacking context instead of the clip. A modal
+ * uses the browser top layer so a transformed sheet cannot clip the panel.
  *
  * Placement prefers ABOVE the trigger (these controls dock at the bottom of a
  * composer), flips below when there is more room there, clamps horizontally
@@ -160,6 +178,8 @@ export function PopoverSurface({
   children,
 }: PopoverSurfaceProps) {
   const surfaceId = useId()
+  const modal = open ? modalOwner(triggerRef.current) : null
+  const topLayer = !!modal && typeof modal.showPopover === 'function'
   const [style, setStyle] = useState<CSSProperties>(() => ({
     position: 'fixed',
     top: 0,
@@ -212,8 +232,10 @@ export function PopoverSurface({
       setStyle({ position: 'fixed', top: 0, left: 0, visibility: 'hidden' })
       return
     }
+    const panel = panelRef.current
+    if (topLayer && panel?.isConnected && !panel.matches(':popover-open')) panel.showPopover()
     place()
-  }, [open, place, contentKey])
+  }, [open, place, contentKey, topLayer, panelRef])
 
   useEffect(() => {
     if (!open) return
@@ -239,12 +261,13 @@ export function PopoverSurface({
       id={id}
       role={role}
       aria-label={ariaLabel}
-      style={style}
+      popover={topLayer ? 'manual' : undefined}
+      style={topLayer ? { margin: 0, bottom: 'auto', right: 'auto', ...style } : style}
       {...{ [POPOVER_SURFACE_ATTR]: path }}
       className={`z-[1000] ${className ?? ''}`}
     >
       {children}
     </div>,
-    document.body,
+    modal ?? document.body,
   )
 }
