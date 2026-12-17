@@ -181,8 +181,7 @@ export function EntryComposer({
           disabled={disabled}
           sendDisabled={!ready}
           autoFocus
-          // A hero composer autofocuses on mount, so the Cmd/Ctrl+L hint
-          // would advertise a shortcut to the input the user is already in.
+          // This editor already autofocuses. Leave the browser shortcut alone.
           focusShortcut={false}
           canSubmitAttachmentsOnly
           accept={accept}

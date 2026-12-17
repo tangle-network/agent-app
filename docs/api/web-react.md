@@ -283,7 +283,7 @@ interface AgentSettingsPopoverProps
 `function` — The "Hand this to your agent" block for a product's docs page.
 
 ```ts
-({ productName, setupUrl, markdown, description, className }: AgentSetupBlockProps) => Element
+({ productName, setupUrl, linkLabel, markdown, description, className }: AgentSetupBlockProps) => Element
 ```
 
 ### `AgentSetupBlockProps`
@@ -315,7 +315,7 @@ interface ApiAccessKey
 `function`
 
 ```ts
-({ keys, access, defaultScopes, baseUrl, accountHref, description, limitsDescription, expiryDays, defaultExpiryDays, wo…
+({ keys, access, defaultScopes, baseUrl, accountHref, description, embedded, limitsDescription, expiryDays, defaultExpi…
 ```
 
 ### `ApiAccessPanelProps`

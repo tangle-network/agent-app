@@ -29168,7 +29168,7 @@
         {
           "name": "AgentSetupBlock",
           "kind": "function",
-          "signature": "({ productName, setupUrl, markdown, description, className }: AgentSetupBlockProps) => Element",
+          "signature": "({ productName, setupUrl, linkLabel, markdown, description, className }: AgentSetupBlockProps) => Element",
           "doc": "The \"Hand this to your agent\" block for a product's docs page."
         },
         {
@@ -29192,7 +29192,7 @@
         {
           "name": "ApiAccessPanel",
           "kind": "function",
-          "signature": "({ keys, access, defaultScopes, baseUrl, accountHref, description, limitsDescription, expiryDays, defaultExpiryDays, wo…",
+          "signature": "({ keys, access, defaultScopes, baseUrl, accountHref, description, embedded, limitsDescription, expiryDays, defaultExpi…",
           "doc": null
         },
         {
