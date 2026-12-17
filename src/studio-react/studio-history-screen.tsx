@@ -337,7 +337,7 @@ function StudioHistoryScreenView({ className, selectMode, exitSelectMode, select
             {actions?.remove && (
               <button
                 type="button"
-                disabled={selected.size === 0}
+                disabled={selected.size === 0 || selectedRows.some((row) => actions.canRemove?.(row) === false)}
                 onClick={() => setConfirmTargets(selectedRows)}
                 className={`${OUTLINE_PILL} text-destructive hover:border-destructive hover:bg-destructive/10`}
               >

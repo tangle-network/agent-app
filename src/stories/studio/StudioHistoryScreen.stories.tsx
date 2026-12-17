@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react'
 
+import { generationStatus } from '../../studio/generation'
 import { StudioHistoryScreen } from '../../studio-react/studio-history-screen'
 import {
   fakeFetchGenerationsPage,
   historyGenerations,
   makeGenerationPage,
+  runningGeneration,
 } from './fixtures'
 import { StudioProviders, storyMediaActions } from './StudioProviders'
 
@@ -48,6 +50,19 @@ export const SelectMode: Story = {
       description: {
         story: 'Select mode is internal by design. Hover a tile and click its circle to enter; select more tiles to exercise the batch toolbar. This repository has no existing Storybook play-function convention, so the story keeps the interaction manual.',
       },
+    },
+  },
+}
+
+const activeLibrary = [runningGeneration, ...historyGenerations.slice(0, 4)]
+
+export const ProtectRunningVideo: Story = {
+  args: {
+    initialPage: makeGenerationPage(activeLibrary),
+    fetchPage: fakeFetchGenerationsPage(activeLibrary),
+    actions: {
+      ...storyMediaActions,
+      canRemove: (row) => generationStatus(row) !== 'running',
     },
   },
 }

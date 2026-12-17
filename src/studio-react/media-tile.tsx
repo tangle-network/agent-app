@@ -270,7 +270,7 @@ export function MediaTile({
           </button>
         )}
 
-        {actions?.remove && onRequestDelete && (
+        {actions?.remove && onRequestDelete && actions.canRemove?.(generation) !== false && (
           <button
             type="button"
             className="studio-ibtn studio-ibtn-danger relative grid h-[30px] w-[30px] place-items-center rounded-full"

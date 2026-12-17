@@ -63,6 +63,10 @@ export interface StudioMediaActions {
   download?: DownloadGenerations
   save?: SaveGenerationsToVault
   remove?: DeleteGenerations
+  /** Return false to hide Delete for one item and disable it for any selection
+   * containing that item. Other actions are independent. Enforce the same
+   * policy on the server when the deferred delete arrives. */
+  canRemove?: (generation: Generation) => boolean
   vaultHref?: (filePath?: string | null) => string
   /** Intercept the vault link for SPA nav; the href stays for middle-click. */
   onOpenVault?: (generation: Generation) => void
