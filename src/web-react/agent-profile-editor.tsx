@@ -89,6 +89,8 @@ export interface AgentProfileEditorConfig {
   }
   /** Limits for uploaded resource files. */
   files?: ResourceFileLimits
+  /** How the host uses inline skills. This adjusts the editor help only. */
+  inlineSkillDelivery?: 'on-request' | 'instructions'
 }
 
 export interface AgentProfileEditorProps {
@@ -519,7 +521,8 @@ function AgentProfileEditorView({ className, error, jsonDirty, unsupportedResour
         <p className={formText.muted}>Nested permission rules are edited in Advanced JSON.</p>
       </Section>}
 
-      {show.skills && <Section title="Skills" description="Instructions the agent loads when a task calls for them."
+      {show.skills && <Section title="Skills" description={config?.inlineSkillDelivery === 'instructions'
+        ? 'Reusable steps included with this profile’s instructions.' : 'Instructions the agent loads when a task calls for them.'}
         collapsible defaultOpen={skills.length > 0 || panel?.section === 'skills'} summary={countLabel(skills.length, 'skill')}>
         {refList('skills', skills, 'Skill')}
         {addButtons('skills', 'Write a skill')}
@@ -694,7 +697,9 @@ function createProfileResourceEditors({ config, skills, toolFiles, skillIssue,
             onChange={event => setInlineDraft({ ...inlineDraft, name: event.target.value })} />
         </Field>}
       <Field label="Content" htmlFor={`${prefix}-content`}
-        hint={frontmatter && !frontmatter.ok ? 'Start the skill with frontmatter that sets name and description, so the agent knows when to use it.' : undefined}>
+        hint={config?.inlineSkillDelivery === 'instructions' && isSkill
+          ? 'Describe when to use these steps and how to check the result.'
+          : frontmatter && !frontmatter.ok ? 'Start the skill with frontmatter that sets name and description, so the agent knows when to use it.' : undefined}>
         <Textarea id={`${prefix}-content`} className="min-h-40 font-mono text-sm leading-6" disabled={editingDisabled} value={inlineDraft.content}
           onChange={event => setInlineDraft({ ...inlineDraft, content: event.target.value })} />
       </Field>

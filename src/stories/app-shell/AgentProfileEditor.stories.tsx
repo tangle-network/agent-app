@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import type { AgentProfile } from '@tangle-network/agent-interface/profile'
+import { Button, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@tangle-network/ui/primitives'
+import { ChoicePicker } from '../../web-react/agent-session-controls'
 import { AgentProfileEditor, type AgentProfileEditorConfig, type AgentProfileEditorProps, type AgentProfileEditorSaveState } from '../../web-react/agent-profile-editor'
 import { productProfile, profileEditorGitHubPort, profileEditorMcpPort, profileEditorModels } from '../fixtures/profile-editor'
 
@@ -176,3 +178,30 @@ export const GitHubNotConnected: Story = {
 export const ProductEmpty: Story = {
   args: { value: {}, config: productConfig, ...productConstraints },
 }
+
+/** The picker must stay in the sheet's focus boundary and clear its scrolling edges. */
+function InstructionSheet() {
+  const [audience, select] = useState('private')
+  const [profile, change] = useState<AgentProfile>({
+    resources: { skills: [{ kind: 'inline', name: 'Check the source', content: 'Quote the exact measurement and give its units.' }] },
+  })
+  return <Sheet defaultOpen>
+    <SheetTrigger asChild><Button>Edit profile</Button></SheetTrigger>
+    <SheetContent className="flex flex-col gap-4 overflow-y-auto">
+      <SheetHeader>
+        <SheetTitle>Research editor</SheetTitle>
+        <SheetDescription>Choose how to use this profile for the next message.</SheetDescription>
+      </SheetHeader>
+      <ChoicePicker aria-label="Audience" variant="field" value={audience} onChange={select}
+        options={[
+          { value: 'private', label: 'Private notes' },
+          { value: 'draft', label: 'Article draft' },
+          { value: 'reply', label: 'Reply to a reader' },
+        ]}/>
+      <AgentProfileEditor config={{ sections: ['skills'], inlineSkillDelivery: 'instructions' }}
+        value={profile} onChange={change} allowedResourceKinds={['skills']}/>
+    </SheetContent>
+  </Sheet>
+}
+
+export const InlineInstructionsInSheet: Story = { render: () => <InstructionSheet/> }
