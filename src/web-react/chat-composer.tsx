@@ -71,13 +71,6 @@ function createLazyMentionEditor() {
   return lazy(() => import('./mention-editor').then((m) => m.loadMentionEditor()))
 }
 
-/** The focus-shortcut hint names the platform's modifier: Cmd on Apple,
- *  Ctrl everywhere else (the handler itself listens for both). SSR-safe —
- *  defaults to Ctrl when there's no navigator to ask. */
-const IS_APPLE_PLATFORM =
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform)
-
-
 export * from './chat-composer-types'
 
 const DEFAULT_MAX_HEIGHT = 168
@@ -299,8 +292,7 @@ function useChatComposerViewState({
 
   const { failedSend, setFailedSend, send, retryFailedSend } = useComposerSend({ text, textRef, textareaRef, setText, pendingFiles, sendFailureMessage, sendBlockedByStream, disabled, sendDisabled: effectiveSendDisabled, canSubmitAttachmentsOnly, onSend, onSendParts, onSendFailed, clearOnSend, attachmentsNotReadyMessage, selectedSkillId })
 
-  // Cmd/Ctrl+L focuses the composer from anywhere — the shortcut the hint
-  // advertises. Scoped to when the shortcut is enabled and not disabled.
+  // Keep the keyboard action without reserving a permanent row for it.
   // Depends on mention PRESENCE, not identity: hosts build the prop object
   // inline per render, and only the mode switch changes which input to focus.
   const mentionEnabled = mention != null
@@ -379,7 +371,7 @@ function useChatComposerViewState({
     slashActiveIndex, ingestPastedFiles, fileInputRef, accept, handleFileChange, onAttachFolder,
     folderInputRef, handleFolderChange, showInline, trailing, onDictate, dictation, isStreaming,
     sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
-    hasSkills, setSlashActive, pickSlash, focusShortcut }
+    hasSkills, setSlashActive, pickSlash }
 }
 
 type ChatComposerViewState = ReturnType<typeof useChatComposerViewState>
@@ -399,7 +391,7 @@ function ChatComposerView({ className, focusWithin, onAttach, handleDragEnter, h
   slashFiltered, slashActiveIndex, ingestPastedFiles, fileInputRef, accept, handleFileChange,
   onAttachFolder, folderInputRef, handleFolderChange, showInline, trailing, onDictate, dictation,
   isStreaming, sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef,
-  skillQuery, hasSkills, setSlashActive, pickSlash, focusShortcut }: ChatComposerViewState) {
+  skillQuery, hasSkills, setSlashActive, pickSlash }: ChatComposerViewState) {
   return ((
     <div
       className={`relative ${className ?? ''}`}
@@ -595,16 +587,6 @@ function ChatComposerView({ className, focusWithin, onAttach, handleDragEnter, h
         </div>
       </PopoverSurface>
 
-      {focusShortcut && (
-        // A touch screen has no keyboard to press the shortcut on.
-        <div className="mt-1.5 flex justify-end px-1 [@media(pointer:coarse)]:hidden">
-          <span className="text-xs text-muted-foreground">
-            <kbd className="rounded border border-border bg-background px-1 py-0.5 text-xs">{IS_APPLE_PLATFORM ? 'Cmd' : 'Ctrl'}</kbd>
-            <kbd className="ml-0.5 rounded border border-border bg-background px-1 py-0.5 text-xs">L</kbd>
-            <span className="ml-1">to focus</span>
-          </span>
-        </div>
-      )}
     </div>
   ))
 }
