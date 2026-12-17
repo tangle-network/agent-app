@@ -408,7 +408,7 @@ export function MediaViewerModal({
             </button>
           ))}
 
-          {onRequestDelete && (
+          {onRequestDelete && actions?.canRemove?.(generation) !== false && (
             <button
               type="button"
               onClick={() => onRequestDelete(generation)}
