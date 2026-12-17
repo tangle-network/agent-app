@@ -151,6 +151,67 @@ describe('a reasoning model\'s token stream', () => {
   })
 })
 
+describe('a sandbox prompt stream', () => {
+  // 2026-12-17, disco: the sandbox producer forwards the box's part update as the raw event's `data` and a `token`
+  // before each text delta. Neither matched, so a detached turn awaited one store write per event: 7,193 rows in
+  // one turn, and its first text reached the browser 112 s after the box produced it.
+  const rawPart = (id: string, type: 'text' | 'reasoning', at: number) => ({ type: 'raw', id: String(at),
+    data: { type, timestamp: at, sessionID: 'ses_1', part: { id, messageID: 'msg_1', sessionID: 'ses_1', type, time: { start: at } }, sandboxId: 'sandbox-1' } })
+  const token = (value: string) => ({ type: 'token', data: { value, sandboxId: 'sandbox-1' } })
+  const delta = (type: 'text' | 'reasoning', value: string) => ({ type, text: value })
+
+  it('coalesces raw part updates in the sandbox shape and merges tokens without breaking the text run', () => {
+    const out = coalesceDeltas([
+      rawPart('prt_r', 'reasoning', 1), delta('reasoning', 'Should '), rawPart('prt_r', 'reasoning', 2), delta('reasoning', 'we'),
+      token('Be'), delta('text', 'Be'), rawPart('prt_t', 'text', 3), token('fore'), delta('text', 'fore'), rawPart('prt_t', 'text', 4),
+    ])
+
+    expect(out).toEqual([
+      rawPart('prt_r', 'reasoning', 2), delta('reasoning', 'Should we'),
+      token('Before'), delta('text', 'Before'), rawPart('prt_t', 'text', 4),
+    ])
+  })
+
+  it('persists a detached turn in windows and replays the same reasoning, text and tokens', async () => {
+    let clock = 0
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    try {
+      const memory = createMemoryTurnEventStore()
+      let appends = 0
+      const store: TurnEventStore = { ...memory, append: async (turnId, rows) => { appends++; await memory.append(turnId, rows) } }
+      const tap = createBufferedTurnTap({ store, turnId: 'sandbox' })
+      await tap.onEvent({ type: 'turn', turnId: 'sandbox' })
+      await tap.detach()
+      // 60 s of reasoning at 20 tokens a second, then 300 tokens of answer.
+      for (let index = 0; index < 1200; index++) {
+        clock = index * 50
+        await tap.onEvent(rawPart('prt_r', 'reasoning', clock))
+        await tap.onEvent(delta('reasoning', `r${index} `))
+      }
+      for (let index = 0; index < 300; index++) {
+        clock = 60_000 + index * 50
+        await tap.onEvent(token(`t${index} `))
+        await tap.onEvent(delta('text', `t${index} `))
+        await tap.onEvent(rawPart('prt_t', 'text', clock))
+      }
+      await tap.onEvent({ type: 'stream.terminal', status: 'completed' })
+      await tap.detach()
+
+      const rows = (await memory.read('sandbox', 0)).map((row) => JSON.parse(row.event))
+      // 3,302 events in 75 s: one write per 2 s window plus the first text, not one per event.
+      expect(appends).toBeLessThan(50)
+      expect(rows.length).toBeLessThan(200)
+      const answer = Array.from({ length: 300 }, (_, index) => `t${index} `).join('')
+      expect(rows.filter((row) => row.type === 'reasoning').map((row) => row.text).join('')).toBe(Array.from({ length: 1200 }, (_, index) => `r${index} `).join(''))
+      expect(rows.filter((row) => row.type === 'text').map((row) => row.text).join('')).toBe(answer)
+      expect(rows.filter((row) => row.type === 'token').map((row) => row.data.value).join('')).toBe(answer)
+      expect(rows.at(-1)).toMatchObject({ type: 'stream.terminal' })
+    } finally {
+      now.mockRestore()
+    }
+  })
+})
+
 describe('coalesceChatStreamEvents', () => {
   it('merges consecutive deltas for the same part, summing delta and keeping the latest cumulative part', () => {
     const out = coalesceChatStreamEvents([

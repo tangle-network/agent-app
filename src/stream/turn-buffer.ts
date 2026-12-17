@@ -128,21 +128,34 @@ function innerOf(ev: unknown): AnyRecord | null {
  * the model-processing heartbeat, and a harness's raw update of a text or
  * reasoning part (it carries the part's whole state, keyed by part id). Null
  * for every other event.
+ *
+ * A raw update arrives in two shapes: an agent-runtime harness nests the
+ * harness event under `data.event`; a sandbox prompt stream forwards the box's
+ * part update as `data` itself (`{ type: 'reasoning', part: { id } }`).
  */
 function liveStateKeyOf(ev: unknown): string | null {
   const inner = innerOf(ev)
   if (!inner) return null
   if (inner.type === 'model-processing') return 'model-processing'
   if (inner.type !== 'raw') return null
-  const raw = (inner.data as AnyRecord | undefined)?.event as AnyRecord | undefined
+  const data = inner.data as AnyRecord | undefined
+  const raw = (data?.event as AnyRecord | undefined) ?? data
   const part = raw?.part as AnyRecord | undefined
   if ((raw?.type === 'text' || raw?.type === 'reasoning') && typeof part?.id === 'string') return `raw:${part.id}`
   return null
 }
 
+/** A sandbox `token` event's text: the box's model token, which the visible `text` delta repeats. Null otherwise. */
+function tokenValueOf(ev: unknown): string | null {
+  const inner = innerOf(ev)
+  if (inner?.type !== 'token') return null
+  const value = (inner.data as AnyRecord | undefined)?.value
+  return typeof value === 'string' ? value : null
+}
+
 /** Whether an event only projects live progress, so it may wait for the flush window and be coalesced. */
 export function isLiveProgressEvent(ev: unknown): boolean {
-  return deltaTypeOf(ev) !== null || liveStateKeyOf(ev) !== null
+  return deltaTypeOf(ev) !== null || liveStateKeyOf(ev) !== null || tokenValueOf(ev) !== null
 }
 
 /**
@@ -151,15 +164,31 @@ export function isLiveProgressEvent(ev: unknown): boolean {
  * of each live-state event. A reasoning model streams three events per token
  * (its raw part update, a model-processing heartbeat and the delta); merging
  * only adjacent deltas wrote all three as rows (1.63 M rows in a
- * day, 59,659 in one turn). Any other event is a boundary nothing merges
- * across. Concatenation-preserving: replaying the coalesced stream produces
- * the same accumulated text, and the latest state of every part.
+ * day, 59,659 in one turn). A sandbox stream adds a `token` event before each
+ * text delta; tokens merge into one event of their own and do not break the
+ * text run they repeat. Any other event is a boundary nothing merges across.
+ * Concatenation-preserving: replaying the coalesced stream produces the same
+ * accumulated text and tokens, and the latest state of every part.
  */
 export function coalesceDeltas(events: unknown[]): unknown[] {
   const out: unknown[] = []
   let run: { type: 'text' | 'reasoning'; index: number } | null = null
+  let tokens: number | null = null
   let stateSlots = new Map<string, number>()
   for (const ev of events) {
+    const token = tokenValueOf(ev)
+    if (token !== null) {
+      if (tokens === null) {
+        out.push(ev)
+        tokens = out.length - 1
+      } else {
+        const merged = JSON.parse(JSON.stringify(out[tokens])) as AnyRecord
+        const data = innerOf(merged)!.data as AnyRecord
+        data.value = String(data.value) + token
+        out[tokens] = merged
+      }
+      continue
+    }
     const type = deltaTypeOf(ev)
     if (type) {
       if (run && run.type === type) {
@@ -185,6 +214,7 @@ export function coalesceDeltas(events: unknown[]): unknown[] {
     }
     out.push(ev)
     run = null
+    tokens = null
     stateSlots = new Map()
   }
   return out
