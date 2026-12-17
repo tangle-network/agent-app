@@ -6,6 +6,10 @@ function FailedRoute(): never {
   throw new TypeError('Failed to fetch dynamically imported module: https://app.example/assets/WorkspaceAppsView-oldhash.js')
 }
 
+function MissingStylesheet(): never {
+  throw new Error('Unable to preload CSS for https://app.example/assets/WorkspaceAppsView-oldhash.css')
+}
+
 const meta: Meta<typeof RouteChunkBoundary> = {
   title: 'ChatControls/RouteChunkBoundary',
   component: RouteChunkBoundary,
@@ -19,6 +23,11 @@ type Story = StoryObj<typeof RouteChunkBoundary>
 export const LoadFailure: Story = {
   parameters: { docs: { description: { story: 'A stale route chunk leaves a recovery action that requests the current document.' } } },
   render: () => <RouteChunkBoundary><FailedRoute /></RouteChunkBoundary>,
+}
+
+export const MissingStyles: Story = {
+  parameters: { docs: { description: { story: 'A missing stylesheet offers the same recovery action. An open editor waits for the reader to choose whether to reload.' } } },
+  render: () => <RouteChunkBoundary><MissingStylesheet /></RouteChunkBoundary>,
 }
 
 export const Loaded: Story = {

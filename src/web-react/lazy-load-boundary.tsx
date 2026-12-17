@@ -25,11 +25,15 @@ const ROUTE_RELOAD_PARAM = '__agent_app_route_reload'
 const CHUNK_LOAD_FAILURE =
   /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|loading chunk .* failed|failed to load module script/i
 
+function failedStylesheet(error: unknown): boolean {
+  return error instanceof Error && error.message.startsWith('Unable to preload CSS for ')
+}
+
 /** A stale deployed HTML page can reference a chunk removed by the next deploy. */
 function isChunkLoadFailure(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false
   const candidate = error as { name?: unknown; message?: unknown }
-  return candidate.name === 'ChunkLoadError' ||
+  return failedStylesheet(error) || candidate.name === 'ChunkLoadError' ||
     (typeof candidate.message === 'string' && CHUNK_LOAD_FAILURE.test(candidate.message))
 }
 
@@ -106,7 +110,13 @@ export function lazyRoute<P extends object>(load: () => Promise<ComponentType<P>
   let pending: Promise<ComponentType<P>> | null = null
   const start = () => (pending ??= load().then(
     (component) => (loaded = component),
-    (error: unknown) => { pending = null; throw error },
+    (error: unknown) => {
+      // Vite marks a stylesheet as seen even when its request fails. A second
+      // import can resolve without styles. Let the route boundary handle the
+      // original error on mount, keeping other preload failures retryable.
+      if (!failedStylesheet(error)) pending = null
+      throw error
+    },
   ))
   const Lazy = lazy(() => start().then((component) => ({ default: component })))
   function Route(props: P) {
