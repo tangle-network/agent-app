@@ -4,7 +4,7 @@
 
 Source: `src/operator/index.ts`
 
-62 exports.
+63 exports.
 
 ### `ChatOperatorAdapterOptions`
 
@@ -36,6 +36,14 @@ interface ChatOperatorAdmissionStore
 
 ```ts
 interface ChatOperatorMessage
+```
+
+### `ChatOperatorTerminalStatus`
+
+`interface`
+
+```ts
+interface ChatOperatorTerminalStatus
 ```
 
 ### `ChatOperatorThread`

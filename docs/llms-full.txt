@@ -16973,6 +16973,14 @@ interface ChatOperatorAdmissionStore
 interface ChatOperatorMessage
 ```
 
+### `ChatOperatorTerminalStatus`
+
+`interface`
+
+```ts
+interface ChatOperatorTerminalStatus
+```
+
 ### `ChatOperatorThread`
 
 `interface`
