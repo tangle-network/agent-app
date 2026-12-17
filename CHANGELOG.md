@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.117
+
+- Keep profile pickers interactive inside dialogs and sheets (#1692)
+
 ## 4.0.116
 
 - Make project and permission choices explicit and give Stop a larger target (#1691)
