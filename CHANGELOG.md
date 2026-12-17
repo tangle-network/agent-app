@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.119
+
+- Keep the selected video audio setting through Router and delayed saves (#1696)
+- Show what happened after creating an invitation link (#1694)
+
 ## 4.0.118
 
 - Match composer control checks to the shipped size and refresh the operator reference (#1693)
