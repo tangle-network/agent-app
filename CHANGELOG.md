@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.120
+
+- fix(stream): coalesce a sandbox stream's raw part updates and tokens in a detached turn (#1697)
+
 ## 4.0.119
 
 - Keep the selected video audio setting through Router and delayed saves (#1696)
