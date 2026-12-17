@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.116
+
+- Make project and permission choices explicit and give Stop a larger target (#1691)
+
 ## 4.0.115
 
 - fix(operator): expose sanitized terminal diagnostics (#1689)
