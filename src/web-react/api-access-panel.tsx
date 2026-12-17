@@ -250,7 +250,7 @@ export function ApiAccessPanel({ keys, access, defaultScopes, baseUrl, accountHr
                 <div className="grid min-w-0 content-start gap-2">
                   <span className="text-sm font-medium leading-5" id="key-expiry-label">Expires in</span>
                   {durations.length > 1 && durations.length <= 3 && durations.every(d => d.label.length < 9) && selectedDays !== undefined
-                    ? <SegmentedControl fill value={duration} onValueChange={next => setDays(Number(next))} options={durations} aria-labelledby="key-expiry-label"/>
+                    ? <SegmentedControl value={duration} onValueChange={next => setDays(Number(next))} options={durations} aria-labelledby="key-expiry-label"/>
                     : <ChoicePicker variant="field" fullWidth aria-label="Expires in" placeholder={durations.length ? 'Choose a duration' : 'No duration available'}
                         value={duration} disabled={creating || durations.length === 0} onChange={next => setDays(Number(next))}
                         options={durations.map(entry => ({ ...entry, icon: <CalendarClock aria-hidden size={16}/> }))}/>}
