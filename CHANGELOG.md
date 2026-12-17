@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.127
+
+- Use the pnpm manifest check in both app release jobs (#1706)
+- Explain the required pnpm version in release setup (#1705)
+
 ## 4.0.126
 
 - Let apps put attachments and other composer tools in one menu (#1704)
