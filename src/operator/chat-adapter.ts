@@ -77,6 +77,12 @@ export interface ChatOperatorAdmissionStore<Identity> {
   recordRefusal(ctx: OperatorContext<Identity>, input: { workspaceId: string; threadId: string; turnId: string }, refusal: { code?: string; message: string }): Promise<void>
 }
 
+export interface ChatOperatorTerminalStatus {
+  status: 'complete' | 'error'
+  /** A typed terminal category. Only the adapter's fixed safe-code allowlist reaches the operator API. */
+  failureCode?: string | null
+}
+
 export interface ChatOperatorAdapterOptions<Identity> {
   /** Optional durable claims; without one, transcript retry detection is not an atomic admission lock. */
   admissions?: ChatOperatorAdmissionStore<Identity>
@@ -123,8 +129,9 @@ export interface ChatOperatorAdapterOptions<Identity> {
     attachments?: ChatAttachmentInput[]
   }): Promise<Response>
   /** Optional authoritative status of this user-turn anchor. When supplied,
-   *  'working' means the app owns this exact execution even when its stream lease is unavailable. */
-  turnStatus?(ctx: OperatorContext<Identity>, workspaceId: string, threadId: string, user: ChatOperatorMessage): Promise<'working' | 'running' | 'complete' | 'error' | null>
+   *  'working' means the app owns this exact execution even when its stream lease is unavailable.
+   *  A terminal object may name a typed failure category without creating an assistant row. */
+  turnStatus?(ctx: OperatorContext<Identity>, workspaceId: string, threadId: string, user: ChatOperatorMessage): Promise<'working' | 'running' | 'complete' | 'error' | ChatOperatorTerminalStatus | null>
   /** Turn ids still running on a thread, or null when the app cannot tell. */
   runningTurns?(ctx: OperatorContext<Identity>, workspaceId: string, threadId: string): Promise<string[] | null>
   /** Decisions open in the workspace, or on one conversation when `threadId` is set. */
@@ -162,6 +169,22 @@ const iso = (value: Date | string | number | null | undefined): string | undefin
 }
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value : null)
+
+const SAFE_TERMINAL_FAILURE_CODES = new Set([
+  'usage_budget_exceeded',
+  'provider_model_daily_spend_limit_reached',
+  'authentication',
+  'authentication_error',
+  'authentication_failed',
+  'upstream',
+  'upstream_failure',
+  'upstream_unavailable',
+  'provider_error',
+])
+
+function safeTerminalFailureCode(value: unknown): string | undefined {
+  return typeof value === 'string' && SAFE_TERMINAL_FAILURE_CODES.has(value) ? value : undefined
+}
 
 function partsOf(message: ChatOperatorMessage): ReadonlyArray<Record<string, unknown>> {
   return (message.parts ?? []) as ReadonlyArray<Record<string, unknown>>
@@ -292,7 +315,10 @@ export function createChatOperatorAdapter<Identity>(options: ChatOperatorAdapter
     const window = nextUser < 0 ? later : later.slice(0, nextUser)
     const assistant = [...window].reverse().find((message) => message.role === 'assistant') ?? null
     const latest = nextUser < 0
-    const status = options.turnStatus ? await options.turnStatus(ctx, workspaceId, threadId, messages[userIndex]!) : undefined
+    const terminalStatus = options.turnStatus ? await options.turnStatus(ctx, workspaceId, threadId, messages[userIndex]!) : undefined
+    const status = terminalStatus !== null && typeof terminalStatus === 'object' ? terminalStatus.status : terminalStatus
+    const terminalFailureCode = terminalStatus !== null && typeof terminalStatus === 'object'
+      ? safeTerminalFailureCode(terminalStatus.failureCode) : undefined
     const settled = status === 'complete' || status === 'error'
     const running = !settled && status !== 'working' && latest && options.runningTurns
       ? await options.runningTurns(ctx, workspaceId, threadId) : []
@@ -316,7 +342,7 @@ export function createChatOperatorAdapter<Identity>(options: ChatOperatorAdapter
       const usage = operatorTurnUsage(assistant, { inputIncludesCache: options.inputIncludesCache ?? 'unknown' })
       if (usage) turn.usage = usage
       if (state !== 'working' && terminal) {
-        const failure = (options.failureOf ?? defaultFailure)(assistant) ?? (status === 'error' ? { code: 'turn.error', message: 'The turn failed; retained text may be partial' } : null)
+        const failure = (options.failureOf ?? defaultFailure)(assistant) ?? (status === 'error' ? { code: terminalFailureCode ?? 'turn.error', message: 'The turn failed; retained text may be partial' } : null)
         if (failure) {
           state = 'failed'
           turn.failure = failure
@@ -333,7 +359,7 @@ export function createChatOperatorAdapter<Identity>(options: ChatOperatorAdapter
       }
     } else if (state !== 'working' && terminal && (!latest || status === 'error' || status === 'complete')) {
       state = 'failed'
-      turn.failure = { code: status === 'error' ? 'turn.error' : 'turn.no_reply', message: 'The turn ended without a reply' }
+      turn.failure = { code: status === 'error' ? terminalFailureCode ?? 'turn.error' : 'turn.no_reply', message: 'The turn ended without a reply' }
     }
     turn.state = state
     if (state !== 'succeeded' && state !== 'failed' && options.approvals) {

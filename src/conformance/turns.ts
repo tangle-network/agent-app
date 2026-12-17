@@ -93,7 +93,7 @@ async function runTurn(access: OperatorAccess, title: string, content: string, t
   const turnId = randomUUID()
   const started = await access.client.startTurn(access.workspace.id, { turnId, content, title, ...(model ? { model } : {}) })
   if (!started.succeeded) throw new Failure(`the turn was refused: ${started.status} ${started.code}: ${started.error.slice(0, 200)}`)
-  const where = `thread ${started.value.threadId}`
+  const where = `turn ${started.value.turnId}, thread ${started.value.threadId}`
   const settled = await access.client.waitForTurn(access.workspace.id, started.value.threadId, started.value.turnId, { timeoutMs: turnMs })
   if (!settled.succeeded) throw new Failure(`reading the turn answered ${settled.status} ${settled.code}: ${settled.error.slice(0, 160)} (${where})`)
   const turn = settled.value
