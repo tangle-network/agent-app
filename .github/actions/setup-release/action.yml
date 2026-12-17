@@ -10,6 +10,14 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Require the caller's pnpm version
+      if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
+      shell: bash
+      run: |
+        if ! jq -e '.packageManager | strings | test("^pnpm@.+")' package.json > /dev/null; then
+          echo '::error file=package.json::A root pnpm-lock.yaml requires a packageManager field in the root package.json. Set it to pnpm@ followed by the version used for this lockfile.'
+          exit 1
+        fi
     - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271
       if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
       # Self-update mutates its tool graph; it must not use the project store.
