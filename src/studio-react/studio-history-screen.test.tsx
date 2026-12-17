@@ -278,6 +278,57 @@ describe('StudioHistoryScreen', () => {
     expect(screen.queryByText(/selected$/)).toBeNull()
   })
 
+  describe('per-item deletion', () => {
+    function library(download?: StudioMediaActions['download']) {
+      const items = [
+        generation('ready'),
+        generation('rendering', { type: 'video', result: null, metadata: { generationStatus: 'running' } }),
+      ]
+      const actions = {
+        remove: async () => { throw new Error('No deletion was approved') },
+        canRemove: (row: Generation) => row.id !== 'rendering',
+        download,
+      }
+      setup({ initialPage: { items }, actions })
+    }
+
+    it('hides Delete only on the protected tile', () => {
+      library()
+      const ready = within(screen.getByRole('button', { name: 'prompt ready — open' }))
+      const rendering = within(screen.getByRole('button', { name: 'prompt rendering — open' }))
+      expect(ready.getByRole('button', { name: 'Delete' })).toBeTruthy()
+      expect(rendering.queryByRole('button', { name: 'Delete' })).toBeNull()
+      expect(rendering.getByRole('button', { name: 'Download' })).toBeTruthy()
+    })
+
+    it('respects the same rule when opening each item from the keyboard', () => {
+      library()
+      fireEvent.keyDown(screen.getByRole('button', { name: 'prompt rendering — open' }), { key: 'Enter' })
+      const viewer = within(screen.getByRole('dialog'))
+      expect(viewer.queryByRole('button', { name: 'Delete' })).toBeNull()
+      expect(viewer.getByRole('button', { name: 'Download' })).toBeTruthy()
+      fireEvent.click(viewer.getByRole('button', { name: 'Close' }))
+      fireEvent.keyDown(screen.getByRole('button', { name: 'prompt ready — open' }), { key: ' ' })
+      expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' })).toBeTruthy()
+    })
+
+    it('disables Delete for a mixed selection and downloads both items', () => {
+      const downloads: string[][] = []
+      library((items) => { downloads.push(items.map((item) => item.id)) })
+      fireEvent.click(selectCircles()[0]!)
+      expect(batchButton('Delete').disabled).toBe(false)
+      fireEvent.click(selectCircles()[1]!)
+      expect(batchButton('Delete').disabled).toBe(true)
+      fireEvent.click(batchButton('Delete'))
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      fireEvent.click(selectCircles()[1]!)
+      expect(batchButton('Delete').disabled).toBe(false)
+      fireEvent.click(selectCircles()[1]!)
+      fireEvent.click(batchButton('Download'))
+      expect(downloads).toEqual([['ready', 'rendering']])
+    })
+  })
+
   it('confirms a batch delete, hides the rows, offers Undo and leaves select mode', async () => {
     const remove = vi.fn(async () => {})
     const { calls } = setup({ actions: { remove } })
