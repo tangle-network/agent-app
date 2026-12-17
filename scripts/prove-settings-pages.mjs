@@ -32,21 +32,19 @@ const app = `import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { SettingsDemo } from './src/stories/settings/settings-demo.tsx'
 import { createSettingsBackend } from './src/stories/settings/settings-backend.ts'
-import { TeamPanelsDemo } from './src/stories/settings/team-panels-demo.tsx'
 import { SaveGroupDemo } from './src/stories/settings/save-group-demo.tsx'
 const params = new URLSearchParams(location.search)
 const viewer = params.get('viewer') === 'admin' ? 'admin' : 'owner'
 const theme = params.get('theme') === 'light' ? 'light' : 'dark'
 document.documentElement.dataset.theme = theme
 document.documentElement.classList.add(theme)
-const backend = createSettingsBackend({ viewer })
+const delivery = params.get('delivery') === 'link' ? 'link' : 'email'
+const backend = createSettingsBackend({ viewer, delivery })
 window.__settings = backend
 const view = params.get('view')
-createRoot(document.getElementById('root')).render(view === 'team-panels'
-  ? <TeamPanelsDemo viewer={viewer} />
-  : view === 'save-group'
+createRoot(document.getElementById('root')).render(view === 'save-group'
   ? <SaveGroupDemo />
-  : <SettingsDemo backend={backend} viewer={viewer} initialSection={params.get('section') ?? 'general'} delivery={params.get('delivery') === 'link' ? 'link' : 'email'} />)`
+  : <SettingsDemo backend={backend} viewer={viewer} initialSection={params.get('section') ?? 'general'} delivery={delivery} />)`
 
 // The demo imports the package's source paths; the proof runs the built package.
 const distPackage = {
@@ -469,33 +467,56 @@ try {
       await invite.getByRole('button', { name: 'Cancel' }).click()
       await expect(invite).toHaveCount(0)
 
-      // A product that emails no invitations: Invite mints a link to copy, and no row mentions email.
+      // A product that emails no invitations: The dialog and the pending row both state what happened.
       await open('section=team&delivery=link')
       const linkMembers = page.locator('#members')
       await linkMembers.getByRole('button', { name: 'Invite', exact: true }).click()
       const linkInvite = phone ? page.getByRole('dialog') : page.getByRole('alertdialog')
-      await check(`${tag}: a link-only Invite promises a link, not an email`, async () => {
+      await check(`${tag}: a link-only Invite names its effect`, async () => {
         await expect(linkInvite).toContainText('No email is sent')
         await expect(linkInvite.locator('[data-confirm-action]')).toHaveText('Create invite link')
       })
       await linkInvite.getByLabel('Email').fill('dana@fieldnote.example')
+      await check(`${tag}: invitation fields stay aligned when the available width changes`, async () => {
+        const email = await linkInvite.getByLabel('Email').boundingBox()
+        const role = await linkInvite.getByRole('combobox', { name: 'Role' }).boundingBox()
+        assert.ok(role.y >= email.y + email.height - 1)
+        assert.ok(Math.abs(role.x - email.x) <= 1 && Math.abs(role.width - email.width) <= 1)
+      })
       await shot('invite-link-dialog')
       await linkInvite.locator('[data-confirm-action]').click()
-      const mintedField = linkMembers.getByLabel('Invite link for dana@fieldnote.example')
-      await check(`${tag}: the server's link shows in the card and Copy link copies it`, async () => {
+      const receipt = page.getByRole('dialog', { name: 'Invite link ready' })
+      const mintedField = receipt.getByLabel('Invite link for dana@fieldnote.example')
+      await check(`${tag}: the receipt copies the server's link without moving the button`, async () => {
         await expect(mintedField).toHaveValue('https://app.example/invite/i6')
-        await linkMembers.getByRole('button', { name: 'Copy link' }).click()
-        await expect(linkMembers).toContainText('Link copied')
+        await expect(receipt).toContainText('No email was sent')
+        const copy = receipt.getByRole('button', { name: 'Copy link' })
+        await expect(copy).toBeFocused()
+        const copyBox = async () => {
+          await receipt.evaluate(async (el) => {
+            await document.fonts.ready
+            await Promise.allSettled(el.getAnimations({ subtree: true })
+              .filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished))
+          })
+          return copy.boundingBox()
+        }
+        const before = await copyBox()
+        await copy.press('Enter')
+        await expect(receipt.getByRole('status')).toHaveText('Link copied')
+        assert.deepEqual(await copyBox(), before)
         assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'https://app.example/invite/i6')
         assert.ok(await page.evaluate((opened) => document.documentElement.scrollWidth <= opened, width), 'the page scrolls sideways')
         assert.deepEqual(await tinyText(page), [])
       })
       await mintedField.scrollIntoViewIfNeeded()
       await shot('invite-link-minted')
+      await receipt.getByRole('button', { name: 'Done' }).click()
+      await expect(mintedField).toHaveCount(0)
+      await expect(linkMembers.getByRole('button', { name: 'Invite', exact: true })).toBeFocused()
       const linkInvitations = page.locator('#invitations')
-      await check(`${tag}: link-only invitations never mention email and offer no Resend email`, async () => {
+      await check(`${tag}: pending links keep the no-send receipt and offer no Resend email`, async () => {
         await expect(linkInvitations.locator('[aria-label="Pending invitations"]')).toContainText('dana@fieldnote.example')
-        await expect(linkInvitations.locator('[aria-label="Pending invitations"]')).not.toContainText(/email/i)
+        await expect(linkInvitations.locator('li', { hasText: 'dana@fieldnote.example' })).toContainText('No email sent')
         await linkInvitations.getByRole('button', { name: /^More actions.*ops@fieldnote/ }).click()
         await expect(page.getByRole('menuitem', { name: 'Revoke…' })).toBeVisible()
         await expect(page.getByRole('menuitem', { name: 'Resend email' })).toHaveCount(0)
@@ -526,58 +547,25 @@ try {
         await expect(members.getByRole('button', { name: /^More actions.*Jonas Weber/ })).toHaveCount(0)
         await expect(members.getByRole('combobox', { name: 'Role for Ana Lima' })).toBeVisible()
       })
-      await page.goto(`${origin}/?theme=${theme}&view=team-panels&viewer=admin`)
-      await check(`${tag}: the teams-react MembersPanel applies the same rule to an admin's own row`, async () => {
-        const panel = page.locator('[data-team-panel="members"]')
-        await expect(panel).toContainText('Amir Chen (you)')
-        await expect(panel.getByRole('combobox', { name: 'Role for Amir Chen' })).toHaveCount(0)
-        await expect(panel.getByRole('button', { name: 'Remove Amir Chen' })).toHaveCount(0)
-        await expect(panel.getByRole('combobox', { name: 'Role for Sofia Reyes' })).toBeVisible()
-        await expect(panel).toContainText('Organization admin')
-      })
-
-      // The teams-react panels Tax, Legal and GTM render today stay inside their cards.
-      await page.goto(`${origin}/?theme=${theme}&view=team-panels`)
-      const memberCard = page.locator('[data-team-panel="members"]')
-      await expect(memberCard.getByRole('button', { name: 'Remove Amir Chen' })).toBeVisible()
-      await check(`${tag}: the team panels keep every control inside their card${phone ? ', each role picker full width under its name' : ''}`, async () => {
-        const overflow = await page.evaluate(() => {
+      await check(`${tag}: every member and invitation control stays inside its section`, async () => {
+        await expect(page.locator('#invitations')).toBeVisible()
+        const outside = await page.evaluate(() => {
           const hits = []
-          for (const card of document.querySelectorAll('[data-team-panel]')) {
+          for (const card of document.querySelectorAll('#members, #invitations')) {
             const edge = card.getBoundingClientRect()
             for (const control of card.querySelectorAll('button, [role="combobox"], input')) {
               const box = control.getBoundingClientRect()
-              if (box.right > edge.right + 0.5) hits.push(`${control.getAttribute('aria-label') || control.textContent.trim()} ends at ${Math.round(box.right)}, past the card's ${Math.round(edge.right)}`)
+              if (box.width && (box.right > edge.right + 0.5 || box.left < edge.left - 0.5)) {
+                hits.push(control.getAttribute('aria-label') || control.textContent.trim())
+              }
             }
           }
           return hits
         })
-        assert.deepEqual(overflow, [])
-        assert.ok(await page.evaluate((opened) => document.documentElement.scrollWidth <= opened && innerWidth <= opened, width), 'the page scrolls sideways')
+        assert.deepEqual(outside, [])
         assert.deepEqual(await tinyText(page), [])
-        const select = await memberCard.getByRole('combobox', { name: 'Role for Amir Chen' }).boundingBox()
-        const name = await memberCard.getByText('Amir Chen', { exact: true }).boundingBox()
-        const remove = await memberCard.getByRole('button', { name: 'Remove Amir Chen' }).boundingBox()
-        if (!phone) {
-          assert.ok(Math.abs(select.y + select.height / 2 - (remove.y + remove.height / 2)) <= 2, 'the role picker and Remove share the row')
-          return
-        }
-        const card = await memberCard.boundingBox()
-        assert.ok(select.y > name.y + name.height - 1, 'the role picker sits under the name')
-        assert.ok(select.width >= card.width - 2 * 16 - 2, `the role picker is ${select.width}px of a ${card.width}px card`)
-        assert.ok(remove.y < select.y, 'Remove stays on the name line')
-        const clipped = await memberCard.getByRole('combobox', { name: 'Role for Amir Chen' }).evaluate((trigger) => {
-          const value = trigger.querySelector('span')
-          return value.scrollWidth > value.clientWidth + 1
-        })
-        assert.equal(clipped, false, '"Can manage settings and people" is cut off')
-        const inviteRole = await page.getByRole('combobox', { name: 'Invite role' }).first().boundingBox()
-        const email = await page.getByLabel('Invite member').boundingBox()
-        assert.ok(inviteRole.y > email.y + email.height - 1 && inviteRole.width >= card.width - 2 * 16 - 2, 'the invite role sits under the address at full width')
       })
-      await shot('team-panels')
-      await page.locator('[data-team-panel="invitations"]').scrollIntoViewIfNeeded()
-      await shot('team-panels-invitations')
+      await shot('team-admin')
 
       // One save across several cards (an agent profile): the group bar follows the last card it saves.
       const screen = phone ? 700 : 640

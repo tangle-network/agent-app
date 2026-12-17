@@ -11,8 +11,8 @@ function shortDate(value: Date | number | string): string {
 /**
  * The line under the address: what the invitee can do, then only what is true
  * of this invitation now. Every status says itself in words, so a past
- * invitation reads as joined, expired or revoked without a badge. A link-only
- * invitation never mentions email.
+ * invitation reads as joined, expired or revoked without a badge. Keep the recorded email outcome when a
+ * product changes delivery mode after creating an invitation.
  */
 export function invitationDetail(invitation: InvitationView, delivery: InvitationDelivery = 'email'): string {
   const role = ROLE_CAPABILITY[invitation.permissions]
@@ -20,7 +20,9 @@ export function invitationDetail(invitation: InvitationView, delivery: Invitatio
     case 'accepted':
       return invitation.acceptedAt ? `${role} · joined ${shortDate(invitation.acceptedAt)}` : `${role} · joined`
     case 'pending': {
-      const sent = delivery === 'link' ? null : invitation.emailStatus === 'sent' ? 'email sent' : invitation.emailStatus === 'not_sent' ? 'email not sent yet' : null
+      const sent = invitation.emailStatus === 'sent' ? 'email sent'
+        : invitation.emailStatus === 'not_sent' ? delivery === 'link' ? 'No email sent' : 'email not sent yet'
+        : delivery === 'link' ? 'email failed' : null
       return [role, sent, `expires ${shortDate(invitation.expiresAt)}`].filter(Boolean).join(' · ')
     }
     case 'expired':

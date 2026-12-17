@@ -8,6 +8,20 @@ follows below; [Part II](#part-ii--patterns) covers state, provenance, motion,
 density, and reachability. Use the [legibility rubric](./legibility-rubric.md)
 against the rendered product.
 
+## Keep the task in view
+
+Choose the surface by what the person needs to decide. For example, a contractor comparing a revised bid needs the changed line and its original. A trade sending a photo needs a picker and a receipt. The two people can share a document without sharing an account or seeing each other's workspace.
+
+| Moment | What belongs together | What to try in the running app |
+| --- | --- | --- |
+| A person sends a message | Conversation, current scope, attachments and composer share one reading width. Keep session history and new conversation within reach. | Switch threads with an unfinished question. Return, open the cited file and go Back. Check the draft, scroll position and the selected version. |
+| Someone opens a record | Lead with the work they can act on now. Put the source beside the decision when both fit. Give the rest a direct route. | Use the same record in the empty, busy and long states. A benign “nothing due” must still leave the full record reachable. |
+| Someone reviews a file | Open the same reader from search, the record and a citation. Select by durable identity and version. | File two revisions with identical names. Download the earlier one through its citation and compare the bytes. Repeat after reload. |
+| Another person contributes | Keep the request, outside submission, review and final filing distinct. State who receives access and what the next action does. | Return from the outside flow with a review open. A refresh must preserve the selection and draft. Revoke the link, reopen it, then check the saved result. |
+| A form saves or fails | Place the result by its field. Keep the next action on the same line when the label changes. | Measure after fonts and entry motion settle. Repeat the click, use the keyboard, then repeat after an error and recovery. |
+
+Compare meaningful alternatives with the same data. Record where the first useful result appears, how far the next action moves and which work survives returning. Keep observed results separate from claims about time saved. The [design bible](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#keep-the-next-action-in-place) and [evidence contract](https://github.com/tangle-network/brand/blob/main/docs/design-evidence-contract.md#reading-and-recovery) own the review criteria.
+
 ## Open a worker or artifact from chat
 
 Keep the director conversation in the maintained workspace. A recorded assignment opens the worker who received it, and a file opens the version the producer saved. Keep the parent mounted so the reader can return to the same message and keyboard target.
@@ -168,12 +182,13 @@ viewer's own row. A past invitation says in words that it was joined, expired or
 revoked. A seat-limit refusal on Invite links to `plansHref` as View plans,
 through the app's `LinkComponent`. A product that emails no invitations passes
 `delivery="link"` to both sections and leaves `sendInvitationEmail` out of
-`createInvitationsApi`: Invite then shows the link the server returned, with
-Copy link, and nothing on the page mentions email. The `teams-react` `MembersPanel` and
-`InvitationsPanel` follow the same rules (`MembersPanel` takes
-`currentUserId`). They stay for the pages that render them today, and they
-retire once Tax, Legal and GTM adopt the sections
-([#1136](https://github.com/tangle-network/agent-app/issues/1136)).
+`createInvitationsApi`. The email address identifies who can accept the link.
+**Create invite link** shows the address, **No email was sent**, and **Copy link**.
+After **Done**, the current pending row owns copying and revocation. A copied link
+says nothing about delivery or acceptance. In a product with email delivery,
+**Send invite** must use the configured transport. Keep the recorded send outcome
+when delivery settings change. [Example](../src/stories/settings/SettingsPage.stories.tsx)
+and [browser proof](../scripts/prove-settings-pages.mjs).
 `ExportSection` runs the workspace export as rows. `DeleteWorkspaceSection`
 counts what goes and asks for the name. `TimezonePicker` searches zones by city
 or UTC offset. Product rows go in the same cards from the same atoms.
@@ -398,6 +413,9 @@ The ruler, track lanes, and time grid make timing visible before playback.
   understood."* First impression: it should feel like a smart brief, not a form.
 
 ### Vault (`vault`) & Seat paywall (`seat-paywall`)
+- **One reader per original.** Mount [VaultPane](../src/vault/VaultPane.tsx) with the product's authorized data port. Use `renderArtifact` to show [FileArtifactPane](https://github.com/tangle-network/brand/blob/main/packages/ui/src/files/file-artifact-pane.tsx) with the selected source. Use the same composition inside a record and across the workspace. Keep permission checks, version IDs and the decision to file with the product.
+- **Choose the layout using the pane.** The list and preview can share a header line when wide. In a narrow pane, keep one visible at a time and return to the selected row. CSV previews in `@tangle-network/ui/files` pair headings and values automatically. For other bounded tables pass the source label, columns and plain text rows to `FileTable`. Preserve an original download when a format cannot be read.
+- **Keep outside access separate.** An upload request lets someone contribute without joining a workspace. Share an expiring link deliberately. Keep incoming files in review until an authorized person files the intended original. Opening a preview must leave the record unchanged.
 - **Vault purpose:** where produced/owned artifacts and keys live. Goal: *"find
   the thing the agent made for me."* Name by content ("Library", "Assets"), not
   "Vault" if the contents are creative outputs rather than secrets.
