@@ -7,6 +7,7 @@
  * how the proof photographs "Saving…" and a failed save.
  */
 
+import type { InvitationDelivery } from '../../teams/invitations'
 import type { ExportProgress } from '../../workspace-export/types'
 
 export type ViewerRole = 'owner' | 'admin'
@@ -68,7 +69,7 @@ function refuse(status: number, code: string, message: string, extra: Record<str
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export function createSettingsBackend({ viewer = 'owner', latencyMs = 120 }: { viewer?: ViewerRole; latencyMs?: number } = {}): DemoBackend {
+export function createSettingsBackend({ viewer = 'owner', latencyMs = 120, delivery = 'email' }: { viewer?: ViewerRole; latencyMs?: number; delivery?: InvitationDelivery } = {}): DemoBackend {
   const workspace: DemoWorkspace = {
     name: 'Fieldnote GTM',
     timezone: 'America/New_York',
@@ -105,7 +106,9 @@ export function createSettingsBackend({ viewer = 'owner', latencyMs = 120 }: { v
   async function route(method: string, path: string, body: unknown): Promise<Response> {
     if (method === 'GET' && path === '/api/workspace') return json(workspace)
     if (method === 'GET' && path === '/api/members') return json(members)
-    if (method === 'GET' && path === '/api/invitations') return json(invitations)
+    if (method === 'GET' && path === '/api/invitations') return json(delivery === 'link'
+      ? invitations.map((item) => ({ ...item, emailStatus: 'not_sent' }))
+      : invitations)
     if (path === '/api/exports' && method === 'GET') return json({ exports: exportJob ? [exportJob] : [] })
     if (path === '/api/exports' && method === 'POST') {
       if (viewer !== 'owner') return refuse(403, 'forbidden', 'Only Priya, the owner, can export everything.')
@@ -180,7 +183,7 @@ export function createSettingsBackend({ viewer = 'owner', latencyMs = 120 }: { v
     if (method === 'POST' && path === '/api/invitations') {
       const { email, role } = body as { email: string; role: DemoInvitation['permissions'] }
       if (email.endsWith('@seats.example')) return refuse(402, 'plan_limit', 'All 5 seats on your plan are in use. Remove someone or upgrade to invite more people.')
-      const invitation: DemoInvitation = { id: `i${invitations.length + 1}`, email, permissions: role, status: 'pending', emailStatus: 'sent', expiresAt: '2026-10-24T12:00:00Z', inviteUrl: `https://app.example/invite/i${invitations.length + 1}` }
+      const invitation: DemoInvitation = { id: `i${invitations.length + 1}`, email, permissions: role, status: 'pending', emailStatus: delivery === 'link' ? 'not_sent' : 'sent', expiresAt: '2026-10-24T12:00:00Z', inviteUrl: `https://app.example/invite/i${invitations.length + 1}` }
       invitations.unshift(invitation)
       return json(invitation)
     }

@@ -79,7 +79,7 @@ function Team({ route }: { route: Route }) {
 }
 
 describe('link-only invitations', () => {
-  it('shows the link the server minted to copy, and neither sends nor mentions email', async () => {
+  it('makes the link-only handoff clear on creation, copying and return', async () => {
     const { db, route } = await linkOnlyProduct()
     const writeText = vi.fn(async (_text: string) => undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
@@ -97,16 +97,19 @@ describe('link-only invitations', () => {
     expect((field as HTMLInputElement).value).toBe(minted)
     expect([row!.emailStatus, row!.lastSentAt]).toEqual(['not_sent', null])
 
-    // The new row's Copy link and the pending invitation's both copy the server's link.
-    const copies = await screen.findAllByRole('button', { name: 'Copy link' })
-    expect(copies).toHaveLength(2)
-    for (const copy of copies) fireEvent.click(copy)
-    await screen.findAllByText('Link copied')
-    expect(writeText.mock.calls).toEqual([[minted], [minted]])
+    const receipt = screen.getByRole('dialog', { name: 'Invite link ready' })
+    expect(receipt.textContent).toContain('No email was sent')
+    fireEvent.click(within(receipt).getByRole('button', { name: 'Copy link' }))
+    await within(receipt).findByText('Link copied')
+    fireEvent.click(within(receipt).getByRole('button', { name: 'Done' }))
+    expect(screen.queryByLabelText('Invite link for new@x.com')).toBeNull()
 
     const pending = screen.getByRole('list', { name: 'Pending invitations' })
     expect(pending.textContent).toContain('new@x.com')
-    expect(pending.textContent).not.toMatch(/email/i)
+    expect(pending.textContent).toContain('No email sent')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+    await within(pending).findByText('Link copied')
+    expect(writeText.mock.calls).toEqual([[minted], [minted]])
     fireEvent.keyDown(within(pending).getByRole('button', { name: /More actions/ }), { key: 'Enter' })
     await screen.findByRole('menuitem', { name: 'Revoke…' })
     expect(screen.queryByRole('menuitem', { name: 'Resend email' })).toBeNull()

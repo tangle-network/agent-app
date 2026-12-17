@@ -13,7 +13,7 @@ import { SaveGroupDemo } from './save-group-demo'
  * below 34rem of card.
  */
 function Page({ viewer, section, delivery }: { viewer: ViewerRole; section: DemoSectionId; delivery?: InvitationDelivery }) {
-  const backend = useMemo(() => createSettingsBackend({ viewer }), [viewer])
+  const backend = useMemo(() => createSettingsBackend({ viewer, delivery }), [viewer, delivery])
   return <SettingsDemo backend={backend} viewer={viewer} initialSection={section} delivery={delivery} />
 }
 
@@ -41,7 +41,7 @@ export const AdminView: Story = { args: { viewer: 'admin', section: 'limits' } }
 /** Members with capability roles; on a narrow card the role picker takes its own line. */
 export const Team: Story = { args: { section: 'team' } }
 
-/** A product that emails no invitations: Invite creates a link, shown with Copy link, and no row mentions email. */
+/** A product that emails no invitations: Create a link, copy it, press Done, then return to the pending row. */
 export const TeamLinkOnly: Story = { args: { section: 'team', delivery: 'link' } }
 
 /** One save across several cards, as an agent profile's: the group bar follows the last card it saves and stays at the bottom of the screen while it has something to report. Clear Model: the bar says why it cannot save and keeps Discard. */

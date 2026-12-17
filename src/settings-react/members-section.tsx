@@ -16,6 +16,12 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Input,
   Label,
   SettingsList,
@@ -24,8 +30,8 @@ import {
   SettingsSection,
   type SettingsListMenuItem,
 } from '@tangle-network/ui/primitives'
-import { ChevronDown } from 'lucide-react'
-import { Fragment, useEffect, useId, useState, type ReactNode } from 'react'
+import { Check, ChevronDown, Copy } from 'lucide-react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { INVITATION_EMAIL_HINT, INVITATION_EXPIRY_DAYS, isInvitationEmail, type InvitationDelivery } from '../teams/invitations'
 import { hasWorkspaceRole, type WorkspaceRole } from '../teams/roles'
 import type { InvitationView, MemberView } from '../teams-react/contracts'
@@ -56,7 +62,7 @@ export interface MembersSectionProps {
   onRemove(input: { memberId: string }): Promise<MutationOutcome<unknown>>
   /**
    * Adds the Invite action. A refusal (a seat limit, a failed email) stays in the dialog with its sentence.
-   * With `delivery="link"` it resolves with the server's `{ inviteUrl }`, which the card then shows.
+   * With `delivery="link"` it resolves with the server's `{ inviteUrl }`, which opens for copying.
    */
   onInvite?(input: { email: string; role: WorkspaceRole }): Promise<MutationOutcome<unknown>>
   /** `link` when the product sends no invitation email and the inviter shares the link. Defaults to `email`. */
@@ -229,24 +235,41 @@ function InviteDialog({ onInvite, delivery, onMinted, plansHref, LinkComponent, 
   )
 }
 
-/** The link a link-only invite just minted, ready to copy. */
-function MintedLinkRow({ email, inviteUrl }: MintedLink) {
-  const id = useId()
+/** Keep the newly created link visible until handoff. After dismissal the
+ * refreshed invitation list alone owns copying, expiration and revocation. */
+function InviteLink({ email, inviteUrl, onDone, restoreFocus }: MintedLink & { onDone(): void; restoreFocus(): void }) {
   const { note, error, copy } = useCopyLink()
+  const field = useRef<HTMLInputElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   return (
-    <SettingsRow
-      label={`Invite link for ${email}`}
-      htmlFor={id}
-      description={`Share it with them yourself. It works for ${INVITATION_EXPIRY_DAYS} days.`}
-      status={note}
-      error={error ?? undefined}
-      layout="stacked"
-    >
-      <div className="flex min-w-0 gap-2">
-        <Input id={id} readOnly value={inviteUrl} className="min-w-0 flex-1" onFocus={(event) => event.currentTarget.select()} />
-        <Button type="button" variant="outline" onClick={() => void copy(inviteUrl)}>Copy link</Button>
-      </div>
-    </SettingsRow>
+    <Dialog open onOpenChange={(open) => { if (!open) onDone() }}>
+      <DialogContent
+        className="w-[calc(100%-2rem)] max-w-md gap-4"
+        onOpenAutoFocus={(event) => { event.preventDefault(); button.current?.focus() }}
+        onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus() }}
+      >
+        <DialogHeader className="text-left">
+          <DialogTitle>Invite link ready</DialogTitle>
+          <DialogDescription className="[overflow-wrap:anywhere]">
+            <span className="mb-1 block font-medium text-foreground">{breakable(email)}</span>
+            No email was sent. Expires in {INVITATION_EXPIRY_DAYS} days.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid min-w-0 gap-2">
+          <Input ref={field} aria-label={`Invite link for ${email}`} readOnly value={inviteUrl} onFocus={(event) => event.currentTarget.select()} />
+          {error && <p role="alert" className="text-sm text-muted-foreground">The browser blocked copying. Copy the selected link manually.</p>}
+        </div>
+        <DialogFooter className="flex-row justify-end gap-2 sm:space-x-0">
+          <Button type="button" variant="outline" onClick={onDone}>Done</Button>
+          <Button ref={button} type="button" aria-label="Copy link" className="w-36" onClick={async () => {
+            if (!await copy(inviteUrl)) { field.current?.focus(); field.current?.select() }
+          }}>
+            {note ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+            <span role="status">{note ?? 'Copy link'}</span>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -266,6 +289,7 @@ export function MembersSection({
   LinkComponent = PlainLink,
   menuItems,
 }: MembersSectionProps) {
+  const invite = useRef<HTMLButtonElement>(null)
   const [inviting, setInviting] = useState(false)
   const [minted, setMinted] = useState<MintedLink | null>(null)
   const canManage = hasWorkspaceRole(currentRole, 'admin')
@@ -274,7 +298,7 @@ export function MembersSection({
       id={id}
       title={title}
       description={description}
-      actions={canManage && onInvite ? <Button type="button" onClick={() => setInviting(true)}>Invite</Button> : undefined}
+      actions={canManage && onInvite ? <Button type="button" ref={invite} onClick={() => setInviting(true)}>Invite</Button> : undefined}
     >
       {members.length === 0
         ? <SettingsRow label="No members yet" description="Invite someone to work on this with you." layout="compact" />
@@ -297,7 +321,9 @@ export function MembersSection({
             })}
           </SettingsList>
         )}
-      {minted && <MintedLinkRow key={minted.inviteUrl} {...minted} />}
+      {minted && canManage && delivery === 'link' && onInvite && (
+        <InviteLink {...minted} onDone={() => setMinted(null)} restoreFocus={() => invite.current?.focus()} />
+      )}
       {onInvite && <InviteDialog onInvite={onInvite} delivery={delivery} onMinted={setMinted} plansHref={plansHref} LinkComponent={LinkComponent} open={inviting} onOpenChange={setInviting} />}
     </SettingsSection>
   )
@@ -314,7 +340,7 @@ export interface InvitationsSectionProps {
   onRevoke(input: { invitationId: string }): Promise<MutationOutcome<unknown>>
   /** Copies the invite link; defaults to `navigator.clipboard.writeText`. */
   onCopy?(input: { inviteUrl: string }): void | Promise<void>
-  /** `link` when the product sends no invitation email: rows never mention email. Defaults to `email`. */
+  /** `link` when the product sends no invitation email: pending rows say that no email was sent. Defaults to `email`. */
   delivery?: InvitationDelivery
 }
 
@@ -338,8 +364,11 @@ function useCopyLink(onCopy?: InvitationsSectionProps['onCopy']) {
       else await navigator.clipboard.writeText(inviteUrl)
       setError(null)
       setNote('Link copied')
+      return true
     } catch {
+      setNote(null)
       setError(<>Couldn’t copy the link. Select it here instead: {breakable(inviteUrl)}</>)
+      return false
     }
   }
   return { note, flash: setNote, error, setError, copy }
@@ -364,7 +393,7 @@ function PendingInvitation({ invitation, canManage, delivery, onResend, onRevoke
     <>
       <SettingsListItem
         title={breakable(invitation.email)}
-        meta={<span className="inline-flex flex-wrap items-center gap-x-2">{invitationDetail(invitation, delivery)}{note && <span className="text-[var(--surface-success-text)]">{note}</span>}</span>}
+        meta={<span className="inline-flex flex-wrap items-center gap-x-2">{invitationDetail(invitation, delivery)}{note && <span role="status" className="text-[var(--surface-success-text)]">{note}</span>}</span>}
         error={error ?? undelivered ?? undefined}
         action={canManage ? { label: 'Copy link', onSelect: () => void copy(invitation.inviteUrl) } : undefined}
         menu={canManage ? [
