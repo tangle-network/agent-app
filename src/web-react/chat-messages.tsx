@@ -60,14 +60,21 @@ function splitBySpeaker(rows: readonly ChatUiMessage[]): SpokenMessage[] {
 
 // ── Quiet chrome ────────────────────────────────────────────────────────────
 
-/** The quiet chrome's per-row meta lane: a fixed ~18px strip that always
- *  reserves its height (so the reveal is pure opacity — zero layout shift) and
+/** Reserve space for controls even while hidden. The default is 18px.
+ *  With reply actions, reserve larger targets and allow long metadata to wrap.
+ *  The reveal is pure opacity to avoid layout shift. The row
  *  fades in on row hover/focus-within, staying visible on touch via
  *  `@media (hover: none)`. The fade is reduced-motion-guarded. Tabular figures
  *  keep the tok/s and cost columns from jittering as they change; no letter
  *  tracking — a meta lane is data, not an eyebrow. */
-const QUIET_META_LANE_CLASS =
-  'mt-1 flex h-[18px] items-center gap-2 text-xs tabular-nums text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100'
+const QUIET_LANE =
+  'mt-1 flex items-center text-xs tabular-nums text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100'
+const QUIET_META_LANE_CLASS = `${QUIET_LANE} h-[18px] gap-2`
+const REPLY_ACTIONS_CLASS = [
+  QUIET_LANE,
+  'min-h-7 flex-wrap gap-1 [overflow-wrap:anywhere] has-[audio]:opacity-100 has-[[role=alert]]:opacity-100 [@media(hover:none)]:min-h-10',
+  '[&>button]:inline-flex [&>button]:size-7 [&>button]:shrink-0 [&>button]:items-center [&>button]:justify-center [@media(hover:none)]:[&>button]:size-10',
+].join(' ')
 
 /** The text a copy of the message should carry: the ordered text runs when the
  *  turn is segmented (they render in place of `content`), else `content`. */
@@ -132,6 +139,7 @@ function AssistantMessageImpl({
   onToolCallClick,
   toolRenderers,
   renderExtras,
+  renderAssistantActions,
   durableCards,
   resolveAttachmentUrl,
   workProductCards,
@@ -147,6 +155,7 @@ function AssistantMessageImpl({
   onToolCallClick?: (call: ChatToolCallInfo, message: ChatUiMessage) => void
   toolRenderers?: ToolDetailRenderers
   renderExtras?: (message: ChatUiMessage) => ReactNode
+  renderAssistantActions?: ChatMessagesProps['renderAssistantActions']
   durableCards?: Omit<DurableChatCardsProps, 'parts' | 'renderMarkdown'>
   resolveAttachmentUrl?: (part: ChatAttachmentPart) => string
   workProductCards?: { onOpen?: (part: WorkProductPersistedPart) => void }
@@ -165,6 +174,7 @@ function AssistantMessageImpl({
 
   const answerScroll = useChatScroll()
   const quiet = chrome === 'quiet'
+  const actions = quiet ? renderAssistantActions?.(msg) : null
   const authorClassName = quiet ? 'mb-1.5' : undefined
   const author = msg.speaker ? (
     <SpeakerHeader speaker={msg.speaker} live={streaming} className={authorClassName} />
@@ -260,8 +270,12 @@ function AssistantMessageImpl({
       )}
       </div></div>
       {quiet && (
-        <div data-testid="message-meta-lane" className={QUIET_META_LANE_CLASS}>
+        <div
+          data-testid="message-meta-lane"
+          className={actions ? REPLY_ACTIONS_CLASS : QUIET_META_LANE_CLASS}
+        >
           <CopyMessageButton text={copyTextOf(msg)} />
+          {actions}
           {msg.modelUsed && <span className="font-mono">{msg.modelUsed}</span>}
           {formatTokensPerSecond(msg) && <span>{formatTokensPerSecond(msg)}</span>}
           {formatModelCost(msg, models) && <span>{formatModelCost(msg, models)}</span>}
@@ -401,6 +415,7 @@ export function ChatMessages({
   models = EMPTY_MODELS,
   renderMarkdown,
   renderExtras,
+  renderAssistantActions,
   durableCards,
   userLabel = 'User',
   agentLabel = 'Agent',
@@ -501,6 +516,7 @@ export function ChatMessages({
             onToolCallClick={onToolCallClick}
             toolRenderers={toolRenderers}
             renderExtras={renderExtras}
+            renderAssistantActions={renderAssistantActions}
             durableCards={durableCards}
             resolveAttachmentUrl={resolveAttachmentUrl}
             workProductCards={workProductCards}

@@ -138,6 +138,7 @@ export default defineConfig({
     'record/index': 'src/record/index.ts',
     'record/drizzle': 'src/record/drizzle.ts',
     'documents/index': 'src/documents/index.ts',
+    'documents/xlsx': 'src/documents/xlsx.ts',
     'documents/pdf-inspector': 'src/documents/pdf-inspector.ts',
     'openui/index': 'src/openui/index.ts',
     'openui-react/index': 'src/openui-react/index.tsx',

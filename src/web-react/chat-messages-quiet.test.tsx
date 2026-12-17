@@ -49,6 +49,22 @@ describe('ChatMessages quiet chrome', () => {
     expect(lanes[1]?.textContent).toContain('50 tok/s')
   })
 
+  it('keeps on-demand controls next to Copy on their own replies', () => {
+    const open = vi.fn()
+    const messages: ChatUiMessage[] = [...thread, { id: 'a2', role: 'assistant', content: 'A revision is ready.' }]
+    const actions = (message: ChatUiMessage) => (
+      <button onClick={() => open(message.id)} aria-label="View sources" />
+    )
+    const { rerender } = render(<ChatMessages messages={messages} chrome="quiet" renderAssistantActions={actions} />)
+    const controls = screen.getAllByRole('button', { name: 'View sources' })
+    expect(controls).toHaveLength(2)
+    expect(controls[1]?.previousElementSibling?.getAttribute('aria-label')).toBe('Copy message')
+    fireEvent.click(controls[1]!)
+    expect(open).toHaveBeenCalledExactlyOnceWith('a2')
+    rerender(<ChatMessages messages={messages} renderAssistantActions={actions} />)
+    expect(screen.queryByRole('button', { name: 'View sources' })).toBeNull()
+  })
+
   it('copies the message text to the clipboard from the lane button', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', {

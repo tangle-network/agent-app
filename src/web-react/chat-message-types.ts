@@ -92,6 +92,10 @@ export interface ChatMessagesProps {
   renderMarkdown?: (content: string) => ReactNode
   /** Extra content appended by the assistant renderer, such as artifacts or custom panels. */
   renderExtras?: (message: ChatUiMessage) => ReactNode
+  /** Compact actions next to Copy on a quiet assistant reply. Open the
+   *  selected reply's sources or activity here. Keep failures and anything
+   *  that needs a decision in the message or renderExtras. */
+  renderAssistantActions?: (message: ChatUiMessage) => ReactNode
   /** Below the viewer's own user bubble and attachments, before the quiet copy lane.
    *  Includes messages without an author. Named messages require a matching viewerId. */
   renderUserExtras?: (message: ChatUiMessage) => ReactNode

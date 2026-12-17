@@ -2,8 +2,8 @@
  * The slice of PKZIP an OOXML package needs: read the central directory, then
  * inflate one named entry.
  *
- * Why not a zip library: DOCX text extraction is the only reason this module
- * needs a zip, and the runtime already supplies the hard part —
+ * DOCX text extraction and XLSX preview share this reader.
+ * The runtime already supplies the hard part —
  * `DecompressionStream('deflate-raw')` is a standard API present in workerd
  * and in Node, so the whole reader is header arithmetic plus a stream. Pulling
  * a zip package in would put ten transitive Node-shaped dependencies into every

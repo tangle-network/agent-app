@@ -2,7 +2,7 @@
 
 # @tangle-network/agent-app code map
 
-_157 entries — tsup.config `entry`. Regenerate with `agent-docs`._
+_158 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 
 | Entry | Exports | Depends on |
 |---|---|---|
@@ -44,6 +44,7 @@ _157 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./design-canvas/drizzle`](api/design-canvas-drizzle.md) | 10 | `tools`, `web` |
 | [`./documents`](api/documents.md) | 37 | — |
 | [`./documents/pdf-inspector`](api/documents-pdf-inspector.md) | 4 | — |
+| [`./documents/xlsx`](api/documents-xlsx.md) | 4 | — |
 | [`./email`](api/email.md) | 22 | — |
 | [`./eval`](api/eval.md) | 23 | `tools` |
 | [`./eval-campaign`](api/eval-campaign.md) | 37 | — |
@@ -515,6 +516,14 @@ Source: `src/documents/pdf-inspector.ts` · 4 exports
 `createPdfInspectorEngine`, `initPdfInspector`, `isPdfInspectorReady`, `PdfInspectorWasm`
 
 [Full API →](api/documents-pdf-inspector.md)
+
+## `./documents/xlsx`
+
+Source: `src/documents/xlsx.ts` · 4 exports
+
+`MAX_XLSX_PREVIEW_BYTES`, `readXlsxPreview`, `XlsxPreview`, `XlsxWorksheet`
+
+[Full API →](api/documents-xlsx.md)
 
 ## `./email`
 
