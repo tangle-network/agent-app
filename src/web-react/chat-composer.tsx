@@ -847,7 +847,7 @@ function ComposerInputCard({ cardRef, floating, mention, textareaInput, MentionE
                   onClick={onCancel}
                   aria-label="Stop response"
                   title="Stop"
-                  className="inline-flex size-[var(--control-height-sm,2rem)] shrink-0 items-center justify-center rounded-full border border-border bg-transparent text-foreground transition hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-transparent text-foreground transition hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <StopGlyph className="h-5 w-5" />
                 </button>
@@ -870,7 +870,7 @@ function ComposerInputCard({ cardRef, floating, mention, textareaInput, MentionE
                 disabled={!canSend}
                 aria-label={sendLabel}
                 title={sendLabel}
-                className={`inline-flex size-[var(--control-height-sm,2rem)] shrink-0 items-center justify-center rounded-full ${sendTone === 'primary' ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background'} transition ${sendTone === 'primary' ? 'hover:bg-primary/90' : 'hover:opacity-90'} disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card`}
+                className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full ${sendTone === 'primary' ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background'} transition ${sendTone === 'primary' ? 'hover:bg-primary/90' : 'hover:opacity-90'} disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card`}
               >
                 <ArrowUpGlyph className="h-4 w-4" />
               </button>
