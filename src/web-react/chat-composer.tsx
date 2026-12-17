@@ -867,7 +867,7 @@ function ComposerInputCard({ cardRef, floating, mention, textareaInput, MentionE
                   title="Stop"
                   className="inline-flex size-[var(--control-height-sm,2rem)] shrink-0 items-center justify-center rounded-full border border-border bg-transparent text-foreground transition hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <StopGlyph className="h-3 w-3" />
+                  <StopGlyph className="h-5 w-5" />
                 </button>
               ) : (
                 <button
@@ -877,7 +877,7 @@ function ComposerInputCard({ cardRef, floating, mention, textareaInput, MentionE
                   title="Stop"
                   className="composer-submit inline-flex h-[var(--control-height-sm,2rem)] shrink-0 items-center gap-1.5 rounded-full bg-destructive/15 px-3.5 text-sm font-medium text-destructive transition hover:bg-destructive/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
                 >
-                  <StopGlyph className="h-3.5 w-3.5" />
+                  <StopGlyph className="h-4 w-4" />
                   <span>Stop</span>
                 </button>
               )

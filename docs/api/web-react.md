@@ -315,7 +315,7 @@ interface ApiAccessKey
 `function`
 
 ```ts
-({ keys, access, defaultScopes, baseUrl, accountHref, description, limitsDescription, expiryDays, defaultExpiryDays, wo…
+({ keys, access, defaultScopes, baseUrl, accountHref, description, embedded, limitsDescription, expiryDays, defaultExpi…
 ```
 
 ### `ApiAccessPanelProps`

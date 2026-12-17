@@ -6,6 +6,8 @@ export interface AgentSetupBlockProps {
   productName: string
   /** Absolute URL of the product's `/agent-setup.md`. */
   setupUrl: string
+  /** Short link text in compact settings. Defaults to the setup address. */
+  linkLabel?: string
   /** The setup skill text. When given, the button copies it verbatim. */
   markdown?: string
   /** Product-specific authority/setup copy; keep it aligned with the served skill. */
@@ -20,7 +22,7 @@ export interface AgentSetupBlockProps {
  * one-line instruction to fetch it when the text is not supplied. The skill is
  * the same file served at `/agent-setup.md`, so the page cannot drift from it.
  */
-export function AgentSetupBlock({ productName, setupUrl, markdown, description, className }: AgentSetupBlockProps) {
+export function AgentSetupBlock({ productName, setupUrl, linkLabel, markdown, description, className }: AgentSetupBlockProps) {
   const [notice, setNotice] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const copiedResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -71,8 +73,8 @@ export function AgentSetupBlock({ productName, setupUrl, markdown, description, 
           {copied ? <Check aria-hidden size={16}/> : <Copy aria-hidden size={16}/>}
           {copied ? 'Copied' : 'Copy setup prompt'}
         </Button>
-        <a href={setupUrl} aria-label={setupUrl} className="inline-flex items-center gap-1 text-sm font-medium text-foreground underline-offset-4 hover:underline">
-          Read instructions<ArrowUpRight aria-hidden size={15}/>
+        <a href={setupUrl} title={setupUrl} className="inline-flex min-w-0 max-w-full items-center gap-1 text-sm font-medium text-foreground underline-offset-4 hover:underline">
+          <span className="truncate">{linkLabel || setupUrl}</span><ArrowUpRight aria-hidden size={15} className="shrink-0"/>
         </a>
       </div>
       {notice ? (

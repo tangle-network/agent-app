@@ -29192,7 +29192,7 @@
         {
           "name": "ApiAccessPanel",
           "kind": "function",
-          "signature": "({ keys, access, defaultScopes, baseUrl, accountHref, description, limitsDescription, expiryDays, defaultExpiryDays, wo…",
+          "signature": "({ keys, access, defaultScopes, baseUrl, accountHref, description, embedded, limitsDescription, expiryDays, defaultExpi…",
           "doc": null
         },
         {

@@ -244,13 +244,13 @@ export function ApiAccessPanel({ keys, access, defaultScopes, baseUrl, accountHr
               <fieldset className="grid min-w-0 gap-4 px-4 pb-4 @min-[34rem]/settings-section:grid-cols-[minmax(0,1fr)_auto] @min-[34rem]/settings-section:px-5" disabled={creating}>
                 <div className="grid min-w-0 content-start gap-2">
                   <Label htmlFor="key-name">Name</Label>
-                  <Input size="lg" ref={nameInput} id="key-name" value={name} onChange={event => setName(event.target.value)}
+                  <Input ref={nameInput} id="key-name" value={name} onChange={event => setName(event.target.value)}
                     placeholder="Research assistant" maxLength={100} required autoComplete="off" />
                 </div>
                 <div className="grid min-w-0 content-start gap-2">
                   <span className="text-sm font-medium leading-5" id="key-expiry-label">Expires in</span>
                   {durations.length > 1 && durations.length <= 3 && durations.every(d => d.label.length < 9) && selectedDays !== undefined
-                    ? <SegmentedControl value={duration} onValueChange={next => setDays(Number(next))} options={durations} aria-labelledby="key-expiry-label"/>
+                    ? <SegmentedControl fill value={duration} onValueChange={next => setDays(Number(next))} options={durations} aria-labelledby="key-expiry-label"/>
                     : <ChoicePicker variant="field" fullWidth aria-label="Expires in" placeholder={durations.length ? 'Choose a duration' : 'No duration available'}
                         value={duration} disabled={creating || durations.length === 0} onChange={next => setDays(Number(next))}
                         options={durations.map(entry => ({ ...entry, icon: <CalendarClock aria-hidden size={16}/> }))}/>}
