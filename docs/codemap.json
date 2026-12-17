@@ -7771,6 +7771,38 @@
       ]
     },
     {
+      "id": "./documents/xlsx",
+      "source": "src/documents/xlsx.ts",
+      "dependsOn": [],
+      "error": null,
+      "exports": [
+        {
+          "name": "MAX_XLSX_PREVIEW_BYTES",
+          "kind": "const",
+          "signature": "number",
+          "doc": null
+        },
+        {
+          "name": "readXlsxPreview",
+          "kind": "function",
+          "signature": "(bytes: Uint8Array<ArrayBufferLike>) => Promise<XlsxPreview>",
+          "doc": "Reads a bounded projection for a file viewer."
+        },
+        {
+          "name": "XlsxPreview",
+          "kind": "type",
+          "signature": "type XlsxPreview",
+          "doc": null
+        },
+        {
+          "name": "XlsxWorksheet",
+          "kind": "type",
+          "signature": "type XlsxWorksheet",
+          "doc": "Saved values only."
+        }
+      ]
+    },
+    {
       "id": "./email",
       "source": "src/email/index.ts",
       "dependsOn": [],
@@ -29426,7 +29458,7 @@
         {
           "name": "ChatMessages",
           "kind": "function",
-          "signature": "({ messages: storedMessages, messageSize, chrome, models, renderMarkdown, renderExtras, durableCards, userLabel, agentL…",
+          "signature": "({ messages: storedMessages, messageSize, chrome, models, renderMarkdown, renderExtras, renderAssistantActions, durable…",
           "doc": "The message thread: one centered column; user messages are right-aligned bubbles with a User label; agent messages carry an Agent meta line with model id, tokens/sec, and cost, plus a collapsible thi…"
         },
         {
