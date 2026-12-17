@@ -2,16 +2,36 @@
 
 Turns an uploaded PDF, DOCX or text file into plain text, or into a typed failure that names the stage it stopped at.
 
-Two subpaths:
+For spreadsheet display, use the separate [workbook preview](#preview-a-workbook).
 
 | Import | Contains | Needs |
 | --- | --- | --- |
 | `@tangle-network/agent-app/documents` | `extractDocument`, `createDocumentExtractor`, the DOCX and text readers, the zip reader, every type | nothing — zero dependencies |
 | `@tangle-network/agent-app/documents/pdf-inspector` | `createPdfInspectorEngine`, `initPdfInspector` | optional peer `@firecrawl/pdf-inspector-wasm`, plus the wasm delivery below |
+| `@tangle-network/agent-app/documents/xlsx` | `readXlsxPreview`, `XlsxPreview`, `XlsxWorksheet`, `MAX_XLSX_PREVIEW_BYTES` | optional peer [`fast-xml-parser`](../package.json) |
 
 The split is not stylistic.
 The PDF engine's `.wasm` has to reach the runtime as a build-time module asset produced by the *consumer's* bundler, so a shared library cannot import it; and a product that only accepts DOCX and text should not have to install a wasm package it never calls.
 DOCX needs no dependency at all — `DecompressionStream('deflate-raw')` is a runtime API in both workerd and Node, so the OOXML reader is header arithmetic plus a stream.
+
+## Preview a workbook
+
+A reviewer needs to find a value, check where it came from and get back to the original. Install the optional XML peer in the app that reads workbooks. Pass the bytes of the selected revision to a dedicated worker. Terminate the worker on cancellation, a change of file or the app's deadline.
+
+```ts
+// workbook.worker.ts
+import { readXlsxPreview } from '@tangle-network/agent-app/documents/xlsx'
+
+self.onmessage = async ({ data }: MessageEvent<ArrayBuffer>) => {
+  self.postMessage(await readXlsxPreview(new Uint8Array(data)))
+}
+```
+
+On success pass `result.value` to the `worksheets` prop of [`FilePreview` or `FileArtifactPane`](https://github.com/tangle-network/brand/blob/main/packages/ui/src/files/file-preview.tsx). Keep the authorized original download available in every state. On `too-large`, `unreadable` or timeout, explain that the preview is unavailable. Clear the old result when switching files.
+
+The reader keeps source row numbers, column letters, leading zeroes in text and saved formula results. It skips hidden sheets, rows and columns. Excel formatting is omitted. A date or percentage may appear as its stored number. A saved result can be stale. A formula with no saved value says so. The reader never runs macros, recalculates or follows external references.
+
+The [reader](../src/documents/xlsx.ts) accepts up to 8 MiB of original bytes. It bounds expanded XML per part and across the workbook. A preview has at most 32 visible sheets, 500 nonempty rows per sheet and 40 populated columns per sheet. Keep `clipped` on the worksheet so the viewer can identify a partial result. These are display limits. Keep authorization, attachment policy, model inputs and imports separate. [Tests](../tests/documents/xlsx.test.ts)
 
 ## The scanned-PDF contract
 

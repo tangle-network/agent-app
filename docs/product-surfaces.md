@@ -32,6 +32,14 @@ When the run produces a finding and retained evidence, place them together with 
 
 Open **Corpus verification, August 5** in the public record viewer and select a verifier to inspect a recorded tool call and its output. The producer retained 399 results for 400 calls across the six sessions. [Explore the recording](https://drewstone.github.io/agent-record/) · [Source and capture coverage](https://github.com/drewstone/agent-record/blob/main/docs/evidence/README.md)
 
+### Let a reply end with the answer
+
+Read a few replies on the same subject in succession. A source heading, a repeated record name and a disclosure can occupy more room than the answer. Keep a failed step, the actual result of a write and decisions that need attention visible. Put reference material on the reply that owns it.
+
+Use [`ChatMessages` with `chrome="quiet"` and `renderAssistantActions`](../src/stories/chat/ChatMessages.stories.tsx) for compact controls next to Copy. Resolve the original by message ID. A book icon labeled **View sources** can open that reply's citations. Give activity a separate section inside the reader. Use `renderExtras` for material that needs to remain in the transcript. When the answer itself links each item to its original, skip the duplicate list.
+
+Try two different answers that cite the same project. Open the first with a keyboard and the second by touch. Confirm each leads to its own original. On Escape, check focus, the scroll position and any unfinished draft. Repeat with one failure. The warning must survive even when the controls are hidden.
+
 ## Operational pages
 
 Compose the page inside the product's existing navigation and route. Start with
@@ -414,6 +422,7 @@ The ruler, track lanes, and time grid make timing visible before playback.
 
 ### Vault (`vault`) & Seat paywall (`seat-paywall`)
 - **One reader per original.** Mount [VaultPane](../src/vault/VaultPane.tsx) with the product's authorized data port. Use `renderArtifact` to show [FileArtifactPane](https://github.com/tangle-network/brand/blob/main/packages/ui/src/files/file-artifact-pane.tsx) with the selected source. Use the same composition inside a record and across the workspace. Keep permission checks, version IDs and the decision to file with the product.
+- **Read a workbook without importing it.** Pass the selected version to the [worker example](./documents-module.md#preview-a-workbook), then supply its visible worksheets to the shared reader. Search for a value and switch tabs. The original row number should still identify exactly where to look.
 - **Choose the layout using the pane.** The list and preview can share a header line when wide. In a narrow pane, keep one visible at a time and return to the selected row. CSV previews in `@tangle-network/ui/files` pair headings and values automatically. For other bounded tables pass the source label, columns and plain text rows to `FileTable`. Preserve an original download when a format cannot be read.
 - **Keep outside access separate.** An upload request lets someone contribute without joining a workspace. Share an expiring link deliberately. Keep incoming files in review until an authorized person files the intended original. Opening a preview must leave the record unchanged.
 - **Vault purpose:** where produced/owned artifacts and keys live. Goal: *"find

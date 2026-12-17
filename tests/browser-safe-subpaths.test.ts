@@ -33,6 +33,7 @@ const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as {
 const BROWSER_NONREACT = new Set([
   'catalog',
   'channels',
+  'documents/xlsx',
   'theme',
   'theme/dom',
   'stream',

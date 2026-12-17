@@ -52,9 +52,9 @@ peer, structural connection) · `billing` (budget-capped keys) ·
 `eval-campaign` · `assets` · `brand-extraction` · `studio` (generation types) ·
 `email` *(branded transactional email: one table layout, typed templates,
 plain-text parts, and a Gmail/Outlook lint; transport-free)* ·
-`documents` *(PDF/DOCX/text → text; import-free — the PDF engine arrives
-through a port, and `documents/pdf-inspector` is the one entry that binds the
-optional wasm peer)* · `openui` *(the host contract for agent-authored pages:
+`documents` *(PDF/DOCX/text → text, no package dependencies. Separate
+entries bind optional peers for PDF inspection and a saved-cell workbook
+preview)* · `openui` *(the host contract for agent-authored pages:
 message-segment parser, form/action wire shape, and the action route — no
 renderer import, and structurally no way to start a model turn)*.
 
@@ -135,6 +135,7 @@ consumer of L0/L1 installs none of them): `konva`/`react-konva` → only
 | Generation/studio UI | `studio` (+ `-react`) |
 | Server side of media generation: the Router media client, request checks, speech scripts, the model catalog, the generation row's metadata and its table | `media` (+ `media/drizzle`). Products bind the client with their router URL and keys and pass pricing, default models and persistence as config |
 | Source-cited facts a human reviews and a later write supersedes | `record` (pure vocabulary + `foldRecordEntries`) and `record/drizzle` (`createRecordTable` + `createRecordStore`). Domain lives in the consumer's schema map, review policy and fold rules; the module holds the D1 atomicity, NULL-sentinel and `seq`-ordering invariants |
+| Previewing the saved values in a workbook | [`documents/xlsx`](./docs/documents-module.md#preview-a-workbook) reads an authorized XLSX byte array into visible worksheets. The host owns the worker deadline, download and any decision to use the data. |
 | Reading text out of an uploaded PDF, DOCX or text file | `documents` — `createDocumentExtractor`/`extractDocument` (classify-first PDF, dependency-free DOCX, strict text decode, stage-named errors) and `documents/pdf-inspector` — `createPdfInspectorEngine(wasm)`. A scanned PDF is `pdf-needs-ocr` with the page list, never empty text; OCR itself belongs to the sandbox image. Wasm delivery: [docs/documents-module.md](./docs/documents-module.md) |
 | A sandbox app built and revised in a workspace | `workspace-apps` validates the durable registration from the Sandbox SDK preview link; `workspace-react` groups authorized local app destinations under one expandable Apps row. The product owns the build conversation, publish tool, storage, route, and access policy. See [workspace apps](./examples/workspace-apps.md) |
 | A screen that fetches (list, panel, detail) or a save button | `web-react/async` — `useAsyncResource` + `AsyncView` (`idle \| loading \| error \| empty \| ready`; `error` carries the message and retry, `empty` carries the value and the caller's next action, and no branch renders nothing) and `useConfirmedMutation` + `MutationStatus` (`succeeded` only through a branded confirmation, so "Saved" cannot render over a 404). Adoption: [docs/async-state-module.md](./docs/async-state-module.md) |

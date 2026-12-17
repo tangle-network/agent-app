@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useEffect, useState } from 'react'
-import { Button } from '@tangle-network/ui/primitives'
+import { BookOpen } from 'lucide-react'
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@tangle-network/ui/primitives'
 import { ChatMessages } from '../../web-react'
 import type { ChatMessagesProps, ChatToolCallInfo } from '../../web-react'
 import {
@@ -44,6 +45,34 @@ const meta: Meta<typeof ChatMessages> = {
 
 export default meta
 type Story = StoryObj<typeof ChatMessages>
+
+/** The reply owns the source. The transcript stays in place while reading. */
+export const ReplyActions: Story = {
+  args: {
+    chrome: 'quiet',
+    messages: [
+      { id: 'q1', role: 'user', content: 'When does the exhibit open?' },
+      { id: 'opening', role: 'assistant', content: 'Saturday at 10 am.' },
+      { id: 'q2', role: 'user', content: 'Which entrance is open before noon?' },
+      { id: 'entrance', role: 'assistant', content: 'Use the east doors on Park Street.' },
+    ],
+    renderAssistantActions: (message) => (
+      <Dialog>
+        <DialogTrigger asChild>
+          <button type="button" aria-label="View sources" className="rounded hover:bg-accent hover:text-foreground">
+            <BookOpen aria-hidden className="size-4" />
+          </button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogTitle>{message.id === 'opening' ? 'Exhibit schedule' : 'Visitor guide'}</DialogTitle>
+          <DialogDescription>
+            {message.id === 'opening' ? 'Saturday hours run from 10 am to 6 pm.' : 'Before noon, enter through the east doors on Park Street.'}
+          </DialogDescription>
+        </DialogContent>
+      </Dialog>
+    ),
+  },
+}
 
 /** First run: the branded zero-state with three concrete starting doors. */
 export const Empty: Story = {

@@ -185,6 +185,9 @@ importers:
       fast-check:
         specifier: ^4.10.2
         version: 4.10.2
+      fast-xml-parser:
+        specifier: ^5.12.1
+        version: 5.12.1
       hono:
         specifier: 4.13.16
         version: 4.13.16
