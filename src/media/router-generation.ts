@@ -58,6 +58,7 @@ export interface RouterVideoRequest {
   duration?: string | number
   resolution?: string
   aspectRatio?: string
+  audio?: boolean
   referenceImageUrl?: string
   callbackUrl?: string
 }
@@ -86,10 +87,11 @@ export interface RouterTranscriptionRequest {
 /** The Router's video, avatar and transcription calls over one bound media client. */
 export function createRouterGeneration(client: RouterMediaClient) {
   async function generateVideoViaRouter(
-    { model, prompt, duration, resolution, aspectRatio, referenceImageUrl, callbackUrl }: RouterVideoRequest,
+    { model, prompt, duration, resolution, aspectRatio, audio, referenceImageUrl, callbackUrl }: RouterVideoRequest,
     signal: AbortSignal | undefined,
     apiKey: string,
   ): Promise<Record<string, unknown>> {
+    if (audio !== undefined && typeof audio !== 'boolean') throw new Error('audio must be a boolean')
     return await client.routerJson(
       '/videos/generate',
       {
@@ -98,6 +100,7 @@ export function createRouterGeneration(client: RouterMediaClient) {
         duration,
         resolution,
         aspect_ratio: aspectRatio,
+        audio,
         image_url: referenceImageUrl,
         callback_url: callbackUrl,
       },

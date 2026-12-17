@@ -27,6 +27,8 @@ export interface GenerateRequestBody {
   duration?: string | number
   resolution?: string
   aspectRatio?: string
+  /** Omit to use the model’s default. False explicitly requests silent video. */
+  audio?: boolean
   referenceImageUrl?: string
   // speech options
   voice?: string
@@ -43,6 +45,11 @@ export interface GenerateRequestBody {
 /** The request's checked inputs, recorded on the generation row. */
 export type GenerateInputs = Record<string, unknown> & {
   promptLabel: string
+  duration?: string | number
+  resolution?: string
+  aspectRatio?: string
+  audio?: boolean
+  referenceImageUrl?: string
   audioUrl?: string
   imageUrl?: string
   avatarId?: string
@@ -101,6 +108,19 @@ export function validateGenerateRequest(
   }
 
   if (type === 'video') {
+    if (body.audio !== undefined && typeof body.audio !== 'boolean') {
+      return { succeeded: false, error: 'audio must be a boolean' }
+    }
+    if (body.duration !== undefined && typeof body.duration !== 'string'
+      && !(typeof body.duration === 'number' && Number.isFinite(body.duration) && body.duration > 0)) {
+      return { succeeded: false, error: 'duration must be a string or a positive number' }
+    }
+    if (body.resolution !== undefined && typeof body.resolution !== 'string') {
+      return { succeeded: false, error: 'resolution must be a string' }
+    }
+    if (body.aspectRatio != null && typeof body.aspectRatio !== 'string') {
+      return { succeeded: false, error: 'aspectRatio must be a string' }
+    }
     const referenceImageUrl = optionalHttpsUrl(body.referenceImageUrl, 'referenceImageUrl')
     if (!referenceImageUrl.succeeded) return referenceImageUrl
     return {
@@ -110,6 +130,7 @@ export function validateGenerateRequest(
         duration: body.duration,
         resolution: body.resolution,
         aspectRatio: body.aspectRatio?.trim() || undefined,
+        ...(body.audio !== undefined ? { audio: body.audio } : {}),
         referenceImageUrl: referenceImageUrl.value,
       },
     }
