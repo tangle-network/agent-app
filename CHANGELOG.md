@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.125
+
+- Read complete OpenUI fence bodies before selecting nodes (#1703)
+
 ## 4.0.124
 
 - Keep failed stylesheet preloads visible to the route boundary (#1702)
