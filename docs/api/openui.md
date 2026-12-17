@@ -4,7 +4,7 @@
 
 Source: `src/openui/index.ts`
 
-35 exports.
+37 exports.
 
 ### `createOpenUIActionRoute`
 
@@ -174,6 +174,14 @@ interface OpenUIArtifactError
 type OpenUIArtifactResult
 ```
 
+### `OpenUIFenceSegment`
+
+`type` — Prose or the complete, unvalidated source of one OpenUI fence.
+
+```ts
+type OpenUIFenceSegment
+```
+
 ### `OpenUIFieldIssue`
 
 `interface` — One rejected field, named so a card can mark exactly that input.
@@ -268,6 +276,14 @@ type OpenUIValue
 
 ```ts
 <TNode extends OpenUINode = OpenUINode>(content: string) => OpenUISegment<TNode>[]
+```
+
+### `splitOpenUIFences`
+
+`function` — Split a reply before JSON decoding or node selection.
+
+```ts
+(content: string) => OpenUIFenceSegment[]
 ```
 
 ### `validateOpenUIActionBody`
