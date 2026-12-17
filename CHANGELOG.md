@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.122
+
+- Register the worksheet reader and reply controls in the generated code map (#1699)
+
 ## 4.0.121
 
 - Open evidence from each reply and reuse saved workbook previews (#1698)
