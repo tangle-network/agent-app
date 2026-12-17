@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.123
+
+- Let Studio protect individual items from deletion (#1701)
+
 ## 4.0.122
 
 - Register the worksheet reader and reply controls in the generated code map (#1699)
