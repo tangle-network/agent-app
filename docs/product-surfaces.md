@@ -22,6 +22,12 @@ Choose the surface by what the person needs to decide. For example, a contractor
 
 Compare meaningful alternatives with the same data. Record where the first useful result appears, how far the next action moves and which work survives returning. Keep observed results separate from claims about time saved. The [design bible](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#keep-the-next-action-in-place) and [evidence contract](https://github.com/tangle-network/brand/blob/main/docs/design-evidence-contract.md#reading-and-recovery) own the review criteria.
 
+## Keep scope beside the message
+
+When one job or project can have several chats, show the scope in the `ChatComposer` controls. Keep New chat and searchable history together in the sidebar, including on phones. Starting another chat keeps the scope. Switching chats restores each draft. Check a first unsent draft, two saved conversations in the same job, and a job with only archived conversations.
+
+Use the default paperclip for files alone. To put files and other tools behind one button, pass `onAttach` and `renderAttachButton`. Call `openFilePicker` directly from the menu selection and honor `disabled`. The composer owns the file input and applies the same acceptance rules to picks, drops and pastes. Try the [one-menu story](../src/stories/chat-controls/ChatComposer.stories.tsx) with a keyboard and with a long scope name at phone width.
+
 ## Open a worker or artifact from chat
 
 Keep the director conversation in the maintained workspace. A recorded assignment opens the worker who received it, and a file opens the version the producer saved. Keep the parent mounted so the reader can return to the same message and keyboard target.

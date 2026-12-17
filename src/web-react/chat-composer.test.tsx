@@ -775,6 +775,31 @@ function pickerInput(container: HTMLElement): HTMLInputElement {
 }
 
 describe('ChatComposer file ingress', () => {
+  it('lets one tools menu open the same native picker without a second attach button', () => {
+    const onAttach = vi.fn()
+    const renderAttachButton = vi.fn(({ openFilePicker, disabled }: { openFilePicker: () => void; disabled: boolean }) =>
+      <button type="button" disabled={disabled} onClick={openFilePicker}>Add a file</button>,
+    )
+    const props = { onSend: vi.fn(), renderAttachButton, accept: 'image/*' }
+    const { container, rerender } = render(<ChatComposer {...props} />)
+    expect(renderAttachButton).not.toHaveBeenCalled()
+
+    rerender(<ChatComposer {...props} onAttach={onAttach} />)
+    expect(screen.queryByLabelText('Attach files')).toBeNull()
+    const input = pickerInput(container)
+    const pick = vi.spyOn(input, 'click')
+    fireEvent.click(screen.getByText('Add a file'))
+    expect(pick).toHaveBeenCalledOnce()
+    const png = makeFile('first.png', 'image/png')
+    fireEvent.change(input, { target: { files: fileList(png, makeFile('sound.mp3', 'audio/mpeg')) } })
+    expect(Array.from(onAttach.mock.calls[0]![0] as FileList)).toEqual([png])
+
+    rerender(<ChatComposer {...props} onAttach={onAttach} disabled />)
+    expect(screen.getByText('Add a file').hasAttribute('disabled')).toBe(true)
+    renderAttachButton.mock.calls.at(-1)![0].openFilePicker()
+    expect(pick).toHaveBeenCalledOnce()
+  })
+
   it('re-filters the picker, because a dialog lets the user override accept', () => {
     const onAttach = vi.fn()
     const onRejectFiles = vi.fn()

@@ -212,6 +212,10 @@ export interface ChatComposerProps {
    *  drag-and-drop and clipboard paste onto the input, and render
    *  `pendingFiles` chips. */
   onAttach?: (files: FileList) => void
+  /** Replace the paperclip with a host button or menu when onAttach is set.
+   * Call openFilePicker from the user's click or key action. The composer
+   * keeps the native input, file filtering, drop and paste handling. */
+  renderAttachButton?: (picker: { openFilePicker: () => void; disabled: boolean }) => ReactNode
   onAttachFolder?: (files: FileList) => void
   pendingFiles?: ComposerFile[]
   onRemoveFile?: (id: string) => void

@@ -101,6 +101,7 @@ function useChatComposerViewState({
   controls,
   controlsPlacement = 'inline',
   onAttach,
+  renderAttachButton,
   onAttachFolder,
   pendingFiles = [],
   onRemoveFile,
@@ -361,6 +362,27 @@ function useChatComposerViewState({
       className="w-full resize-none bg-transparent px-1.5 py-1 text-base leading-6 text-foreground placeholder:text-muted-foreground disabled:opacity-50"
     />
   )
+  const openFilePicker = () => {
+    if (!disabled) fileInputRef.current?.click()
+  }
+  const filePicker = onAttach && (
+    <>
+      {renderAttachButton?.({ openFilePicker, disabled }) ?? (
+        <button
+          type="button"
+          onClick={openFilePicker}
+          disabled={disabled}
+          aria-label="Attach files"
+          title="Attach files"
+          className="shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <PaperclipGlyph className="h-4 w-4" />
+        </button>
+      )}
+      <input ref={fileInputRef} type="file" multiple disabled={disabled} className="hidden" accept={accept} onChange={handleFileChange} />
+    </>
+  )
+
   return { className, focusWithin, onAttach, handleDragEnter, handleDragLeave, handleDragOver,
     handleDrop, dragOver, dropTitle, dropDescription, showAbove, controls, dictateError,
     setDictateError, failedSend, setFailedSend, retryFailedSend, sendBlockedByStream, disabled,
@@ -368,7 +390,7 @@ function useChatComposerViewState({
     fileChips, onRetryFile, onRemoveFile, cardRef, floating, mention, textareaInput, MentionEditor,
     text, setText, send, placeholder, autoFocus, inputMinHeight, maxHeight, registerRichFocus,
     handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered,
-    slashActiveIndex, ingestPastedFiles, fileInputRef, accept, handleFileChange, onAttachFolder,
+    slashActiveIndex, ingestPastedFiles, filePicker, onAttachFolder,
     folderInputRef, handleFolderChange, showInline, trailing, onDictate, dictation, isStreaming,
     sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
     hasSkills, setSlashActive, pickSlash }
@@ -388,7 +410,7 @@ function ChatComposerView({ className, focusWithin, onAttach, handleDragEnter, h
   folderChips, fileChips, onRetryFile, onRemoveFile, cardRef, floating, mention, textareaInput,
   MentionEditor, text, setText, send, placeholder, autoFocus, inputMinHeight, maxHeight,
   registerRichFocus, handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId,
-  slashFiltered, slashActiveIndex, ingestPastedFiles, fileInputRef, accept, handleFileChange,
+  slashFiltered, slashActiveIndex, ingestPastedFiles, filePicker,
   onAttachFolder, folderInputRef, handleFolderChange, showInline, trailing, onDictate, dictation,
   isStreaming, sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef,
   skillQuery, hasSkills, setSlashActive, pickSlash }: ChatComposerViewState) {
@@ -541,7 +563,7 @@ function ChatComposerView({ className, focusWithin, onAttach, handleDragEnter, h
         handleSlashKeyDown={handleSlashKeyDown} setMentionSuggestionOpen={setMentionSuggestionOpen}
         slashOpen={slashOpen} slashListId={slashListId} slashFiltered={slashFiltered}
         slashActiveIndex={slashActiveIndex} onAttach={onAttach} ingestPastedFiles={ingestPastedFiles}
-        fileInputRef={fileInputRef} accept={accept} handleFileChange={handleFileChange}
+        filePicker={filePicker}
         onAttachFolder={onAttachFolder} folderInputRef={folderInputRef}
         handleFolderChange={handleFolderChange} showInline={showInline} controls={controls}
         trailing={trailing} onDictate={onDictate} dictation={dictation} isStreaming={isStreaming}
@@ -652,10 +674,10 @@ function ComposerPendingFileChips({ folderChips, fileChips, onRetryFile,
 function ComposerInputCard({ cardRef, floating, mention, textareaInput, MentionEditor, text,
   setText, send, placeholder, disabled, autoFocus, inputMinHeight, maxHeight, registerRichFocus,
   handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered,
-  slashActiveIndex, onAttach, ingestPastedFiles, fileInputRef, accept, handleFileChange,
+  slashActiveIndex, onAttach, ingestPastedFiles, filePicker,
   onAttachFolder, folderInputRef, handleFolderChange, showInline, controls, trailing, onDictate,
   dictation, isStreaming, sendVariant, onCancel, canSend, sendLabel,
-  sendTone }: Pick<ChatComposerViewState, "cardRef" | "floating" | "mention" | "textareaInput" | "MentionEditor" | "text" | "setText" | "send" | "placeholder" | "disabled" | "autoFocus" | "inputMinHeight" | "maxHeight" | "registerRichFocus" | "handleSlashKeyDown" | "setMentionSuggestionOpen" | "slashOpen" | "slashListId" | "slashFiltered" | "slashActiveIndex" | "onAttach" | "ingestPastedFiles" | "fileInputRef" | "accept" | "handleFileChange" | "onAttachFolder" | "folderInputRef" | "handleFolderChange" | "showInline" | "controls" | "trailing" | "onDictate" | "dictation" | "isStreaming" | "sendVariant" | "onCancel" | "canSend" | "sendLabel" | "sendTone">) {
+  sendTone }: Pick<ChatComposerViewState, "cardRef" | "floating" | "mention" | "textareaInput" | "MentionEditor" | "text" | "setText" | "send" | "placeholder" | "disabled" | "autoFocus" | "inputMinHeight" | "maxHeight" | "registerRichFocus" | "handleSlashKeyDown" | "setMentionSuggestionOpen" | "slashOpen" | "slashListId" | "slashFiltered" | "slashActiveIndex" | "onAttach" | "ingestPastedFiles" | "filePicker" | "onAttachFolder" | "folderInputRef" | "handleFolderChange" | "showInline" | "controls" | "trailing" | "onDictate" | "dictation" | "isStreaming" | "sendVariant" | "onCancel" | "canSend" | "sendLabel" | "sendTone">) {
   return (<div
         ref={cardRef}
         data-testid="composer-card"
@@ -712,21 +734,7 @@ function ComposerInputCard({ cardRef, floating, mention, textareaInput, MentionE
             control. With `min-w-0` here a single Plan chip was compressed to
             nothing at 390px and painted underneath a trailing model picker. */}
         <div className="composer-footer flex flex-wrap items-end gap-2">
-          {onAttach && (
-            <>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={disabled}
-                aria-label="Attach files"
-                title="Attach files"
-                className="shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <PaperclipGlyph className="h-4 w-4" />
-              </button>
-              <input ref={fileInputRef} type="file" multiple className="hidden" accept={accept} onChange={handleFileChange} />
-            </>
-          )}
+          {filePicker}
           {onAttachFolder && (
             <>
               <button

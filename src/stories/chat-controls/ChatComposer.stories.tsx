@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@tangle-network/sandbox-ui/primitives'
+import { Paperclip, Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import type { Harness } from '../../harness'
@@ -104,6 +106,45 @@ export const Streaming: Story = {
       controls={useModelPill()}
     />
   ),
+}
+
+function AddMenuDemo() {
+  const [files, setFiles] = useState<typeof pendingComposerFiles>([])
+  return (
+    <ChatComposer
+      onSend={() => setFiles([])}
+      placeholder="Message the agent…"
+      controls={useModelPill()}
+      onAttach={(picked) => {
+        const next = Array.from(picked, (file) => ({
+          id: crypto.randomUUID(), name: file.name, kind: 'file' as const, status: 'ready' as const,
+        }))
+        setFiles((current) => [...current, ...next])
+      }}
+      renderAttachButton={({ openFilePicker, disabled }) => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="icon" disabled={disabled} aria-label="Add files or use tools">
+              <Plus className="size-5" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start">
+            <DropdownMenuItem onSelect={openFilePicker}><Paperclip aria-hidden />Attach photos or files</DropdownMenuItem>
+            <DropdownMenuItem disabled={!files.length} onSelect={() => setFiles([])}>
+              <Trash2 aria-hidden />Remove all attachments
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      pendingFiles={files}
+      onRemoveFile={(id) => setFiles((current) => current.filter((file) => file.id !== id))}
+    />
+  )
+}
+
+export const AddMenu: Story = {
+  name: 'One menu for files and tools',
+  render: () => <AddMenuDemo />,
 }
 
 /** Attachments — attach + attach-folder buttons, drag-drop, pending chips. */
