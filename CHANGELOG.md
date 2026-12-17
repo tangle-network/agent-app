@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.115
+
+- fix(operator): expose sanitized terminal diagnostics (#1689)
+- fix(deps): remediate application and generator advisories (#1690)
+
 ## 4.0.114
 
 - Restore compact model settings and name provider choices once (#1687)
