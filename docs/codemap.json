@@ -13197,6 +13197,12 @@
           "doc": "The message fields the adapter reads; agent-app's chat-store rows satisfy it."
         },
         {
+          "name": "ChatOperatorTerminalStatus",
+          "kind": "interface",
+          "signature": "interface ChatOperatorTerminalStatus",
+          "doc": null
+        },
+        {
           "name": "ChatOperatorThread",
           "kind": "interface",
           "signature": "interface ChatOperatorThread",
