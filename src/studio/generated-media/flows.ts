@@ -458,6 +458,26 @@ async function cleanupPersistedImages<Context>(config: GeneratedMediaFlowsConfig
   }))
 }
 
+// A queued job can outlive the request that validated it. Copy only the
+// scalar video settings, never the prompt, signed input URLs or arbitrary
+// product fields. Keep the catalog's wire values, including "auto" and "8s".
+function videoAssetSettings(inputs: unknown): Record<string, unknown> {
+  const { duration, resolution, aspectRatio, audio } = metadataRecord(inputs)
+  const settings: Record<string, unknown> = {}
+  if ((typeof duration === 'number' && Number.isFinite(duration) && duration > 0)
+    || (typeof duration === 'string' && /^(?:auto|[1-9]\d{0,4}s?)$/.test(duration))) {
+    settings.duration = duration
+  }
+  if (typeof resolution === 'string' && /^[1-9]\d{0,4}(?:p|k|x[1-9]\d{0,4})$/i.test(resolution)) {
+    settings.resolution = resolution
+  }
+  if (typeof aspectRatio === 'string' && /^(?:auto|[1-9]\d{0,4}:[1-9]\d{0,4})$/.test(aspectRatio)) {
+    settings.aspectRatio = aspectRatio
+  }
+  if (typeof audio === 'boolean') settings.audio = audio
+  return settings
+}
+
 /**
  * Advance a running video or avatar generation from its provider job: a
  * succeeded job's video is ingested once, a no-op poll writes nothing, and a
@@ -515,7 +535,11 @@ async function refreshProviderJob<Context>(config: GeneratedMediaFlowsConfig<Con
             sourceUrl: source.url,
             sourceAuthorization: source.authorization,
             signal,
-            metadata: { providerJobId, providerStatus: normalized.providerStatus },
+            metadata: {
+              providerJobId,
+              providerStatus: normalized.providerStatus,
+              ...(provider === 'video' ? videoAssetSettings(metadata.inputs) : {}),
+            },
           }),
           GENERATED_MEDIA_INGEST_TIMEOUT_MS,
           `Generated ${provider} ingestion timed out after ${GENERATED_MEDIA_INGEST_TIMEOUT_MS / 1000}s`,
