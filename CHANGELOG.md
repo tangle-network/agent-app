@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.126
+
+- Let apps put attachments and other composer tools in one menu (#1704)
+
 ## 4.0.125
 
 - Read complete OpenUI fence bodies before selecting nodes (#1703)
