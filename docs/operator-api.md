@@ -29,6 +29,7 @@ The app supplies its workspace roles, a `runTurn` that calls its chat route as t
 Thread reads receive the caller too, so an app whose conversations belong to one user rather than the whole workspace returns null for anyone else's.
 Its turns are driven exactly as a browser drives them, so the start request returns once the turn settles; apps whose turns are owned by a durable worker, such as GTM's completion Workflow, return as soon as the turn is admitted.
 A failed turn must be recorded as a failure, not as prose: run the sandbox producer with `errorNotice: true`, whose `error` notice carries the sandbox or upstream error code, or persist a `turn-failure` notice. The adapter then reports `failed` with `failure: { code, message }`; a failure written only into the reply text reads as `succeeded`.
+When an authoritative `turnStatus` has a terminal failure but no assistant row, it may return `{ status: 'error', failureCode }`. The adapter exposes only its fixed allowlist of safe budget, authentication and upstream categories; an unknown or unbounded value remains the generic `turn.error`. It never projects terminal messages or provider error bodies from this status.
 
 `keys` uses the same callbacks as `createApiKeyRequestAuth`, so an app reuses its key store, revocation, expiry, and request limits.
 

@@ -28,6 +28,7 @@ function setup(options: {
   messages?: Map<string, ChatOperatorMessage[]>
   reply?: (content: string) => Record<string, unknown>
   running?: () => string[] | null
+  noAssistantReply?: boolean
   failureOf?: ChatOperatorAdapterOptions<Identity>['failureOf']
   inputIncludesCache?: ChatOperatorAdapterOptions<Identity>['inputIncludesCache']
 } = {}) {
@@ -43,7 +44,7 @@ function setup(options: {
     const list = messages.get(input.threadId) ?? []
     list.push({ id: `u-${input.turnId}`, role: 'user', content: input.content, parts: [{ type: 'text', text: input.content, turnId: input.turnId }], createdAt: ++clock })
     const reply = options.reply?.(input.content) ?? { content: `Done: ${input.content}`, parts: [{ type: 'session-artifact', path: 'notes/plan.md', action: 'created' }] }
-    list.push({ id: `a-${input.turnId}`, role: 'assistant', content: String(reply.content ?? ''), parts: (reply.parts as Array<Record<string, unknown>>) ?? [], createdAt: ++clock, servedModel: 'gpt-6-luna', costUsd: 0.12,
+    if (!options.noAssistantReply) list.push({ id: `a-${input.turnId}`, role: 'assistant', content: String(reply.content ?? ''), parts: (reply.parts as Array<Record<string, unknown>>) ?? [], createdAt: ++clock, servedModel: 'gpt-6-luna', costUsd: 0.12,
       ...(reply.metadata ? { metadata: reply.metadata as Record<string, unknown> } : {}),
       ...(reply.usage ? reply.usage as Pick<ChatOperatorMessage, 'inputTokens' | 'cacheReadTokens' | 'outputTokens'> : {}) })
     messages.set(input.threadId, list)
@@ -221,6 +222,53 @@ describe('chat operator adapter', () => {
     })
     const started = await client.startTurn('ws-a', { content: 'Draft the memo' })
     expect(started).toMatchObject({ succeeded: true, value: { state: 'failed', failure: { code: 'sandbox.stream_failed', message: 'socket hung up' } } })
+  })
+
+  it('keeps an allowlisted terminal code and correlates a no-reply conformance failure by turn id', async () => {
+    const h = setup({
+      noAssistantReply: true,
+      turnStatus: async () => ({ status: 'error', failureCode: 'usage_budget_exceeded' }),
+    })
+    const turnId = crypto.randomUUID()
+    const started = await h.client.startTurn('ws-a', { content: 'No reply', turnId })
+    expect(started).toMatchObject({ succeeded: true, value: {
+      turnId, state: 'failed', reply: null,
+      failure: { code: 'usage_budget_exceeded', message: 'The turn ended without a reply' },
+    } })
+
+    const failure = await plainTurn({ client: h.client, workspace: { id: 'ws-a', name: 'Canary' }, scopes: ['operator:run'] }, 1_000)
+      .catch((error: unknown) => error)
+    const conformanceTurnId = h.runTurn.mock.calls[1]?.[1].turnId
+    const conformanceThreadId = h.runTurn.mock.calls[1]?.[1].threadId
+    expect(conformanceTurnId).toBeTypeOf('string')
+    expect(conformanceThreadId).toBeTypeOf('string')
+    expect(failure).toBeInstanceOf(Error)
+    expect((failure as Error).message).toContain('usage_budget_exceeded')
+    expect((failure as Error).message).toContain(conformanceTurnId)
+    expect((failure as Error).message).toContain(conformanceThreadId)
+  })
+
+  it('fails closed to a generic no-reply error for an unknown terminal code or raw provider error', async () => {
+    const raw = 'upstream replied with prompt "private diagnosis" and Bearer sk-live-credential'
+    const h = setup({
+      noAssistantReply: true,
+      turnStatus: async () => ({ status: 'error', failureCode: raw }),
+    })
+    const turnId = crypto.randomUUID()
+    const started = await h.client.startTurn('ws-a', { content: 'No reply', turnId })
+    expect(started).toMatchObject({ succeeded: true, value: {
+      turnId, state: 'failed', reply: null,
+      failure: { code: 'turn.error', message: 'The turn ended without a reply' },
+    } })
+    expect(JSON.stringify(started)).not.toContain('private diagnosis')
+    expect(JSON.stringify(started)).not.toContain('sk-live-credential')
+
+    const failure = await plainTurn({ client: h.client, workspace: { id: 'ws-a', name: 'Canary' }, scopes: ['operator:run'] }, 1_000)
+      .catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(Error)
+    expect((failure as Error).message).toContain('turn.error')
+    expect((failure as Error).message).not.toContain('private diagnosis')
+    expect((failure as Error).message).not.toContain('sk-live-credential')
   })
 
   it('keeps a warning notice beside an answer as a succeeded turn', async () => {
