@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.124
+
+- Keep failed stylesheet preloads visible to the route boundary (#1702)
+
 ## 4.0.123
 
 - Let Studio protect individual items from deletion (#1701)
