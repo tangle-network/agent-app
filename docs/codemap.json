@@ -13048,6 +13048,12 @@
           "doc": "Reading a stored page either produces nodes or says why it did not."
         },
         {
+          "name": "OpenUIFenceSegment",
+          "kind": "type",
+          "signature": "type OpenUIFenceSegment",
+          "doc": "Prose or the complete, unvalidated source of one OpenUI fence."
+        },
+        {
           "name": "OpenUIFieldIssue",
           "kind": "interface",
           "signature": "interface OpenUIFieldIssue",
@@ -13118,6 +13124,12 @@
           "kind": "function",
           "signature": "<TNode extends OpenUINode = OpenUINode>(content: string) => OpenUISegment<TNode>[]",
           "doc": "Split message content into markdown and OpenUI segments, in source order."
+        },
+        {
+          "name": "splitOpenUIFences",
+          "kind": "function",
+          "signature": "(content: string) => OpenUIFenceSegment[]",
+          "doc": "Split a reply before JSON decoding or node selection."
         },
         {
           "name": "validateOpenUIActionBody",

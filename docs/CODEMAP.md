@@ -77,7 +77,7 @@ _158 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./missions`](api/missions.md) | 65 | — |
 | [`./model-resolution`](api/model-resolution.md) | 31 | `policy-filters` |
 | [`./object-store`](api/object-store.md) | 20 | `crypto` |
-| [`./openui`](api/openui.md) | 35 | `web` |
+| [`./openui`](api/openui.md) | 37 | `web` |
 | [`./openui-react`](api/openui-react.md) | 8 | `openui` |
 | [`./operator`](api/operator.md) | 63 | `chat-routes`, `crypto`, `platform`, `stream`, `turn-health`, `web` |
 | [`./peer-floors/check`](api/peer-floors-check.md) | 23 | `signoff` |
@@ -819,11 +819,11 @@ Depends on: `crypto`
 
 ## `./openui`
 
-Source: `src/openui/index.ts` · 35 exports
+Source: `src/openui/index.ts` · 37 exports
 
 Depends on: `web`
 
-`createOpenUIActionRoute`, `describeOpenUIAction`, `hasOpenUISegment`, `isOpenUIFieldKind`, `isSafeOpenUIActionId`, `isSafeOpenUIFieldId`, `OPENUI_INPUT_KINDS`, `OPENUI_INTERACTIVE_AUTHORING_GUIDE`, `OpenUIActionBodyErrorCode`, `OpenUIActionBodyValidation`, `OpenUIActionHandler`, `OpenUIActionHandlerArgs`, `OpenUIActionLogger`, `OpenUIActionResolution`, `OpenUIActionResult`, `OpenUIActionRoute`, `OpenUIActionRouteOptions`, `OpenUIActionSubmission`, `OpenUIArtifact`, `OpenUIArtifactError`, `OpenUIArtifactResult`, `OpenUIFieldIssue`, `OpenUIFieldIssueCode`, `OpenUIFieldKind`, `OpenUIFieldSpec`, `OpenUIFormSpec`, `OpenUIFormValidation`, `OpenUIFormValues`, `OpenUINode`, `OpenUISegment`, `OpenUIValue`, `parseOpenUIArtifact`, `parseOpenUISegments`, `validateOpenUIActionBody`, `validateOpenUIFormValues`
+`createOpenUIActionRoute`, `describeOpenUIAction`, `hasOpenUISegment`, `isOpenUIFieldKind`, `isSafeOpenUIActionId`, `isSafeOpenUIFieldId`, `OPENUI_INPUT_KINDS`, `OPENUI_INTERACTIVE_AUTHORING_GUIDE`, `OpenUIActionBodyErrorCode`, `OpenUIActionBodyValidation`, `OpenUIActionHandler`, `OpenUIActionHandlerArgs`, `OpenUIActionLogger`, `OpenUIActionResolution`, `OpenUIActionResult`, `OpenUIActionRoute`, `OpenUIActionRouteOptions`, `OpenUIActionSubmission`, `OpenUIArtifact`, `OpenUIArtifactError`, `OpenUIArtifactResult`, `OpenUIFenceSegment`, `OpenUIFieldIssue`, `OpenUIFieldIssueCode`, `OpenUIFieldKind`, `OpenUIFieldSpec`, `OpenUIFormSpec`, `OpenUIFormValidation`, `OpenUIFormValues`, `OpenUINode`, `OpenUISegment`, `OpenUIValue`, `parseOpenUIArtifact`, `parseOpenUISegments`, `splitOpenUIFences`, `validateOpenUIActionBody`, `validateOpenUIFormValues`
 
 [Full API →](api/openui.md)
 

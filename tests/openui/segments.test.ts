@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest'
 
-import { hasOpenUISegment, parseOpenUIArtifact, parseOpenUISegments } from '../../src/openui/index'
+import { hasOpenUISegment, parseOpenUIArtifact, parseOpenUISegments, splitOpenUIFences } from '../../src/openui/index'
+
+it('preserves every complete OpenUI body for whole-value validation while a reply streams', () => {
+  const page = '\r\n  {"schema":{"type":"heading","text":"A"},"views":[{"id":"detail","count":9007199254740993}]}\r\n'
+  const mixed = '[{"type":"text","text":"B"},{"unknown":true}]\n'
+  const broken = '  {"type":\n'
+  const tail = '```openui\n{"type":'
+  const reply = ['Before', '```openui  \r\n' + page + '```', 'Between', '```openui\n' + mixed + '```',
+    '```openui\n' + broken + '```', tail].join('\n')
+  expect(splitOpenUIFences(reply)).toEqual([
+    { type: 'markdown', text: 'Before' },
+    { type: 'openui', source: page },
+    { type: 'markdown', text: 'Between' },
+    { type: 'openui', source: mixed },
+    { type: 'openui', source: broken },
+    { type: 'markdown', text: tail },
+  ])
+  expect(parseOpenUISegments(reply)[3]).toEqual({ type: 'openui', nodes: [{ type: 'text', text: 'B' }] })
+})
 
 describe('parseOpenUISegments', () => {
   it('splits prose and a fenced page in source order', () => {

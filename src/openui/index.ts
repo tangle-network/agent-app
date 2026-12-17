@@ -21,10 +21,12 @@
  */
 
 export {
+  splitOpenUIFences,
   parseOpenUISegments,
   hasOpenUISegment,
   parseOpenUIArtifact,
   type OpenUINode,
+  type OpenUIFenceSegment,
   type OpenUISegment,
   type OpenUIArtifact,
   type OpenUIArtifactError,
