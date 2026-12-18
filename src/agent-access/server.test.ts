@@ -212,7 +212,7 @@ describe('owner routes', () => {
     expect(audit.source).toBe('code')
     expect(audit.revoked_at).toBeGreaterThan(0)
     // Renewal cannot revive it.
-    const keys = access.connectionKeys({ claimRequest: async () => ({ allowed: true }) })
+    const keys = access.connectionKeys({ claimRequest: async (_key: { keyId: string }, _requestId: string) => ({ allowed: true }) })
     await keys.claimRequest({ keyId: id }, 'r1')
     const row = db.prepare('SELECT expires_at FROM agent_api_key WHERE id=?').get(id) as { expires_at: number }
     expect(row.expires_at).toBeLessThan(Date.now() / 1000)
@@ -250,7 +250,7 @@ describe('renewal and helpers', () => {
     const created = await call('/api/agent-access/keys', { body: { name: 'job', role: 'reader' } })
     const id = created.body.connection.id
     db.prepare('UPDATE agent_api_key SET expires_at=? WHERE id=?').run(Math.floor(Date.now() / 1000) + 10 * 86_400, id)
-    const keys = access.connectionKeys({ claimRequest: async () => ({ allowed: true }) })
+    const keys = access.connectionKeys({ claimRequest: async (_key: { keyId: string }, _requestId: string) => ({ allowed: true }) })
     await keys.claimRequest({ keyId: id }, 'r1')
     const renewed = (db.prepare('SELECT expires_at FROM agent_api_key WHERE id=?').get(id) as { expires_at: number }).expires_at
     expect(renewed).toBeGreaterThan(Date.now() / 1000 + 29 * 86_400)
