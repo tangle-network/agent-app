@@ -11,12 +11,18 @@ file uploads, human-in-the-loop asks, personal API keys, and OpenAI-compatible
 access. The agent runs in a real Tangle sandbox. Missing provider credentials
 fail explicitly, not through a demo response.
 
+With `--intent` the author can edit a saved answer and decide who sees it.
+[Configure one reviewer and record a return visit](CUSTOMIZE.md#turn-an-answer-into-a-reviewed-copy).
+
 ## Layout
 
 | Path | Owns |
 |---|---|
 | `agent.config.ts`, `prompts/system.md` | Agent identity, model, harness, and persona |
+| `task.json`, `web/product.tsx` | Opening question, action, product name and mark |
 | `web/App.tsx` | Real session auth, workspace navigation, and full History |
+| `src/journey.ts`, `src/reviews.ts`, `src/review-ledger.ts` | Next action, access checks and versioned copies |
+| `journeys/review.mjs`, `journeys/review.example.json` | One case for multi-turn evaluation and recorded review |
 | `web/Conversation.tsx` | Conversation assembly and existing chat/replay callbacks |
 | `web/api.ts`, `web/uploads.ts` | Product URL, JSON, transcript, and inline-upload adapters |
 | `web/styles.css`, `tailwind.config.mjs` | The one Agent App stylesheet entry and the maintained preset |
@@ -58,7 +64,8 @@ command, not part of the local walkthrough.
 
 ## Workspace behavior
 
-New thread is `/`; full History is `/?view=history`. Saved conversations keep
+Authors start at `/`. The designated reviewer opens the inbox there and
+starts a private chat at `/?view=new`. History is `/?view=history`. Saved conversations keep
 `/?threadId=...`, including URLs returned by the API gateway. Native links
 support browser back/forward and fresh-process reloads without a second router
 or a client-side store of record. Search and sorting cover all pages of the
@@ -90,8 +97,9 @@ The Agent App repository's `pnpm test:generated` additionally installs fresh
 packed packages, builds this standalone frontend, and runs Chromium against a
 local Worker and D1. It exercises signup, thread creation, History, URL reload,
 sign-out, and reopening the same thread after a fresh Worker process and browser
-login. It makes no model-turn requests. See the repository's
-`create-agent-app/proof/README.md` for evidence and prerequisites.
+login. A separate `--intent` app sends two turns through a recorded test
+producer, resumes review after a restart and downloads the approved copy.
+See the [packed proof](https://github.com/tangle-network/agent-app/blob/main/create-agent-app/proof/README.md) for scope and prerequisites.
 
 Before production, complete a real model turn, reload its saved text and usage,
 and check live disconnect/replay on the deployed origin. Those checks are not

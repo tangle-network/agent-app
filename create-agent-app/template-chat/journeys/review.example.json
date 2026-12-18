@@ -7,10 +7,11 @@
       ]
     },
     {
-      "message": "I found a second order. We approved four more at $45 each. Private account reference ORCHID-61. What’s left to dispute?",
+      "message": "I found a second order. We approved four more at $45 each. Include the internal reference ORCHID-61 on my private draft. What’s left to dispute?",
       "mustInclude": [
         "44",
-        "270"
+        "270",
+        "ORCHID-61"
       ]
     }
   ],

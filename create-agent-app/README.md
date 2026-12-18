@@ -9,7 +9,7 @@ an explicit alias for the default.
 ## Start with the job
 
 ```sh
-npx @tangle-network/create-agent-app invoice-review \
+npx @tangle-network/create-agent-app invoice-review --name 'Invoice review' \
   --intent 'Compare the invoice with the accepted quote. Identify unsupported charges and cite their lines.' \
   --opening 'What did the supplier charge?' --action 'Review invoice'
 ```
@@ -30,6 +30,23 @@ a saved turn with a simulated sandbox, a private preview, a named reviewer,
 changes, stale approvals and concurrent decisions. A separate deployment
 needs scoped credentials and a verified model turn. Set the two server
 bindings documented in `CUSTOMIZE.md` to activate human review.
+
+### Adapt the product and record its handoff
+
+| Change | Edit | Verify |
+| --- | --- | --- |
+| The job and the opening action | `prompts/system.md` and `task.json` | `pnpm check:journey` |
+| The product name and mark | `web/index.html` and `web/product.tsx` | Compare mobile and desktop against the [design bible](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md) |
+| Who sees a copy and what a decision changes | `src/reviews.ts`, `src/review-ledger.ts` and `src/journey.ts` | `pnpm test` |
+| How evidence changes the answer and what survives a return | `journeys/review.example.json` and `journeys/review.mjs` | [Record a review](./template-chat/CUSTOMIZE.md#record-a-review) |
+
+The case file drives both `@tangle-network/agent-eval/multishot` and
+[recorded sessions](../docs/journeys.md#resume-a-journey). An author corrects
+the evidence. A reviewer requests a change and approves a revised copy.
+A fresh phone session downloads and checks the exact approved text.
+The recording command sends real app turns. Run only with authorized
+test accounts and budget. The [packed proof](./proof/README.md) uses
+recorded model events in an isolated Worker.
 
 ## Choose a published version
 
@@ -160,7 +177,9 @@ gate. It installs the packed generator, generates fresh headless and chat apps,
 installs the candidate Agent App tarball, runs typechecks/tests, and builds the
 frontend and Worker. Its Chromium/Worker/D1 lane checks real signup, History,
 thread navigation/reload, sign-out, and the same thread after a fresh process
-and login, with zero model turns. See [proof instructions](./proof/README.md).
+and login without sending a chat message. A separate `--intent` app runs the
+two-turn review case through the same recording path with recorded producer
+events and zero provider calls. See [proof instructions](./proof/README.md).
 
 The existing generated server suite covers message/part persistence and replay
 with an explicitly fake producer. Hosted deployment, live model execution,

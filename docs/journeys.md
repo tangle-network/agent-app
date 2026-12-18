@@ -147,6 +147,13 @@ return readWriteReceipt()
 
 The product supplies the names in this example. Its `surface` identifies the scrollable `viewport`, plain-text `questions` and `answers` within it, a page-level `composer` input and a `thread(page)` reader for a stable conversation ID. Return an empty ID for a blank new chat. Keep controls, tool progress and receipt rows outside the two text selectors. Wait for the restored messages in `enter` and `prepare`. The recorder measures the viewport before clicking anything that could mask a scroll bug. It checks the last line, reachable input, horizontal overflow, submitted prompt and every saved prompt and response across restores. Wrapping may change.
 
+For `ChatMessages`, spread `CHAT_MESSAGE_SELECTORS` into the surface. It
+identifies the viewer's text and groups rendered answer segments around tools.
+Use `CHAT_MESSAGE_SELECTORS.answers` for `chat.assistant` in the journey config.
+The [generated review journey](../create-agent-app/template-chat/journeys/review.mjs)
+pairs these checks with the Agent Eval multishot driver, two authenticated
+roles and one [editable case](../create-agent-app/template-chat/journeys/review.example.json).
+
 The participant's `ask` sees only the dialogue on this device. Let the participant follow up on the actual answer. Keep the next document, expected results and state mutations private until needed. In `verify`, compare the real record, object ID, version, download or delivery receipt and return to chat before another step. An answer claiming an action provides no evidence of that action. A restored chat with a changed answer, dropped turn, missing link or covered last line is a failed journey even if the model completed every turn.
 
 Existing drivers can call `readConversation` and `checkConversation` directly. Record the failure and the original measurement if a campaign continues after a visual defect.

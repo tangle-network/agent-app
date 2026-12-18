@@ -55,7 +55,8 @@ function Workspace({ session }: { session: Session }) {
     load: ({ signal }) => json<{ inbox: boolean; canShare: boolean }>('/api/reviews/access', { signal }),
   })
   const canReview = access.status === 'ready' && access.value.inbox
-  const showInbox = task.review && !initialThreadId && (view === 'reviews' || (!view && canReview))
+  const showInbox = task.review && !initialThreadId &&
+    (view === 'reviews' || (!view && (canReview || access.status === 'loading')))
   const newHref = canReview ? '/?view=new' : '/'
   const [threads, setThreads] = useState<Thread[]>([])
   const [loaded, setLoaded] = useState(false)

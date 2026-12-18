@@ -17,8 +17,15 @@ assert.ok(values.case && /^[a-z0-9][a-z0-9-]{2,30}$/.test(run ?? ''),
 const scenario = JSON.parse(readFileSync(values.case, 'utf8'))
 const { turns, privateMarker, reference, request, revision } = scenario
 for (const text of [reference, privateMarker, request, revision]) assert.ok(typeof text === 'string' && text.trim())
-assert.ok(turns.length >= 2 && turns.every(t => t.message.trim() && t.mustInclude.length))
+assert.ok(Array.isArray(turns) && turns.length >= 2 && turns.every(t =>
+  t.message.trim() && Array.isArray(t.mustInclude) && t.mustInclude.length && t.mustInclude.every(fact => fact.trim())))
 assert.ok(turns.some(t => t.message.includes(privateMarker)), 'Exercise a real omission')
+// A changed amount such as 2,700 must never pass the 270 check.
+function containsFact(text, fact) {
+  if (!/^\d+$/.test(fact)) return text.includes(fact)
+  const numbers = text.match(/-?\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []
+  return numbers.some(value => Number(value.replaceAll(',', '')) === Number(fact))
+}
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const threadPath = id => '/?threadId=' + encodeURIComponent(id)
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -93,7 +100,7 @@ async function checkPage(page, count, prior) {
   assert.equal(view.turns.length, count)
   for (const [index, turn] of view.turns.entries()) {
     assert.ok(turn.question === turns[index].message, 'The visible prompt changed')
-    for (const fact of turns[index].mustInclude) assert.ok(turn.answer.includes(fact), 'Missing visible evidence at turn ' + (index + 1))
+    for (const fact of turns[index].mustInclude) assert.ok(containsFact(turn.answer, fact), 'Missing visible evidence at turn ' + (index + 1))
   }
   return view
 }
@@ -126,7 +133,7 @@ async function agentTransport({ messages }) {
   assert.equal(ask?.role, 'user')
   assert.ok(ask?.content === message, 'The saved prompt differs from the authored turn')
   assert.equal(reply?.role, 'assistant')
-  for (const fact of mustInclude) assert.ok(reply.content.includes(fact), 'Missing required evidence at turn ' + (turnIndex + 1))
+  for (const fact of mustInclude) assert.ok(containsFact(reply.content, fact), 'Missing required evidence at turn ' + (turnIndex + 1))
   active.receipt = receipt(ask.id, reply.id, reply.content)
   return { message: { role: 'assistant', content: reply.content } }
 }
@@ -183,7 +190,8 @@ async function act(visit) {
   if (initial) {
     assert.equal(current, null)
     assert.ok(original === (await transcript(page)).at(-1).content, 'The preview differs from the saved reply')
-    // The author removes the private marker from the actual saved answer.
+    // A missing marker would make the redaction exercise vacuous.
+    assert.ok(original.includes(privateMarker), 'Use a private reference in the original draft')
     copy = ref + '\n' + original.replaceAll(privateMarker, '[removed]')
   } else {
     assert.equal(current.status, 'changes_requested')

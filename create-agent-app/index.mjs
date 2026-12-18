@@ -246,7 +246,11 @@ async function main() {
         '  pnpm dev',
       ] : ['  pnpm typecheck && pnpm test']),
       '',
-      'Then walk CUSTOMIZE.md (the fill-checklist) and AGENTS.md (the behavior contract).',
+      ...(args.intent ? [
+        'Set the opening action in task.json and the product mark in web/product.tsx.',
+        'See CUSTOMIZE.md for reviewer setup and a resumable recording with dedicated QA accounts.',
+        'Run pnpm check:journey offline. Recording sends real turns and may incur charges.',
+      ] : ['Follow CUSTOMIZE.md for deployment and AGENTS.md for the application contract.']),
       '',
     ].join('\n'),
   )
