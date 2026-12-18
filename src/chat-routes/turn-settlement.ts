@@ -1,6 +1,6 @@
 /** Lifecycle hooks and trace settlement for the route's existing live projection. */
 import type { ChatTurnIdentity } from '@tangle-network/agent-runtime/durable'
-import type { TurnTraceSink, TurnTraceSnapshot, TurnTraceSummary } from '../turn-trace/recorder'
+import { TURN_SPAN_KINDS, type TurnTraceSink, type TurnTraceSnapshot, type TurnTraceSummary } from '../turn-trace/recorder'
 import { otlpTraceId } from '../turn-trace/otel'
 import { noteMeasuredTurnFacts, readableTurnFailure } from '../turn-trace/turn-facts'
 import type { AdmittedTurn } from './turn-admission'
@@ -10,6 +10,48 @@ import type { ResolvedChatTurnRoutesOptions } from './route-storage'
 import type {
   ChatTurnLifecycleComplete, ChatTurnModelAttribution, ChatTurnRequestContext, ChatTurnTraceOptions,
 } from './turn-route-contracts'
+
+/** A local fallback when a failed turn's full trace cannot reach the collector.
+ * Never copy attributes, errors or caller-defined span names to the timeline. */
+function failedTurnTimeline({ startedAt, endedAt, spans }: TurnTraceSnapshot) {
+  const phases = new Set([
+    'admission.parse', 'admission.authorize', 'admission.prefetch', 'admission.model_policy',
+    'admission.prepare', 'admission.lock_warm', 'admission.history', 'admission.running_probe',
+    'admission.lock', 'admission.history_recheck', 'admission.persist_user', 'admission.gate',
+    'admission.before_turn', 'admission.stream_setup', 'admission.produce', 'admission.agents',
+    'produce.setup', 'produce.settle', 'persist.assistant', 'persist.on_turn_complete', 'persist.finalize',
+    'sandbox.lease.inspect', 'sandbox.lease.acquire', 'sandbox.lease.release', 'sandbox.claim',
+    'sandbox.spend.before_provision', 'sandbox.spend.observe', 'sandbox.exec',
+    'sandbox.ensure.credentials', 'sandbox.ensure.get_running', 'sandbox.ensure.list_running',
+    'sandbox.ensure.refresh', 'sandbox.ensure.egress', 'sandbox.ensure.runtime_env', 'sandbox.ensure.runtime_env_push',
+    'sandbox.ensure.liveness', 'sandbox.ensure.finalize', 'sandbox.ensure.list_stopped', 'sandbox.ensure.resume',
+    'sandbox.ensure.payload', 'sandbox.ensure.create', 'sandbox.ensure.wait_running',
+    'sandbox.ensure.refresh_connection', 'sandbox.ensure.bootstrap',
+    'sandbox.prompt', 'sandbox.transit', 'sandbox.generation', 'hybrid.settle.box_start', 'hybrid.settle.release',
+    'sidecar.agent_run_start', 'sidecar.harness_spawn', 'sidecar.harness_ready',
+    'sidecar.first_model_request', 'sidecar.first_upstream_byte', 'sidecar.first_text',
+    'router.pre_upstream', 'router.auth', 'router.admission', 'router.dispatch', 'router.dispatch_row',
+    'router.spend_authorize', 'router.upstream_wait', 'network', 'model.call', 'model.wait', 'model.stream',
+    'model.retry_wait', 'tool.call', 'turn.answer_call', 'turn.answer_by',
+  ])
+  // finish() already orders by start. Retain the opening and the failure when the middle is too large.
+  const limit = 64
+  const selected = spans.length <= limit ? spans : [...spans.slice(0, limit / 2), ...spans.slice(-limit / 2)]
+  const rows = selected.flatMap(({ name, kind, startMs, endMs, unfinished }) => {
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return []
+    const from = Math.max(startedAt, startMs)
+    const to = Math.min(endedAt, endMs)
+    // Keep genuine point events. Do not invent one when a span lies outside the request.
+    if (to < from || (to === from && startMs !== endMs)) return []
+    const phase = phases.has(name) ? name : TURN_SPAN_KINDS.includes(kind) ? kind : 'other'
+    return [{
+      phase, startMs: Math.round(from - startedAt), endMs: Math.round(to - startedAt),
+      ...(from !== startMs || to !== endMs ? { clipped: true } : {}),
+      ...(unfinished ? { unfinished: true } : {}),
+    }]
+  })
+  return { startedAt: Math.round(startedAt), limit, omitted: spans.length - rows.length, spans: rows }
+}
 
 /** One requested-versus-served projection for persistence and both completion receipts. */
 export function modelAttributionFields(attribution: ChatTurnModelAttribution | undefined) {
@@ -78,6 +120,7 @@ export function createTurnSettlement<TContext, TResource>(
       ...(handedOff ? { handedOff: true } : {}),
       ...(state.gatedTurn ? { gated: true } : {}),
       ...snapshot.summary,
+      ...(failed ? { failedTimeline: failedTurnTimeline(snapshot) } : {}),
     }))
     // Sent by `exportTrace`, after the turn lock is released: a slow collector must not hold the next send.
     const sink = traceSink

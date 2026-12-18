@@ -103,6 +103,15 @@ The trace id is `turnTraceId(executionId)`; the OTLP trace id Intelligence store
 | Workers Logs | the `agent_app_turn_trace` line every `createChatTurnRoutes` turn writes: `project`, `executionId`, `otlpTraceId`, `failed`, `handedOff`, then the summary (`firstVisibleMs`, `firstTextMs`, `dispatchMs`, `admission`, `inputTokens`, `cachedInputTokens`, `wallMs`, `coveragePct`, `largestGapMs`, `byKind`, `modelCalls`, `toolCalls`) |
 | Legal | the `legal_turn_trace` log line (wall time, `coveragePct`, `byKind`, `largestGapMs`) |
 
+When a live request fails, the same log entry includes `failedTimeline` even if the trace upload later fails.
+`startedAt` is the Worker’s turn start in Unix milliseconds. Each row in `spans` gives a fixed phase label or a generic span kind and two offsets from that start, `startMs` and `endMs`.
+Rows retain the recorder’s start order. Times are rounded to milliseconds, so equal offsets do not establish an order. Spans can overlap.
+`clipped` marks a span that crosses a request boundary. `unfinished` marks one still open at settlement.
+
+For traces longer than `limit` (64 rows), the log selects the first and last 32 by start time.
+`omitted` counts recorded spans left out of this view, including invalid intervals and spans wholly outside the request. The existing top-level `dropped` counts spans the recorder refused.
+A failed upload alone does not trigger this field. The timeline describes the request’s projection, which may finish before a durable owner settles the turn.
+
 ## The owner's view
 
 A member hill-climbs their own product from their own turns, so the route serves each turn's trace to whoever may read its thread.
