@@ -1,0 +1,202 @@
+import type { HtmlTagDescriptor, Plugin } from 'vite'
+
+export interface StartupRecoveryOptions {
+  /** Empty DOM mount that the application takes over. Defaults to root. */
+  rootId?: string
+  /** Reuse the app's static status container and its retry slot, by DOM id.
+   * Hide the slot with visibility:hidden under html[data-starting].
+   * Set data-failed on the container if a later initial import fails. */
+  openingId?: string
+  retryId?: string
+  /** Exact, read-only entry routes, including any base and hash route.
+   * Only these routes permit one automatic retry of a failed entry script.
+   * Normal query strings always require a manual recovery. Defaults to none. */
+  retryRoutes?: readonly string[]
+}
+
+/** Install a small, independent same-origin loading screen in a Vite HTML build.
+ * No changes to the Worker, app entry, CSP, or dependency graph are needed. */
+export function startupRecovery(options: StartupRecoveryOptions = {}): Plugin {
+  const { rootId = 'root', openingId, retryId, retryRoutes = [] } = options
+  if (!!openingId !== !!retryId) throw new Error('Provide both openingId and retryId, or omit both.')
+  const panel = openingId ?? 'agent-app-opening'
+  const slot = retryId ?? 'agent-app-retry'
+  if (new Set([rootId, panel, slot]).size !== 3 || [rootId, panel, slot].some(id => !/^[a-zA-Z][\w-]*$/.test(id)))
+    throw new Error('Startup needs three distinct, simple DOM ids.')
+  if (retryRoutes.some(path => !/^\/[\w/-]*(?:#\/[\w/-]*)?$/.test(path) || path.includes('//') ||
+    /(?:^|\/)(?:auth|sign-in|login|invite|guest|pilot|callback|form|post|api|integrations|oauth|reset|verify)(?:[/#-]|$)/i.test(path)))
+    throw new Error('Only list exact, read-only application routes for startup recovery.')
+
+  let base = '/'
+  return {
+    name: 'agent-app:startup-recovery',
+    apply: 'build',
+    applyToEnvironment: env => env.name === 'client',
+    configResolved(config) {
+      base = config.base
+      if (!base.startsWith('/') || base.startsWith('//')) throw new Error('Startup needs a same-origin absolute Vite base path.')
+    },
+    buildStart() {
+      this.emitFile({ type: 'asset', fileName: 'agent-app-start.js', source: startup })
+      if (!openingId) this.emitFile({ type: 'asset', fileName: 'agent-app-start.css', source: openingStyles(rootId) })
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        const entries = Object.values(ctx.bundle ?? {}).flatMap(chunk =>
+          chunk.type === 'chunk' && chunk.isEntry ? [base + chunk.fileName] : [])
+        const tags: HtmlTagDescriptor[] = [{
+          tag: 'script', injectTo: 'head-prepend',
+          attrs: {
+            src: base + 'agent-app-start.js', 'data-startup': rootId, 'data-panel': panel, 'data-slot': slot,
+            'data-routes': retryRoutes.join(' '), 'data-entries': entries.join(' '),
+          },
+        }]
+        if (!openingId) {
+          tags.push({ tag: 'link', injectTo: 'head-prepend', attrs: { rel: 'stylesheet', href: base + 'agent-app-start.css' } })
+          tags.push({
+            tag: 'div', injectTo: 'body', attrs: { id: panel },
+            children: [
+              { tag: 'p', attrs: { role: 'status' }, children: 'Opening…' },
+              { tag: 'div', attrs: { id: slot }, children: 'If this page stays here, refresh it.' },
+            ],
+          })
+        }
+        return tags
+      },
+    },
+  }
+}
+
+function openingStyles(rootId: string) {
+  return `#${rootId}:not(:empty) ~ #agent-app-opening { display:none }
+#agent-app-opening { position:fixed; inset:0; display:grid; place-content:center; justify-items:center;
+  gap:1rem; padding:1rem; font:500 1rem/1.5 var(--font-sans,system-ui,sans-serif); text-align:center;
+  color:hsl(var(--foreground,0 0% 15%)); background:hsl(var(--background,0 0% 100%)) }
+#agent-app-opening p { margin:0 }
+#agent-app-retry { min-height:3rem; display:grid; place-items:center }
+html[data-starting] #agent-app-retry { visibility:hidden }
+#agent-app-opening button { cursor:pointer; min-height:44px; padding:.625rem 1.25rem;
+  font:inherit; border:0; border-radius:var(--radius,.625rem);
+  background:hsl(var(--primary,0 0% 15%)); color:hsl(var(--primary-foreground,0 0% 100%)) }
+#agent-app-opening button:disabled { cursor:default; opacity:.65 }
+#agent-app-opening button:focus-visible { outline:2px solid hsl(var(--foreground,0 0% 15%)); outline-offset:3px }
+`
+}
+
+// A classic parser-blocking file, intentionally outside /assets. This has to
+// run before the application graph and survive an unavailable graph or CSS.
+const startup = String.raw`(function () {
+  const data = document.currentScript.dataset
+  const html = document.documentElement
+  html.setAttribute('data-starting', '')
+  const entries = new Set(data.entries.split(' '))
+  const key = 'agent-app:startup-retried'
+  const address = location.href
+  const listeners = new AbortController()
+  const signal = listeners.signal
+  let failed = false
+  let opened = false
+  let show = () => {}
+  window.addEventListener('error', event => {
+    const tag = event.target
+    if (!(tag instanceof HTMLScriptElement) || tag.type !== 'module' || !tag.src) return
+    const url = new URL(tag.src)
+    if (url.origin !== location.origin || !entries.has(url.pathname)) return
+    failed = true
+    show()
+  }, { capture: true, signal })
+
+  function ready() {
+    const root = document.getElementById(data.startup)
+    const panel = document.getElementById(data.panel)
+    const slot = document.getElementById(data.slot)
+    if (!root || !panel || !slot || !panel.contains(slot)) {
+      html.removeAttribute('data-starting')
+      return listeners.abort()
+    }
+    const status = panel.querySelector('[role=status],p')
+    const mounted = () => root.firstElementChild || root.textContent.trim()
+    let timer
+    const observer = new MutationObserver(records => {
+      if (mounted() || records.some(r => r.target === root && Array.from(r.addedNodes).some(n =>
+        n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim())))) return stop()
+      if (panel.hasAttribute('data-failed')) show()
+    })
+    function stop() {
+      opened = true
+      clearTimeout(timer)
+      observer.disconnect()
+      listeners.abort()
+      html.removeAttribute('data-starting')
+      panel.remove()
+      try { sessionStorage.removeItem(key) } catch {}
+    }
+    if (mounted()) return stop()
+    observer.observe(root, { childList: true })
+    observer.observe(panel, { attributes: true, attributeFilter: ['data-failed'] })
+
+    function connectivity() {
+      const button = slot.querySelector('button')
+      if (!button || slot.hidden) return
+      if (status && !navigator.onLine) status.textContent = 'You’re offline. Reconnect to try again.'
+      if (status && navigator.onLine && button.disabled) status.textContent = 'You’re back online.'
+      button.disabled = !navigator.onLine
+    }
+    function navigate() {
+      if (opened || mounted()) return
+      const destination = location.href
+      if (!navigator.onLine) return connectivity()
+      // Force a new GET even for a hash route, without resubmitting a form,
+      // changing the destination URL, or adding an extra history entry.
+      try {
+        history.replaceState(history.state, '', '?_reopening')
+        location.replace(destination)
+      } catch {
+        try { history.replaceState(history.state, '', destination) } catch {}
+        offer(false)
+        if (status) status.textContent = 'Refresh this page to try again.'
+      }
+    }
+    function offer(slow) {
+      if (opened || mounted()) return
+      clearTimeout(timer)
+      if (status && !panel.hasAttribute('data-failed')) {
+        status.textContent = slow ? 'Still opening…' : 'This page couldn’t open.'
+      }
+      const button = slot.querySelector('button') || document.createElement('button')
+      button.type = 'button'
+      button.textContent = slow ? 'Reload page' : 'Try again'
+      button.addEventListener('click', navigate, { signal })
+      slot.replaceChildren(button)
+      slot.hidden = false
+      html.removeAttribute('data-starting')
+      connectivity()
+    }
+    function reserveRetry() {
+      const [hash, query] = location.hash.split('?')
+      const fields = Array.from(new URLSearchParams(query).keys())
+      if (!failed || !navigator.onLine || address !== location.href || location.search ||
+          !data.routes.split(' ').includes(location.pathname + hash) ||
+          fields.some(name => /auth|token|code|state|invite|guest|pilot|callback|redirect|form|post/i.test(name)) ||
+          document.querySelector('form,input,textarea,[contenteditable]')) return false
+      try {
+        if (sessionStorage.getItem(key)) return false
+        sessionStorage.setItem(key, '1')
+        return true
+      } catch { return false }
+    }
+    show = () => {
+      if (opened || mounted()) return
+      if (reserveRetry()) navigate()
+      else offer(false)
+    }
+    window.addEventListener('online', connectivity, { signal })
+    window.addEventListener('offline', connectivity, { signal })
+    timer = setTimeout(() => offer(true), 30000)
+    if (failed || panel.hasAttribute('data-failed')) show()
+  }
+  if (document.readyState === 'loading') document.addEventListener('readystatechange', ready, { once: true })
+  else ready()
+})()
+`

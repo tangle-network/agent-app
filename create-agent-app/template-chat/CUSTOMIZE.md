@@ -68,6 +68,7 @@ the rest of the answer.
 Discovery: **Whose job does this agent do, in whose voice, under what hard rules?**
 
 - [ ] Set the name in `agent.config.ts` and `web/index.html`. Set the product mark in `web/product.tsx` once for both desktop and mobile.
+- [ ] Keep the `startupRecovery` plugin in `vite.config.mjs` and serve its same-origin startup assets. Only allow automatic recovery on read-only entry routes. The starter allows one retry at `/`.
 - [ ] Rewrite `prompts/system.md` as the real persona: role, voice, remit, and hard rules. State intents, not tool or installation scripts.
 - [ ] Keep the grounding rule: never fabricate; cite a record or NOT ON FILE.
 

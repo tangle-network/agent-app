@@ -8,6 +8,7 @@ import { createServer } from 'node:net'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
+import { proveStartup } from './startup.mjs'
 
 const [projectArg, evidenceArg, flow] = process.argv.slice(2)
 if (!projectArg || !evidenceArg) throw new Error('Usage: node workspace-browser.mjs <generated-project> <evidence-dir>')
@@ -252,8 +253,9 @@ async function runProof() {
   markPhase('browser-launch')
   browser = await chromium.launch({ headless: true })
   let { context, page } = await pageInNewContext()
+  markPhase('browser-entry-recovery')
+  const startup = await proveStartup(page, origin, evidence)
   markPhase('browser-signup')
-  await page.goto(origin)
   await signIn(page, true)
   await page.getByRole('heading', { name: 'What can we work on?', exact: true }).waitFor()
   markPhase('public-discovery')
@@ -399,7 +401,7 @@ async function runProof() {
     browserDriver: "repository-pinned Playwright Chromium, one browser",
     package: pkg.name,
     checks: ['public agent discovery', 'owner read-only key issuance', 'fresh bearer client discovery', 'key revocation', 'real signup', 'real cookie session', 'HTTP thread create', 'History navigation', 'thread URL reload', 'shared mobile drawer navigation', 'shared profile menu signout', 'fresh browser opens a protected History link, signs in and stays on History', 'fresh Worker process and browser login reopen the same D1 thread'],
-    entryDesktop, entryMobile, desktop, mobile, modelTurnRequests: turnRequests, recordings,
+    startup, entryDesktop, entryMobile, desktop, mobile, modelTurnRequests: turnRequests, recordings,
     unrun: ['hosted deployment', 'live model/sandbox turn', 'live mid-turn disconnect'],
     messagePersistence: 'Covered separately by the generated app e2e suite with its explicitly fake sandbox producer, not by this no-model browser proof.',
   }

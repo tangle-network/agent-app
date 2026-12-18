@@ -4,7 +4,23 @@
 
 Source: `src/worker-build/index.ts`
 
-1 export.
+3 exports.
+
+### `startupRecovery`
+
+`function` — Install a small, independent same-origin loading screen in a Vite HTML build.
+
+```ts
+(options?: StartupRecoveryOptions) => Plugin<any>
+```
+
+### `StartupRecoveryOptions`
+
+`interface`
+
+```ts
+interface StartupRecoveryOptions
+```
 
 ### `workerChunkGraph`
 
