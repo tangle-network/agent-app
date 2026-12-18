@@ -72,6 +72,7 @@ interface Recorded {
   page: Page
   t0: number
   rawDir: string
+  stopped?: { rawTrace: string; webm: string | null; endedAt: number }
 }
 
 export interface TurnRecord {
@@ -153,7 +154,7 @@ export class Journey {
   /**
    * A recorded, traced context: 1440x900, or with `device: 'phone'` a 390x844 touch phone. A config identity starts signed in
    * from the cached session (no login form is ever recorded); `'anon'` starts
-   * signed out, for public pages. Open at most two per journey.
+   * signed out, for public pages. Close finished sessions before opening more.
    */
   async open(label: string, identity: string, opts: { fresh?: boolean; device?: JourneyDevice } = {}): Promise<Page> {
     if (this.recorded.some((r) => r.label === label)) throw new Error(`a context labelled ${label} is already open`)
@@ -317,7 +318,9 @@ export class Journey {
       transcript: await visible(page.locator(this.config.chat.transcript)),
       composer: await visible(page.locator(this.config.chat.composer)),
       input: await visible(this.composerInput(page)),
-      send: await visible(this.composerButton(page, this.config.chat.sendName)),
+      send: await visible(this.composerButton(page, threadRouteIn(page.url(), this.config)
+        ? this.config.chat.sendName
+        : this.config.chat.newSendName ?? this.config.chat.sendName)),
     }
   }
 
@@ -373,7 +376,7 @@ export class Journey {
     this.budgetTurn()
     if (opts.from && !page.url().startsWith(new URL(opts.from, this.config.baseUrl).href)) await page.goto(opts.from)
     await this.typePrompt(page, prompt, { delay: opts.delay, keepDraft: opts.keepDraft })
-    const send = this.composerButton(page, this.config.chat.sendName)
+    const send = this.composerButton(page, this.config.chat.newSendName ?? this.config.chat.sendName)
     await send.waitFor({ state: 'visible' })
     const box = await send.boundingBox()
     if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 14 })
@@ -395,7 +398,7 @@ export class Journey {
         wait: () => page.waitForRequest((r) => tracker.matches(r.method(), r.url()), { timeout: 1_000 }).then(() => undefined).catch(() => undefined),
         attempts: 15,
       })
-      if (this.config.chat.threadPath) await page.waitForURL((url) => threadRouteIn(url.href, this.config) !== null, { timeout: 45_000 })
+      if (this.config.chat.threadPath || this.config.chat.threadQuery) await page.waitForURL((url) => threadRouteIn(url.href, this.config) !== null, { timeout: 45_000 })
     } catch (error) {
       return this.notSent(page, prompt, sentAt, String((error as Error).message).slice(0, 300))
     } finally {
@@ -577,6 +580,18 @@ export class Journey {
     return settleText(async () => (await page.locator(sel).allInnerTexts()).join('\n').trim())
   }
 
+  /** End one browser session now. Its trace and film are processed once by finish(). */
+  async close(page: Page): Promise<void> {
+    const r = this.recordedFor(page)
+    if (r.stopped) return
+    const endedAt = Date.now()
+    const rawTrace = join(r.rawDir, 'trace.raw.zip')
+    await r.context.tracing.stop({ path: rawTrace }).catch((e) => console.warn(`tracing.stop failed for ${r.label}: ${e}`))
+    const video = r.page.video()
+    await r.context.close()
+    r.stopped = { rawTrace, webm: video ? await video.path().catch(() => null) : null, endedAt }
+  }
+
   /**
    * Close everything, then per context: a captioned full .mp4, a highlights cut
    * (at most 178 s, long waits sped up and labelled), an .srt and a scrubbed
@@ -587,17 +602,10 @@ export class Journey {
     for (const ctx of this.phones.values()) await ctx.close().catch(() => {})
     const files: string[] = []
     // Stop every recording first, so one context's video does not run on through another's processing.
-    const stopped: { r: Recorded; rawTrace: string; webm: string | null; endedAt: number }[] = []
-    for (const r of this.recorded) {
-      const endedAt = Date.now()
-      const rawTrace = join(r.rawDir, 'trace.raw.zip')
-      await r.context.tracing.stop({ path: rawTrace }).catch((e) => console.warn(`tracing.stop failed for ${r.label}: ${e}`))
-      const video = r.page.video()
-      await r.context.close()
-      stopped.push({ r, rawTrace, webm: video ? await video.path().catch(() => null) : null, endedAt })
-    }
+    for (const r of this.recorded) await this.close(r.page)
     const needles = secretNeedles(this.config)
-    for (const { r, rawTrace, webm, endedAt } of stopped) {
+    for (const r of this.recorded) {
+      const { rawTrace, webm, endedAt } = r.stopped!
       if (webm) {
         files.push(...postProcessVideo({
           webm, workDir: r.rawDir, videoDir: join(this.outDir, 'video'), label: r.label, t0: r.t0, size: r.size,
