@@ -102,13 +102,14 @@ describe('agent setup skill', () => {
       expect(page).toContain(explore)
       expect(page).toContain(signup)
       expect(page).toContain('key_file')
+      expect(page).toContain('Keep the approved limit')
     }
     expect(skill.indexOf(signup)).toBeLessThan(skill.indexOf('node tangle-signup.mjs start'))
     expect(skill).toContain('retry_after_seconds')
   })
 
   it('does not widen or split a grant into separate CLI requests', () => {
-    for (const products of [undefined, [], ['*'], ['router', 'sandbox'], ['--help'], ['name;echo']]) {
+    for (const products of [undefined, [], ['*'], ['router', 'sandbox'], ['--help'], ['name;echo'], ['not_supported'], ['a'.repeat(65)]]) {
       const config = { ...product, signup: { kind: 'device' as const, products } }
       expect(renderAgentManifest(config).signup).not.toHaveProperty('cli')
       expect(renderAgentSetupSkill(config)).not.toContain('tangle signup ')

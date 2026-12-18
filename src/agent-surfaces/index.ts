@@ -266,6 +266,8 @@ function requestedProducts(signup: AgentSignup): string[] | undefined {
 
 const keyReuse = 'Reuse a key only if the owner confirms the same agent, exact products and lifetime cap. If the cap is spent, stop and ask the owner.'
 
+const keyGuidance = [keyReuse, 'Keep the approved limit even if the example requests more. Never request a second key to increase it.']
+
 // The CLI supports one product per grant. Keep the exact request for the
 // verified download when several products must share one spending cap.
 function signupCli(signup: AgentSignup) {
@@ -273,7 +275,7 @@ function signupCli(signup: AgentSignup) {
   if (signup.kind !== 'device' || ids?.length !== 1) return
   const product = ids[0]
   const budget = signup.budgetUsd ?? 25
-  if (!product || !/^[a-z0-9][a-z0-9_-]*$/.test(product)) return
+  if (!product || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(product)) return
   if (!Number.isFinite(budget) || budget < 1 || budget > 1000 || Math.round(budget * 1e9) / 1e9 !== budget) return
   return {
     guide: 'https://tangle.tools/cli/',
@@ -303,8 +305,8 @@ function signupSection(config: AgentSurfaceConfig, afterIndex: boolean): string[
   return [
     '## 1. Get a scoped key (one owner approval)',
     '',
-    `For this first call, use a key approved for ${products || config.name} with a $${budget} lifetime cap.`,
-    keyReuse,
+    `Use a key approved for ${products || config.name}. The example requests a $${budget} lifetime cap.`,
+    ...(cli && afterIndex ? [] : keyGuidance),
     `Load a matching key as \`${env}\` and go to step 2. Never print, log, paste or commit a key.`,
     '',
     ...(cli ? [
@@ -456,6 +458,7 @@ function quickStartLines(config: AgentSurfaceConfig): string[] {
   return [
     ...(cli ? [
       `[Install the Tangle CLI](${cli.guide}) with \`${cli.install}\`. Check access with \`${cli.explore}\`.`,
+      ...keyGuidance,
       `For a new key, run \`${cli.signup}\`. Share the link and code privately. Repeat the command after owner approval.`,
       `Confirm the scope and limit. Use the contents of \`key_file\` as \`${config.apiKeyEnv}\` for the approved call. Keep the key private.`,
       'If you already completed this call in the setup guide, use its result and skip the example below.',
