@@ -33,10 +33,10 @@ export interface RoleSelectOption {
   line: string
 }
 
-export interface RoleSelectProps {
+export interface RoleSelectProps<R extends string = WorkspaceRole> {
   /** A workspace role, or with `roles` one of their ids; a value none of them has shows `customLabel`. */
-  value: string
-  onChange(role: string): void
+  value: R | string
+  onChange(role: R): void
   /** The roles to offer instead of the workspace roles. */
   roles?: readonly RoleSelectOption[]
   /** Shown when `value` matches no offered role (default "Custom access"). */
@@ -51,12 +51,12 @@ const WORKSPACE_OPTIONS: readonly RoleSelectOption[] = ASSIGNABLE_WORKSPACE_ROLE
   id: role, label: ROLE_CAPABILITY[role], line: ROLE_DESCRIPTION[role],
 }))
 
-export function RoleSelect({ value, onChange, roles, customLabel = 'Custom access', ariaLabel, id, disabled }: RoleSelectProps) {
+export function RoleSelect<R extends string = WorkspaceRole>({ value, onChange, roles, customLabel = 'Custom access', ariaLabel, id, disabled }: RoleSelectProps<R>) {
   const options = roles ?? WORKSPACE_OPTIONS
   const shown = options.find((role) => role.id === value)?.label
     ?? (roles ? customLabel : ROLE_CAPABILITY[value as WorkspaceRole] ?? customLabel)
   return (
-    <Select value={value} onValueChange={(role) => onChange(role)} disabled={disabled}>
+    <Select value={value} onValueChange={(role) => onChange(role as R)} disabled={disabled}>
       <SelectTrigger id={id} aria-label={ariaLabel}>
         <SelectValue>{shown}</SelectValue>
       </SelectTrigger>
