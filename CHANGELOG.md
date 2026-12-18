@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.138
+
+- docs: check what readers understand in generated app journeys (#1724)
+
 ## 4.0.137
 
 - Use one verified signup download in agent setup guides (#1721)
