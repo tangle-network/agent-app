@@ -71,6 +71,7 @@ const PROBE = ({ triggerIndex, minPanelPx }) => {
   if (!panel) return { error: 'no panel in the document while expanded' }
 
   const rect = panel.getBoundingClientRect()
+  const anchor = trigger.getBoundingClientRect()
   const cs = getComputedStyle(panel)
 
   // Centre, plus the centres of the first two option rows: a panel can be
@@ -122,10 +123,11 @@ const PROBE = ({ triggerIndex, minPanelPx }) => {
     onScreen:
       rect.width >= minPanelPx &&
       rect.height >= minPanelPx &&
-      rect.bottom > 0 &&
-      rect.right > 0 &&
-      rect.top < window.innerHeight &&
-      rect.left < window.innerWidth,
+      // A growing menu can still pass every centre hit while its last rows
+      // extend beyond the viewport or cover the button that opened it.
+      rect.top >= 0 && rect.left >= 0 &&
+      rect.bottom <= window.innerHeight && rect.right <= window.innerWidth &&
+      (rect.bottom <= anchor.top || rect.top >= anchor.bottom),
     hits,
     clippers: clippers.slice(0, 4),
   }
