@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
 
-import { AgentSessionControls, HarnessGlyph, type AgentSessionControlsProps } from '../../web-react'
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@tangle-network/ui/primitives'
+import { AgentSessionControls, HarnessGlyph, HarnessPicker, type AgentSessionControlsProps } from '../../web-react'
 import type { Harness } from '../../harness'
 import { AutoClick, catalogModels, DEFAULT_MODEL_ID, NON_REASONING_MODEL_ID, withPopoverHeadroom } from './fixtures'
 
@@ -223,6 +224,29 @@ export const HarnessMenuOpen: Story = {
     </div>
   ),
 }
+
+// The capped choice list opens above a full-width field in a scrolling
+// sheet. Filter down to one option, clear the query and reach the last row.
+function HarnessSheet() {
+  const [harness, select] = useState<Harness | ''>('opencode')
+  return (
+    <Sheet defaultOpen>
+      <SheetContent className="flex flex-col overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle>Session settings</SheetTitle>
+          <SheetDescription>Choose the harness for this session.</SheetDescription>
+        </SheetHeader>
+        <div className="mt-auto">
+          <AutoClick>
+            <HarnessPicker variant="field" available={GLYPH_HARNESSES} value={harness} onChange={select} />
+          </AutoClick>
+        </div>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+export const HarnessMenuInSheet: Story = { render: () => <HarnessSheet /> }
 
 export const EffortMenuOpen: Story = {
   name: 'Effort menu open',
