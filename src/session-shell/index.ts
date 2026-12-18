@@ -34,7 +34,16 @@ export interface SessionSummary {
   /** Free-form product label (gtm categories, legal matter types). Passed
    *  through untouched — the shell never interprets it. */
   category?: string | null
+  /**
+   * The row's state from the product's own records (never from a streaming turn): `attention` when something waits on
+   * the person, `running` while work runs. The rail draws it in the icon column.
+   */
+  status?: SessionRowStatus
+  /** With `attention`: why, in about five words ("Stopped at its $1 cap"). Shown under the title. */
+  reason?: string
 }
+
+export type SessionRowStatus = 'attention' | 'running'
 
 /** One fetched page of sessions with an optional continuation cursor. */
 export interface SessionPage {
@@ -84,6 +93,8 @@ export interface SessionRailSubItem<TIcon = unknown> {
   unread?: boolean
   /** Emphasised row, used for the trailing "view all" overflow link. */
   emphasis?: boolean
+  /** The row's state glyph; see `SessionSummary.status`. */
+  status?: SessionRowStatus
   actions?: SessionRailAction<TIcon>[]
 }
 
@@ -101,7 +112,11 @@ export interface SessionRailNavItem<TIcon = unknown> {
   subActiveIds?: string[]
   emptyLabel?: string
   prefetch?: RailPrefetch
+  /** `group`: a plain heading with flush rows instead of a disclosure (sandbox-ui 11.0.42). */
+  presentation?: SessionRailPresentation
 }
+
+export type SessionRailPresentation = 'disclosure' | 'group'
 
 /** Per-row rename/delete wiring. Supplied by the layout that owns the dialogs;
  *  omitted (or `canEdit: false`) leaves rows read-only. */
@@ -199,6 +214,11 @@ export interface BuildSessionSubItemsOptions<TIcon = unknown> {
   prefetch?: RailPrefetch
   /** Trailing "view all" row, appended when the capped list hides sessions. */
   overflow?: { href: string; label?: string }
+  /**
+   * Tell look-alike titles apart with a date line. Defaults to `true`; a product whose titles are written once per
+   * session can turn it off, and a row's `reason` still shows.
+   */
+  dateDetails?: boolean
 }
 
 /** Session rows for the rail's expandable history item. */
@@ -210,6 +230,7 @@ export function buildSessionSubItems<TIcon = unknown>({
   untitledLabel = UNTITLED_SESSION_LABEL,
   prefetch = 'intent',
   overflow,
+  dateDetails = true,
 }: BuildSessionSubItemsOptions<TIcon>): SessionRailSubItem<TIcon>[] {
   /**
    * Only the handlers the product actually supplied. An empty result becomes
@@ -242,11 +263,13 @@ export function buildSessionSubItems<TIcon = unknown>({
     return built.length ? built : undefined
   }
 
-  const details = sessionRowDetails(sessions, untitledLabel)
+  const details = dateDetails ? sessionRowDetails(sessions, untitledLabel) : new Map<string, string>()
   const rows: SessionRailSubItem<TIcon>[] = sessions.map((session) => ({
     id: session.id,
     label: sessionLabel(session, untitledLabel),
-    ...(details.has(session.id) ? { detail: details.get(session.id) } : {}),
+    ...(session.status === 'attention' && session.reason?.trim() ? { detail: session.reason.trim() }
+      : details.has(session.id) ? { detail: details.get(session.id) } : {}),
+    ...(session.status ? { status: session.status } : {}),
     href: hrefForSession(session.id),
     prefetch,
     isLoading: respondingSessionIds?.has(session.id) ?? false,
@@ -279,6 +302,8 @@ export interface BuildSessionNavItemOptions<TIcon = unknown>
   activeSessionId?: string | null
   emptyLabel?: string
   defaultOpen?: boolean
+  /** `group` shows the sessions as a heading with flush rows and no date lines; see `SessionRailNavItem.presentation`. */
+  presentation?: SessionRailPresentation
 }
 
 /**
@@ -294,6 +319,7 @@ export function buildSessionNavItem<TIcon = unknown>({
   activeSessionId,
   emptyLabel = 'No chats yet',
   defaultOpen = true,
+  presentation,
   ...subItemOptions
 }: BuildSessionNavItemOptions<TIcon>): SessionRailNavItem<TIcon> {
   return {
@@ -303,10 +329,11 @@ export function buildSessionNavItem<TIcon = unknown>({
     href,
     expandable: true,
     defaultOpen,
-    subItems: buildSessionSubItems<TIcon>(subItemOptions),
+    subItems: buildSessionSubItems<TIcon>({ ...subItemOptions, dateDetails: subItemOptions.dateDetails ?? presentation !== 'group' }),
     subActiveIds: activeSessionId ? [activeSessionId] : undefined,
     emptyLabel,
     prefetch: subItemOptions.prefetch ?? 'intent',
+    ...(presentation ? { presentation } : {}),
   }
 }
 
