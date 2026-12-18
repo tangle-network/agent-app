@@ -619,7 +619,7 @@ interface ChatMessageMetrics
 `function` — The message thread: one centered column; user messages are right-aligned bubbles with a User label; agent messages carry an Agent meta line with model id, tokens/sec, and cost, plus a collapsible thi…
 
 ```ts
-({ messages: storedMessages, messageSize, chrome, models, renderMarkdown, renderExtras, renderAssistantActions, durable…
+({ messages: storedMessages, followLatest, threadId, messageSize, chrome, models, renderMarkdown, renderExtras, renderA…
 ```
 
 ### `ChatMessageSegment`
@@ -4043,7 +4043,7 @@ interface UseChatInteractionsResult
 `function` — Follow a growing transcript only while its reader stays at the bottom.
 
 ```ts
-() => { viewportRef: Dispatch<SetStateAction<HTMLDivElement | null>>; contentRef: Dispatch<SetStateAction<HTMLDivElemen…
+() => { viewportRef: (node: HTMLDivElement | null) => void; contentRef: Dispatch<SetStateAction<HTMLElement | null>>; f…
 ```
 
 ### `useComposerAttachments`

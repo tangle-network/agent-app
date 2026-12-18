@@ -10439,10 +10439,22 @@
           "doc": "Chapters on the video's own clock; each caption holds until the next."
         },
         {
+          "name": "CHAT_MESSAGE_SELECTORS",
+          "kind": "const",
+          "signature": "{ readonly questions: \"[data-chat-content=\\\"user\\\"]\"; readonly answers: \"[data-chat-content=\\\"assistant\\\"]\"; readonly a…",
+          "doc": "The viewer's own prompts and the readable answer segments in ChatMessages."
+        },
+        {
           "name": "ChatContract",
           "kind": "interface",
           "signature": "interface ChatContract",
           "doc": "The chat DOM a turn is read from."
+        },
+        {
+          "name": "checkConversation",
+          "kind": "function",
+          "signature": "(view: ConversationView, prior?: ConversationView | undefined, prompt?: string | undefined) => void",
+          "doc": "A new chat may acquire its address on the first submission."
         },
         {
           "name": "clickUntilSubmitted",
@@ -10460,6 +10472,30 @@
           "name": "CONFIG_FILE_NAMES",
           "kind": "const",
           "signature": "readonly [\"journeys.config.mjs\", \"journeys.config.js\"]",
+          "doc": null
+        },
+        {
+          "name": "ConversationSurface",
+          "kind": "interface",
+          "signature": "interface ConversationSurface",
+          "doc": null
+        },
+        {
+          "name": "ConversationTurn",
+          "kind": "interface",
+          "signature": "interface ConversationTurn",
+          "doc": null
+        },
+        {
+          "name": "ConversationView",
+          "kind": "interface",
+          "signature": "interface ConversationView",
+          "doc": null
+        },
+        {
+          "name": "ConversationVisit",
+          "kind": "interface",
+          "signature": "interface ConversationVisit",
           "doc": null
         },
         {
@@ -10535,6 +10571,12 @@
           "doc": null
         },
         {
+          "name": "followSavedResult",
+          "kind": "function",
+          "signature": "(page: Page, link: Locator, verify: (page: Page) => Promise<void>) => Promise<string>",
+          "doc": "Validate an address by following the visible link and reopening its target."
+        },
+        {
           "name": "highlightPlan",
           "kind": "function",
           "signature": "(chapters: readonly Chapter[], t0: number, duration: number) => HighlightSegment[]",
@@ -10559,6 +10601,12 @@
           "doc": null
         },
         {
+          "name": "JourneyCheckpoint",
+          "kind": "interface",
+          "signature": "interface JourneyCheckpoint",
+          "doc": "Store off the public artifacts path."
+        },
+        {
           "name": "JourneyFiles",
           "kind": "interface",
           "signature": "interface JourneyFiles",
@@ -10571,9 +10619,27 @@
           "doc": null
         },
         {
+          "name": "JourneyLeg",
+          "kind": "interface",
+          "signature": "interface JourneyLeg",
+          "doc": "A leg has its own recording, browser context and sign-in."
+        },
+        {
+          "name": "JourneyReceipt",
+          "kind": "interface",
+          "signature": "interface JourneyReceipt",
+          "doc": "Opaque persisted record and immutable revision IDs, plus the host's grading evidence."
+        },
+        {
           "name": "JourneysConfig",
           "kind": "interface",
           "signature": "interface JourneysConfig",
+          "doc": null
+        },
+        {
+          "name": "JourneySessions",
+          "kind": "interface",
+          "signature": "interface JourneySessions",
           "doc": null
         },
         {
@@ -10587,6 +10653,12 @@
           "kind": "interface",
           "signature": "interface JourneySummaryEntry",
           "doc": "One journey in a run's `summary.json`."
+        },
+        {
+          "name": "JourneyVisit",
+          "kind": "interface",
+          "signature": "interface JourneyVisit",
+          "doc": null
         },
         {
           "name": "LEGACY_SCOREBOARD_APP",
@@ -10625,6 +10697,12 @@
           "doc": null
         },
         {
+          "name": "readConversation",
+          "kind": "function",
+          "signature": "(page: Page, surface: ConversationSurface) => Promise<ConversationView>",
+          "doc": "Measure what the reader can see before Playwright scrolls anything into view."
+        },
+        {
           "name": "rebuildVideo",
           "kind": "function",
           "signature": "(rawLabelDir: string, videoDir: string, label: string, speedup2x: boolean) => string[]",
@@ -10653,6 +10731,18 @@
           "kind": "function",
           "signature": "(routePath: string) => string[]",
           "doc": "Paths a submission from `routePath` lands on: the route itself and its single-fetch `.data` form."
+        },
+        {
+          "name": "runConversationVisit",
+          "kind": "function",
+          "signature": "(journey: Journey, page: Page, surface: ConversationSurface, visit: ConversationVisit, previous?: ConversationView | un…",
+          "doc": "Inside runJourneySessions, verify a multi-turn visit on the leg's authenticated page."
+        },
+        {
+          "name": "runJourneySessions",
+          "kind": "function",
+          "signature": "<L extends JourneyLeg>(options: JourneySessions<L>) => Promise<JourneyReceipt[]>",
+          "doc": "Record one leg at a time."
         },
         {
           "name": "SCOREBOARD_STATUSES",
@@ -28996,6 +29086,7 @@
         "hub-approvals",
         "hub-approvals-react",
         "interactions",
+        "journeys",
         "missions",
         "plans",
         "platform",
@@ -29470,7 +29561,7 @@
         {
           "name": "ChatMessages",
           "kind": "function",
-          "signature": "({ messages: storedMessages, messageSize, chrome, models, renderMarkdown, renderExtras, renderAssistantActions, durable…",
+          "signature": "({ messages: storedMessages, followLatest, threadId, messageSize, chrome, models, renderMarkdown, renderExtras, renderA…",
           "doc": "The message thread: one centered column; user messages are right-aligned bubbles with a User label; agent messages carry an Agent meta line with model id, tokens/sec, and cost, plus a collapsible thi…"
         },
         {
@@ -32038,7 +32129,7 @@
         {
           "name": "useChatScroll",
           "kind": "function",
-          "signature": "() => { viewportRef: Dispatch<SetStateAction<HTMLDivElement | null>>; contentRef: Dispatch<SetStateAction<HTMLDivElemen…",
+          "signature": "() => { viewportRef: (node: HTMLDivElement | null) => void; contentRef: Dispatch<SetStateAction<HTMLElement | null>>; f…",
           "doc": "Follow a growing transcript only while its reader stays at the bottom."
         },
         {
@@ -32391,6 +32482,7 @@
         "hub-approvals",
         "hub-approvals-react",
         "interactions",
+        "journeys",
         "missions",
         "plans",
         "platform",
@@ -32686,6 +32778,7 @@
         "hub-approvals",
         "hub-approvals-react",
         "interactions",
+        "journeys",
         "missions",
         "plans",
         "platform",
@@ -32757,6 +32850,7 @@
         "hub-approvals",
         "hub-approvals-react",
         "interactions",
+        "journeys",
         "missions",
         "plans",
         "platform",
@@ -33422,6 +33516,18 @@
       "dependsOn": [],
       "error": null,
       "exports": [
+        {
+          "name": "startupRecovery",
+          "kind": "function",
+          "signature": "(options?: StartupRecoveryOptions) => Plugin<any>",
+          "doc": "Install a small, independent same-origin loading screen in a Vite HTML build."
+        },
+        {
+          "name": "StartupRecoveryOptions",
+          "kind": "interface",
+          "signature": "interface StartupRecoveryOptions",
+          "doc": null
+        },
         {
           "name": "workerChunkGraph",
           "kind": "function",
