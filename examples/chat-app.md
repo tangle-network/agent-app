@@ -282,6 +282,20 @@ and call `end()` on close. OpenAI reasoning depends on the selected model's
 supported reasoning effort. Read the [client implementation](../src/web-react/chat-stream.ts)
 when adapting callbacks or resume behavior.
 
+### Keep the newest reply in reach
+
+Place `ChatMessages` inside a bounded `overflow-y-auto` log above the composer.
+The log follows restored messages, streaming text, late image sizes and layout changes.
+Scrolling up pauses following. Returning to the end or sending the next question resumes it.
+Pass `threadId` when the same list stays mounted across conversations.
+For a visible jump control, use `useChatScroll()` on the viewport and its content.
+The message list honors that controller. Set `followLatest={false}` on a static excerpt.
+
+Test a reply taller than the screen, with the original transcript above it.
+Check the distance to the bottom on restore, during updates and after a resize.
+Scroll up mid-answer, verify the reading position survives completion, then submit
+again and verify that the final line and focused composer are both visible.
+
 ## Uploads, stored attachments and mentions
 
 Choose the existing storage boundary:

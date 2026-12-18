@@ -74,6 +74,11 @@ export interface ChatUiMessage extends ChatMessageMetrics {
 
 /** Define properties for rendering chat messages with optional models, markdown, extras, and durable cards */
 export interface ChatMessagesProps {
+  /** Follow the latest answer inside a scrolling transcript by default.
+   * Disable for a static preview or a host that controls its own scroll anchor. */
+  followLatest?: boolean
+  /** Supply when reusing a transcript across conversations without remounting it. */
+  threadId?: string
   messages: ChatUiMessage[]
   /** Shared reading scale for both user and assistant prose. Defaults to 16px
    *  at a 1.6 line height; `large` uses 17px at the same leading without

@@ -1,14 +1,32 @@
 import { useCallback, useRef, useState } from 'react'
 import { useBrowserLayoutEffect } from './controls'
 
+// An app binding the hook explicitly owns its viewport (including any jump
+// button). ChatMessages must not register a second set of input handlers.
+const managed = new WeakMap<HTMLElement, () => void>()
+
 /** Follow a growing transcript only while its reader stays at the bottom.
  * Bind the refs to the scrolling viewport and its content. ResizeObserver also
  * covers streamed markdown, image loads and tool disclosures without callers
  * maintaining a list of every update that can change the transcript height.
  */
 export function useChatScroll() {
-  const [viewport, viewportRef] = useState<HTMLDivElement | null>(null)
-  const [content, contentRef] = useState<HTMLDivElement | null>(null)
+  const scroll = useScrollController()
+  const current = useRef<HTMLDivElement | null>(null)
+  const resume = useRef(scroll.resume)
+  useBrowserLayoutEffect(() => { resume.current = scroll.resume }, [scroll.resume])
+  const viewportRef = useCallback((node: HTMLDivElement | null) => {
+    if (current.current) managed.delete(current.current)
+    current.current = node
+    if (node) managed.set(node, () => resume.current())
+    scroll.viewportRef(node)
+  }, [scroll.viewportRef])
+  return { viewportRef, contentRef: scroll.contentRef, following: scroll.following, jumpToLatest: scroll.jumpToLatest }
+}
+
+function useScrollController() {
+  const [viewport, viewportRef] = useState<HTMLElement | null>(null)
+  const [content, contentRef] = useState<HTMLElement | null>(null)
   const [following, setFollowing] = useState(true)
   const followingRef = useRef(true)
   const previousTop = useRef(0)
@@ -22,11 +40,14 @@ export function useChatScroll() {
       previousTop.current = viewport.scrollTop
     }
   }, [viewport])
-  const jumpToLatest = useCallback(() => {
+  const resume = useCallback(() => {
     follow(true)
     scrollToBottom()
+  }, [follow, scrollToBottom])
+  const jumpToLatest = useCallback(() => {
+    resume()
     viewport?.focus({ preventScroll: true })
-  }, [viewport, follow, scrollToBottom])
+  }, [viewport, resume])
 
   useBrowserLayoutEffect(() => {
     if (!viewport || !content) return
@@ -37,6 +58,7 @@ export function useChatScroll() {
       if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 24) follow(true)
     })
     const wheel = (event: WheelEvent) => {
+      if (viewport.scrollHeight <= viewport.clientHeight) return
       if (event.deltaY < 0) follow(false)
       else if (event.deltaY > 0) resumeAtBottom()
     }
@@ -44,7 +66,7 @@ export function useChatScroll() {
     const touchStart = (event: TouchEvent) => { touchY = event.touches[0]?.clientY ?? 0 }
     const touchMove = (event: TouchEvent) => {
       const nextY = event.touches[0]?.clientY ?? touchY
-      if (nextY > touchY) follow(false)
+      if (nextY > touchY && viewport.scrollHeight > viewport.clientHeight) follow(false)
       else if (nextY < touchY) resumeAtBottom()
       touchY = nextY
     }
@@ -78,10 +100,22 @@ export function useChatScroll() {
     viewport.addEventListener('pointerup', pointerUp)
     viewport.addEventListener('pointercancel', pointerUp)
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
-    observer?.observe(content)
-    observer?.observe(viewport)
+    // The list is a fragment. In a bare scrolling log, its rows are
+    // direct children; observing the fixed viewport alone misses growth.
+    const direct = content === viewport
+    const observe = () => {
+      observer?.disconnect()
+      observer?.observe(viewport)
+      if (!direct) observer?.observe(content)
+      else for (const child of viewport.children) observer?.observe(child)
+    }
+    observe()
+    const rows = direct && typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(() => { observe(); resize() }) : null
+    rows?.observe(viewport, { childList: true })
     resize()
     return () => {
+      rows?.disconnect()
       observer?.disconnect()
       viewport.removeEventListener('scroll', scroll)
       viewport.removeEventListener('wheel', wheel)
@@ -94,5 +128,48 @@ export function useChatScroll() {
     }
   }, [viewport, content, follow, scrollToBottom])
 
-  return { viewportRef, contentRef, following, jumpToLatest }
+  return { viewportRef, contentRef, following, jumpToLatest, resume }
+}
+
+// Only the nearest bounded transcript may move. Never scroll the page,
+// take focus from the composer or create a second scrollable wrapper.
+export function useMessageFollow(threadId: string | undefined, loading: boolean, enabled: boolean) {
+  // Resolve after the commit has attached the containing app's refs too.
+  const [marker, markerRef] = useState<HTMLTemplateElement | null>(null)
+  const { viewportRef, contentRef, resume } = useScrollController()
+  const previous = useRef({ threadId, loading })
+  const parent = useRef<HTMLElement | null>(null)
+
+  useBrowserLayoutEffect(() => {
+    if (!enabled || !marker) return
+    let child = marker.parentElement
+    let viewport = child
+    while (viewport && viewport !== document.body && viewport !== document.documentElement) {
+      if (managed.has(viewport) || /^(auto|scroll|overlay)$/.test(getComputedStyle(viewport).overflowY)) {
+        parent.current = viewport
+        if (!managed.has(viewport)) {
+          viewportRef(viewport)
+          contentRef(child ?? viewport)
+        }
+        break
+      }
+      child = viewport
+      viewport = viewport.parentElement
+    }
+    return () => {
+      parent.current = null
+      viewportRef(null)
+      contentRef(null)
+    }
+  }, [enabled, marker, viewportRef, contentRef])
+
+  useBrowserLayoutEffect(() => {
+    const last = previous.current
+    previous.current = { threadId, loading }
+    if (parent.current && (last.threadId !== threadId || (loading && !last.loading))) {
+      const follow = managed.get(parent.current) ?? resume
+      follow()
+    }
+  }, [loading, threadId, resume])
+  return markerRef
 }

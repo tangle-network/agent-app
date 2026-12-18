@@ -56,6 +56,7 @@ describe('useChatScroll', () => {
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { callback(0); return 1 })
     render(<Transcript />)
     const viewport = screen.getByTestId('viewport')
+    metrics(150, 150)
     fireEvent.wheel(viewport, { deltaY: -10 })
     metrics(150, 150)
     fireEvent.wheel(viewport, { deltaY: 10 })

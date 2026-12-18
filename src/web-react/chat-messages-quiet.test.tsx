@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
-import { ChatMessages, type ChatUiMessage } from './index'
+import { ChatMessages, useChatScroll, type ChatUiMessage } from './index'
 
 afterEach(cleanup)
 
@@ -102,4 +102,58 @@ describe('ChatMessages quiet chrome', () => {
     expect(assistantCopy?.className).toContain('bg-transparent')
     expect(assistantCopy?.className).toContain('text-[hsl(var(--foreground))]')
   })
+})
+
+describe('ChatMessages transcript viewport', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+
+  it('lands on the newest text, yields through a late resize and resumes for a new send', () => {
+    let resize = () => {}
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { resize = callback }
+      observe() {}
+      disconnect() {}
+    })
+    const view = (loading: boolean) => <div data-testid="viewport" style={{ overflowY: 'auto' }}>
+      <div role="log"><ChatMessages chrome="quiet" loading={loading} messages={thread} /></div>
+    </div>
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(900)
+    const { rerender } = render(view(false), { container: host })
+    const viewport = screen.getByTestId('viewport')
+    expect(viewport.scrollTop).toBe(900)
+    expect(host.scrollTop).toBe(0)
+    fireEvent.wheel(viewport, { deltaY: -200 })
+    viewport.scrollTop = 600
+    fireEvent.scroll(viewport)
+    height.mockReturnValue(1000)
+    resize()
+    expect(viewport.scrollTop).toBe(600)
+    rerender(view(true))
+    expect(viewport.scrollTop).toBe(1000)
+    fireEvent.wheel(viewport, { deltaY: -200 })
+    viewport.scrollTop = 750
+    fireEvent.scroll(viewport)
+    rerender(view(false))
+    expect(viewport.scrollTop).toBe(750)
+  })
+  it('uses a single explicit controller and does not capture a static preview', () => {
+    const observe = vi.fn()
+    vi.stubGlobal('ResizeObserver', class { observe = observe; disconnect() {} })
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(900)
+    function Embedded() {
+      const scroll = useChatScroll()
+      return <div data-testid="owned" ref={scroll.viewportRef} style={{ overflowY: 'auto' }}>
+        <div ref={scroll.contentRef}><ChatMessages messages={thread} /></div>
+      </div>
+    }
+    render(<><Embedded />
+      <div data-testid="preview" style={{ overflowY: 'auto' }}><ChatMessages messages={thread} followLatest={false} /></div>
+    </>)
+    expect(screen.getByTestId('owned').scrollTop).toBe(900)
+    expect(screen.getByTestId('preview').scrollTop).toBe(0)
+    expect(observe).toHaveBeenCalledTimes(2)
+  })
+
 })
