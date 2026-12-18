@@ -13,19 +13,24 @@ const ORIGIN = 'https://app.example'
 
 /** The narrow D1 shape over a real SQLite, so the module's SQL runs against the engine D1 is built on. */
 function d1(db: DatabaseSync): AgentAccessDatabase {
-  const statement = (sql: string, values: unknown[] = []): AgentAccessStatement & { exec(): { changes: number } } => ({
+  const statement = (sql: string, values: unknown[] = []): AgentAccessStatement & { exec(): { changes: number; results?: unknown[] } } => ({
     bind: (...next: unknown[]) => statement(sql, next),
     first: async <T,>() => (db.prepare(sql).get(...values as never[]) ?? null) as T | null,
     all: async <T,>() => ({ results: db.prepare(sql).all(...values as never[]) as T[] }),
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...values as never[]).changes) } }),
-    exec: () => ({ changes: Number(db.prepare(sql).run(...values as never[]).changes) }),
+    exec: () => /^\s*SELECT/i.test(sql)
+      ? { changes: 0, results: db.prepare(sql).all(...values as never[]) }
+      : { changes: Number(db.prepare(sql).run(...values as never[]).changes) },
   })
   return {
     prepare: sql => statement(sql),
     async batch(statements) {
       db.exec('BEGIN')
       try {
-        const out = statements.map(s => ({ meta: (s as ReturnType<typeof statement>).exec() }))
+        const out = statements.map(s => {
+          const { changes, results } = (s as ReturnType<typeof statement>).exec()
+          return { meta: { changes }, ...(results && { results }) }
+        })
         db.exec('COMMIT')
         return out
       } catch (error) { db.exec('ROLLBACK'); throw error }
@@ -186,6 +191,66 @@ describe('pairing', () => {
   })
 })
 
+describe('limits under concurrency', () => {
+  it('lets only 10 of a burst of 40 lookups run, hit or miss', async () => {
+    const started = await start()
+    const burst = await Promise.all(Array.from({ length: 40 }, (_, i) =>
+      call('/api/connect/lookup', { body: { code: i === 39 ? started.user_code : 'ABCD-EFGH' } })))
+    expect(burst.filter(res => res.status !== 429)).toHaveLength(10)
+  })
+
+  it('limits lookups to 30 an hour per user and 30 a minute per network', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    for (let minute = 0; minute < 3; minute += 1) {
+      for (let i = 0; i < 10; i += 1) expect((await call('/api/connect/lookup', { body: { code: 'ABCDEFGH' } })).status).toBe(404)
+      vi.setSystemTime(Date.now() + 61_000)
+    }
+    expect((await call('/api/connect/lookup', { body: { code: 'ABCDEFGH' } })).body).toEqual({ error: 'too_many', retryAfter: 3600 })
+    vi.setSystemTime(Date.now() + 3_601_000)
+    const users = ['u1', 'u2', 'u3', 'u4']
+    db.exec(users.map(id => `INSERT INTO users VALUES ('${id}');`).join(''))
+    let refused = 0
+    for (const userId of users) {
+      session = { userId }
+      for (let i = 0; i < 9; i += 1) if ((await call('/api/connect/lookup', { body: { code: 'ABCDEFGH' } })).status === 429) refused += 1
+    }
+    expect(refused).toBe(6)
+  })
+
+  it('caps concurrent starts per network and refuses a start with no client address', async () => {
+    const burst = await Promise.all(Array.from({ length: 25 }, () =>
+      call('/api/connect/start', { body: { name: 'Claude', role: 'reader' }, headers: ip('192.0.2.5') })))
+    expect(burst.filter(res => res.status === 200)).toHaveLength(10)
+    const bare = await access.handle(new Request(ORIGIN + '/api/connect/start', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Claude' }),
+    }))
+    expect(bare?.status).toBe(400)
+  })
+
+  it('keeps the connection cap when two approvals race', async () => {
+    for (let i = 0; i < 24; i += 1) await call('/api/agent-access/keys', { body: { name: `k${i}`, role: 'reader' } })
+    const ids: string[] = []
+    for (const address of ['198.51.100.1', '198.51.100.2']) {
+      const started = await start('reader', address)
+      ids.push((await call('/api/connect/lookup', { body: { code: started.user_code } })).body.id)
+    }
+    const results = await Promise.all(ids.map(id => call('/api/connect/approve', { body: { id, role: 'reader' } })))
+    expect(results.map(res => res.status).sort()).toEqual([201, 409])
+    expect((await call('/api/agent-access', { method: 'GET' })).body.connections).toHaveLength(25)
+  })
+
+  it('leaves no live key without its audit row when the audit write fails', async () => {
+    const started = await start()
+    const found = await call('/api/connect/lookup', { body: { code: started.user_code } })
+    db.exec(`CREATE TRIGGER fail_audit BEFORE INSERT ON agent_connection BEGIN SELECT RAISE(ABORT, 'disk'); END`)
+    expect((await call('/api/connect/approve', { body: { id: found.body.id, role: 'reader' } })).status).toBe(503)
+    expect((await poll(started.api_key)).body.error).toBe('authorization_pending')
+    expect(db.prepare('SELECT count(*) AS n FROM agent_api_key').get()).toEqual({ n: 0 })
+    db.exec('DROP TRIGGER fail_audit')
+    expect((await call('/api/connect/approve', { body: { id: found.body.id, role: 'reader' } })).status).toBe(201)
+  })
+})
+
 describe('owner routes', () => {
   it('refuse every bearer, a signed-out caller and a foreign origin', async () => {
     for (const authorization of ['Bearer ak_' + '0'.repeat(32), 'Bearer sk-tan-x', 'Bearer dd2.x']) {
@@ -260,6 +325,7 @@ describe('renewal and helpers', () => {
     expect(roleOf(roles, ['universe:read', 'operator:read'])?.id).toBe('reader')
     expect(roleOf(roles, ['operator:read'])).toBeNull()
     expect(ipBucket(new Request(ORIGIN, { headers: { 'cf-connecting-ip': '2001:db8:85a3::8a2e:370:7334' } }))).toBe('2001:db8:85a3:0::/64')
+    expect(ipBucket(new Request(ORIGIN, { headers: { 'cf-connecting-ip': '::ffff:203.0.113.9' } }))).toBe('203.0.113.9')
     expect(normalizeAgentCode('wdjb mjht')).toBe('WDJBMJHT')
     expect(normalizeAgentCode('WDJB-MJH0')).toBeNull()
   })

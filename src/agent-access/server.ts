@@ -24,7 +24,8 @@ export interface AgentAccessStatement {
 }
 export interface AgentAccessDatabase {
   prepare(sql: string): AgentAccessStatement
-  batch(statements: AgentAccessStatement[]): Promise<{ meta: { changes: number } }[]>
+  /** One transaction; a SELECT's rows come back in `results`. */
+  batch(statements: AgentAccessStatement[]): Promise<{ meta: { changes: number }; results?: unknown[] }[]>
 }
 
 /** The agent gateway key fields this module reads (`SqlApiKeyStore` from 1.0.1 satisfies the store). */
@@ -129,6 +130,8 @@ const iso = (value: Date | null) => value ? value.toISOString() : null
 /** IPv4 address, or the IPv6 /64, of the caller as Cloudflare reports it. */
 export function ipBucket(request: Request): string {
   const ip = request.headers.get('cf-connecting-ip')?.trim() ?? ''
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1]
+  if (mapped) return mapped
   if (!ip.includes(':')) return ip || 'unknown'
   const [head = '', tail = ''] = ip.toLowerCase().split('::')
   const left = head ? head.split(':') : []
@@ -172,26 +175,27 @@ function sharedContext(options: AgentAccessOptions) {
   const log = options.log ?? ((event, fields) => console.log(JSON.stringify({ event, ...fields })))
   const findRole = (id: unknown) => roles.find(role => role.id === id)
 
-  async function attempts(subject: string, kind: 'start' | 'lookup', seconds: number) {
-    const row = await db.prepare('SELECT count(*) AS n FROM agent_access_attempt WHERE subject=? AND kind=? AND at>?')
-      .bind(subject, kind, now() - seconds).first<{ n: number }>()
-    return row?.n ?? 0
-  }
-
-  function recordAttempt(subjects: string[], kind: 'start' | 'lookup') {
+  /**
+   * Record this attempt, then count, in one transaction: concurrent attempts each see the others,
+   * so a burst cannot all pass a check made before any of them was written. Counts include this one.
+   */
+  async function countAttempt(kind: 'start' | 'lookup', subjects: string[], windows: Array<[subject: string, seconds: number]>) {
     const at = now()
-    return db.batch([
+    const results = await db.batch([
       db.prepare('DELETE FROM agent_access_attempt WHERE at<?').bind(at - 3600),
       ...subjects.map(subject => db.prepare('INSERT INTO agent_access_attempt(subject, kind, at) VALUES (?, ?, ?)').bind(subject, kind, at)),
+      ...windows.map(([subject, seconds]) => db.prepare('SELECT count(*) AS n FROM agent_access_attempt WHERE subject=? AND kind=? AND at>?')
+        .bind(subject, kind, at - seconds)),
     ])
+    return results.slice(1 + subjects.length).map(result => Number((result.results?.[0] as { n?: number } | undefined)?.n ?? 0))
   }
 
-  return { db, options, keyTable, idle, maxLife, codeLife, interval, maxConnections, connectPath, accessPath, origin, verificationUri, roles, log, findRole, attempts, recordAttempt }
+  return { db, options, keyTable, idle, maxLife, codeLife, interval, maxConnections, connectPath, accessPath, origin, verificationUri, roles, log, findRole, countAttempt }
 }
 type Shared = ReturnType<typeof sharedContext>
 
 function agentRoutes(shared: Shared) {
-  const { db, options, keyTable, maxLife, codeLife, interval, verificationUri, roles, log, findRole, attempts, recordAttempt } = shared
+  const { db, options, keyTable, maxLife, codeLife, interval, verificationUri, roles, log, findRole, countAttempt } = shared
   // ── Agent endpoints: public, read no cookie ────────────────────────────────
 
   async function start(request: Request): Promise<Response> {
@@ -202,30 +206,33 @@ function agentRoutes(shared: Shared) {
     if (extra || !role || name.length < 1 || name.length > 64 || !AGENT_NAME.test(name)) {
       return json({ error: 'invalid_request', error_description: `Send name (1-64 letters, digits, spaces and . _ ( ) -) and role (${roles.map(r => r.id).join(', ')}).` }, 400)
     }
+    // Cloudflare sets this header at the edge; without it every caller would share one bucket.
+    if (!request.headers.get('cf-connecting-ip')) return json({ error: 'invalid_request', error_description: 'Unknown client address.' }, 400)
     const bucket = ipBucket(request)
-    const waiting = await db.prepare(`SELECT count(*) AS n FROM agent_pairing WHERE ip_bucket=? AND state='pending' AND expires_at>?`)
-      .bind(bucket, now()).first<{ n: number }>()
-    if (await attempts(`ip:${bucket}`, 'start', 60) >= 10 || (waiting?.n ?? 0) >= 20) {
-      return json({ error: 'rate_limited' }, 429, { 'Retry-After': '60' })
-    }
-    await recordAttempt([`ip:${bucket}`], 'start')
+    const limited = () => json({ error: 'rate_limited' }, 429, { 'Retry-After': '60' })
+    const [recent = 0] = await countAttempt('start', [`ip:${bucket}`], [[`ip:${bucket}`, 60]])
+    if (recent > 10) return limited()
     const key = await options.mintKey()
     const at = now()
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const code = generateAgentCode()
+      let inserted: { meta: { changes: number } } | undefined
       try {
-        await db.batch([
+        ;[, , inserted] = await db.batch([
           db.prepare('DELETE FROM agent_pairing WHERE expires_at<=?').bind(at),
           // Revoked and expired keys stay as the audit record for a year past their end.
           db.prepare(`DELETE FROM ${keyTable} WHERE expires_at IS NOT NULL AND expires_at<?`).bind(at - maxLife),
+          // The waiting cap sits in the insert, so concurrent starts cannot pass it together.
           db.prepare(`INSERT INTO agent_pairing(id, key_hash, key_prefix, user_code, agent_name, requested_role, ip_bucket, place,
-            poll_interval, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-            .bind(hex32(), key.hash, key.prefix, code, name, role.id, bucket, placeOf(request), interval, at, at + codeLife),
+            poll_interval, created_at, expires_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            WHERE (SELECT count(*) FROM agent_pairing WHERE ip_bucket=? AND state='pending' AND expires_at>?)<20`)
+            .bind(hex32(), key.hash, key.prefix, code, name, role.id, bucket, placeOf(request), interval, at, at + codeLife, bucket, at),
         ])
       } catch (error) {
         if (attempt < 3 && /UNIQUE/i.test(String(error))) continue
         throw error
       }
+      if (inserted?.meta.changes !== 1) return limited()
       log('connect.start', { role: role.id })
       return json({ api_key: key.raw, user_code: formatAgentCode(code), verification_uri: verificationUri, expires_in: codeLife, interval })
     }
@@ -267,17 +274,17 @@ function agentRoutes(shared: Shared) {
 }
 
 function ownerRoutes(shared: Shared) {
-  const { db, options, keyTable, idle, maxConnections, origin, roles, log, findRole, attempts, recordAttempt } = shared
+  const { db, options, keyTable, idle, maxConnections, origin, roles, log, findRole, countAttempt } = shared
   // ── Owner endpoints ────────────────────────────────────────────────────────
 
   async function lookup(request: Request, owner: string): Promise<Response> {
     const bucket = ipBucket(request)
     const user = `user:${owner}`
-    if (await attempts(user, 'lookup', 3600) >= 30) return json({ error: 'too_many', retryAfter: 3600 }, 429, { 'Retry-After': '3600' })
-    if (await attempts(user, 'lookup', 60) >= 10 || await attempts(`ip:${bucket}`, 'lookup', 60) >= 30) {
-      return json({ error: 'too_many', retryAfter: 60 }, 429, { 'Retry-After': '60' })
-    }
-    await recordAttempt([user, `ip:${bucket}`], 'lookup')
+    // Counted hit or miss, before the code is read.
+    const [hour = 0, minute = 0, network = 0] = await countAttempt('lookup', [user, `ip:${bucket}`],
+      [[user, 3600], [user, 60], [`ip:${bucket}`, 60]])
+    if (hour > 30) return json({ error: 'too_many', retryAfter: 3600 }, 429, { 'Retry-After': '3600' })
+    if (minute > 10 || network > 30) return json({ error: 'too_many', retryAfter: 60 }, 429, { 'Retry-After': '60' })
     const input = await body(request)
     const code = normalizeAgentCode(input?.code)
     const row = code && await db.prepare(`SELECT * FROM agent_pairing WHERE user_code=? AND state='pending' AND expires_at>?`)
@@ -313,21 +320,33 @@ function ownerRoutes(shared: Shared) {
     const row = await db.prepare('SELECT * FROM agent_pairing WHERE id=?').bind(id).first<PairingRow>()
     if (!row) return json({ error: 'no_longer_waiting' }, 409)
     let keyId: string | null = null
+    let capped = false
     try {
+      // The key is created already ended and comes alive only in the batch that writes its audit row,
+      // so a crash between the two leaves a dead key, never a live one without a record.
       // The unique key-hash index blocks a second approval of the same request.
       keyId = (await options.keys.create(owner, {
         name: row.agent_name, keyHash: row.key_hash, keyPrefix: row.key_prefix, scopes: [...role.scopes],
         rateLimit: options.rateLimit ?? 60, dailyLimit: options.dailyLimit ?? 1000, spendingLimitCents: null,
-        expiresAt: new Date((at + idle) * 1000),
+        expiresAt: new Date((at - 1) * 1000),
       })).id
-      await db.batch([
-        db.prepare(`INSERT INTO agent_connection(key_id, owner_id, source, place, requested_at) VALUES (?, ?, 'code', ?, ?)`)
-          .bind(keyId, owner, row.place, row.created_at),
-        db.prepare('DELETE FROM agent_pairing WHERE id=?').bind(id),
+      const recorded = `EXISTS(SELECT 1 FROM agent_connection WHERE key_id=? AND revoked_at IS NULL)`
+      const [inserted] = await db.batch([
+        // The cap sits in the insert, so two approvals at once cannot pass it together.
+        db.prepare(`INSERT INTO agent_connection(key_id, owner_id, source, place, requested_at) SELECT ?, ?, 'code', ?, ?
+          WHERE (SELECT count(*) FROM agent_connection c JOIN ${keyTable} k ON k.id=c.key_id
+            WHERE c.owner_id=? AND c.revoked_at IS NULL AND k.expires_at>?)<?`)
+          .bind(keyId, owner, row.place, row.created_at, owner, at, maxConnections),
+        db.prepare(`UPDATE ${keyTable} SET expires_at=? WHERE id=? AND ${recorded}`).bind(at + idle, keyId, keyId),
+        db.prepare(`DELETE FROM agent_pairing WHERE id=? AND ${recorded}`).bind(id, keyId),
       ])
+      capped = inserted?.meta.changes !== 1
+      if (capped) throw new Error('connection cap')
     } catch (error) {
-      if (keyId) await options.keys.delete(owner, keyId).catch(() => false)
-      await release()
+      // A key that cannot be deleted stays ended and its request stays approved, so it is never approved twice.
+      const removed = keyId ? await options.keys.delete(owner, keyId).catch(() => false) : true
+      if (removed) await release()
+      if (capped) return json({ error: 'too_many_connections', limit: maxConnections }, 409)
       console.error('agent access: approval did not complete', error instanceof Error ? error.message : String(error))
       return json({ error: 'temporarily_unavailable' }, 503)
     }
@@ -350,9 +369,8 @@ function ownerRoutes(shared: Shared) {
     const live = (await options.keys.list(owner)).filter(key => key.expiresAt && key.expiresAt.getTime() > Date.now())
     if (!live.length) return []
     const ids = live.map(key => key.id)
-    const marks = ids.map(() => '?').join(',')
-    const { results } = await db.prepare(`SELECT key_id, source, place, requested_at, revoked_at FROM agent_connection WHERE key_id IN (${marks})`)
-      .bind(...ids).all<ConnectionRow>()
+    const { results } = await db.prepare('SELECT key_id, source, place, requested_at, revoked_at FROM agent_connection WHERE owner_id=?')
+      .bind(owner).all<ConnectionRow>()
     const rows = new Map(results.map(row => [row.key_id, row]))
     const drafts = options.pendingWork ? await options.pendingWork(owner, ids) : {}
     return live.filter(key => !rows.get(key.id)?.revoked_at)
@@ -408,17 +426,17 @@ function ownerRoutes(shared: Shared) {
     if (!role || name.length < 1 || name.length > 64) return json({ error: 'invalid_request' }, 400)
     if (await liveConnections(owner) >= maxConnections) return json({ error: 'too_many_connections', limit: maxConnections }, 409)
     const key = await options.mintKey()
+    const at = now()
     const { id } = await options.keys.create(owner, {
       name, keyHash: key.hash, keyPrefix: key.prefix, scopes: [...role.scopes],
       rateLimit: options.rateLimit ?? 60, dailyLimit: options.dailyLimit ?? 1000, spendingLimitCents: null,
-      expiresAt: new Date((now() + idle) * 1000),
+      expiresAt: new Date((at - 1) * 1000),
     })
-    try {
-      await db.prepare(`INSERT INTO agent_connection(key_id, owner_id, source) VALUES (?, ?, 'key')`).bind(id, owner).run()
-    } catch (error) {
-      await options.keys.delete(owner, id).catch(() => false)
-      throw error
-    }
+    // As at approval: the key comes alive only in the batch that writes its audit row.
+    await db.batch([
+      db.prepare(`INSERT INTO agent_connection(key_id, owner_id, source) VALUES (?, ?, 'key')`).bind(id, owner),
+      db.prepare(`UPDATE ${keyTable} SET expires_at=? WHERE id=?`).bind(at + idle, id),
+    ])
     log('key.created', { role: role.id })
     return json({ connection: await ownedKey(owner, id), key: key.raw }, 201)
   }
@@ -430,7 +448,11 @@ function ownerRoutes(shared: Shared) {
     const session = await options.getSession(request)
     if (!session) return json({ error: 'Sign in to manage API access.' }, 401)
     const changed = options.checkViewer?.(request, session.userId)
-    if (changed) return changed
+    if (changed) {
+      const headers = new Headers(changed.headers)
+      headers.set('Cache-Control', 'no-store')
+      return new Response(changed.body, { status: changed.status, headers })
+    }
     if (request.method !== 'GET' && request.headers.get('origin') !== origin) {
       return json({ error: 'Manage API access from your signed-in browser.' }, 403)
     }
@@ -461,7 +483,8 @@ export function createAgentAccess(options: AgentAccessOptions) {
     if (pathname === `${connectPath}/deny` && method === 'POST') return deny(request)
     if (pathname === accessPath && method === 'GET') return json({ connections: await list(who) })
     if (pathname === `${accessPath}/keys` && method === 'POST') return createKey(request, who)
-    const id = new RegExp(`^${accessPath}/([0-9a-f]{32})$`).exec(pathname)?.[1]
+    const tail = pathname.startsWith(`${accessPath}/`) ? pathname.slice(accessPath.length + 1) : ''
+    const id = /^[0-9a-f]{32}$/.test(tail) ? tail : undefined
     if (id && method === 'PATCH') return change(request, who, id)
     if (id && method === 'DELETE') return disconnect(who, id)
     return json({ error: 'not_found' }, 404)

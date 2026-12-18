@@ -13,7 +13,7 @@ export function agentAccessSchemaStatements(options: { keyTable?: string; userTa
   key_prefix TEXT NOT NULL,
   user_code TEXT NOT NULL UNIQUE,
   agent_name TEXT NOT NULL CHECK (length(agent_name) BETWEEN 1 AND 64),
-  requested_role TEXT NOT NULL,
+  requested_role TEXT NOT NULL CHECK (length(requested_role) BETWEEN 1 AND 32),
   ip_bucket TEXT NOT NULL,
   place TEXT,
   state TEXT NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','approved','denied')),
