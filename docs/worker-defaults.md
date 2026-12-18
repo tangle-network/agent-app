@@ -80,6 +80,47 @@ panel once the mount has content, even if the independent script fails.
 An app that detects a failed initial import can add `data-failed` to the
 container to offer immediate manual recovery.
 
+## Keep open tabs working through a release
+
+An already open tab may request a lazy import for the first time after a
+[Worker version change](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/).
+A single-page fallback can return HTML with status 200 for the old script.
+Entry recovery has already finished by then.
+
+For a Cloudflare v1 prebuilt app, run the opt-in Node CLI **after a clean
+production build and before archiving and signing the output**.
+
+```sh
+pnpm exec agent-app-carry-assets \
+  --previous "$verified_prior/.cloudflare/output" \
+  --current .cloudflare/output
+```
+
+- The release owner verifies the last successful deployment, its archive
+  digest and its age. Pass one prior build within your rollback window.
+  Skip this step on first deploy or when that build is too old. The CLI has
+  no deployment clock, credentials or network access.
+- Both builds must use the same account, mode and named default Worker,
+  with preview disabled. Reserve the flat `assets/assets` directory beneath
+  that Worker for generated Vite files with default eight-character hashes.
+  The CLI recognizes this naming convention on trusted inputs. It carries
+  JS, CSS, WebAssembly, fonts, images and media. It skips maps, HTML,
+  unversioned files, headers and server bundles. Custom file names or asset
+  layouts need a separate compatibility check.
+- Keep the entire output, including `agent-app-carry.json` beside `v1`,
+  in the qualified archive. Cloudflare serves only the Worker's public assets.
+  The private inventory excludes inherited files from the next carry. A
+  pre-adoption archive without an inventory is treated as a native build.
+  On any failure discard the new output and rebuild cleanly.
+- Deploy the qualified output with `cf deploy --prebuilt`. Test an open
+  tab through a deploy by visiting a previously unopened route. Check the
+  old script's bytes and JavaScript content type, unchanged draft and absence
+  of a reload. Open a fresh tab to confirm it gets the new build.
+
+This covers one forward release. Keep route-level recovery for older tabs
+and rollbacks, and keep backend contracts compatible with the prior client.
+Do not retain a build containing assets that must be withdrawn.
+
 ## Keep the Worker's chunks out of cycles
 
 Cloudflare evaluates a Worker's chunks in import order.
