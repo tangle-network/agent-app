@@ -55,6 +55,15 @@ describe('threadRouteIn', () => {
   it('reads both ids from a thread URL on the app origin', () => {
     expect(threadRouteIn(thread, c)).toEqual({ workspaceId: 'ws1', threadId: '0123456789abcdef0123456789abcdef' })
   })
+  it('reads one unambiguous thread query on the app origin', () => {
+    const query = resolveJourneysConfig({ ...GTM, chat: { threadQuery: 'threadId', newSendName: 'Review invoice' } }, {})
+    const url = query.baseUrl + '/?threadId=order%2D7&view=work'
+    expect(threadRouteIn(url, query)).toEqual({ threadId: 'order-7' })
+    expect(threadRouteIn(url + '&threadId=other', query)).toBeNull()
+    expect(threadRouteIn(query.baseUrl + '/?threadId=', query)).toBeNull()
+    expect(threadRouteIn(url.replace('gtm.example.com', 'other.example.com'), query)).toBeNull()
+    expect(() => resolveJourneysConfig({ ...GTM, chat: { ...GTM.chat, threadQuery: 'threadId' } }, {})).toThrow(/without threadPath/)
+  })
   it('refuses another origin and a non-thread path', () => {
     expect(threadRouteIn(thread.replace('gtm.example.com', 'evil.example.com'), c)).toBeNull()
     expect(threadRouteIn('https://gtm.example.com/app/ws1/chat/new', c)).toBeNull()

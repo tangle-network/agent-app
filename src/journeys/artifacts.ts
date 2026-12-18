@@ -8,7 +8,7 @@ const groups = [
   },
   {
     directory: 'video',
-    owns: (name: string) => name.endsWith('.mp4') || name.endsWith('.srt') || name.endsWith('-trace.zip'),
+    owns: (name: string) => name.endsWith('.mp4') || name.endsWith('-full.webm') || name.endsWith('.srt') || name.endsWith('-trace.zip'),
   },
   {
     directory: 'turns',

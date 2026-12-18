@@ -37,7 +37,7 @@ This kit is that harness made app-agnostic, with the scoring rule fixed: see [Ho
    The `chat` defaults are agent-app's own components (`ChatComposer`, the transcript's failure rows), so an app on the shared composer needs only what it renders itself: its assistant text, its failure-card copy, its thread URL and, when it has one, its running-turns endpoint.
    `JOURNEYS_BASE_URL` points the same journeys at a local stack.
 
-2. Install the optional `playwright` peer, and have `ffmpeg` and `ffprobe` on the host that records.
+2. Install the optional `playwright` peer. The default captioned MP4 and highlights require `ffmpeg` and `ffprobe`. On a recording host without them, call `j.finish({ format: 'webm' })` for each browser’s native WebM and an SRT track on the recording clock. This keeps the timing, trace and secret checks. Frame extraction still requires FFmpeg.
 
 3. Write a journey script. It runs with Node's type stripping, so it may be a `.ts` file.
 
@@ -75,6 +75,48 @@ This kit is that harness made app-agnostic, with the scoring rule fixed: see [Ho
    agent-app-journeys frames core-path founder  # one PNG per chapter, to look at before judging
    agent-app-journeys index ~/flows/2026-10-11 --critic ~/flows/2026-10-11/critic-result.json
    ```
+
+## Resume a journey
+
+Use `runJourneySessions` for a handoff that has to survive a closed browser, a role change or an interrupted write. Each leg signs in again, records its own chapter and film, and closes the context. A returning role sees only its own previous verified receipt.
+
+```ts
+import { runJourneySessions, startJourney } from '@tangle-network/agent-app/journeys'
+
+const journey = await startJourney(recordingId)
+try {
+  const receipts = await runJourneySessions({
+    journey, runId,
+    legs: [
+      { id: 'submit', identity: 'author', caption: 'Submit a request' },
+      { id: 'review', identity: 'reviewer', caption: 'Request a correction', device: 'phone' },
+      { id: 'correct', identity: 'author', caption: 'Send a revised request' },
+    ],
+    checkpoint: await loadCheckpoint(runId), // undefined on first run
+    save: value => replaceCheckpoint(runId, value),
+    stopAfter, // optionally 'review' on the first run, undefined when resuming
+    act: async ({ page, leg, previousReceipt }) => {
+      const saved = await useProduct(page, leg, previousReceipt)
+      return { caseId: saved.id, committedKey: saved.revision }
+    },
+    read: async ({ context, leg, receipt }) => {
+      const stored = await readRevision(context.request, runId, leg, receipt?.caseId)
+      return { caseId: stored.id, committedKey: stored.revision, observations: stored.body }
+    },
+  })
+  await checkProductState(receipts)
+} finally {
+  await journey.finish()
+}
+```
+
+The app supplies the functions in the example. Link an immutable revision to **this run, role and action**. Use a separate authenticated read of the saved revision. A current record with a matching title can hide a lost edit. Grade the returned observations against the actual request. A saved draft, a delivered message and an approved change are separate outcomes.
+
+- Use the same run ID and full leg list to resume, with a fresh recording ID each time. Each identity needs its own account. Change the run ID when changing a scenario or driver. For a conversation URL like `/?threadId=123` set `chat.threadQuery: 'threadId'` in place of `threadPath`. Set `chat.newSendName` when only the opening action has a different label.
+- Use a distinct committed key for each action on the same record by the same account. A visit that only checks a previous action belongs in `read`.
+- Store the checkpoint privately and replace it atomically. Use opaque IDs. Keep text, credentials and personal details out of them. The recorder checks the entire saved prefix against the app on resume, including the authenticated users. A checkpoint locates evidence and cannot establish the outcome alone.
+- The recorder calls `save` before the action and again after a matching read. The read phase is `verify` for a new action, `resume` for a verified one and `recover` for an interrupted one. Recovery gets no expected ID. Find the effect by run and leg or fail and reconcile it before continuing. The recorder never automatically resends an uncertain write.
+- Use [Agent Eval multi-turn conversations](https://github.com/tangle-network/agent-eval/blob/main/docs/multi-turn-optimization.md) inside a conversational leg. Make the agent transport drive the real product and supply an authored or approved reactive driver. Keep the same scenario and driver when comparing candidates. Use [observed stages and paths](https://github.com/tangle-network/agent-eval/blob/main/docs/stages-and-paths.md) to distinguish a broken handoff from a poor response. Identify any simulated dependencies alongside the recording.
 
 ## Rules every journey keeps
 

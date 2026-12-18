@@ -1,8 +1,32 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { chapterCues, frameTimes, highlightPlan, MAX_HIGHLIGHTS_S, type Chapter } from '../../src/journeys/video'
+import { postProcessVideo, chapterCues, frameTimes, highlightPlan, MAX_HIGHLIGHTS_S, type Chapter } from '../../src/journeys/video'
 
 const T0 = 1_000_000
 const at = (s: number) => T0 + s * 1000
+
+it('can export the native browser recording and a caption track without an encoder', () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'native-recording-'))
+  try {
+    const webm = join(workDir, 'source.webm')
+    const videoDir = join(workDir, 'video')
+    writeFileSync(webm, 'browser bytes')
+    const recording = {
+      workDir, webm, videoDir, label: 'author', format: 'webm' as const,
+      t0: T0, wallSeconds: 12, speedup2x: false,
+      chapters: [{ at: at(2), label: 'author', kind: 'step' as const, caption: 'Confirmed' }],
+    }
+    const saved = postProcessVideo(recording)
+    expect(saved).toEqual([join(videoDir, 'author-full.webm'), join(videoDir, 'author.srt')])
+    expect(readFileSync(saved[0]!, 'utf8')).toBe('browser bytes')
+    expect(readFileSync(saved[1]!, 'utf8')).toContain('00:00:02,000 --> 00:00:12,000\nConfirmed')
+    expect(() => postProcessVideo({ ...recording, speedup2x: true })).toThrow(/MP4 encoding/)
+  } finally {
+    rmSync(workDir, { recursive: true, force: true })
+  }
+})
 
 describe('highlightPlan', () => {
   const chapters: Chapter[] = [
