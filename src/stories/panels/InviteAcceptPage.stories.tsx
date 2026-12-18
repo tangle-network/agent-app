@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import { useRef, useState } from 'react'
 import { InviteAcceptPage } from '../../teams-react'
 import type { InviteAcceptPageProps } from '../../teams-react'
 import {
@@ -73,7 +74,7 @@ export const Revoked: Story = {
   args: { details: { status: 'revoked' }, onAccept, onNavigate },
 }
 
-/** Click through the accept: pending → Accepting… → Welcome. */
+/** Click through the accept: pending → Accepting… → Invitation accepted. */
 export const AcceptFlow: Story = {
   name: 'Accept flow (interactive)',
   args: {
@@ -84,6 +85,27 @@ export const AcceptFlow: Story = {
       console.log('onAccept')
       return { workspaceId: 'ws-acme' }
     },
+  },
+}
+
+/** Accept once, fail to open, then retry the same destination. */
+export const OpenWorkspaceRetry: Story = {
+  name: 'Accepted, workspace unavailable',
+  render: function Recovery() {
+    const first = useRef(true)
+    const [opened, setOpened] = useState(false)
+    if (opened) return <h1 className="text-center text-xl font-semibold">{INVITE_READY.workspaceName}</h1>
+    return <InviteAcceptPage
+      details={INVITE_READY}
+      onAccept={onAccept}
+      onNavigate={async target => {
+        if (target.workspaceId && first.current) {
+          first.current = false
+          throw new Error('Workspace temporarily unavailable')
+        }
+        setOpened(true)
+      }}
+    />
   },
 }
 

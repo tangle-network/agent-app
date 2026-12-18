@@ -7,21 +7,76 @@
  * fetch client. Styled with the shipped Tangle Quiet tokens (`var(--*)`).
  */
 
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { InviteAcceptPageProps } from '../contracts'
 import { BrandMark } from '../../web-react/brand-mark'
 
-export function InviteAcceptPage({ details, onAccept, onNavigate, onResendVerification }: InviteAcceptPageProps) {
-  const [accepting, setAccepting] = useState(false)
-  const [acceptError, setAcceptError] = useState<string | null>(null)
-  const [accepted, setAccepted] = useState(false)
-  const [resendingVerification, setResendingVerification] = useState(false)
+type Action = Parameters<InviteAcceptPageProps['onNavigate']>[0]['kind'] | 'accept' | 'verify'
+
+/** Show an invitation and retry workspace navigation independently. Key this page by the route token. */
+export function InviteAcceptPage(props: InviteAcceptPageProps) {
+  const { currentUserEmail, inviteEmail, status, needsEmailVerification } = props.details
+  return <Invitation key={JSON.stringify([currentUserEmail, inviteEmail, status, needsEmailVerification])} {...props} />
+}
+
+function Invitation({ details, onAccept, onNavigate, onResendVerification }: InviteAcceptPageProps) {
+  const [accepted, setAccepted] = useState<{ workspaceId?: string } | null>(null)
+  const [pending, setPending] = useState<Action | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [verificationSent, setVerificationSent] = useState(false)
+  const active = useRef<AbortController | null>(null)
+  useLayoutEffect(() => () => active.current?.abort(), [])
+
+  // An unmounted route can still receive a membership receipt. Do not undo the
+  // write or use the old receipt to move a different account into a workspace.
+  async function run(action: Action) {
+    if (active.current) return
+    active.current = new AbortController()
+    const { signal } = active.current
+    setPending(action)
+    setError(null)
+    try {
+      if (action === 'verify') {
+        await onResendVerification?.()
+        if (!signal.aborted) setVerificationSent(true)
+        return
+      }
+      let workspaceId = accepted?.workspaceId
+      if (action === 'accept') {
+        const result = await onAccept()
+        if (signal.aborted) return
+        const id = result?.workspaceId
+        workspaceId = typeof id === 'string' && id.trim() ? id : undefined
+        setAccepted({ workspaceId })
+        if (!workspaceId) return
+        action = 'open-app'
+        setPending(action)
+      }
+      await onNavigate(workspaceId ? { kind: 'open-app', workspaceId } : { kind: action }, signal)
+    } catch (err) {
+      if (signal.aborted) return
+      if (action === 'accept') setError(err instanceof Error ? err.message : 'Couldn’t accept this invitation.')
+      else if (action === 'open-app') setError('We couldn’t open the workspace. Try again.')
+      else if (action === 'switch-account') setError('We couldn’t switch accounts. Try again.')
+      else if (action === 'verify') setError('The verification email couldn’t be sent. Try again.')
+      else setError('Couldn’t continue to sign in. Try again.')
+    } finally {
+      active.current = null
+      if (!signal.aborted) setPending(null)
+    }
+  }
+
+  const alert = error && <p role="alert" className="mb-4 text-sm text-[var(--text-danger)]">{error}</p>
+  const primary = (action: Action, label: string) => (
+    <PrimaryButton onClick={() => void run(action)} disabled={pending !== null}>{label}</PrimaryButton>
+  )
+  const open = primary('open-app', pending === 'open-app' ? 'Opening…' : 'Open workspace')
 
   if (details.status === 'invalid') {
     return (
       <Shell title="Invalid invitation" body="This link is invalid or already used. Ask the workspace admin to send a new one.">
-        <PrimaryButton onClick={() => onNavigate({ kind: 'sign-in' })}>Go to sign in</PrimaryButton>
+        {alert}
+        {primary('sign-in', 'Go to sign in')}
       </Shell>
     )
   }
@@ -29,7 +84,8 @@ export function InviteAcceptPage({ details, onAccept, onNavigate, onResendVerifi
   if (details.status === 'already-accepted') {
     return (
       <Shell title="Already accepted" body="This invitation has already been accepted.">
-        <PrimaryButton onClick={() => onNavigate({ kind: 'open-app' })}>Open workspace</PrimaryButton>
+        {alert}
+        {open}
       </Shell>
     )
   }
@@ -37,7 +93,8 @@ export function InviteAcceptPage({ details, onAccept, onNavigate, onResendVerifi
   if (details.status === 'expired') {
     return (
       <Shell title="Invitation expired" body="This invitation has expired. Ask the workspace admin to send a new one.">
-        <PrimaryButton onClick={() => onNavigate({ kind: 'sign-in' })}>Go to sign in</PrimaryButton>
+        {alert}
+        {primary('sign-in', 'Go to sign in')}
       </Shell>
     )
   }
@@ -45,7 +102,8 @@ export function InviteAcceptPage({ details, onAccept, onNavigate, onResendVerifi
   if (details.status === 'revoked') {
     return (
       <Shell title="Invitation revoked" body="This invitation has been revoked. Ask the workspace admin to send a new one.">
-        <PrimaryButton onClick={() => onNavigate({ kind: 'sign-in' })}>Go to sign in</PrimaryButton>
+        {alert}
+        {primary('sign-in', 'Go to sign in')}
       </Shell>
     )
   }
@@ -66,9 +124,10 @@ export function InviteAcceptPage({ details, onAccept, onNavigate, onResendVerifi
             <span className="font-medium text-[var(--text-primary)]">{details.inviteEmail}</span> to accept.
           </p>
         )}
+        {alert}
         <div className="flex gap-2">
-          <PrimaryButton onClick={() => onNavigate({ kind: 'sign-in' })}>Sign in</PrimaryButton>
-          <SecondaryButton onClick={() => onNavigate({ kind: 'sign-up' })}>Create account</SecondaryButton>
+          {primary('sign-in', 'Sign in')}
+          <SecondaryButton disabled={!!pending} onClick={() => void run('sign-up')}>Create account</SecondaryButton>
         </div>
       </Shell>
     )
@@ -76,10 +135,12 @@ export function InviteAcceptPage({ details, onAccept, onNavigate, onResendVerifi
 
   if (accepted) {
     return (
-      <Shell title="Welcome!">
-        <p className="text-sm text-[var(--text-secondary)]">
+      <Shell title="Invitation accepted">
+        <p className="mb-4 text-sm text-[var(--text-secondary)]">
           You've joined <span className="font-medium text-[var(--text-primary)]">{workspaceName}</span>.
         </p>
+        {alert}
+        {open}
       </Shell>
     )
   }
@@ -92,33 +153,6 @@ export function InviteAcceptPage({ details, onAccept, onNavigate, onResendVerifi
   const expiryLabel = details.expiresAt != null
     ? new Date(details.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : null
-
-  async function handleAccept() {
-    setAccepting(true)
-    setAcceptError(null)
-    try {
-      const result = await onAccept()
-      setAccepted(true)
-      if (result && 'workspaceId' in result && result.workspaceId) {
-        onNavigate({ kind: 'open-app', workspaceId: result.workspaceId })
-      }
-    } catch (err) {
-      setAcceptError(err instanceof Error ? err.message : 'Failed to accept invitation')
-    } finally {
-      setAccepting(false)
-    }
-  }
-
-  async function handleResendVerification() {
-    if (!onResendVerification || resendingVerification) return
-    setResendingVerification(true)
-    try {
-      await onResendVerification()
-      setVerificationSent(true)
-    } finally {
-      setResendingVerification(false)
-    }
-  }
 
   return (
     <Shell title="Join workspace">
@@ -149,29 +183,25 @@ export function InviteAcceptPage({ details, onAccept, onNavigate, onResendVerifi
             : 'Verify your email address before you can accept this invitation.'}
         </div>
       )}
-      {acceptError && (
-        <p role="alert" className="mb-4 text-sm text-[var(--text-danger)]">{acceptError}</p>
-      )}
+      {alert}
       <div className="flex gap-2">
         {emailMismatch ? (
-          <PrimaryButton onClick={() => onNavigate({ kind: 'switch-account' })}>Switch account</PrimaryButton>
+          primary('switch-account', 'Switch account')
         ) : needsVerification ? (
           onResendVerification ? (
             <PrimaryButton
-              onClick={() => void handleResendVerification()}
-              disabled={resendingVerification || verificationSent}
+              onClick={() => void run('verify')}
+              disabled={!!pending || verificationSent}
             >
-              {verificationSent ? 'Verification sent' : resendingVerification ? 'Sending…' : 'Resend verification email'}
+              {verificationSent ? 'Verification sent' : pending === 'verify' ? 'Sending…' : 'Resend verification email'}
             </PrimaryButton>
           ) : (
-            <PrimaryButton onClick={() => onNavigate({ kind: 'open-app' })}>Open app</PrimaryButton>
+            primary('open-app', 'Open app')
           )
         ) : (
-          <PrimaryButton onClick={() => void handleAccept()} disabled={accepting}>
-            {accepting ? 'Accepting…' : 'Accept invitation'}
-          </PrimaryButton>
+          primary('accept', pending === 'accept' ? 'Accepting…' : 'Accept invitation')
         )}
-        <SecondaryButton onClick={() => onNavigate({ kind: 'open-app' })}>Not now</SecondaryButton>
+        <SecondaryButton disabled={!!pending} onClick={() => void run('open-app')}>Not now</SecondaryButton>
       </div>
     </Shell>
   )
@@ -179,7 +209,7 @@ export function InviteAcceptPage({ details, onAccept, onNavigate, onResendVerifi
 
 function Shell({ title, body, children }: { title: string; body?: string; children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-col">
+    <div className="mx-auto flex w-full min-w-0 max-w-sm flex-col [overflow-wrap:anywhere]">
       <span className="mb-4 flex items-center gap-2 text-[var(--text-muted)]">
         <BrandMark size={22} className="shrink-0" />
         <span className="text-xs font-semibold uppercase tracking-[0.05em]">Tangle Teams</span>
@@ -197,19 +227,20 @@ function PrimaryButton({ children, onClick, disabled }: { children: React.ReactN
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex-1 rounded bg-[var(--brand-primary)] px-4 py-2 text-sm text-[hsl(var(--primary-foreground))] disabled:opacity-50"
+      className="min-h-11 flex-1 rounded bg-[var(--brand-primary)] px-4 py-2 text-sm text-[hsl(var(--primary-foreground))] disabled:opacity-50"
     >
       {children}
     </button>
   )
 }
 
-function SecondaryButton({ children, onClick }: { children: React.ReactNode; onClick(): void }) {
+function SecondaryButton({ children, onClick, disabled }: { children: React.ReactNode; onClick(): void; disabled?: boolean }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={onClick}
-      className="flex-1 rounded border border-[var(--border-default)] px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+      className="min-h-11 shrink-0 rounded border border-[var(--border-default)] px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
     >
       {children}
     </button>

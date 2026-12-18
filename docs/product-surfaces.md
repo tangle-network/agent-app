@@ -217,6 +217,32 @@ says nothing about delivery or acceptance. In a product with email delivery,
 **Send invite** must use the configured transport. Keep the recorded send outcome
 when delivery settings change. [Example](../src/stories/settings/SettingsPage.stories.tsx)
 and [browser proof](../scripts/prove-settings-pages.mjs).
+
+**Accepting a link.** Use `InviteTokenPage` from `@tangle-network/agent-app/teams-react`
+with the loader’s `details`, route `token` and router `navigate`. The accept endpoint
+must return a successful response with a nonempty `workspaceId`. For a product
+with an account chooser, pass `switchAccountPath={back => '/choose?next=' + encodeURIComponent(back)}`.
+That route owns account selection. Omitting the prop keeps sign-out followed by sign-in.
+
+If the product owns the accept request, key `InviteAcceptPage` by the route token.
+Resolve `onAccept` with `{ workspaceId }` as soon as the server confirms membership.
+Open that workspace in `onNavigate`. Return its promise so a failed switch leaves
+**Open workspace** available without accepting a second time. Check the signal
+after any wait to avoid redirecting a new account.
+
+```tsx
+<InviteAcceptPage
+  key={token}
+  details={details}
+  onAccept={() => acceptMembership(token)}
+  onNavigate={async (target, signal) => {
+    if (target.kind !== 'open-app' || !target.workspaceId) return handleAccountRoute(target)
+    await selectWorkspace(target.workspaceId)
+    if (!signal?.aborted) return navigate('/app')
+  }}
+/>
+```
+
 `ExportSection` runs the workspace export as rows. `DeleteWorkspaceSection`
 counts what goes and asks for the name. `TimezonePicker` searches zones by city
 or UTC offset. Product rows go in the same cards from the same atoms.
