@@ -124,6 +124,21 @@ function applyDependencyCohort(manifest, cohort, variant) {
   }
 }
 
+function browserEvidenceDir() {
+  if (process.env.VERIFICATION_DIR) return resolve(process.env.VERIFICATION_DIR)
+  const state = process.env.XDG_STATE_HOME ?? join(homedir(), '.local', 'state')
+  const root = join(state, 'agent-app', 'generated-proof')
+  try {
+    mkdirSync(root, { recursive: true, mode: 0o700 })
+    return mkdtempSync(join(root, 'workspace-'))
+  } catch (error) {
+    // A verification host may mount an existing state directory read-only.
+    // Preserve the recording outside the project's scrubbed scratch tree.
+    if (!['EACCES', 'EPERM', 'EROFS'].includes(error.code)) throw error
+    return mkdtempSync(join(tmpdir(), 'agent-app-generated-proof-'))
+  }
+}
+
 function assertGeneratedPeerFloors(project, env) {
   const source = [
     "import { checkAllPeerFloors } from '@tangle-network/agent-app/peer-floors'",
@@ -331,6 +346,7 @@ function installAndRunScaffolder({
   const storeDir = join(scratch, 'store')
   const runner = join(scratch, 'runners', variant)
   const project = join(scratch, 'projects', variant)
+  const intentApp = join(scratch, 'projects', 'invoice-review')
   mkdirSync(runner, { recursive: true })
   writeJson(join(runner, 'package.json'), {
     name: `generated-${variant}-runner`,
@@ -373,6 +389,21 @@ function installAndRunScaffolder({
   // Exercise the public no-flag workspace default; headless is explicit.
   if (variant === 'headless') cliArgs.push('--headless')
   run(installedCli, cliArgs, { cwd: runner, env, timeout: PACK_TIMEOUT_MS })
+
+  if (variant === 'chat') {
+    // Exercise the installed command before dependencies, a browser, or model access.
+    const intent = 'Compare the invoice with the accepted quote and list any differences.'
+    run(installedCli, [intentApp, '--name', 'Invoice review', '--intent', intent, '--action', 'Review invoice',
+      '--opening', 'What did you order?', '--model', 'example/review'], { cwd: runner, env, timeout: PACK_TIMEOUT_MS })
+    const task = readFileSync(join(intentApp, 'task.json'), 'utf8')
+    assertEqual(JSON.parse(task).action, 'Review invoice', 'task action')
+    assertEqual(JSON.parse(task).opening, 'What did you order?', 'task opening')
+    assertEqual(JSON.parse(task).review, true, 'review after a saved reply')
+    assertEqual(task.includes(intent), false, 'server-only goal')
+    const prompt = readFileSync(join(intentApp, 'prompts/system.md'), 'utf8')
+    assertEqual(prompt.includes(intent) && prompt.includes('NOT ON FILE'), true, 'goal with original hard rules')
+    assertEqual(readFileSync(join(intentApp, 'agent.config.ts'), 'utf8').includes('"example/review"'), true, 'configured model')
+  }
 
   const packagePath = join(project, 'package.json')
   const workspacePath = join(project, 'pnpm-workspace.yaml')
@@ -435,11 +466,20 @@ function installAndRunScaffolder({
     run(process.execPath, [playwrightCli, 'install', '--only-shell', 'chromium'], { env: browserEnv })
     // Keep sanitized proof diagnostics and browser evidence after the scrubbed
     // project/home scratch is removed, including when the Worker dies mid-flow.
-    const evidenceRoot = join(process.env.XDG_STATE_HOME ?? join(homedir(), '.local', 'state'), 'agent-app', 'generated-proof')
-    mkdirSync(evidenceRoot, { recursive: true, mode: 0o700 })
-    const evidence = process.env.VERIFICATION_DIR ?? mkdtempSync(join(evidenceRoot, 'workspace-'))
+    const evidence = browserEvidenceDir()
     process.stdout.write(`Generated workspace evidence retained at ${evidence}\n`)
     run(process.execPath, [workspaceProof, project, evidence], { env: browserEnv })
+
+    // Install the actual --intent app with the same cohort as the no-flag
+    // workspace. The local proof injects only the sidecar event stream.
+    const intentManifest = JSON.parse(readFileSync(join(intentApp, 'package.json'), 'utf8'))
+    applyDependencyCohort(intentManifest, dependencyCohort, variant)
+    intentManifest.dependencies['@tangle-network/agent-app'] = `file:${packedAgentApp}`
+    writeJson(join(intentApp, 'package.json'), intentManifest)
+    run('pnpm', ['install', '--strict-peer-dependencies', '--prefer-offline', '--store-dir', storeDir], { cwd: intentApp, env })
+    // The new project's Playwright may resolve to a newer browser revision.
+    run('pnpm', ['exec', 'playwright', 'install', '--only-shell', 'chromium'], { cwd: intentApp, env: browserEnv })
+    run(process.execPath, [workspaceProof, intentApp, join(evidence, 'intent'), 'review'], { env: browserEnv })
   }
   assertEqual(
     readFileSync(workspacePath, 'utf8'),
@@ -545,6 +585,14 @@ function main(scratch) {
     'template-chat/web/main.tsx',
     'template-chat/web/App.tsx',
     'template-chat/web/Conversation.tsx',
+    'template-chat/task.json',
+    'template-chat/src/journey.ts',
+    'template-chat/web/ReviewReply.tsx',
+    'template-chat/web/CopyReviewQueue.tsx',
+    'template-chat/src/reviews.ts',
+    'template-chat/src/review-ledger.ts',
+    'template-chat/migrations/0008_review.sql',
+    'template-chat/scripts/check-journey.mjs',
     'template-chat/web/api.ts',
     'template-chat/web/uploads.ts',
     'template-chat/web/styles.css',

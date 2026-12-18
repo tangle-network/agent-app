@@ -17,6 +17,9 @@ export interface AppEnv {
   ASSETS?: { fetch(request: Request): Promise<Response> }
   /** D1 database — run `migrations/` against it before first boot. */
   DB: D1Database
+  /** Optional, server-only. Set both for a single designated reviewer. */
+  REVIEWER_USER_ID?: string
+  REVIEWER_NAME?: string
   /** Match the D1 primary region; used to place newly created lock channels. */
   D1_REGION?: TurnStreamLocationHint
 

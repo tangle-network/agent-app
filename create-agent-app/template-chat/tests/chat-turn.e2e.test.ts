@@ -46,6 +46,8 @@ import { createMemoryTurnStreamHarness, MEMORY_TURN_STREAM_AUTH_SECRET } from '@
 import type { OperatorTurn } from '@tangle-network/agent-app/operator'
 import { TurnStreamDO } from '../src/turn-lock'
 import { config } from '../agent.config'
+import { canExport, nextStep } from '../src/journey'
+import task from '../task.json'
 import { buildChatApp, type ChatApp, type ChatAppOverrides } from '../src/chat'
 import type { AppEnv } from '../src/env'
 import { buildGatewayApp, type GatewayAppOptions } from '../src/gateway'
@@ -126,6 +128,7 @@ interface Harness {
   sql: SqlAdapter
   cookie: string
   gatewayBuilds(): number
+  setReviewer(id: string): void
   setOperatorRunEnabled(enabled: boolean): void
   settle(): Promise<unknown>
 }
@@ -172,6 +175,7 @@ async function createHarness(
   app.routes.turn = (request) =>
     originalTurn(request, { waitUntil: (p) => void pending.push(p) })
   const worker = createWorker({
+    reviewSql: database.sql,
     peekWorkspace,
     buildChatApp: () => app,
     buildGatewayApp: (_env, chatApp, options) => {
@@ -204,6 +208,7 @@ async function createHarness(
     sql: database.sql,
     cookie,
     gatewayBuilds: () => gatewayBuildCount,
+    setReviewer(id) { localEnv.REVIEWER_USER_ID = id; localEnv.REVIEWER_NAME = 'Review desk' },
     setOperatorRunEnabled: enabled => { localEnv.OPERATOR_RUN_ENABLED = enabled ? 'true' : 'false' },
     settle: () => Promise.all(pending),
   }
@@ -308,6 +313,97 @@ describe('e2e: fake sandbox producer → streamed turn → persisted transcript'
     ])
   })
 
+  it('keeps the private turn private through consent, review, revision and replay', async ({ onTestFinished }) => {
+    const original = task.review
+    onTestFinished(() => { task.review = original })
+    task.review = true
+    const h = await createHarness()
+    const author = h.cookie
+    const request = (path: string, cookie: string, body?: unknown) => h.workerFetch(new Request(BASE + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { origin: BASE, 'content-type': 'application/json', cookie },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }))
+    async function account(name: string) {
+      const response = await request('/api/auth/sign-up/email', '', {
+        email: name + '@example.test', name, password: 'example-review-password',
+      })
+      expect(response.status).toBe(200)
+      const cookie = response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+      const session = await h.app.auth.getSession(new Request(BASE, { headers: { cookie } }))
+      return { cookie, id: session!.user.id }
+    }
+    const reviewer = await account('reviewer')
+    const stranger = await account('stranger')
+    const threadRes = await request('/api/threads', author, { firstMessage: 'Private client name' })
+    const { thread } = await threadRes.json() as { thread: { id: string } }
+    await readLines(await request('/api/chat', author, { threadId: thread.id, content: 'Private instructions' }))
+    await h.settle()
+    const answer = (await h.app.store.listMessages(thread.id)).at(-1)!
+    const endpoint = '/api/reviews/thread/' + thread.id
+    expect((await request('/api/reviews', reviewer.cookie)).status).toBe(404)
+    h.setReviewer(reviewer.id)
+    task.review = false
+    expect((await request('/api/reviews/access', reviewer.cookie)).status).toBe(404)
+    expect((await request('/api/reviews', reviewer.cookie)).status).toBe(404)
+    expect((await request(endpoint, author)).status).toBe(404)
+    task.review = true
+    expect((await request(endpoint, stranger.cookie)).status).toBe(404)
+    expect((await request(endpoint, reviewer.cookie)).status).toBe(404)
+    expect((await request('/api/reviews', author)).status).toBe(404)
+    expect((await request('/api/reviews', reviewer.cookie)).status).toBe(200)
+    expect(await (await request('/api/reviews', reviewer.cookie)).json()).toEqual({ items: [] })
+    const info = await (await request(endpoint, author)).json() as { recipient: { key: string } }
+    const input = { id: answer.id, text: answer.content, copy: 'Please verify delivery.', version: 0, recipient: info.recipient.key }
+    task.review = false
+    expect((await request(endpoint, author, input)).status).toBe(404)
+    task.review = true
+    expect((await request(endpoint, author, { ...input, text: 'Changed' })).status).toBe(409)
+    h.setReviewer(stranger.id)
+    expect((await request(endpoint, author, input)).status).toBe(409)
+    h.setReviewer(reviewer.id)
+    const first = await request(endpoint, author, input)
+    expect(first.status).toBe(200)
+    const receipt = await first.json() as { id: string; version: number }
+    expect(receipt).toMatchObject({ status: 'ready', version: 1, copy: input.copy })
+    expect(await (await request(endpoint, author, input)).json()).toEqual(receipt)
+    const inbox = await (await request('/api/reviews', reviewer.cookie)).json()
+    expect(inbox).toEqual({ items: [receipt] })
+    expect(JSON.stringify(inbox)).not.toMatch(/Private instructions|Private client name|Filed the summary|threadId/)
+    expect((await request('/api/threads/' + thread.id + '/messages', reviewer.cookie)).status).toBe(404)
+    const versionPath = '/api/reviews/' + encodeURIComponent(receipt.id) + '/versions/'
+    expect((await request(versionPath + '1', stranger.cookie)).status).toBe(404)
+    expect((await request(versionPath + '2', reviewer.cookie)).status).toBe(404)
+    const decision = { id: receipt.id, version: 1, verdict: 'request_changes', note: 'Add the delivery date.' }
+    expect((await request('/api/reviews', stranger.cookie, decision)).status).toBe(404)
+    expect((await request('/api/reviews', reviewer.cookie, { ...decision, note: '' })).status).toBe(400)
+    expect((await request('/api/reviews', reviewer.cookie, decision)).status).toBe(200)
+    expect(await (await request(endpoint, author)).json()).toMatchObject({
+      review: { status: 'changes_requested', note: decision.note },
+    })
+    expect(await (await request(endpoint, author, { ...input, version: 1, copy: 'Delivered on 15 May.' })).json())
+      .toMatchObject({ status: 'ready', version: 2 })
+    expect((await request('/api/reviews', reviewer.cookie, { ...decision, verdict: 'approve' })).status).toBe(409)
+    const approve = { id: receipt.id, version: 2, verdict: 'approve' }
+    const outcomes = await Promise.all([1, 2].map(() => request('/api/reviews', reviewer.cookie, approve)))
+    expect(outcomes.map(r => r.status).sort()).toEqual([200, 409])
+    expect(await (await request(endpoint, author)).json()).toMatchObject({ review: { status: 'approved', version: 2 } })
+    expect(await (await request('/api/reviews', reviewer.cookie)).json()).toEqual({ items: [] })
+    for (const member of [author, reviewer.cookie]) {
+      expect(await (await request(versionPath + '1', member)).json()).toEqual({
+        ...receipt, status: 'changes_requested', at: expect.any(Number), note: decision.note,
+      })
+      expect(await (await request(versionPath + '2', member)).json()).toMatchObject({
+        id: receipt.id, status: 'approved', version: 2, copy: 'Delivered on 15 May.',
+      })
+    }
+    h.setReviewer(stranger.id)
+    expect((await request(versionPath + '1', stranger.cookie)).status).toBe(404)
+    expect((await request(versionPath + '1', reviewer.cookie)).status).toBe(404)
+    expect(await h.sql.query('SELECT sequence FROM review_snapshot ORDER BY sequence'))
+      .toEqual([1, 2, 3, 4].map(sequence => ({ sequence })))
+  })
+
   it('runs the full multimodal vertical: upload, turn, stream, rows, replay', async () => {
     const { app, cookie, settle } = await createHarness()
 
@@ -369,7 +465,7 @@ describe('e2e: fake sandbox producer → streamed turn → persisted transcript'
       { threadId: thread.id },
     )
     const { messages } = (await transcriptRes.json()) as {
-      messages: Array<Record<string, unknown> & { parts?: Array<Record<string, unknown>> }>
+      messages: Array<Record<string, unknown> & { id: string; role: string; content: string; parts?: Array<Record<string, unknown>> }>
     }
     expect(messages.map((m) => m.role)).toEqual(['user', 'assistant'])
 
@@ -377,6 +473,13 @@ describe('e2e: fake sandbox producer → streamed turn → persisted transcript'
     expect(user.parts?.some((p) => p.type === 'file' && p.filename === 'lease.pdf')).toBe(true)
 
     const assistant = messages[1]!
+    const intent = { ...task, review: true }
+    const review = nextStep(intent, messages, {})
+    expect(review).toEqual({ kind: 'review', id: assistant.id, text: 'Filed the summary.' })
+    if (review.kind !== 'review') throw new Error('No review available')
+    expect(canExport(intent, review, messages, false)).toBe(true)
+    expect(nextStep(intent, messages, { pending: true }).kind).toBe('waiting')
+    expect(nextStep(intent, messages, { recovery: true }).kind).toBe('recover')
     expect(assistant.content).toBe('Filed the summary.')
     expect(assistant.model).toBe(MODEL)
     expect(assistant.requestedModel).toBe(MODEL)

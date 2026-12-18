@@ -4,11 +4,70 @@ Customize the agent's data and credentials, then use the generated React
 workspace. The server vertical and frontend assembly already exist. Local
 injected-producer tests are not a substitute for a live model turn.
 
+## Turn an answer into a reviewed copy
+
+With `--intent`, the app starts from your prompt and the public question and
+action in `task.json`. Run `node --experimental-strip-types scripts/check-journey.mjs`
+before installation. After installation run `pnpm test` to check two accounts
+and an unrelated user against the Worker and real migrations. These use zero
+model calls. Deploy with all migrations applied.
+
+By default the author may edit and download a private copy. For one designated
+reviewer, keep `review` enabled in `task.json`, verify the reviewer's account
+in this deployment and set **both** server bindings in your deployment settings.
+
+- `REVIEWER_USER_ID` is the exact authenticated account ID, never an email from a message.
+- `REVIEWER_NAME` is the public name the author will see before consenting.
+
+The reviewer's home page is **Review inbox**. Only the copy the author confirms enters
+that queue. A change request goes back to the author on this conversation.
+The author can revise and resubmit, and only a decision on the current version
+counts. The server refuses a changed recipient. Review existing work before
+rotating the reviewer. For multiple organizations replace this single recipient
+with an authorized directory and use your product's membership rules.
+Connect domain-specific actions to your authorized server routes. A completed
+review never submits a filing, charges a card or sends email on its own.
+
+## Record a review
+
+Use `pnpm check:journey` for an offline check. The recording below sends
+real turns to the configured app and makes real decisions in the review inbox.
+Use a separate QA deployment with spending approval, synthetic evidence and
+two dedicated accounts. Confirm that `REVIEWER_USER_ID` belongs to the second account.
+
+1. Edit `journeys/review.example.json` for this product. Write the author's
+   opening and correction yourself. Include verifiable facts in `mustInclude`,
+   a unique detail to remove, a review request and an expected revision.
+2. Supply `JOURNEYS_BASE_URL` and the four account variables named in
+   `journeys.config.mjs` via the private QA environment. Set `JOURNEYS_OUT`
+   to a private output folder. Keep `JOURNEYS_STATE_DIR` outside the checkout.
+3. Run the first command pair below, inspect the request for changes, then
+   continue with the same case, deployment, accounts and run ID.
+
+```sh
+pnpm exec playwright install --only-shell chromium
+pnpm record:review --case journeys/review.example.json --run invoice-42 --until changes
+pnpm record:review --case journeys/review.example.json --run invoice-42 --resume
+pnpm exec agent-app-journeys index "$JOURNEYS_OUT"
+```
+
+Use `--webm` on both recording commands for native video without ffmpeg.
+[The session runner](https://github.com/tangle-network/agent-app/blob/main/docs/journeys.md#resume-a-journey) signs in afresh
+for each role and checks saved state before continuing. A conflicting or
+unverifiable write stops the run. Inspect the record before retrying.
+Use a fresh ID for a new attempt. Keep recordings private until reviewed.
+
+Inspect the visible turns, reviewer's access, omitted detail, correction and
+downloaded bytes. Compare the same case before and after each change. Extend
+`journeys/review.mjs` with checks for the quality of your product's decision.
+A passing receipt proves the handoff and specified facts. It cannot judge
+the rest of the answer.
+
 ## ① Identity — `agent.config.ts` + `prompts/system.md`
 
 Discovery: **Whose job does this agent do, in whose voice, under what hard rules?**
 
-- [ ] Set `name` in `agent.config.ts` and the browser title in `web/index.html`.
+- [ ] Set the name in `agent.config.ts` and `web/index.html`. Set the product mark in `web/product.tsx` once for both desktop and mobile.
 - [ ] Rewrite `prompts/system.md` as the real persona: role, voice, remit, and hard rules. State intents, not tool or installation scripts.
 - [ ] Keep the grounding rule: never fabricate; cite a record or NOT ON FILE.
 
@@ -55,7 +114,7 @@ carries the shared styles and the sources for the installed Agent App,
 sandbox-ui, and ui distributions. Keep that standalone setup; do not add
 `node_modules` `@source` lines or a repository-local Tailwind alias.
 
-## ⑤ Extend the product UI, not the primitive family
+## ⑤ Give the workspace its product identity
 
 Discovery: **What product behavior belongs beside the maintained workspace?**
 
@@ -75,10 +134,11 @@ Discovery: **What product behavior belongs beside the maintained workspace?**
 - [ ] Keep the inline/sandbox upload adapter in `web/uploads.ts`. `ChatComposer.onSendParts` matches `/api/chat/upload`; `EntryComposer.uploadUrl` and `useComposerAttachments` expect stored attachment descriptors instead. Do not silently reinterpret those responses or change storage behavior to make a different UI fit.
 - [ ] Add uploads, mentions, integrations, profiles, thread mutations, or plan controls only through real supported product contracts. No empty catalogs, placeholder URLs, or no-op callbacks.
 
-For an integration settings surface, reuse `IntegrationsPanel`, `useIntegrations`,
-and `ProviderIcon` from sandbox-ui with authorized data and real callbacks.
-For a new document or workbench surface, follow the maintained default-workspace
-guidance and its page/pane headers rather than creating another layout family.
+Use the [product surface guide](https://github.com/tangle-network/agent-app/blob/main/docs/product-surfaces.md) for records and settings.
+When model and effort selection are available, place one
+[AgentSessionControls](https://github.com/tangle-network/agent-app/blob/main/docs/ui-picker-canon.md) in the composer.
+For authorized integrations, see `@tangle-network/agent-app/integrations-react`.
+Use the [default workspace](https://github.com/tangle-network/agent-app/blob/main/examples/default-workspace.md) for pane headers and workbenches.
 
 ## ⑥ Prove the real loop and extend through seams
 

@@ -63,6 +63,6 @@ export {
 export { chapterCues, extractFrames, highlightPlan, MAX_HIGHLIGHTS_S, postProcessVideo, rebuildVideo, type Chapter, type Cue, type HighlightSegment } from './video.js'
 export { LEGACY_SCOREBOARD_APP, SCOREBOARD_STATUSES, scoreboardDocId, scoreboardMetaId, scoreboardRows, type JourneySummary, type JourneySummaryEntry, type ScoreboardOptions, type ScoreboardResult, type ScoreboardStatus, type ScoreboardWrite } from './scoreboard.js'
 export {
-  checkConversation, followSavedResult, readConversation, runConversationVisit,
+  CHAT_MESSAGE_SELECTORS, checkConversation, followSavedResult, readConversation, runConversationVisit,
   type ConversationSurface, type ConversationTurn, type ConversationView, type ConversationVisit,
 } from './continuity.js'

@@ -3,8 +3,21 @@
 This project composes the shared chat application shell from `@tangle-network/agent-app`.
 Read [CUSTOMIZE.md](CUSTOMIZE.md) for required configuration and deployment setup.
 
-For UI changes, read the canonical [product surfaces guide](https://github.com/tangle-network/agent-app/blob/main/docs/product-surfaces.md).
-Reports, dashboards, admin pages, and record lists start with its [operational-page compositions](https://github.com/tangle-network/agent-app/blob/main/docs/product-surfaces.md#operational-pages).
+Start with one real handoff. Who brings the evidence, what can they do
+with the answer, who decides, and what must each person see on return?
+Use the [Agent App bible](https://github.com/tangle-network/agent-app/blob/main/docs/agent-app-lessons.md) and
+[architecture map](https://github.com/tangle-network/agent-app/blob/main/ARCHITECTURE.md) to find the owner.
+Confirm every import against the installed package exports before adopting a newer example.
+
+| Decision | Start here |
+| --- | --- |
+| Product identity and layout | `task.json`, `web/product.tsx`, [shell](https://github.com/tangle-network/agent-app/blob/main/docs/app-shell.md) and [workspace example](https://github.com/tangle-network/agent-app/blob/main/examples/default-workspace.md) |
+| Typography, spacing and emphasis | [Brand design bible](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md), [one stylesheet](https://github.com/tangle-network/agent-app/blob/main/docs/design-tokens.md#one-stylesheet-entry) and [legibility review](https://github.com/tangle-network/agent-app/blob/main/docs/legibility-rubric.md) |
+| Records, review and settings | [product surfaces](https://github.com/tangle-network/agent-app/blob/main/docs/product-surfaces.md), [work product review](https://github.com/tangle-network/agent-app/blob/main/docs/work-product-review.md) and [shared pickers](https://github.com/tangle-network/agent-app/blob/main/docs/ui-picker-canon.md) |
+| Evaluate a real handoff | [Record a review](CUSTOMIZE.md#record-a-review) with `@tangle-network/agent-eval/multishot` and the [session runner](https://github.com/tangle-network/agent-app/blob/main/docs/journeys.md#resume-a-journey) |
+
+Compare the actual product at phone and desktop sizes. Save before and after views and
+[record the decision the evidence changed](https://github.com/tangle-network/brand/blob/main/docs/design-evidence-contract.md).
 
 ## DATA vs CODE
 
@@ -12,7 +25,8 @@ Reports, dashboards, admin pages, and record lists start with its [operational-p
 - `prompts/system.md` supplies domain intent and evidence requirements.
   State desired behavior; let the executing agent choose tools instead of embedding command or installation scripts.
 - `src/chat.ts` composes the shell's authentication, persistence, streaming, upload, and interaction factories.
-- `src/sandbox.ts` resolves sandbox access and profiles; domain reasoning belongs in the agent.
+- `src/journey.ts` projects the next action. `src/reviews.ts` authorizes each write and `src/review-ledger.ts` stores versions.
+- `src/sandbox.ts` resolves sandbox access and profiles. Domain reasoning belongs in the agent.
 - `src/worker.ts` routes requests to those handlers.
 - `migrations/` must match the persisted schema; the generated application's tests execute the real migration.
 - `web/` composes the maintained React workspace from public package paths, with real auth, navigation, History, and chat callbacks.
@@ -47,8 +61,10 @@ Turn a default off only with an exemption and its reason in `signoff.config.mjs`
 
 Run `pnpm build` and `pnpm test`.
 The turn test uses real migrations and shell factories with a fake sandbox event feed; it does not prove live sandbox access.
-The parent repository's fresh packed-generation gate also runs a local Worker/D1 browser proof.
-That proof checks real auth and thread persistence across a Worker restart, but makes no model request.
+Run `pnpm check:journey` after changing the task. The packed generator gate
+covers local Chromium and D1, including review in a second account with a
+recorded producer. Label this separately from live inference. The generated
+`pnpm record:review` uses the configured product and can spend money.
 For deployment, complete environment configuration, apply the required database migrations, and exercise the actual page and turn flow.
 `pnpm deploy` ends with the release canary (`scripts/release-canary.mjs`): a plain turn and a computer turn on the deployed origin, judged from the persisted transcript. Keep both turns; a release whose computer step fails must fail.
 Record hosted/model/disconnect proofs separately; do not claim them from compilation or an injected producer.

@@ -7,6 +7,9 @@ import {
 } from '@tangle-network/agent-app/web-react'
 import { json, post, threadHref, toUiMessage, type Message, type Thread } from './api'
 import { useInlineUploads } from './uploads'
+import { nextStep } from '../src/journey'
+import { ReviewReply } from './ReviewReply'
+import task from '../task.json'
 
 function attachmentLabels(message: ChatUiMessage) {
   const names = (message.parts ?? []).filter((part) => part.type === 'file' || part.type === 'image')
@@ -14,13 +17,15 @@ function attachmentLabels(message: ChatUiMessage) {
   return names.length ? <p className="mt-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">Attachments: {names.join(', ')}</p> : null
 }
 
-export function Conversation({ initialThreadId, onThread, onChanged }: {
+export function Conversation({ initialThreadId, onThread, onChanged, canShare }: {
+  canShare: boolean | null
   initialThreadId: string | null
   onThread: (id: string) => void
   onChanged: () => Promise<void>
 }) {
   const [threadId, setThreadId] = useState(initialThreadId)
   const [messages, setMessages] = useState<ChatUiMessage[]>([])
+  const [saved, setSaved] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [opening, setOpening] = useState(Boolean(initialThreadId))
@@ -44,6 +49,7 @@ export function Conversation({ initialThreadId, onThread, onChanged }: {
     )
     if (signal.aborted || sequence !== snapshot.current) return
     const next = data.messages.map(toUiMessage)
+    setSaved(data.messages)
     setMessages(next)
     asks.hydrate(next.flatMap((message) => (message.parts ?? []).flatMap((part) => {
       const interaction = persistedPartToInteraction(part)
@@ -190,8 +196,11 @@ export function Conversation({ initialThreadId, onThread, onChanged }: {
   }
 
   const empty = !threadId && messages.length === 0
+  const step = nextStep(task, saved, {
+    opening, pending: busy, waitingForInput: asks.pending.length > 0, recovery: needsReload,
+  })
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div data-agent-conversation className="flex h-full min-h-0 flex-col">
       {!empty && <div
         ref={transcript.viewportRef}
         tabIndex={0}
@@ -205,6 +214,11 @@ export function Conversation({ initialThreadId, onThread, onChanged }: {
             renderExtras={attachmentLabels} renderUserExtras={attachmentLabels}
             onRetry={() => location.reload()} chrome="quiet"
             renderEmpty={() => busy || opening ? null : <p className="text-muted-foreground">Send a message to continue this thread.</p>} />
+          {step.kind === 'review' && canShare !== null && threadId && !draft.trim() && !uploads.files.length && (
+            <div className="mx-auto max-w-3xl px-6 py-2">
+              <ReviewReply key={step.id} threadId={threadId} reply={step} canShare={canShare} />
+            </div>
+          )}
           {asks.interactions.map((interaction) => interaction.kind === 'plan'
             ? <InteractionPlanCard key={interaction.id} interaction={interaction} canWrite={!needsReload} submitAnswer={submitAnswer} onResolved={asks.markResolved} />
             : <InteractionQuestionCard key={interaction.id} interaction={interaction} canWrite={!needsReload} submitAnswer={submitAnswer} onResolved={asks.markResolved} />)}
@@ -212,14 +226,14 @@ export function Conversation({ initialThreadId, onThread, onChanged }: {
       </div>}
       <div className={empty ? 'flex flex-1 flex-col items-center justify-center px-5' : 'shrink-0 px-4 pb-4'}>
         <div className="mx-auto w-full max-w-[820px]">
-          {empty && <h1 className="mb-7 text-center text-3xl font-medium tracking-tight">What can we work on?</h1>}
+          {empty && <h1 className="mb-7 text-center text-3xl font-medium tracking-tight">{task.opening}</h1>}
           {empty && error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
           <ChatComposer value={draft} onValueChange={setDraft} onSendParts={send}
-            placeholder="Message the agent…" sendLabel="Send" sendVariant="icon" autoFocus={empty}
+            placeholder="Message the agent…" sendLabel={step.kind === 'compose' ? step.label : 'Send'}
+            sendVariant={task.review && empty ? 'pill' : 'icon'} autoFocus={empty}
             disabled={busy || opening || needsReload} canSubmitAttachmentsOnly accept="*/*"
             pendingFiles={uploads.files} onAttach={uploads.add} onRemoveFile={uploads.remove} onRetryFile={uploads.retry}
             onRejectFiles={(rejections) => setError(rejections.map((item) => item.reason).join('; '))} />
-          {empty && <p className="mt-4 text-center text-sm text-muted-foreground">Your conversations are saved in History.</p>}
         </div>
       </div>
     </div>

@@ -2,6 +2,9 @@
 
 This project supplies domain configuration and application wiring around `@tangle-network/agent-app`.
 Read [CUSTOMIZE.md](CUSTOMIZE.md) for the customization checklist.
+Find the owner in the [Agent App bible](https://github.com/tangle-network/agent-app/blob/main/docs/agent-app-lessons.md) and
+[architecture map](https://github.com/tangle-network/agent-app/blob/main/ARCHITECTURE.md). For a browser journey with
+human review, start with [the chat generator and --intent](https://github.com/tangle-network/agent-app/blob/main/create-agent-app/README.md#start-with-the-job).
 For knowledge ingestion or proposal checks, read [KNOWLEDGE.md](KNOWLEDGE.md).
 
 For UI changes, read the canonical [product surfaces guide](https://github.com/tangle-network/agent-app/blob/main/docs/product-surfaces.md).
