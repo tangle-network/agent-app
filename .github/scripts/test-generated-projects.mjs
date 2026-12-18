@@ -374,6 +374,22 @@ function installAndRunScaffolder({
   if (variant === 'headless') cliArgs.push('--headless')
   run(installedCli, cliArgs, { cwd: runner, env, timeout: PACK_TIMEOUT_MS })
 
+  if (variant === 'chat') {
+    // Exercise the installed command before dependencies, a browser, or model access.
+    const intentApp = join(runner, 'invoice-review')
+    const intent = 'Compare the invoice with the accepted quote and list any differences.'
+    run(installedCli, [intentApp, '--intent', intent, '--action', 'Review invoice',
+      '--opening', 'What did you order?', '--model', 'example/review'], { cwd: runner, env, timeout: PACK_TIMEOUT_MS })
+    const task = readFileSync(join(intentApp, 'task.json'), 'utf8')
+    assertEqual(JSON.parse(task).action, 'Review invoice', 'task action')
+    assertEqual(JSON.parse(task).opening, 'What did you order?', 'task opening')
+    assertEqual(JSON.parse(task).review, true, 'review after a saved reply')
+    assertEqual(task.includes(intent), false, 'server-only goal')
+    const prompt = readFileSync(join(intentApp, 'prompts/system.md'), 'utf8')
+    assertEqual(prompt.includes(intent) && prompt.includes('NOT ON FILE'), true, 'goal with original hard rules')
+    assertEqual(readFileSync(join(intentApp, 'agent.config.ts'), 'utf8').includes('"example/review"'), true, 'configured model')
+  }
+
   const packagePath = join(project, 'package.json')
   const workspacePath = join(project, 'pnpm-workspace.yaml')
   const workspaceBeforeInstall = readFileSync(workspacePath, 'utf8')
@@ -545,6 +561,10 @@ function main(scratch) {
     'template-chat/web/main.tsx',
     'template-chat/web/App.tsx',
     'template-chat/web/Conversation.tsx',
+    'template-chat/task.json',
+    'template-chat/src/journey.ts',
+    'template-chat/web/ReviewReply.tsx',
+    'template-chat/scripts/check-journey.mjs',
     'template-chat/web/api.ts',
     'template-chat/web/uploads.ts',
     'template-chat/web/styles.css',

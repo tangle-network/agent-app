@@ -15,6 +15,7 @@
 import { cp, mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -45,7 +46,16 @@ function parseArgs(argv) {
   const args = { _: [] }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
-    if (a === '--name') args.name = argv[++i]
+    if (['--intent', '--opening', '--action', '--model'].includes(a)) {
+      const key = a.slice(2)
+      const value = argv[++i]?.trim()
+      if (!value || value.startsWith('--') || key in args) throw new Error(`Provide one value for ${a}.`)
+      if (value.length > ({ intent: 4000, opening: 100, action: 32, model: 200 })[key]
+        || /[\x00-\x1f\x7f]/.test(value)) throw new Error(`Use a short, single line for ${a}.`)
+      if (key === 'model' && !/^[A-Za-z0-9._/@:-]+$/.test(value)) throw new Error('Invalid model ID.')
+      args[key] = value
+    }
+    else if (a === '--name') args.name = argv[++i]
     else if (a === '--agent-app-version') args.agentAppVersion = argv[++i]
     else if (a === '--chat' || a === '--headless') {
       const template = a === '--headless' ? 'headless' : 'chat'
@@ -70,6 +80,10 @@ function usage() {
     '  --chat                       Full shared chat workspace (the default).',
     '  --headless                   Tool-loop skeleton without the browser workspace.',
     '  --name <name>                Project name (default: the target dir basename).',
+    '  --intent <goal>              Give a chat app one job and a reviewable result.',
+    '  --opening <question>         The first question a person sees.',
+    '  --action <label>             Name the primary action on the composer.',
+    '  --model <id>                 Use this model when MODEL_NAME is unset.',
     '  --agent-app-version <range>  @tangle-network/agent-app version (default: ' + DEFAULT_AGENT_APP_VERSION + ').',
     '  --force                      Write into a non-empty directory.',
     '  -h, --help                   Show this help.',
@@ -163,6 +177,8 @@ async function main() {
   const agentAppVersion = args.agentAppVersion ?? DEFAULT_AGENT_APP_VERSION
   const variant = args.template ?? 'chat'
   const templateDir = TEMPLATES[variant]
+  if ((args.opening || args.action || args.model) && !args.intent) throw new Error('Supply --intent with the task options.')
+  if (args.intent && variant !== 'chat') throw new Error('--intent requires the chat workspace.')
 
   if (existsSync(targetDir)) {
     const entries = await readdir(targetDir).catch(() => [])
@@ -185,6 +201,35 @@ async function main() {
   await materializeTemplate(COMMON_TEMPLATE, targetDir, tokens)
   await materializeTemplate(templateDir, targetDir, tokens)
   if (variant === 'chat') await initializeLocalAuth(targetDir)
+  if (args.intent) {
+    // The prompt is server-only. Public copy goes into a separate data file.
+    const prompt = join(targetDir, 'prompts/system.md')
+    const template = await readFile(prompt, 'utf8')
+    const rules = template.slice(template.indexOf('Hard rules:'))
+    if (!rules.startsWith('Hard rules:')) throw new Error('Cannot find the system prompt safeguards.')
+    await writeFile(prompt, [
+      '# Your job', '', args.intent, '',
+      'Start with the supplied information. Give the most useful result the evidence supports. Identify what remains unknown.',
+      'If one missing fact could change the answer, ask for it. Update the result when new information arrives.',
+      'The person can review and download the latest saved response. Do not claim to have sent it anywhere.',
+      '', rules,
+    ].join('\n'))
+    await writeFile(join(targetDir, 'task.json'), JSON.stringify({
+      opening: args.opening ?? 'What would you like to work on?',
+      action: args.action ?? 'Prepare draft',
+      review: true,
+    }, null, 2) + '\n')
+    if (args.model) {
+      const config = join(targetDir, 'agent.config.ts')
+      const source = await readFile(config, 'utf8')
+      if (!source.includes("default: 'REPLACE_WITH_MODEL'")) throw new Error('Cannot locate the model default.')
+      await writeFile(config, source.replace("default: 'REPLACE_WITH_MODEL'", 'default: ' + JSON.stringify(args.model)))
+    }
+    // Never run code in a directory the user asked us to overlay.
+    if (!args.force) execFileSync(process.execPath, ['--experimental-strip-types', 'scripts/check-journey.mjs'], {
+      cwd: targetDir, stdio: 'inherit',
+    })
+  }
 
   process.stdout.write(
     [
@@ -192,9 +237,10 @@ async function main() {
       '',
       'Next:',
       `  cd ${targetDir}`,
+      ...(args.intent && args.force ? ['  node --experimental-strip-types scripts/check-journey.mjs'] : []),
       '  pnpm install',
       ...(variant === 'chat' ? [
-        '  # Fill scoped Router/Sandbox access in .dev.vars and choose a model in agent.config.ts.',
+        '  # Fill scoped Router/Sandbox access in .dev.vars.' + (args.model ? '' : ' Choose a model in agent.config.ts.'),
         '  pnpm db:migrate:local',
         '  pnpm dev',
       ] : ['  pnpm typecheck && pnpm test']),

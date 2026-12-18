@@ -14,6 +14,7 @@
     "deploy": "pnpm run peer-check && pnpm run signoff && wrangler deploy && pnpm run canary",
     "canary": "node scripts/release-canary.mjs",
     "check:chat": "node scripts/check-chat.mjs",
+    "check:journey": "node --experimental-strip-types scripts/check-journey.mjs",
     "db:migrate": "wrangler d1 migrations apply __PACKAGE_NAME__ --remote",
     "db:migrate:local": "wrangler d1 migrations apply __PACKAGE_NAME__ --local",
     "peer-check": "agent-app-peer-check",

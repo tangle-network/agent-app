@@ -7,6 +7,9 @@ import {
 } from '@tangle-network/agent-app/web-react'
 import { json, post, threadHref, toUiMessage, type Message, type Thread } from './api'
 import { useInlineUploads } from './uploads'
+import { nextStep } from '../src/journey'
+import { ReviewReply } from './ReviewReply'
+import task from '../task.json'
 
 function attachmentLabels(message: ChatUiMessage) {
   const names = (message.parts ?? []).filter((part) => part.type === 'file' || part.type === 'image')
@@ -21,6 +24,7 @@ export function Conversation({ initialThreadId, onThread, onChanged }: {
 }) {
   const [threadId, setThreadId] = useState(initialThreadId)
   const [messages, setMessages] = useState<ChatUiMessage[]>([])
+  const [saved, setSaved] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [opening, setOpening] = useState(Boolean(initialThreadId))
@@ -44,6 +48,7 @@ export function Conversation({ initialThreadId, onThread, onChanged }: {
     )
     if (signal.aborted || sequence !== snapshot.current) return
     const next = data.messages.map(toUiMessage)
+    setSaved(data.messages)
     setMessages(next)
     asks.hydrate(next.flatMap((message) => (message.parts ?? []).flatMap((part) => {
       const interaction = persistedPartToInteraction(part)
@@ -190,6 +195,9 @@ export function Conversation({ initialThreadId, onThread, onChanged }: {
   }
 
   const empty = !threadId && messages.length === 0
+  const step = nextStep(task, saved, {
+    opening, pending: busy, waitingForInput: asks.pending.length > 0, recovery: needsReload,
+  })
   return (
     <div className="flex h-full min-h-0 flex-col">
       {!empty && <div
@@ -212,10 +220,14 @@ export function Conversation({ initialThreadId, onThread, onChanged }: {
       </div>}
       <div className={empty ? 'flex flex-1 flex-col items-center justify-center px-5' : 'shrink-0 px-4 pb-4'}>
         <div className="mx-auto w-full max-w-[820px]">
-          {empty && <h1 className="mb-7 text-center text-3xl font-medium tracking-tight">What can we work on?</h1>}
+          {empty && <h1 className="mb-7 text-center text-3xl font-medium tracking-tight">{task.opening}</h1>}
           {empty && error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
+          {step.kind === 'review' && threadId && !draft.trim() && !uploads.files.length && <div className="mb-3">
+            <ReviewReply key={step.id} threadId={threadId} reply={step} />
+          </div>}
           <ChatComposer value={draft} onValueChange={setDraft} onSendParts={send}
-            placeholder="Message the agent…" sendLabel="Send" sendVariant="icon" autoFocus={empty}
+            placeholder="Message the agent…" sendLabel={step.kind === 'compose' ? step.label : 'Send'}
+            sendVariant={task.review && empty ? 'pill' : 'icon'} autoFocus={empty}
             disabled={busy || opening || needsReload} canSubmitAttachmentsOnly accept="*/*"
             pendingFiles={uploads.files} onAttach={uploads.add} onRemoveFile={uploads.remove} onRetryFile={uploads.retry}
             onRejectFiles={(rejections) => setError(rejections.map((item) => item.reason).join('; '))} />

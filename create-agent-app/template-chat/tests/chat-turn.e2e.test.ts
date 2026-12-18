@@ -46,6 +46,8 @@ import { createMemoryTurnStreamHarness, MEMORY_TURN_STREAM_AUTH_SECRET } from '@
 import type { OperatorTurn } from '@tangle-network/agent-app/operator'
 import { TurnStreamDO } from '../src/turn-lock'
 import { config } from '../agent.config'
+import { canExport, nextStep } from '../src/journey'
+import task from '../task.json'
 import { buildChatApp, type ChatApp, type ChatAppOverrides } from '../src/chat'
 import type { AppEnv } from '../src/env'
 import { buildGatewayApp, type GatewayAppOptions } from '../src/gateway'
@@ -369,7 +371,7 @@ describe('e2e: fake sandbox producer → streamed turn → persisted transcript'
       { threadId: thread.id },
     )
     const { messages } = (await transcriptRes.json()) as {
-      messages: Array<Record<string, unknown> & { parts?: Array<Record<string, unknown>> }>
+      messages: Array<Record<string, unknown> & { id: string; role: string; content: string; parts?: Array<Record<string, unknown>> }>
     }
     expect(messages.map((m) => m.role)).toEqual(['user', 'assistant'])
 
@@ -377,6 +379,13 @@ describe('e2e: fake sandbox producer → streamed turn → persisted transcript'
     expect(user.parts?.some((p) => p.type === 'file' && p.filename === 'lease.pdf')).toBe(true)
 
     const assistant = messages[1]!
+    const intent = { ...task, review: true }
+    const review = nextStep(intent, messages, {})
+    expect(review).toEqual({ kind: 'review', id: assistant.id, text: 'Filed the summary.' })
+    if (review.kind !== 'review') throw new Error('No review available')
+    expect(canExport(intent, review, messages, false)).toBe(true)
+    expect(nextStep(intent, messages, { pending: true }).kind).toBe('waiting')
+    expect(nextStep(intent, messages, { recovery: true }).kind).toBe('recover')
     expect(assistant.content).toBe('Filed the summary.')
     expect(assistant.model).toBe(MODEL)
     expect(assistant.requestedModel).toBe(MODEL)
