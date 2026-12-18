@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.130
+
+- Verify saved conversations across fresh sign-ins, devices and revised documents (#1711)
+- Verify saved work across interrupted, multi-role browser journeys (#1710)
+
 ## 4.0.129
 
 - Follow the newest reply by default inside a scrolling chat (#1709)
