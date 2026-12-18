@@ -49,7 +49,7 @@ const firstLine = (text: string) => text.split('\n')[0]!.trim()
 
 function videoLabel(file: string): { base: string; kind: string } {
   const name = file.split('/').pop() ?? file
-  const m = /^(.*)-(highlights|full|x2)\.mp4$/.exec(name)
+  const m = /^(.*)-(highlights|full|x2)\.(?:mp4|webm)$/.exec(name)
   return m ? { base: m[1]!, kind: m[2]! } : { base: name.replace(/\.mp4$/, ''), kind: 'other' }
 }
 
@@ -162,7 +162,7 @@ export function collectJourneyFiles(root: string, probe: (file: string) => numbe
     const hasVideo = existsSync(videoDir) && statSync(videoDir).isDirectory()
     if (existsSync(timings) || hasVideo) {
       const videos = hasVideo
-        ? readdirSync(videoDir).filter((f) => f.endsWith('.mp4')).sort().map((f) => ({ file: `video/${f}`, seconds: probe(join(videoDir, f)) }))
+        ? readdirSync(videoDir).filter((f) => f.endsWith('.mp4') || f.endsWith('-full.webm')).sort().map((f) => ({ file: `video/${f}`, seconds: probe(join(videoDir, f)) }))
         : []
       let turns: JourneyFiles['turns'] = []
       if (existsSync(timings)) {

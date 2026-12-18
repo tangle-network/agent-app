@@ -68,11 +68,15 @@ export interface ChatContract {
   /** Accessible names inside the composer card. */
   readonly inputName: string
   readonly sendName: string
+  /** Opening action when a new conversation has a custom submit label. */
+  readonly newSendName?: string
   readonly stopName: string
   /** Accessible name of a failed turn's retry control. */
   readonly retryName: RegExp
   /** A created thread's path. Named groups `threadId` (required) and `workspaceId`. */
   readonly threadPath: RegExp | null
+  /** Query parameter carrying the thread ID, for apps without a thread path. */
+  readonly threadQuery?: string
   /** Path that lists a thread's running turns as JSON `{ running: string[] }`; the server's word on completion. */
   readonly runningTurns: ((route: ThreadRoute) => string) | null
   /** POST paths that mean the composer submitted, besides the page's own route. */
@@ -171,6 +175,8 @@ export function resolveJourneysConfig(config: JourneysConfig | ResolvedJourneysC
     stoppedText: [...DEFAULT_STOPPED_TEXT, ...(config.chat?.stoppedText ?? [])],
   }
   if (chat.threadPath && !/\(\?<threadId>/.test(chat.threadPath.source)) problems.push('chat.threadPath needs a named group (?<threadId>…)')
+  if (chat.threadQuery !== undefined && (!chat.threadQuery.trim() || chat.threadPath)) problems.push('chat.threadQuery must be a nonempty key used without threadPath')
+  if (chat.newSendName !== undefined && !chat.newSendName.trim()) problems.push('chat.newSendName must be a nonempty button label')
   const maxTurns = config.maxTurns ?? 6
   if (!Number.isInteger(maxTurns) || maxTurns < 0) problems.push('maxTurns must be a whole number')
   if (problems.length) throw new Error(`journeys config: ${problems.join('; ')}`)
@@ -190,7 +196,6 @@ export function resolveJourneysConfig(config: JourneysConfig | ResolvedJourneysC
 
 /** The ids in a thread URL, or null when the URL is not a thread on this origin. */
 export function threadRouteIn(url: string, config: Pick<ResolvedJourneysConfig, 'baseUrl' | 'chat'>): ThreadRoute | null {
-  if (!config.chat.threadPath) return null
   let parsed: URL
   try {
     parsed = new URL(url)
@@ -198,7 +203,12 @@ export function threadRouteIn(url: string, config: Pick<ResolvedJourneysConfig, 
     return null
   }
   if (parsed.origin !== new URL(config.baseUrl).origin) return null
-  const match = config.chat.threadPath.exec(parsed.pathname)
+  if (config.chat.threadQuery) {
+    const values = parsed.searchParams.getAll(config.chat.threadQuery)
+    const threadId = values.length === 1 ? values[0] : undefined
+    return threadId?.trim() ? { threadId } : null
+  }
+  const match = config.chat.threadPath?.exec(parsed.pathname)
   const threadId = match?.groups?.threadId
   if (!threadId) return null
   const workspaceId = match?.groups?.workspaceId

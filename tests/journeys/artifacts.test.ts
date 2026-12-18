@@ -22,6 +22,7 @@ describe('pruneJourneyArtifacts', () => {
     ]
     const stale = [
       'video/recovery-owner-full.mp4',
+      'video/recovery-author-full.webm',
       'video/recovery-owner-highlights.mp4',
       'video/desktop-x2.mp4',
       'video/recovery-owner.srt',
@@ -35,6 +36,7 @@ describe('pruneJourneyArtifacts', () => {
       'notes.json',
       'reference.png',
       'video/review.txt',
+      'video/caller.webm',
       'turns/notes.txt',
       'video/archive/old.mp4',
     ]

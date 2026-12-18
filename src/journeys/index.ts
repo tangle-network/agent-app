@@ -52,5 +52,17 @@ export { collectJourneyFiles, renderIndex, tallyTurns, type CriticResult, type I
 export { assertNoSecrets, scrubTrace } from './scrub.js'
 export { clickUntilSubmitted, createSubmissionTracker, routeSubmitPaths, settleText, type SendDriveOps, type SubmissionTracker } from './send.js'
 export { secretNeedles, sessionUser, storageStateFor, type SessionUser } from './session.js'
+export {
+  runJourneySessions,
+  type JourneyCheckpoint,
+  type JourneyLeg,
+  type JourneyReceipt,
+  type JourneySessions,
+  type JourneyVisit,
+} from './sessions.js'
 export { chapterCues, extractFrames, highlightPlan, MAX_HIGHLIGHTS_S, postProcessVideo, rebuildVideo, type Chapter, type Cue, type HighlightSegment } from './video.js'
 export { LEGACY_SCOREBOARD_APP, SCOREBOARD_STATUSES, scoreboardDocId, scoreboardMetaId, scoreboardRows, type JourneySummary, type JourneySummaryEntry, type ScoreboardOptions, type ScoreboardResult, type ScoreboardStatus, type ScoreboardWrite } from './scoreboard.js'
+export {
+  checkConversation, followSavedResult, readConversation, runConversationVisit,
+  type ConversationSurface, type ConversationTurn, type ConversationView, type ConversationVisit,
+} from './continuity.js'
