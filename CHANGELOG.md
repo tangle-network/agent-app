@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.128
+
+- Keep long settings menus within the visible screen (#1707)
+
 ## 4.0.127
 
 - Use the pnpm manifest check in both app release jobs (#1706)
