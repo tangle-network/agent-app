@@ -4,8 +4,8 @@
  * what the person saw, and videos a reviewer can watch. `agent-app-journeys`
  * runs the scripts and writes the INDEX.md a skeptical review starts from.
  *
- * Node only (browser automation, ffmpeg, the file system). Needs the optional
- * `playwright` peer, and `ffmpeg`/`ffprobe` on PATH for videos.
+ * Node only. Needs the optional `playwright` peer. Native WebM uses the browser
+ * recording. MP4 and highlights require `ffmpeg` and `ffprobe` on PATH.
  * See docs/journeys.md.
  */
 export {

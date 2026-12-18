@@ -35,15 +35,17 @@ describe('conversation continuity', () => {
     expect(() => checkConversation({ ...prior, turns: [{ question: 'What?', answer: '  ' }] })).toThrow(/incomplete/i)
   })
 
-  it('gives the actor the restored UI and verifies both visits', async () => {
-    const states = [{ ...prior, thread: '', turns: [] }, prior, prior, prior, current]
+  it.each(['', prior.thread])('uses the opening action only without a thread, then resumes (%j)', async thread => {
+    const states = [{ ...prior, thread, turns: [] }, prior, prior, prior, current]
     let displayed: ConversationView
     const page = {
       locator: () => ({ evaluate: async () => { displayed = states.shift()!; return displayed } }),
     } as unknown as Page
     const surface: ConversationSurface = { viewport: 'main', questions: '.ask', answers: '.answer', composer: 'textarea', thread: () => displayed.thread }
-    const sendInThread = vi.fn(async () => ({ outcome: 'completed' }))
-    const journey = { sendInThread, shot: vi.fn(), step: (_: string, work: () => Promise<void>) => work() } as unknown as Journey
+    const sent = async () => ({ outcome: 'completed' })
+    const sendNew = vi.fn(sent)
+    const sendInThread = vi.fn(sent)
+    const journey = { sendNew, sendInThread, shot: vi.fn(), step: (_: string, work: () => Promise<void>) => work() } as unknown as Journey
     const enter = vi.fn()
     const verify = vi.fn()
     const ask = vi.fn(async turns => turns.length ? next.question : 'How much?')
@@ -56,7 +58,9 @@ describe('conversation continuity', () => {
     expect(enter).toHaveBeenLastCalledWith(page, prior)
     expect(prepare).toHaveBeenCalledWith(page, prior)
     expect(ask).toHaveBeenLastCalledWith(prior.turns)
-    expect(sendInThread).toHaveBeenCalledTimes(2)
+    expect(sendNew).toHaveBeenCalledTimes(thread ? 0 : 1)
+    expect(sendInThread).toHaveBeenCalledTimes(thread ? 2 : 1)
+    expect(sendInThread).toHaveBeenLastCalledWith(page, next.question, expect.any(Object))
     expect(verify).toHaveBeenCalledTimes(2)
     expect(result).toEqual(current)
   })
