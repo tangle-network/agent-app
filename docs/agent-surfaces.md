@@ -11,12 +11,11 @@ One typed config generates everything an agent reads, so the docs page, `llms.tx
 | `/.well-known/tangle-agent.json` | The Tangle agent manifest, including the signup contract and quotable pricing. |
 | `/` with `Accept: text/markdown` | The home page as markdown. Both representations carry `Vary: Accept`. |
 
-The signup section is rendered by the module, not by product config.
-Every product therefore describes Platform's agent signup the same way: the agent calls `POST https://id.tangle.tools/cross-site/device/start` with `agent_name`, `owner_email` and a `budget_usd` cap, the owner approves once, and the agent receives one key, `Agent: <name>`, for every Tangle product the owner approved.
-The cap is shared across those products, and revoking the key under Keys stops it everywhere.
-By default a request asks for every agent-ready product; `--products sandbox,router` (`products` in the request) narrows it, and `*` also covers products added later.
-Work is paid from the owner's prepaid balance. A call the balance cannot pay is refused, and its error says how to continue.
-An agent that already holds a Tangle agent key reuses it instead of signing up again.
+Device signup uses [Tangle ID](https://id.tangle.tools/.well-known/tangle-agent.json). Each app supplies the products its first call needs and a suggested total spending cap. For example, `signup: { kind: 'device', products: ['sandbox'], budgetUsd: 1 }` asks for Sandbox access with a one-dollar cap. Supply the Platform product IDs explicitly. An unconfigured guide asks the agent to select IDs before it starts. Platform itself grants every current agent-ready product when a request omits the list.
+
+The setup guide links to a version of `tangle-signup.mjs` and checks its SHA-256 before it runs. The same URL and hash appear at `signup.client` in the product manifest. The agent gives its owner a private link and confirmation code. One approval grants the listed products a shared spending cap. Paid calls draw from prepaid credit. Reuse an existing key only if the grant covers the task.
+
+Platform builds the download from `agentSignupScript()`. When changing that program, first publish the new file on Tangle ID and keep the old URL working. Verify the served bytes before moving the pin here. Product guides should never store their own copy.
 A product Platform cannot yet grant uses `signup: { kind: 'manual', steps }`.
 
 ## Serve it from a Worker or server
