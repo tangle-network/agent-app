@@ -24,6 +24,7 @@ import { chatHealth } from './turn-lock'
 
 import { chatAgentSurfaces } from './agent-surfaces'
 import { createArtifactIndex } from './files'
+import { reviews } from './reviews'
 import type { peekWorkspaceSandbox } from '@tangle-network/agent-app/sandbox'
 import { config } from '../agent.config'
 import { buildChatApp, type ChatApp } from './chat'
@@ -43,6 +44,8 @@ export interface WorkerAssembly {
   ): ReturnType<typeof buildGatewayApp>
   /** Test override. Production follows agent.config.ts. */
   gatewayEnabled?: boolean
+  /** Tests use the same SQL adapter as the rest of the Worker. */
+  reviewSql?: GatewayAppOptions['sql']
   /** Test seam; production reads existing sandbox state without provisioning. */
   peekWorkspace?: typeof peekWorkspaceSandbox
 }
@@ -115,6 +118,10 @@ export function createChatWorker(assembly: WorkerAssembly = defaultAssembly): Ex
           waitUntil: (promise) => ctx.waitUntil(promise),
         })
         return attachThreadUrl(await gateway.fetch(request), request)
+      }
+
+      if (pathname === '/api/reviews' || pathname.startsWith('/api/reviews/')) {
+        return reviews(request, env, app, assembly.reviewSql)
       }
 
       if (pathname === '/api/files' && method === 'GET') {

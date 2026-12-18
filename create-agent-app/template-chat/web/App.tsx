@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { CirclePlus, History, KeyRound } from 'lucide-react'
+import { useAsyncResource } from '@tangle-network/agent-app/web-react/async'
+import { CopyReviewQueue } from './CopyReviewQueue'
+import task from '../task.json'
+import { CirclePlus, History, Inbox, KeyRound } from 'lucide-react'
 import { AgentWorkspaceCompanion, AgentWorkspaceLayout } from '@tangle-network/agent-app/workspace-react'
 import { LocalSessionHistoryPanel } from '@tangle-network/agent-app/web-react'
 import { ApiAccess } from './ApiAccess'
@@ -44,6 +47,12 @@ function Auth({ onAuthenticated }: { onAuthenticated: () => Promise<void> }) {
 }
 
 function Workspace({ session }: { session: Session }) {
+  const access = useAsyncResource({
+    enabled: task.review, deps: [session.user.id],
+    load: ({ signal }) => json<{ inbox: boolean; canShare: boolean }>('/api/reviews/access', { signal }),
+  })
+  const canReview = access.status === 'ready' && access.value.inbox
+  const showInbox = task.review && !initialThreadId && new URL(location.href).searchParams.get('view') === 'reviews'
   const [threads, setThreads] = useState<Thread[]>([])
   const [loaded, setLoaded] = useState(false)
   const [activeId, setActiveId] = useState(initialThreadId)
@@ -63,21 +72,25 @@ function Workspace({ session }: { session: Session }) {
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)) }
   }
   return <AgentWorkspaceLayout
-    navItems={[{ id: 'new', label: 'New thread', icon: CirclePlus, href: '/', variant: 'primary' }, { id: 'api-access', label: 'API access', icon: KeyRound, href: '/?view=api-access' }]}
+    navItems={[{ id: 'new', label: 'New thread', icon: CirclePlus, href: '/', variant: 'primary' },
+      ...(canReview ? [{ id: 'reviews', label: 'Review inbox', icon: Inbox, href: '/?view=reviews' }] : []),
+      { id: 'api-access', label: 'API access', icon: KeyRound, href: '/?view=api-access' }]}
     sessions={{ icon: History, href: historyHref, hrefForSession: threadHref, sessions: threads,
       totalCount: threads.length, activeSessionId: activeId }}
-    activeId={showApiAccess ? 'api-access' : showHistory ? 'history' : activeId ? undefined : 'new'}
+    activeId={showInbox ? 'reviews' : showApiAccess ? 'api-access' : showHistory ? 'history' : activeId ? undefined : 'new'}
     logo={<span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground" title={productName}>{productName.slice(0, 1)}</span>}
     logoHref="/" user={session.user} settingsHref={null} onLogout={() => void logout()}
     contentClassName="h-dvh min-h-0 overflow-hidden" defaultRailCollapsed={false}
     prewarm={{ url: '/api/chat/prewarm' }}>
     {error && <div role="alert" className="p-4 text-sm text-destructive">{error} <button className="underline" onClick={() => location.reload()}>Reload</button></div>}
-    {showApiAccess ? <ApiAccess /> : showHistory ? loaded ? (
+    {access.status === 'error' && <p role="alert" className="p-3 text-sm">Couldn’t check review access. <button className="underline" onClick={access.retry}>Retry</button></p>}
+    {showInbox ? canReview ? <CopyReviewQueue /> : <p role="status" className="p-6">{access.status === 'loading' ? 'Checking access…' : 'Review inbox unavailable.'}</p>
+      : showApiAccess ? <ApiAccess /> : showHistory ? loaded ? (
         <div className="h-full min-h-0">
           <LocalSessionHistoryPanel sessions={threads} hrefForSession={threadHref} newSessionHref="/" emptyTitle="No conversations yet" />
         </div>
       ) : <p role="status" className="p-6">Loading History…</p>
-      : <AgentWorkspaceCompanion tabs={workspaceTools} persistenceKey={`workspace:${session.user.id}:tools`}><Conversation initialThreadId={initialThreadId} onThread={setActiveId} onChanged={refreshThreads} /></AgentWorkspaceCompanion>}
+      : <AgentWorkspaceCompanion tabs={workspaceTools} persistenceKey={`workspace:${session.user.id}:tools`}><Conversation canShare={access.status === 'ready' && access.value.canShare} initialThreadId={initialThreadId} onThread={setActiveId} onChanged={refreshThreads} /></AgentWorkspaceCompanion>}
   </AgentWorkspaceLayout>
 }
 

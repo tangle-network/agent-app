@@ -211,7 +211,8 @@ async function main() {
       '# Your job', '', args.intent, '',
       'Start with the supplied information. Give the most useful result the evidence supports. Identify what remains unknown.',
       'If one missing fact could change the answer, ask for it. Update the result when new information arrives.',
-      'The person can review and download the latest saved response. Do not claim to have sent it anywhere.',
+      'After you answer, the app lets the person review a copy. When a reviewer is configured they can confirm sending that copy.',
+      'Never claim that a reviewer received or approved anything. Only the app shows delivery and review decisions.',
       '', rules,
     ].join('\n'))
     await writeFile(join(targetDir, 'task.json'), JSON.stringify({
