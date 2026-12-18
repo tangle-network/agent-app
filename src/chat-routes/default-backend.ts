@@ -66,6 +66,13 @@ export interface ChatTurnDefaultBackend<TContext = unknown, TResource = unknown>
    *  It registers the owner (preset-cloudflare `createNativeCompletionOwner`, as creative-agent does) and then calls
    *  `args.handoffCompletion()`. A throw fails the turn before any native work starts. */
   completionOwner?(input: { args: ChatTurnProduceArgs<TContext, TResource>; box: SandboxInstance; sessionId: string; executionId: string }): Promise<void>
+  /** The product's own MCP tools for this sandbox turn, mounted outside the authored profile, and the secret values their
+   *  headers reference (`runtimeAttachments` and `runtimeSecrets` on the prompt). A secret reaches neither the profile nor
+   *  the box environment, so an agent holds no credential to call the product outside its tools. A value that stays the
+   *  same between turns keeps the box's agent process; a changed one restarts it. Resolved with the turn's binding,
+   *  before its box: a throw fails the turn before any native work starts. */
+  runtimeTools?(args: ChatTurnProduceArgs<TContext, TResource>, binding: ChatTurnSandboxBinding):
+    Promise<Pick<StreamSandboxPromptOptions, 'runtimeAttachments' | 'runtimeSecrets'> | undefined>
   /** Who pays for the Router model call: the turn's key, or a per-turn lease (`createDelegatedTurnKeys`) the
    *  producer revokes when the turn settles. Default `TANGLE_API_KEY`. Started before the turn lock, like the call. */
   funding?(args: ChatTurnProduceArgs<TContext, TResource>): RouterTurnKey | Promise<RouterTurnKey>
@@ -164,10 +171,11 @@ export function createDefaultChatBackend<TContext, TResource>(projectId: string,
       // construction, which never leaves native work running, so the turn lock is released, not parked.
       const own = connected ? undefined : config.providers?.[model]
       const provider = typeof own === 'function' ? await own(args) : own
+      const tools = await config.runtimeTools?.(args, binding)
       const box = await acquire(args, binding)
       const completionOwner = config.completionOwner
       const dispatch = (signal: AbortSignal) => streamSandboxPrompt(provider ? { ...binding.shell, provider } : binding.shell, box,
-        normalizeChatPromptForSandbox(args.prompt), { ...promptOptions(args), model, harness: binding.harness, signal })
+        normalizeChatPromptForSandbox(args.prompt), { ...promptOptions(args), ...tools, model, harness: binding.harness, signal })
       return { model, modelPolicy, modelFailover: false as const, errorNotice: true,
         // The route pulls openEvents only after the turn lock, so the durable owner registers holding it.
         openEvents: ({ signal }: { model: string; signal: AbortSignal }) => completionOwner
