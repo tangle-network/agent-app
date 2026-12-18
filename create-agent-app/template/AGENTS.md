@@ -8,6 +8,7 @@ human review, start with [the chat generator and --intent](https://github.com/ta
 For knowledge ingestion or proposal checks, read [KNOWLEDGE.md](KNOWLEDGE.md).
 
 For UI changes, read the canonical [product surfaces guide](https://github.com/tangle-network/agent-app/blob/main/docs/product-surfaces.md).
+Check [what a reader can explain](https://github.com/tangle-network/agent-app/blob/main/docs/legibility-rubric.md#4-explain-what-changed) from the result and what each label promises on its own.
 Reports, dashboards, admin pages, and record lists start with its [operational-page compositions](https://github.com/tangle-network/agent-app/blob/main/docs/product-surfaces.md#operational-pages).
 
 ## DATA vs CODE

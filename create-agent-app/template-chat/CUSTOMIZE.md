@@ -57,6 +57,12 @@ for each role and checks saved state before continuing. A conflicting or
 unverifiable write stops the run. Inspect the record before retrying.
 Use a fresh ID for a new attempt. Keep recordings private until reviewed.
 
+Pause the recording on each person's return, with captions hidden. From the
+screen alone, explain who changed what and why the decision changed. Quote
+the finding separately from the source title. Read the next button label
+alone, predict its effect and compare it with the next frame. If you need
+the script, rewrite the unclear line and repeat the same case.
+
 Inspect the visible turns, reviewer's access, omitted detail, correction and
 downloaded bytes. Compare the same case before and after each change. Extend
 `journeys/review.mjs` with checks for the quality of your product's decision.

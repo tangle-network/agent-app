@@ -39,14 +39,15 @@ this'."*
 
 ### 2. Name the next action.
 
-**Ask.** Point at the one control the reader should press first.
+**Ask.** Point at the one control the reader should press first. Read its label
+alone. What will open or change? Check that prediction against the result.
 
 **Where to look.** Visual weight at rest — squint until the labels blur and see
 what is still loudest.
 
-**Passes when** exactly one control is visually primary, and its label is a verb
-plus an object the reader would say out loud ("Compute deadlines", "Approve &
-file").
+**Passes when** exactly one control is visually primary and the reader can
+predict its effect from a familiar verb and object ("Compute deadlines",
+"Approve & file").
 
 **Fails when:** two controls carry equal weight — Approve and Reject at the same
 weight is the canonical case, and the audit's highest-leverage single fix; the
@@ -87,31 +88,26 @@ provenance and calling it lineage.*
 
 ---
 
-### 4. Find any engineering word.
+### 4. Explain what changed.
 
-**Ask.** Read every visible string aloud in the target professional's voice — a
-CPA, a litigator, a founder.
+**Ask.** Start at the result each person sees on return. Hide the walkthrough
+and earlier messages. In that person’s words, who did what? Which fact changes
+the decision, and why? Point to the words on screen that support each answer.
 
-**Ban list** (extend it; never shrink it): *materialized, hydrated, serialized,
-payload, mutation, idempotent, cursor, enum, nullable, schema, buffer, provision,
-dispatch, sandbox, execution, thread, effort, token, upstream, backend, harness.*
+In the [invoice example](../create-agent-app/template-chat/journeys/review.example.json),
+keep **Invoice 2047** as the source title. Lead with “You approved four more
+units at $45 each. That cuts the disputed charge from $450 to $270.”
+**Preview disputed charges** promises a chance to check the amounts before
+sharing them.
 
-**Microcopy bans** (from [hallmark](https://github.com/nutlope/hallmark)): *Oops, Uh oh,
-Something went wrong, Click here.* An error names what broke and the next step;
-link text stands alone.
+**Passes when** a first-time reader can explain the consequence and tell what
+remains unknown. Keep original titles and quotations intact. Name a missing
+record and the decision it affects.
 
-**Passes when** every visible word is one the reader would use unprompted.
-
-**Fails when:** any banned word is on screen; an internal tool name leaks into a
-label (`submit_proposal`, `asset_publish`); a status enum renders raw
-("materialized", "ready_for_review"); or an error message names a layer instead
-of a consequence ("stream failed" rather than "the agent stopped before
-finishing — retry").
-
-**Live in this package:** `src/web-react/index.tsx` renders "Created sandbox
-(universal)" and "Destroyed sandbox …" into a transcript a CPA reads.
-The same function's `submit_proposal` case gets it right — "Approve: publish
-X?" — so the fix pattern is already sitting three lines above the defect.
+**Fails when** the app exposes internal names or codes, the presenter has
+to translate a status, or the reader has to guess what “it” refers to.
+Rewrite the unclear line or control in place. For an error, say what failed
+and how to recover.
 
 ---
 
@@ -194,7 +190,8 @@ says so in one line.
    produces.
 4. Break the network — go offline, or block the route's fetch in devtools.
    Answer **Q5**.
-5. Read the whole screen aloud. Answer **Q4**.
+5. Restore the connection. Reopen the result in each role and answer **Q4**
+   without narration.
 
 The order matters: Q6 and Q1 are only answerable before you have learned the
 screen, and every reviewer gets exactly one chance at that.
@@ -216,11 +213,14 @@ string, a screenshot region, or a file:line), and for a fail, the single
 smallest change that would flip it.
 
 1 job         "A person came here to ___" — one sentence, no component names, no "and".
-2 next action the one primary control and its exact label.
+2 next action quote the primary label. Predict its effect from those words
+              alone and check the result.
 3 number      name the figure a reviewer would defend, then what ONE click
               revealed: quote, source name, position, and which basis
               (extracted | entered | computed | asserted).
-4 words       every banned or internal word visible on screen, quoted.
+4 words       who did what, which fact changes the decision and why.
+              Quote the finding separately from its source title, if any.
+              Flag unexplained terms and internal names.
 5 dead ends   for each of empty / error / disabled / success / unlinked-route:
               the way forward, or "none". For the route, ignore links from the
               capability's own screens and name what is left.

@@ -188,6 +188,11 @@ A turn that shows any failure is not a pass; read `failures` to tell a dead turn
 
 ## The report
 
+Pause on each person's return with captions hidden. Use the
+[legibility review](./legibility-rubric.md#4-explain-what-changed) to explain
+what changed and why. Predict the next action from its label alone. If the
+recording contradicts that prediction, cite the label and the moment it misled you.
+
 `agent-app-journeys index <folder>` finds every journey folder under it (any folder with a `timings.json` or a `video/` folder) and writes INDEX.md: highlights first, the critic's scorecard, the ranked fixes (verified failures by rank, each with evidence, likely cause, fix, number to beat and the test that proves it), every recorded turn with its outcome, every video with its length, and what stayed unproven.
 `--critic` takes the skeptical reviewer's JSON (`CriticResult`); without it the index still lists the videos and the scored turns.
 

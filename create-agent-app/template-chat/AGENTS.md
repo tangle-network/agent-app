@@ -16,6 +16,10 @@ Confirm every import against the installed package exports before adopting a new
 | Records, review and settings | [product surfaces](https://github.com/tangle-network/agent-app/blob/main/docs/product-surfaces.md), [work product review](https://github.com/tangle-network/agent-app/blob/main/docs/work-product-review.md) and [shared pickers](https://github.com/tangle-network/agent-app/blob/main/docs/ui-picker-canon.md) |
 | Evaluate a real handoff | [Record a review](CUSTOMIZE.md#record-a-review) with `@tangle-network/agent-eval/multishot` and the [session runner](https://github.com/tangle-network/agent-app/blob/main/docs/journeys.md#resume-a-journey) |
 
+When writing the result, [check what each person can explain](https://github.com/tangle-network/agent-app/blob/main/docs/legibility-rubric.md#4-explain-what-changed).
+Who did what, and why does it change their decision? Keep source titles exact.
+Read each control label alone and predict what it does.
+
 Compare the actual product at phone and desktop sizes. Save before and after views and
 [record the decision the evidence changed](https://github.com/tangle-network/brand/blob/main/docs/design-evidence-contract.md).
 
