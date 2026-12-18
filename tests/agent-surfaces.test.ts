@@ -89,6 +89,36 @@ describe('agent setup skill', () => {
     }
   })
 
+  it('offers the same one-product CLI request in the skill, index and manifest', () => {
+    const config = { ...product, signup: { kind: 'device' as const, products: ['router'], budgetUsd: 5 } }
+    const signup = 'tangle signup router --budget-usd 5 --json'
+    const explore = 'tangle explore router --json'
+    const skill = renderAgentSetupSkill(config)
+    expect(renderAgentManifest(config).signup).toMatchObject({
+      cli: { install: 'npm install -g @tangle-network/sandbox-cli', signup, explore },
+      recommended_request: { products: ['router'], budget_usd: 5 },
+    })
+    for (const page of [skill, renderLlmsTxt(config)]) {
+      expect(page).toContain(explore)
+      expect(page).toContain(signup)
+      expect(page).toContain('key_file')
+    }
+    expect(skill.indexOf(signup)).toBeLessThan(skill.indexOf('node tangle-signup.mjs start'))
+    expect(skill).toContain('retry_after_seconds')
+  })
+
+  it('does not widen or split a grant into separate CLI requests', () => {
+    for (const products of [undefined, [], ['*'], ['router', 'sandbox'], ['--help'], ['name;echo']]) {
+      const config = { ...product, signup: { kind: 'device' as const, products } }
+      expect(renderAgentManifest(config).signup).not.toHaveProperty('cli')
+      expect(renderAgentSetupSkill(config)).not.toContain('tangle signup ')
+      expect(renderLlmsTxt(config)).not.toContain('tangle signup ')
+    }
+    const manual = { ...product, signup: { kind: 'manual' as const, steps: ['Ask the owner'] } }
+    expect(renderAgentManifest(manual).signup).not.toHaveProperty('cli')
+    expect(renderAgentSetupSkill(manual)).not.toContain('tangle signup ')
+  })
+
   it('pins a single downloadable helper and rejects changed bytes before signup', async () => {
     const config = { ...product, signup: { kind: 'device' as const, products: ['sandbox'], budgetUsd: 1 } }
     const script = agentSignupScript()
@@ -334,6 +364,23 @@ describe('llms.txt', () => {
     expect(llms).toContain('- [Full text](https://widget.tangle.tools/llms-full.txt)')
     expect(llms).toContain(`- [Tangle product index](${TANGLE_HUB_LLMS_URL})`)
     expect(renderLlmsTxt(product)).not.toContain('Endpoints on')
+  })
+
+  it('prints the first call once in the full guide and keeps later steps', () => {
+    const config = {
+      ...product,
+      signup: { kind: 'device' as const, products: ['sandbox'], budgetUsd: 1 },
+      firstCall: [
+        { title: 'Run once', language: 'bash' as const, code: 'run-paid-once', expect: 'a receipt' },
+        { title: 'Check', language: 'bash' as const, code: 'check-receipt', expect: 'confirmed' },
+      ],
+    }
+    const full = renderLlmsFullTxt(config)
+    for (const text of ['run-paid-once', 'check-receipt', 'tangle signup sandbox', 'npm install widget']) {
+      expect(full.split(text)).toHaveLength(2)
+    }
+    expect(renderAgentSetupSkill(config)).toContain('run-paid-once')
+    expect(renderLlmsFullTxt({ ...config, firstCall: [] })).toContain('npm install widget')
   })
 
   it('llms-full.txt is the index followed by the whole setup skill, without frontmatter', () => {
