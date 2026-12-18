@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.131
+
+- fix(journeys): start blank conversations with the opening action (#1712)
+
 ## 4.0.130
 
 - Verify saved conversations across fresh sign-ins, devices and revised documents (#1711)

@@ -161,7 +161,10 @@ export async function runConversationVisit(
       }
       const prompt = await step.ask(previous!.turns.map(turn => ({ ...turn })))
       if (!prompt.trim()) throw new Error('The participant provided no question')
-      const timing = await journey.sendInThread(page, prompt, { caption: step.caption, timeoutMs: 155000 })
+      const options = { caption: step.caption, timeoutMs: 155000 }
+      const timing = previous!.thread
+        ? await journey.sendInThread(page, prompt, options)
+        : await journey.sendNew(page, prompt, options)
       if (timing.outcome !== 'completed') throw new Error(timing.error ?? timing.outcome)
       const view = await journey.step('Check the reply and the visible conversation', async () => {
         const snapshot = await readConversation(page, surface)
