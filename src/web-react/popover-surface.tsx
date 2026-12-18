@@ -1,5 +1,5 @@
 /** Portaled popover placement, nested focus, and outside-click ownership. */
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 // A modal can make all body siblings inert and trap focus inside its root.
@@ -89,10 +89,9 @@ export function usePopover(open: boolean, setOpen: (open: boolean) => void) {
 
 /** Distance between the trigger and the panel it opens. */
 const POPOVER_GAP = 8
-/** Minimum distance the panel keeps from every viewport edge. */
+/** Preferred distance from each viewport edge. */
 const POPOVER_VIEWPORT_MARGIN = 16
-/** Floor for the computed max-height, so a cramped side still shows rows
- *  rather than collapsing to a sliver the user cannot read. */
+/** Give up the edge margin and trigger gap before shrinking below this height. */
 const POPOVER_MIN_HEIGHT = 120
 
 /**
@@ -180,75 +179,104 @@ export function PopoverSurface({
   const surfaceId = useId()
   const modal = open ? modalOwner(triggerRef.current) : null
   const topLayer = !!modal && typeof modal.showPopover === 'function'
-  const [style, setStyle] = useState<CSSProperties>(() => ({
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    visibility: 'hidden',
-  }))
-
   const place = useCallback(() => {
     const trigger = triggerRef.current
     const panel = panelRef.current
     if (!trigger || !panel) return
     const anchor = trigger.getBoundingClientRect()
-    const viewportWidth = window.innerWidth
-    const viewportHeight = window.innerHeight
+    // Fixed coordinates are relative to the layout viewport. The keyboard
+    // and pinch zoom can leave only part of that viewport visible.
+    const viewport = window.visualViewport
+    const leftEdge = (viewport?.offsetLeft ?? 0) + POPOVER_VIEWPORT_MARGIN
+    const viewportHeight = viewport?.height ?? window.innerHeight
+    const viewportTop = viewport?.offsetTop ?? 0
+    const width = Math.max(0, (viewport?.width ?? window.innerWidth) - 2 * POPOVER_VIEWPORT_MARGIN)
 
-    // `scrollHeight` is the panel's CONTENT height, so it does not feed back
-    // on the `maxHeight` this function just applied — reading `offsetHeight`
-    // here would measure the previous pass's clamp and ratchet the panel
-    // smaller on every scroll event.
-    const contentHeight = panel.scrollHeight
-    const panelWidth = panel.offsetWidth
-
-    const roomAbove = anchor.top - POPOVER_GAP - POPOVER_VIEWPORT_MARGIN
-    const roomBelow = viewportHeight - anchor.bottom - POPOVER_GAP - POPOVER_VIEWPORT_MARGIN
+    // Measure with the picker's own CSS caps, never a previous placement's
+    // clamp. A flex panel with a scrolling child can have a small scrollHeight
+    // even with hundreds of options. Resolve wrapping before choosing a side.
+    const style = panel.style
+    // Temporarily removing a clamp can reset scrollTop, even synchronously.
+    // Some controls scroll the panel itself, others scroll a child below search.
+    const scrolled = style.maxHeight || style.maxWidth
+      ? [panel, ...Array.from(panel.children)].filter(el => el.scrollTop).map(el => [el, el.scrollTop] as const)
+      : []
+    style.left = '0px'
+    style.top = '0px'
+    style.maxWidth = ''
+    style.maxHeight = ''
+    style.overflowY = ''
+    style.minWidth = matchTriggerWidth ? `${Math.min(width, anchor.width)}px` : ''
+    if (panel.offsetWidth > width) {
+      style.maxWidth = `${width}px`
+      // A fixed CSS minimum (for example a studio menu) wins over max-width.
+      if (!matchTriggerWidth && panel.offsetWidth > Math.ceil(width)) style.minWidth = '0px'
+    }
+    const naturalHeight = panel.getBoundingClientRect().height
+    const roomAbove = anchor.top - viewportTop
+    const roomBelow = viewportTop + viewportHeight - anchor.bottom
+    const needed = naturalHeight + POPOVER_GAP + POPOVER_VIEWPORT_MARGIN
     const above = side === 'above'
-      ? contentHeight <= roomAbove || roomAbove >= roomBelow
-      : !(contentHeight <= roomBelow || roomBelow >= roomAbove)
-    const maxHeight = Math.max(POPOVER_MIN_HEIGHT, above ? roomAbove : roomBelow)
-    const height = Math.min(contentHeight, maxHeight)
+      ? needed <= roomAbove || roomAbove >= roomBelow
+      : !(needed <= roomBelow || roomBelow >= roomAbove)
+    const room = Math.min(viewportHeight, above ? roomAbove : roomBelow)
+    const spare = Math.max(0, room - POPOVER_MIN_HEIGHT)
+    const gap = Math.min(POPOVER_GAP, spare)
+    const inset = Math.min(POPOVER_VIEWPORT_MARGIN, spare - gap)
+    const topEdge = viewportTop + inset
+    const height = viewportHeight - 2 * inset
+    // A tall editor can fill the visible viewport when the keyboard opens.
+    const floor = Math.min(anchor.height, POPOVER_MIN_HEIGHT)
+    const maxHeight = Math.min(height, Math.max(floor, room - gap - inset))
+    if (naturalHeight > maxHeight) {
+      style.maxHeight = `${maxHeight}px`
+      // Direct action lists and source notes have no scrolling child.
+      if (panel.scrollHeight > panel.clientHeight) style.overflowY = 'auto'
+    }
 
-    const top = above ? Math.max(POPOVER_VIEWPORT_MARGIN, anchor.top - POPOVER_GAP - height) : anchor.bottom + POPOVER_GAP
-    const rightBound = Math.max(POPOVER_VIEWPORT_MARGIN, viewportWidth - panelWidth - POPOVER_VIEWPORT_MARGIN)
+    const panelWidth = panel.offsetWidth
+    const panelHeight = Math.min(naturalHeight, maxHeight)
     const preferredLeft = align === 'end' ? anchor.right - panelWidth : anchor.left
-    const left = Math.min(Math.max(POPOVER_VIEWPORT_MARGIN, preferredLeft), rightBound)
-
-    setStyle({
-      position: 'fixed',
-      top,
-      left,
-      maxHeight,
-      visibility: 'visible',
-      ...(matchTriggerWidth ? { minWidth: anchor.width } : {}),
-    })
+    const preferredTop = above ? anchor.top - gap - panelHeight : anchor.bottom + gap
+    style.left = `${Math.max(leftEdge, Math.min(preferredLeft, leftEdge + width - panelWidth))}px`
+    style.top = `${Math.max(topEdge, Math.min(preferredTop, topEdge + height - panelHeight))}px`
+    for (const [el, top] of scrolled) el.scrollTop = top
+    style.visibility = 'visible'
   }, [align, matchTriggerWidth, panelRef, side, triggerRef])
 
-  // Layout effect: placement is resolved before the browser paints, so the
-  // panel is never seen at the origin it mounts at.
   useBrowserLayoutEffect(() => {
-    if (!open) {
-      setStyle({ position: 'fixed', top: 0, left: 0, visibility: 'hidden' })
-      return
-    }
+    if (!open) return
     const panel = panelRef.current
     if (topLayer && panel?.isConnected && !panel.matches(':popover-open')) panel.showPopover()
     place()
-  }, [open, place, contentKey, topLayer, panelRef])
+  }, [open, place, contentKey, className, topLayer, panelRef])
 
   useEffect(() => {
     if (!open) return
-    const onViewportChange = () => place()
-    // `capture` so the rail's OWN scroll re-anchors the panel — a scroll inside
-    // an ancestor does not bubble to window.
-    window.addEventListener('scroll', onViewportChange, true)
-    window.addEventListener('resize', onViewportChange)
-    return () => {
-      window.removeEventListener('scroll', onViewportChange, true)
-      window.removeEventListener('resize', onViewportChange)
+    const panel = panelRef.current
+    const trigger = triggerRef.current
+    if (!trigger || !panel) return
+    const onScroll = (event: Event) => {
+      // A scrolling choice list doesn't move its own trigger. Releasing
+      // its height constraint here would also reset the reader's scroll.
+      if (!(event.target instanceof Node && panel.contains(event.target))) place()
     }
-  }, [open, place])
+    const viewport = window.visualViewport
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(place)
+    observer?.observe(trigger)
+    observer?.observe(panel)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', place)
+    viewport?.addEventListener('scroll', place)
+    viewport?.addEventListener('resize', place)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', place)
+      viewport?.removeEventListener('scroll', place)
+      viewport?.removeEventListener('resize', place)
+    }
+  }, [open, place, panelRef, triggerRef, topLayer])
 
   if (!open || typeof document === 'undefined') return null
 
@@ -262,7 +290,8 @@ export function PopoverSurface({
       role={role}
       aria-label={ariaLabel}
       popover={topLayer ? 'manual' : undefined}
-      style={topLayer ? { margin: 0, bottom: 'auto', right: 'auto', ...style } : style}
+      style={{ position: 'fixed', visibility: 'hidden', boxSizing: 'border-box', top: 0, left: 0,
+        ...(topLayer ? { margin: 0, bottom: 'auto', right: 'auto' } : {}) }}
       {...{ [POPOVER_SURFACE_ATTR]: path }}
       className={`z-[1000] ${className ?? ''}`}
     >

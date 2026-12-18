@@ -157,6 +157,36 @@ describe('canonical picker popovers escape their host container', () => {
     expectEscapesHost(panel[0]!)
   })
 
+  it('preserves a capped choice list and clears its trigger as the visible viewport shrinks', () => {
+    const viewport = Object.assign(new window.EventTarget(), { width: 390, height: 844, offsetLeft: 0, offsetTop: 0 })
+    vi.stubGlobal('visualViewport', viewport)
+    try {
+      renderInHost()
+      const trigger = screen.getByRole('button', { name: /Claude Code/ })
+      let top = 740
+      vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, top, 390, 44))
+      // jsdom doesn't compile Tailwind or lay out the nested scrolling menu.
+      // Supply the CSS cap and measure the effective height after inline styles.
+      const sheet = document.createElement('style')
+      sheet.textContent = `[${POPOVER_SURFACE_ATTR}] { max-height: 320px }`
+      host().append(sheet)
+      fireEvent.click(trigger)
+      const panel = openPanels()[0]!
+      const height = () => Number.parseFloat(getComputedStyle(panel).maxHeight)
+      vi.spyOn(panel, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 358, height()))
+      Object.defineProperty(panel, 'scrollHeight', { value: 320 })
+      fireEvent(window, new Event('resize'))
+      expect(height()).toBe(320)
+      expect(panel.style.minWidth).toBe('358px')
+
+      viewport.height = 240
+      top = 98
+      viewport.dispatchEvent(new window.Event('resize'))
+      expect(height()).toBeGreaterThan(0)
+      expect(Number.parseFloat(panel.style.top) + height()).toBeLessThanOrEqual(top)
+    } finally { vi.unstubAllGlobals() }
+  })
+
   it('the compact settings panel portals out of a scrolling host', () => {
     renderInHost({ layout: 'compact' })
     const triggers = screen.getAllByRole('button', { expanded: false })

@@ -12,7 +12,7 @@ import type { WorkProductPersistedPart } from '../work-product/types'
 import type { TurnPhaseData } from '../chat-routes/turn-progress'
 import { TurnProgress } from './turn-progress'
 import { ReasoningRow } from './reasoning-row'
-import { useChatScroll } from './chat-scroll'
+import { useChatScroll, useMessageFollow } from './chat-scroll'
 
 import type { CatalogModel } from '../runtime/model-catalog'
 import type { ChatToolCallInfo, ChatUiMessage, ProposalApprovalHandlers, ToolDetailRenderers } from './chat-message-types'
@@ -410,6 +410,8 @@ const renderDefaultMarkdown = (content: string) => <Markdown>{content}</Markdown
  */
 export function ChatMessages({
   messages: storedMessages,
+  followLatest = true,
+  threadId,
   messageSize = 'default',
   chrome = 'labeled',
   models = EMPTY_MODELS,
@@ -450,7 +452,9 @@ export function ChatMessages({
   const liveId = loading ? storedMessages[storedMessages.length - 1]?.id : undefined
   const lastIsUser = messages[messages.length - 1]?.role === 'user'
   const quiet = chrome === 'quiet'
-  if (messages.length === 0 && !loading && !error) {
+  const emptyThread = messages.length === 0 && !loading && !error
+  const marker = useMessageFollow(threadId, Boolean(loading), followLatest && !emptyThread)
+  if (emptyThread) {
     // Explicit renderEmpty wins (incl. `() => null` to opt out); otherwise show
     // the branded first-run state instead of a blank thread.
     const empty = renderEmpty ? renderEmpty() : <ChatEmptyState {...emptyState} />
@@ -464,6 +468,7 @@ export function ChatMessages({
   return (
     <>
       {header}
+      {followLatest && <template ref={marker} />}
       {messages.map((msg) =>
         msg.role === 'user' && msg.author && !isViewerMessage(msg.author, viewerId) ? (
           <OtherPersonMessage
