@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.134
+
+- Stage the generated review worker as a template until the app exists (#1717)
+
 ## 4.0.133
 
 - Recover a lost first script in generated chat workspaces (#1714)
