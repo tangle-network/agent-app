@@ -8,6 +8,20 @@ follows below; [Part II](#part-ii--patterns) covers state, provenance, motion,
 density, and reachability. Use the [legibility rubric](./legibility-rubric.md)
 against the rendered product.
 
+## Before choosing a visual theme
+
+Give the first screen a job. Ask the person to finish this sentence in their own words. “I open it when ___, I need to decide ___, and I know I’m done when ___.” Write down one real interruption and what has to survive it. Use the [design exercise](https://github.com/tangle-network/brand/blob/main/docs/design-refresh.md#give-an-agent-app-a-recognizable-place-to-work) for alternatives and evidence.
+
+| Person and moment | Artifact they recognize | Which part of it helps? | What would make the screen wrong? |
+| --- | --- | --- | --- |
+| A site lead returns after a delivery slipped | Today’s job sheet and a dimensioned drawing | A dated agenda puts the blocking delivery first. A roof detail marks the empty state. | The drawing takes room from the next trade or follows the conversation down the screen. |
+| A person corrects a home reading before an appointment | A weekly log with times and units | A short date scale keeps the correction next to the original. | A decorative pulse implies a measurement or the edit hides the previous value. |
+| A night manager takes over during a late arrival | The shift log and room list | A shift boundary separates unresolved work from incoming arrivals. | A ready-looking room hides an unresolved hold or guest details appear in a public view. |
+
+These are design hypotheses. Test them with the same quiet, busy and conflicting records in each competing layout. Remove the drawing, color and product name. If the next decision is harder to find, the structure still depends on decoration. Restore only the cues that help recognition. Use the product’s theme tokens and keep any artwork in the empty state. Leave layout, focus, scrolling, history and file actions with the shared components.
+
+**Test the return.** Open a saved link on a slow phone, send a message, read an earlier answer during streaming, open its cited file and return after signing in again. Change one fact and ask for the revised result. Compare a wide screen and a phone. Capture the initial position, the first useful row, any moving controls, the exact saved destination and what changed after reopening. A different thread, duplicated write, clipped action or lost draft is a failure even when the screenshots look good. [Resume a journey](./journeys.md#resume-a-journey) describes the shared runner.
+
 ## Keep the task in view
 
 Choose the surface by what the person needs to decide. For example, a contractor comparing a revised bid needs the changed line and its original. A trade sending a photo needs a picker and a receipt. The two people can share a document without sharing an account or seeing each other's workspace.

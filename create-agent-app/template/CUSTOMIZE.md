@@ -10,6 +10,10 @@ are green, the agent is customized.
 
 ---
 
+## Define the first useful result
+
+Write down one real decision and the record a person opens to make it. Pick a correction that arrives later. Use both versions to check your knowledge sources and what survives a fresh sign-in. If you add a user interface, [compare two layouts with the same task](https://github.com/tangle-network/agent-app/blob/main/docs/product-surfaces.md#before-choosing-a-visual-theme) before picking a visual theme.
+
 ## ① Identity — `agent.config.ts` → `identity`
 
 Discovery: **Whose job does this agent do, in whose voice, under what hard rules?**
