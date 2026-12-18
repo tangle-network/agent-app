@@ -1,0 +1,38 @@
+[
+  {
+    "clip": "first",
+    "start": 0.0,
+    "end": 5.8,
+    "caption": "Purchasing checks the original invoice"
+  },
+  {
+    "clip": "share",
+    "start": 5.8,
+    "end": 12.96,
+    "caption": "Purchasing returns with a second order and shares an edited copy"
+  },
+  {
+    "clip": "ask",
+    "start": 12.96,
+    "end": 16.24,
+    "caption": "The reviewer requests the approval date"
+  },
+  {
+    "clip": "revise",
+    "start": 16.24,
+    "end": 18.8,
+    "caption": "Purchasing adds the date to the saved copy"
+  },
+  {
+    "clip": "approve",
+    "start": 18.8,
+    "end": 20.04,
+    "caption": "The reviewer approves version two"
+  },
+  {
+    "clip": "download",
+    "start": 20.04,
+    "end": 22.64,
+    "caption": "Purchasing opens and downloads the approved version on a phone"
+  }
+]
