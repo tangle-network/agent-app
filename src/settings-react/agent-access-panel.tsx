@@ -180,7 +180,7 @@ export function AgentAccessPanel(props: AgentAccessPanelProps) {
       {request && (
         <ApprovalSheet
           request={request} roles={roles} connectPath={connectPath} neverLine={props.neverLine}
-          onClose={() => setRequest(null)}
+          onClose={() => { setRequest(null); setCode('') }}
           onDone={(message) => { setRequest(null); setCode(''); notify(message); void load() }}
         />
       )}
