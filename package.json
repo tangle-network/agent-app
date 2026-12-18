@@ -76,6 +76,11 @@
       "import": "./dist/operator/index.js",
       "default": "./dist/operator/index.js"
     },
+    "./agent-access": {
+      "types": "./dist/agent-access/index.d.ts",
+      "import": "./dist/agent-access/index.js",
+      "default": "./dist/agent-access/index.js"
+    },
     "./app-auth": {
       "types": "./dist/app-auth/index.d.ts",
       "import": "./dist/app-auth/index.js",
