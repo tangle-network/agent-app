@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.143
+
+- Let a chat app mount its own MCP tools on each sandbox turn (#1731)
+
 ## 4.0.142
 
 - feat(agent-surfaces): let agents request one product with the Tangle CLI (#1728)
