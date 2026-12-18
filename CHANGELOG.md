@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.135
+
+- docs(journeys): index recorded sessions and saved conversations (#1722)
+- Start both app guides with the decision and the return visit (#1718)
+
 ## 4.0.134
 
 - Stage the generated review worker as a template until the app exists (#1717)
