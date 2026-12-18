@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.141
+
+- fix: retry company navigation without accepting an invitation twice (#1727)
+
 ## 4.0.140
 
 - feat: record full conversation decisions and open direct staff text drafts (#1726)
