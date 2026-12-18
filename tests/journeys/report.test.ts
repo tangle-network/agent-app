@@ -62,13 +62,14 @@ describe('collectJourneyFiles', () => {
     dirs.push(root)
     mkdirSync(join(root, 'j1', 'video'), { recursive: true })
     writeFileSync(join(root, 'j1', 'video', 'founder-highlights.mp4'), '')
+    writeFileSync(join(root, 'j1', 'video', 'review-full.webm'), '')
     writeFileSync(join(root, 'j1', 'timings.json'), JSON.stringify({ turns: [turn('empty', 'the turn ended without any reply text')] }))
     mkdirSync(join(root, 'j1', 'r2', 'video'), { recursive: true })
     writeFileSync(join(root, 'j1', 'r2', 'video', 'stranger-full.mp4'), '')
     mkdirSync(join(root, 'notes'))
     const found = collectJourneyFiles(root, () => 12)
     expect(found.map((j) => [j.dir, j.videos.map((v) => v.file), j.turns.length])).toEqual([
-      ['j1', ['video/founder-highlights.mp4'], 1],
+      ['j1', ['video/founder-highlights.mp4', 'video/review-full.webm'], 1],
       ['j1/r2', ['video/stranger-full.mp4'], 0],
     ])
   })

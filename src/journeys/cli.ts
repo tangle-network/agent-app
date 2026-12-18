@@ -106,9 +106,9 @@ export async function main(argv: readonly string[]): Promise<number> {
       if (!journey || !label) throw new UsageError('frames needs a journey and a context label')
       const config = await loadJourneysConfig()
       const dir = journeyDir(config, journey)
-      const video = join(dir, 'video', `${label}-full.mp4`)
-      if (!existsSync(video)) {
-        console.error(`agent-app-journeys: frames read ${dir}, which has no video/${label}-full.mp4; pass the run's output folder, such as ${join(config.outDir, journey)}`)
+      const video = ['mp4', 'webm'].map(ext => join(dir, 'video', `${label}-full.${ext}`)).find(path => existsSync(path))
+      if (!video) {
+        console.error(`agent-app-journeys: frames read ${dir}, which has no video/${label}-full.mp4 or WebM recording; pass the run's output folder, such as ${join(config.outDir, journey)}`)
         return 1
       }
       const frames = extractFrames(video, join(dir, 'video', `${label}.srt`), dir, times.map(Number))

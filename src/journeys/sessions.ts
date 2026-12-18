@@ -85,9 +85,12 @@ export async function runJourneySessions<L extends JourneyLeg>(options: JourneyS
   const scope = digest([app, baseUrl, runId, plan])
   const state: JourneyCheckpoint = checkpoint === undefined ? { scope, completed: [], pending: null } : structuredClone(checkpoint)
   if (state?.scope !== scope || !Array.isArray(state.completed) || state.completed.length > legs.length ||
-      state.completed.some((step, i) => !step || step.leg !== legs[i]?.id || !validReceipt(step)) ||
-      (state.pending !== null && (!state.pending || state.pending.leg !== legs[state.completed.length]?.id))) {
+      Array.from(state.completed).some((step, i) => !step || step.leg !== legs[i]?.id || !validReceipt(step)) ||
+      (state.pending !== null && (!state.pending || state.completed.length === legs.length || state.pending.leg !== legs[state.completed.length]?.id))) {
     throw new Error('Checkpoint does not match this run and ordered plan')
+  }
+  if (stopAfter && legs.findIndex(leg => leg.id === stopAfter) < state.completed.length + Number(Boolean(state.pending)) - 1) {
+    throw new Error('Cannot stop before validating the saved checkpoint')
   }
   const results: JourneyReceipt[] = []
   const last = new Map<string, JourneyReceipt>()
@@ -126,10 +129,14 @@ export async function runJourneySessions<L extends JourneyLeg>(options: JourneyS
           throw new Error(`Could not verify the committed effect for ${leg.id}`)
         }
         if ((await requestSessionUser(context.request, journey.config))?.id !== user.id) throw new Error(`Session changed during ${leg.id}`)
+        if (state.completed.slice(0, index).some(step =>
+          step.principal === principal && step.caseId === observed.caseId && step.committedKey === observed.committedKey)) {
+          throw new Error(`Reused a prior receipt for ${leg.id}`)
+        }
         last.set(leg.identity, observed)
         results.push(observed)
+        state.completed[index] = { leg: leg.id, principal, caseId: observed.caseId, committedKey: observed.committedKey }
         if (!prior) {
-          state.completed.push({ leg: leg.id, principal, caseId: observed.caseId, committedKey: observed.committedKey })
           state.pending = null
           await options.save?.(structuredClone(state))
         }

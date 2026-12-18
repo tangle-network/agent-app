@@ -105,12 +105,25 @@ describe('recorded sessions through the public journey kit', () => {
     h.log.length = 0
     await expect(runJourneySessions({ ...resume, runId: 'other' })).rejects.toThrow(/ordered plan/)
     await expect(runJourneySessions({ ...resume, checkpoint: { ...checkpoint, completed: checkpoint.completed.slice(1) } })).rejects.toThrow(/ordered plan/)
+    await expect(runJourneySessions({ ...resume, stopAfter: 'draft' })).rejects.toThrow(/before validating/)
     expect(h.log).toEqual([])
     h.stored.set('review', 'different')
     await expect(runJourneySessions(resume)).rejects.toThrow(/verify the committed effect/)
     h.users.author = 'replacement'
     await expect(runJourneySessions(resume)).rejects.toThrow(/Unexpected signed-in user/)
     expect(h.log).toEqual(['resume-draft', 'resume-review'])
+    expect(h.open).toBe(false)
+  })
+
+  it('does not certify a fresh action with an earlier revision from the same account', async () => {
+    const h = example()
+    const stale = { caseId: 'record', committedKey: 'revision-draft' }
+    await expect(runJourneySessions({
+      ...h.options,
+      act: visit => visit.leg.id === 'correct' ? Promise.resolve(stale) : h.options.act(visit),
+      read: visit => visit.leg.id === 'correct' ? Promise.resolve(stale) : h.options.read(visit),
+    })).rejects.toThrow(/Reused a prior receipt/)
+    expect(h.checkpoint.completed).toHaveLength(2)
     expect(h.open).toBe(false)
   })
 
