@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.132
+
+- Keep phase offsets in failed turn records (#1713)
+- feat(create-agent-app): carry a saved answer through review and approval (#1708)
+
 ## 4.0.131
 
 - fix(journeys): start blank conversations with the opening action (#1712)
