@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.129
+
+- Follow the newest reply by default inside a scrolling chat (#1709)
+
 ## 4.0.128
 
 - Keep long settings menus within the visible screen (#1707)
