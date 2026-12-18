@@ -12,6 +12,7 @@ import {
   resolveActiveNavId,
   type NavRouteDef,
   type RailPrefetch,
+  type SessionRailPresentation,
   type SessionRowActions,
   type SessionSummary,
 } from '../session-shell'
@@ -78,6 +79,8 @@ export interface AgentWorkspaceSessionConfig {
   prefetch?: RailPrefetch
   /** Whether History starts expanded. Defaults to `true`. */
   defaultOpen?: boolean
+  /** `group`: Recent as a plain heading with flush rows, each with its `status` glyph (sandbox-ui 11.0.42 or later). */
+  presentation?: SessionRailPresentation
 }
 
 /**
@@ -224,6 +227,7 @@ export function AgentWorkspaceLayout({
           untitledLabel: sessions.untitledLabel,
           prefetch: sessions.prefetch,
           defaultOpen: sessions.defaultOpen,
+          presentation: sessions.presentation,
         })
       })()
     : undefined

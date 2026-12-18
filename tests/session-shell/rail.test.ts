@@ -128,6 +128,35 @@ describe('rail item contract against sandbox-ui', () => {
   })
 })
 
+describe('row state and the grouped presentation', () => {
+  it('passes a row state through, with an attention reason as its detail', () => {
+    const rows = buildSessionSubItems({
+      sessions: [
+        session('a', { status: 'attention', reason: 'Stopped at its $1 cap' }),
+        session('b', { status: 'running', reason: 'ignored while running' }),
+        session('c'),
+      ],
+      hrefForSession: href,
+    })
+    expect(rows.map(row => [row.status, row.detail])).toEqual([
+      ['attention', 'Stopped at its $1 cap'], ['running', undefined], [undefined, undefined],
+    ])
+  })
+
+  it('a grouped rail drops date lines for look-alike titles but keeps a reason', () => {
+    const twins = [
+      session('a', { title: 'Same title', updatedAt: '2026-07-24T10:00:00.000Z' }),
+      session('b', { title: 'Same title', updatedAt: '2026-07-24T11:00:00.000Z', status: 'attention', reason: 'A play to start' }),
+    ]
+    const item = buildSessionNavItem<Icon>({ icon: HistoryIcon, href: '/history', hrefForSession: href, sessions: twins, presentation: 'group' })
+    expect(item.presentation).toBe('group')
+    expect(item.subItems?.map(row => row.detail)).toEqual([undefined, 'A play to start'])
+    const plain = buildSessionNavItem<Icon>({ icon: HistoryIcon, href: '/history', hrefForSession: href, sessions: twins })
+    expect(plain.presentation).toBeUndefined()
+    expect(plain.subItems?.[0]?.detail).toMatch(/UTC/)
+  })
+})
+
 describe('composeSidebarSessions', () => {
   it('puts optimistic rows first and caps at the limit', () => {
     const { sessions, hasMore } = composeSidebarSessions({
