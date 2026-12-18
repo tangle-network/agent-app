@@ -118,6 +118,39 @@ The app supplies the functions in the example. Link an immutable revision to **t
 - The recorder calls `save` before the action and again after a matching read. The read phase is `verify` for a new action, `resume` for a verified one and `recover` for an interrupted one. Recovery gets no expected ID. Find the effect by run and leg or fail and reconcile it before continuing. The recorder never automatically resends an uncertain write.
 - Use [Agent Eval multi-turn conversations](https://github.com/tangle-network/agent-eval/blob/main/docs/multi-turn-optimization.md) inside a conversational leg. Make the agent transport drive the real product and supply an authored or approved reactive driver. Keep the same scenario and driver when comparing candidates. Use [observed stages and paths](https://github.com/tangle-network/agent-eval/blob/main/docs/stages-and-paths.md) to distinguish a broken handoff from a poor response. Identify any simulated dependencies alongside the recording.
 
+## Prove that work survives a return visit
+
+Use `runConversationVisit` inside the `act` callback above for a multi-turn chapter. The session runner owns sign-in, recordings, interruption and independent read-back. The conversation check verifies what the participant sees. Keep one private snapshot per identity and thread. Keep these snapshots outside publishable recordings and the session checkpoint. Set `maxTurns` to cover all questions.
+
+```ts
+import { runConversationVisit, followSavedResult } from '@tangle-network/agent-app/journeys'
+
+// Inside act. A later leg can pass the previous snapshot on a different device.
+const view = await runConversationVisit(journey, page, surface, {
+  label: leg.id,
+  enter: prior ? searchVisibleHistory : openNewThread,
+  steps: [
+    { caption: 'Read the bid', ask: askAboutBid, verify: verifyReturnedLines },
+    {
+      caption: 'Compare the revision', prepare: uploadRevisionAndReturn,
+      ask: challengeAnswer,
+      verify: async (page, view) => {
+        await checkRevisedTotal(view.turns.at(-1)!.answer)
+        await followSavedResult(page, page.getByRole('link', { name: 'Revised bid' }), checkVersionAndBytes)
+      },
+    },
+  ],
+}, prior)
+await keepPrivateSnapshot(leg.identity, view)
+return readWriteReceipt()
+```
+
+The product supplies the names in this example. Its `surface` identifies the scrollable `viewport`, plain-text `questions` and `answers` within it, a page-level `composer` input and a `thread(page)` reader for a stable conversation ID. Return an empty ID for a blank new chat. Keep controls, tool progress and receipt rows outside the two text selectors. Wait for the restored messages in `enter` and `prepare`. The recorder measures the viewport before clicking anything that could mask a scroll bug. It checks the last line, reachable input, horizontal overflow, submitted prompt and every saved prompt and response across restores. Wrapping may change.
+
+The participant's `ask` sees only the dialogue on this device. Let the participant follow up on the actual answer. Keep the next document, expected results and state mutations private until needed. In `verify`, compare the real record, object ID, version, download or delivery receipt and return to chat before another step. An answer claiming an action provides no evidence of that action. A restored chat with a changed answer, dropped turn, missing link or covered last line is a failed journey even if the model completed every turn.
+
+Existing drivers can call `readConversation` and `checkConversation` directly. Record the failure and the original measurement if a campaign continues after a visual defect.
+
 ## Rules every journey keeps
 
 - Sign-in happens over HTTP and is cached per identity, so no frame shows a login form. Never press Sign out in a shared session; a journey that signs out opens its context with `{ fresh: true }`.
