@@ -24,10 +24,10 @@ interface InviteAcceptDetails
 
 ### `InviteAcceptPage`
 
-`function`
+`function` — Show an invitation and retry workspace navigation independently.
 
 ```ts
-({ details, onAccept, onNavigate, onResendVerification }: InviteAcceptPageProps) => Element
+(props: InviteAcceptPageProps) => Element
 ```
 
 ### `InviteAcceptPageProps`
@@ -48,10 +48,10 @@ type InviteAcceptStatus
 
 ### `InviteTokenPage`
 
-`function`
+`function` — Accept a route invitation through the members API and open the confirmed workspace.
 
 ```ts
-({ details, token, navigate, acceptUrl, signInPath, signUpPath, signOutUrl, appPath, }: InviteTokenPageProps) => Element
+(props: InviteTokenPageProps) => Element
 ```
 
 ### `InviteTokenPageProps`

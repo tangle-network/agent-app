@@ -62,10 +62,14 @@ export interface InviteAcceptDetails {
 /** Define properties and callbacks for handling invite acceptance and navigation actions on the invite page */
 export interface InviteAcceptPageProps {
   details: InviteAcceptDetails
-  /** Accept the invite; resolve with the workspace to navigate to. */
+  /** Resolve only after membership is confirmed. Open the workspace separately in onNavigate. */
   onAccept(): Promise<{ workspaceId?: string } | void>
-  /** Navigate (sign in / sign up / switch account / open app). */
-  onNavigate(target: { kind: 'sign-in' | 'sign-up' | 'switch-account' | 'open-app'; workspaceId?: string }): void
+  /**
+   * Navigation may return a promise. Throw or reject to keep the confirmed
+   * destination available for another attempt. For async navigation check the
+   * optional signal after each await before changing the active page.
+   */
+  onNavigate(target: { kind: 'sign-in' | 'sign-up' | 'switch-account' | 'open-app'; workspaceId?: string }, signal?: AbortSignal): void
   /**
    * Resend the verification email. Only invoked on the `needsEmailVerification`
    * branch; an app without email verification omits it and that branch never shows.
