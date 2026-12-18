@@ -4,7 +4,7 @@
 
 Source: `src/channels/index.ts`
 
-47 exports.
+48 exports.
 
 ### `ChannelConnect`
 
@@ -48,10 +48,18 @@ interface ChannelConnectProps
 
 ### `channelMessageLink`
 
-`function` — User-facing deep links, not provider API calls.
+`function` — Omit the instruction to open a blank message to a verified direct SMS line.
 
 ```ts
-(line: Line, instruction: string) => string | null
+(line: ChannelMessageTarget, instruction?: string | undefined) => string | null
+```
+
+### `ChannelMessageTarget`
+
+`type`
+
+```ts
+type ChannelMessageTarget
 ```
 
 ### `ChannelNumber`

@@ -13,6 +13,17 @@ function mount(child: ReactNode, configure?: (fake: ReturnType<typeof createChan
 }
 
 describe('rendered channel surfaces', () => {
+  it('opens a blank native message only for the direct SMS address the host supplied', () => {
+    const direct = { transport: 'sms', address: '+15550100003' } as const
+    expect(channelMessageLink(direct)).toBe('sms:+15550100003')
+    expect(channelMessageLink(direct, 'TEST x')).toBe('sms:+15550100003?body=TEST%20x')
+    expect(channelMessageLink({ ...direct, address: '+1234567' })).toBeNull()
+    expect(channelMessageLink({ ...direct, address: '+1234567' }, 'TEST x')).toBeNull()
+    expect(channelMessageLink({ ...direct, address: '+15550100003?body=unexpected' })).toBeNull()
+    expect(channelMessageLink({ ...direct, routerAddress: '+15550100004', connect: 'connect @demo' })).toBeNull()
+    expect(channelMessageLink({ ...direct, transport: 'voice' })).toBeNull()
+  })
+
   it('shows shared-router instructions without exposing a confirmation secret', async () => {
     mount(<ChannelVerificationPanel lineId="ln_demo" />, fake => { fake.state.test = channelTest() })
     expect(await screen.findByText('connect @helper')).toBeTruthy()

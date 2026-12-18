@@ -2,7 +2,7 @@
   "generator": "agent-docs",
   "title": "@tangle-network/agent-app",
   "source": "tsup.config `entry`",
-  "slug": "tangle-network/agent-app",
+  "slug": null,
   "entries": [
     {
       "id": "./agent-enrollment",
@@ -2307,8 +2307,14 @@
         {
           "name": "channelMessageLink",
           "kind": "function",
-          "signature": "(line: Line, instruction: string) => string | null",
-          "doc": "User-facing deep links, not provider API calls."
+          "signature": "(line: ChannelMessageTarget, instruction?: string | undefined) => string | null",
+          "doc": "Omit the instruction to open a blank message to a verified direct SMS line."
+        },
+        {
+          "name": "ChannelMessageTarget",
+          "kind": "type",
+          "signature": "type ChannelMessageTarget",
+          "doc": null
         },
         {
           "name": "ChannelNumber",
@@ -8017,6 +8023,18 @@
           "doc": null
         },
         {
+          "name": "decidePersonaTurnWithEvidence",
+          "kind": "function",
+          "signature": "(chat: ChatClient, opts: DecidePersonaTurnWithEvidenceOpts) => Promise<PersonaTurnEvidence>",
+          "doc": "Decide from the complete visible history and retain the literal model output."
+        },
+        {
+          "name": "DecidePersonaTurnWithEvidenceOpts",
+          "kind": "interface",
+          "signature": "interface DecidePersonaTurnWithEvidenceOpts",
+          "doc": "A task and its full, user-visible history in chronological order."
+        },
+        {
           "name": "extractProducedState",
           "kind": "function",
           "signature": "(events: readonly RuntimeEventLike[]) => ProducedState",
@@ -8027,6 +8045,12 @@
           "kind": "type",
           "signature": "type GateFn",
           "doc": "A gate under calibration."
+        },
+        {
+          "name": "PersonaTurnEvidence",
+          "kind": "interface",
+          "signature": "interface PersonaTurnEvidence",
+          "doc": "Private record of a single participant decision, before any UI submission."
         },
         {
           "name": "producedFromToolEvents",

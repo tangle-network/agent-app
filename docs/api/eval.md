@@ -4,7 +4,7 @@
 
 Source: `src/eval/index.ts`
 
-23 exports.
+26 exports.
 
 ### `calibrateGate`
 
@@ -94,6 +94,22 @@ interface CorrectnessChecker
 interface DecidePersonaTurnOpts
 ```
 
+### `decidePersonaTurnWithEvidence`
+
+`function` — Decide from the complete visible history and retain the literal model output.
+
+```ts
+(chat: ChatClient, opts: DecidePersonaTurnWithEvidenceOpts) => Promise<PersonaTurnEvidence>
+```
+
+### `DecidePersonaTurnWithEvidenceOpts`
+
+`interface` — A task and its full, user-visible history in chronological order.
+
+```ts
+interface DecidePersonaTurnWithEvidenceOpts
+```
+
 ### `extractProducedState`
 
 `function` — Normalize an emission-ordered stream into its latest observed produced state.
@@ -108,6 +124,14 @@ interface DecidePersonaTurnOpts
 
 ```ts
 type GateFn
+```
+
+### `PersonaTurnEvidence`
+
+`interface` — Private record of a single participant decision, before any UI submission.
+
+```ts
+interface PersonaTurnEvidence
 ```
 
 ### `producedFromToolEvents`

@@ -158,6 +158,31 @@ The participant's `ask` sees only the dialogue on this device. Let the participa
 
 Existing drivers can call `readConversation` and `checkConversation` directly. Record the failure and the original measurement if a campaign continues after a visual defect.
 
+### Keep the participant's exact decision
+
+For a return visit, `decidePersonaTurnWithEvidence` sends the complete visible dialogue in order. The existing `decidePersonaTurn` uses an excerpt and returns a trimmed string. Here is an `ask` callback for a journey that requires a complete answer and a composer that trims whitespace.
+
+```ts
+import { decidePersonaTurnWithEvidence } from '@tangle-network/agent-app/eval'
+import type { ConversationTurn } from '@tangle-network/agent-app/journeys'
+
+async function ask(turns: readonly ConversationTurn[]) {
+  const history = turns.flatMap(({ question, answer }) => [
+    { role: 'user' as const, content: question },
+    { role: 'assistant' as const, content: answer },
+  ])
+  const decision = await decidePersonaTurnWithEvidence(chat, { ...driver, taskId, history })
+  await keepPrivateDecision(decision)
+  const { text, finishReason } = decision
+  if (finishReason !== 'stop' || !text || text !== text.trim() || text === 'DONE') {
+    throw new Error('No complete participant request to submit')
+  }
+  return text
+}
+```
+
+Supply a stable `taskId`, a chat client that reports the served model, your driver options and private storage. Before reusing a prepared decision, recompute `userTurnContextDigest({ taskId, context: history })` from `@tangle-network/agent-eval/multishot` and compare it with `decision.contextDigest`. Verify the account, thread, brief and driver identity separately. Recover an interrupted submission through the session read-back before considering another send.
+
 ## Rules every journey keeps
 
 - Sign-in happens over HTTP and is cached per identity, so no frame shows a login form. Never press Sign out in a shared session; a journey that signs out opens its context with `{ fresh: true }`.

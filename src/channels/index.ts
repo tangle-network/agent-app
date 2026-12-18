@@ -13,7 +13,7 @@ export {
 export {
   ChannelConnect, ChannelVerificationPanel, IMessageChannel, WhatsAppChannel, SMSChannel,
   EmailChannel, NumberChannel, ChannelConversation, ChannelConversations,
-  channelMessageLink, type ChannelConnectProps,
+  channelMessageLink, type ChannelMessageTarget, type ChannelConnectProps,
 } from './components'
 export { useNumberChannel, holdsNumber, numberStage, NUMBER_CHARGE_NOTICE, NUMBER_RETRY_NOTICE } from './numbers'
 export { useLinePayment, LinePayPage, safeCheckoutUrl } from './payment'
