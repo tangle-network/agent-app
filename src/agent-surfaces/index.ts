@@ -263,7 +263,7 @@ function signupSection(config: AgentSurfaceConfig): string[] {
     return [
       '## 1. Get a key',
       '',
-      'This product does not yet support agent signup. Ask your owner to do the following, then continue:',
+      'Use an existing key with the required access. If you need a new key, ask the owner to follow these steps.',
       '',
       ...config.signup.steps.map((step, index) => `${index + 1}. ${step}`),
       '',
@@ -303,7 +303,9 @@ function signupSection(config: AgentSurfaceConfig): string[] {
     '',
     fence({ language: 'bash', code: `export ${env}="$(cat .tangle/api-key)"` }),
     '',
-    `The $${budget} cap limits spending across the approved products. Paid calls draw from the owner’s [prepaid balance](${TANGLE_PLATFORM_ORIGIN}/app/billing). The owner can [revoke this key](${TANGLE_PLATFORM_ORIGIN}/app/keys) at any time.`,
+    `The $${budget} cap limits total spending across the approved products.`,
+    `Paid calls draw from the owner’s [prepaid balance](${TANGLE_PLATFORM_ORIGIN}/app/billing).`,
+    `The owner can [revoke this key](${TANGLE_PLATFORM_ORIGIN}/app/keys) at any time.`,
   ]
 }
 
@@ -320,7 +322,8 @@ function stepsSection(heading: string, steps: AgentSurfaceStep[]): string[] {
 export function renderAgentSetupSkill(config: AgentSurfaceConfig): string {
   const origin = trimOrigin(config.origin)
   const install = config.install.length > 0 ? ', install the client' : ''
-  const description = `Set up ${config.name} for this agent end to end: get a scoped API key with one owner approval${install}, make the first successful call, and verify it.`
+  const access = config.signup.kind === 'device' ? 'get a scoped key with one owner approval' : 'use an owner-provided API key'
+  const description = `Set up ${config.name} for this agent. Learn how to ${access}${install}, make a call and verify the result.`
   // Signup is step 1; the sections a product has are numbered on from there,
   // so a product with nothing to install reads 1, 2, 3.
   const sections = ([
@@ -342,7 +345,7 @@ export function renderAgentSetupSkill(config: AgentSurfaceConfig): string {
     '',
     ...config.useWhen.map((item) => `- ${item}`),
     '',
-    'Complete every step below in order and stop at the first failure; the error table at the end names the fix.',
+    'Follow the steps in order. If a step fails, check Common errors before continuing.',
     'Prerequisites: ' + config.prerequisites.join('; ') + '.',
     '',
     ...signupSection(config),
@@ -424,7 +427,7 @@ export function renderLlmsTxt(config: AgentSurfaceConfig): string {
     '',
     `> ${config.summary}`,
     '',
-    `To set this product up from scratch, fetch ${origin}/agent-setup.md and follow it. It is a complete prompt and a SKILL.md: one owner approval, a scoped key, install, first call, verification.`,
+    `For setup instructions and a first call you can verify, fetch ${origin}/agent-setup.md.`,
     '',
     ...quickStartLines(config),
     ...endpointLines(config),

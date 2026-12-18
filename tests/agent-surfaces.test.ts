@@ -127,6 +127,10 @@ describe('agent setup skill', () => {
     expect(skill).toContain('## 1. Get a key')
     expect(skill).toContain('1. Open Settings and create a key.')
     expect(skill).not.toContain('tangle-signup.mjs')
+    expect(skill).toContain('use an owner-provided API key')
+    const full = renderLlmsFullTxt({ ...product, signup: { kind: 'manual', steps: ['Open Settings.'] } })
+    expect(full).not.toContain('one owner approval')
+    expect(full).not.toContain('tangle-signup.mjs')
     expect(renderAgentManifest({ ...product, signup: { kind: 'manual', steps: ['x'] } }).signup).toEqual({
       kind: 'manual',
       steps: ['x'],
