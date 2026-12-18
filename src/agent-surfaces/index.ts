@@ -266,7 +266,26 @@ function requestedProducts(signup: AgentSignup): string[] | undefined {
 
 const keyReuse = 'Reuse a key only if the owner confirms the same agent, exact products and lifetime cap. If the cap is spent, stop and ask the owner.'
 
-function signupSection(config: AgentSurfaceConfig): string[] {
+const keyGuidance = [keyReuse, 'Keep the approved limit even if the example requests more. Never request a second key to increase it.']
+
+// The CLI supports one product per grant. Keep the exact request for the
+// verified download when several products must share one spending cap.
+function signupCli(signup: AgentSignup) {
+  const ids = requestedProducts(signup)
+  if (signup.kind !== 'device' || ids?.length !== 1) return
+  const product = ids[0]
+  const budget = signup.budgetUsd ?? 25
+  if (!product || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(product)) return
+  if (!Number.isFinite(budget) || budget < 1 || budget > 1000 || Math.round(budget * 1e9) / 1e9 !== budget) return
+  return {
+    guide: 'https://tangle.tools/cli/',
+    install: 'npm install -g @tangle-network/sandbox-cli',
+    explore: `tangle explore ${product} --json`,
+    signup: `tangle signup ${product} --budget-usd ${budget} --json`,
+  }
+}
+
+function signupSection(config: AgentSurfaceConfig, afterIndex: boolean): string[] {
   const env = config.apiKeyEnv
   if (config.signup.kind === 'manual') {
     return [
@@ -280,15 +299,36 @@ function signupSection(config: AgentSurfaceConfig): string[] {
     ]
   }
   const budget = config.signup.budgetUsd ?? 25
+  const cli = signupCli(config.signup)
   const products = requestedProducts(config.signup)?.join(',')
   const requested = products ?? '"<required product IDs>"'
   return [
     '## 1. Get a scoped key (one owner approval)',
     '',
-    `For this first call, use a key approved for ${products || config.name} with a $${budget} lifetime cap.`,
-    keyReuse,
+    `Use a key approved for ${products || config.name}. The example requests a $${budget} lifetime cap.`,
+    ...(cli && afterIndex ? [] : keyGuidance),
     `Load a matching key as \`${env}\` and go to step 2. Never print, log, paste or commit a key.`,
     '',
+    ...(cli ? [
+      ...(afterIndex ? [
+        'Use the CLI request in the index above. Resume any pending approval with that same command. If you have the key, go to step 2.',
+        '',
+      ] : [
+        '### With the Tangle CLI',
+        '',
+        `[Install the CLI](${cli.guide}) with \`${cli.install}\` if needed. Check the permissions before asking the owner to approve access.`,
+        '',
+        fence({ language: 'bash', code: cli.explore + '\n' + cli.signup }),
+        '',
+        'For `needs_approval`, share the link and code privately with the owner. Wait for approval, then repeat the same signup command. Respect `retry_after_seconds`.',
+        `For \`saved\`, confirm the product and cap. Load the file at \`key_file\` into \`${env}\` only for the approved call. Skip the download and continue at step 2.`,
+        '',
+      ]),
+      '### Without the CLI',
+      '',
+      'Use this alternative only if you have neither a saved key nor a pending request.',
+      '',
+    ] : []),
     `For a new key, save [tangle-signup.mjs](${signupClient.url}) in an empty private directory outside your project. Use Node.js 18 or newer.`,
     'Verify the download before starting. Stop if the checksum fails.',
     ...(!products ? [
@@ -319,17 +359,23 @@ function signupSection(config: AgentSurfaceConfig): string[] {
   ]
 }
 
+function stepLines(step: AgentSurfaceStep) {
+  return [`${step.title}:`, '', fence(step), '', `Expected: ${step.expect}`, '']
+}
+
 function stepsSection(heading: string, steps: AgentSurfaceStep[]): string[] {
   if (steps.length === 0) return []
   const lines = [heading, '']
-  for (const step of steps) {
-    lines.push(`${step.title}:`, '', fence(step), '', `Expected: ${step.expect}`, '')
-  }
+  for (const step of steps) lines.push(...stepLines(step))
   return lines
 }
 
 /** The agent setup skill: valid SKILL.md and a plain copy-paste prompt. */
 export function renderAgentSetupSkill(config: AgentSurfaceConfig): string {
+  return setupSkill(config, false)
+}
+
+function setupSkill(config: AgentSurfaceConfig, afterIndex: boolean): string {
   const origin = trimOrigin(config.origin)
   const install = config.install.length > 0 ? ', install the client' : ''
   const access = config.signup.kind === 'device' ? 'get a scoped key with one owner approval' : 'use an owner-provided API key'
@@ -358,9 +404,17 @@ export function renderAgentSetupSkill(config: AgentSurfaceConfig): string {
     'Follow the steps in order. If a step fails, check Common errors before continuing.',
     'Prerequisites: ' + config.prerequisites.join('; ') + '.',
     '',
-    ...signupSection(config),
+    ...signupSection(config, afterIndex && !!config.firstCall.length),
     '',
-    ...sections.flatMap(([title, steps], index) => stepsSection(`## ${index + 2}. ${title}`, steps)),
+    ...sections.flatMap(([title, steps], index) => {
+      const heading = `## ${index + 2}. ${title}`
+      const repeated = afterIndex && config.firstCall.length && (title === 'Install' || title === 'Make the first call')
+      if (!repeated) return stepsSection(heading, steps)
+      const reference = title === 'Install'
+        ? 'Use the installation command in the index above if needed.'
+        : 'Use the result of the first call in the index above. Run it once only if you have not done so.'
+      return [heading, '', reference, '', ...steps.slice(1).flatMap(stepLines)]
+    }),
     '## Common errors',
     '',
     '| Symptom | Cause | Fix |',
@@ -396,12 +450,19 @@ function quickStartLines(config: AgentSurfaceConfig): string[] {
   const call = config.firstCall[0]
   if (!call) return []
   const install = config.install[0]
+  const cli = signupCli(config.signup)
   const keySource =
     config.signup.kind === 'device'
       ? 'one owner approval (step 1 of the setup skill)'
       : 'the owner (step 1 of the setup skill)'
   return [
-    `Minimal working call. The key comes from ${keySource}; export it as \`${config.apiKeyEnv}\`.`,
+    ...(cli ? [
+      `[Install the Tangle CLI](${cli.guide}) with \`${cli.install}\`. Check access with \`${cli.explore}\`.`,
+      ...keyGuidance,
+      `For a new key, run \`${cli.signup}\`. Share the link and code privately. Repeat the command after owner approval.`,
+      `Confirm the scope and limit. Use the contents of \`key_file\` as \`${config.apiKeyEnv}\` for the approved call. Keep the key private.`,
+      'If you already completed this call in the setup guide, use its result and skip the example below.',
+    ] : [`Minimal working call. The key comes from ${keySource}; export it as \`${config.apiKeyEnv}\`.`]),
     ...(install ? ['', `${install.title}:`, '', fence(install)] : []),
     '',
     `${call.title}:`,
@@ -477,7 +538,7 @@ export function renderLlmsTxt(config: AgentSurfaceConfig): string {
  * one file gets everything an integration needs.
  */
 export function renderLlmsFullTxt(config: AgentSurfaceConfig): string {
-  const skill = renderAgentSetupSkill(config).replace(/^---\n[\s\S]*?\n---\n\n/, '')
+  const skill = setupSkill(config, true).replace(/^---\n[\s\S]*?\n---\n\n/, '')
   return [renderLlmsTxt(config).trimEnd(), '', '---', '', skill].join('\n')
 }
 
@@ -520,10 +581,12 @@ export function renderHomeMarkdown(config: AgentSurfaceConfig): string {
 export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, unknown> {
   const origin = trimOrigin(config.origin)
   const products = requestedProducts(config.signup)
+  const cli = signupCli(config.signup)
   const signup =
     config.signup.kind === 'device'
       ? {
           kind: 'device_authorization',
+          ...(cli ? { cli } : {}),
           client: { ...signupClient },
           start: `POST ${TANGLE_PLATFORM_ORIGIN}/cross-site/device/start`,
           poll: `POST ${TANGLE_PLATFORM_ORIGIN}/cross-site/device/poll`,
