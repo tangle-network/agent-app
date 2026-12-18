@@ -4,7 +4,7 @@
 
 Source: `src/journeys/index.ts`
 
-72 exports.
+87 exports.
 
 ### `assertNoSecrets`
 
@@ -38,12 +38,28 @@ interface Chapter
 (chapters: readonly Chapter[], t0: number, duration: number) => Cue[]
 ```
 
+### `CHAT_MESSAGE_SELECTORS`
+
+`const` — The viewer's own prompts and the readable answer segments in ChatMessages.
+
+```ts
+{ readonly questions: "[data-chat-content=\"user\"]"; readonly answers: "[data-chat-content=\"assistant\"]"; readonly a…
+```
+
 ### `ChatContract`
 
 `interface` — The chat DOM a turn is read from.
 
 ```ts
 interface ChatContract
+```
+
+### `checkConversation`
+
+`function` — A new chat may acquire its address on the first submission.
+
+```ts
+(view: ConversationView, prior?: ConversationView | undefined, prompt?: string | undefined) => void
 ```
 
 ### `clickUntilSubmitted`
@@ -68,6 +84,38 @@ interface ChatContract
 
 ```ts
 readonly ["journeys.config.mjs", "journeys.config.js"]
+```
+
+### `ConversationSurface`
+
+`interface`
+
+```ts
+interface ConversationSurface
+```
+
+### `ConversationTurn`
+
+`interface`
+
+```ts
+interface ConversationTurn
+```
+
+### `ConversationView`
+
+`interface`
+
+```ts
+interface ConversationView
+```
+
+### `ConversationVisit`
+
+`interface`
+
+```ts
+interface ConversationVisit
 ```
 
 ### `createSubmissionTracker`
@@ -166,6 +214,14 @@ readonly RegExp[]
 interface FailurePatterns
 ```
 
+### `followSavedResult`
+
+`function` — Validate an address by following the visible link and reopening its target.
+
+```ts
+(page: Page, link: Locator, verify: (page: Page) => Promise<void>) => Promise<string>
+```
+
 ### `highlightPlan`
 
 `function` — The highlights cut: which source ranges, at what speed, under which caption.
@@ -198,6 +254,14 @@ interface IndexInput
 class Journey
 ```
 
+### `JourneyCheckpoint`
+
+`interface` — Store off the public artifacts path.
+
+```ts
+interface JourneyCheckpoint
+```
+
 ### `JourneyFiles`
 
 `interface`
@@ -214,12 +278,36 @@ interface JourneyFiles
 interface JourneyIdentity
 ```
 
+### `JourneyLeg`
+
+`interface` — A leg has its own recording, browser context and sign-in.
+
+```ts
+interface JourneyLeg
+```
+
+### `JourneyReceipt`
+
+`interface` — Opaque persisted record and immutable revision IDs, plus the host's grading evidence.
+
+```ts
+interface JourneyReceipt
+```
+
 ### `JourneysConfig`
 
 `interface`
 
 ```ts
 interface JourneysConfig
+```
+
+### `JourneySessions`
+
+`interface`
+
+```ts
+interface JourneySessions
 ```
 
 ### `JourneySummary`
@@ -236,6 +324,14 @@ interface JourneySummary
 
 ```ts
 interface JourneySummaryEntry
+```
+
+### `JourneyVisit`
+
+`interface`
+
+```ts
+interface JourneyVisit
 ```
 
 ### `LEGACY_SCOREBOARD_APP`
@@ -286,6 +382,14 @@ interface JourneySummaryEntry
 (o: PostProcessInput) => string[]
 ```
 
+### `readConversation`
+
+`function` — Measure what the reader can see before Playwright scrolls anything into view.
+
+```ts
+(page: Page, surface: ConversationSurface) => Promise<ConversationView>
+```
+
 ### `rebuildVideo`
 
 `function` — Re-render from a raw folder after editing `<label>.chapters.json` by hand.
@@ -324,6 +428,22 @@ interface ResolvedJourneysConfig
 
 ```ts
 (routePath: string) => string[]
+```
+
+### `runConversationVisit`
+
+`function` — Inside runJourneySessions, verify a multi-turn visit on the leg's authenticated page.
+
+```ts
+(journey: Journey, page: Page, surface: ConversationSurface, visit: ConversationVisit, previous?: ConversationView | un…
+```
+
+### `runJourneySessions`
+
+`function` — Record one leg at a time.
+
+```ts
+<L extends JourneyLeg>(options: JourneySessions<L>) => Promise<JourneyReceipt[]>
 ```
 
 ### `SCOREBOARD_STATUSES`

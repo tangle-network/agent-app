@@ -13436,12 +13436,28 @@ interface Chapter
 (chapters: readonly Chapter[], t0: number, duration: number) => Cue[]
 ```
 
+### `CHAT_MESSAGE_SELECTORS`
+
+`const` — The viewer's own prompts and the readable answer segments in ChatMessages.
+
+```ts
+{ readonly questions: "[data-chat-content=\"user\"]"; readonly answers: "[data-chat-content=\"assistant\"]"; readonly a…
+```
+
 ### `ChatContract`
 
 `interface` — The chat DOM a turn is read from.
 
 ```ts
 interface ChatContract
+```
+
+### `checkConversation`
+
+`function` — A new chat may acquire its address on the first submission.
+
+```ts
+(view: ConversationView, prior?: ConversationView | undefined, prompt?: string | undefined) => void
 ```
 
 ### `clickUntilSubmitted`
@@ -13466,6 +13482,38 @@ interface ChatContract
 
 ```ts
 readonly ["journeys.config.mjs", "journeys.config.js"]
+```
+
+### `ConversationSurface`
+
+`interface`
+
+```ts
+interface ConversationSurface
+```
+
+### `ConversationTurn`
+
+`interface`
+
+```ts
+interface ConversationTurn
+```
+
+### `ConversationView`
+
+`interface`
+
+```ts
+interface ConversationView
+```
+
+### `ConversationVisit`
+
+`interface`
+
+```ts
+interface ConversationVisit
 ```
 
 ### `createSubmissionTracker`
@@ -13564,6 +13612,14 @@ readonly RegExp[]
 interface FailurePatterns
 ```
 
+### `followSavedResult`
+
+`function` — Validate an address by following the visible link and reopening its target.
+
+```ts
+(page: Page, link: Locator, verify: (page: Page) => Promise<void>) => Promise<string>
+```
+
 ### `highlightPlan`
 
 `function` — The highlights cut: which source ranges, at what speed, under which caption.
@@ -13596,6 +13652,14 @@ interface IndexInput
 class Journey
 ```
 
+### `JourneyCheckpoint`
+
+`interface` — Store off the public artifacts path.
+
+```ts
+interface JourneyCheckpoint
+```
+
 ### `JourneyFiles`
 
 `interface`
@@ -13612,12 +13676,36 @@ interface JourneyFiles
 interface JourneyIdentity
 ```
 
+### `JourneyLeg`
+
+`interface` — A leg has its own recording, browser context and sign-in.
+
+```ts
+interface JourneyLeg
+```
+
+### `JourneyReceipt`
+
+`interface` — Opaque persisted record and immutable revision IDs, plus the host's grading evidence.
+
+```ts
+interface JourneyReceipt
+```
+
 ### `JourneysConfig`
 
 `interface`
 
 ```ts
 interface JourneysConfig
+```
+
+### `JourneySessions`
+
+`interface`
+
+```ts
+interface JourneySessions
 ```
 
 ### `JourneySummary`
@@ -13634,6 +13722,14 @@ interface JourneySummary
 
 ```ts
 interface JourneySummaryEntry
+```
+
+### `JourneyVisit`
+
+`interface`
+
+```ts
+interface JourneyVisit
 ```
 
 ### `LEGACY_SCOREBOARD_APP`
@@ -13684,6 +13780,14 @@ interface JourneySummaryEntry
 (o: PostProcessInput) => string[]
 ```
 
+### `readConversation`
+
+`function` — Measure what the reader can see before Playwright scrolls anything into view.
+
+```ts
+(page: Page, surface: ConversationSurface) => Promise<ConversationView>
+```
+
 ### `rebuildVideo`
 
 `function` — Re-render from a raw folder after editing `<label>.chapters.json` by hand.
@@ -13722,6 +13826,22 @@ interface ResolvedJourneysConfig
 
 ```ts
 (routePath: string) => string[]
+```
+
+### `runConversationVisit`
+
+`function` — Inside runJourneySessions, verify a multi-turn visit on the leg's authenticated page.
+
+```ts
+(journey: Journey, page: Page, surface: ConversationSurface, visit: ConversationVisit, previous?: ConversationView | un…
+```
+
+### `runJourneySessions`
+
+`function` — Record one leg at a time.
+
+```ts
+<L extends JourneyLeg>(options: JourneySessions<L>) => Promise<JourneyReceipt[]>
 ```
 
 ### `SCOREBOARD_STATUSES`
@@ -37377,7 +37497,7 @@ interface WithFreeRouteLimitOptions
 
 ## `./web-react`
 
-Source: `src/web-react/index.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Source: `src/web-react/index.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 ### `acceptRejectionReason`
 
@@ -37992,7 +38112,7 @@ interface ChatMessageMetrics
 `function` — The message thread: one centered column; user messages are right-aligned bubbles with a User label; agent messages carry an Agent meta line with model id, tokens/sec, and cost, plus a collapsible thi…
 
 ```ts
-({ messages: storedMessages, messageSize, chrome, models, renderMarkdown, renderExtras, renderAssistantActions, durable…
+({ messages: storedMessages, followLatest, threadId, messageSize, chrome, models, renderMarkdown, renderExtras, renderA…
 ```
 
 ### `ChatMessageSegment`
@@ -41416,7 +41536,7 @@ interface UseChatInteractionsResult
 `function` — Follow a growing transcript only while its reader stays at the bottom.
 
 ```ts
-() => { viewportRef: Dispatch<SetStateAction<HTMLDivElement | null>>; contentRef: Dispatch<SetStateAction<HTMLDivElemen…
+() => { viewportRef: (node: HTMLDivElement | null) => void; contentRef: Dispatch<SetStateAction<HTMLElement | null>>; f…
 ```
 
 ### `useComposerAttachments`
@@ -41870,7 +41990,7 @@ interface WorkspaceSwitcherProps
 
 ## `./web-react/agent-profile-editor`
 
-Source: `src/web-react/agent-profile-editor.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Source: `src/web-react/agent-profile-editor.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 ### `AGENT_PROFILE_EDITOR_SECTIONS`
 
@@ -42224,7 +42344,7 @@ interface UseConfirmedMutationOptions
 
 ## `./web-react/document`
 
-Source: `src/web-react/document.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Source: `src/web-react/document.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 ### `AppDocument`
 
@@ -42285,7 +42405,7 @@ interface AppDocumentProps
 
 ## `./web-react/terminal`
 
-Source: `src/web-react/terminal.ts` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Source: `src/web-react/terminal.ts` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 ### `SandboxTerminalConnection`
 
@@ -43122,6 +43242,22 @@ type WorkProductPaneTab
 ## `./worker-build`
 
 Source: `src/worker-build/index.ts`
+
+### `startupRecovery`
+
+`function` — Install a small, independent same-origin loading screen in a Vite HTML build.
+
+```ts
+(options?: StartupRecoveryOptions) => Plugin<any>
+```
+
+### `StartupRecoveryOptions`
+
+`interface`
+
+```ts
+interface StartupRecoveryOptions
+```
 
 ### `workerChunkGraph`
 
