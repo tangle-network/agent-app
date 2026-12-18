@@ -26,26 +26,45 @@ const ROLE_DESCRIPTION: Record<AssignableWorkspaceRole, string> = {
   admin: 'Also invites people and sets roles',
 }
 
+/** A product's own role, such as a connected agent's access: its label and the line under it in the open list. */
+export interface RoleSelectOption {
+  id: string
+  label: string
+  line: string
+}
+
 export interface RoleSelectProps {
-  value: WorkspaceRole
-  onChange(role: WorkspaceRole): void
+  /** A workspace role, or with `roles` one of their ids; a value none of them has shows `customLabel`. */
+  value: string
+  onChange(role: string): void
+  /** The roles to offer instead of the workspace roles. */
+  roles?: readonly RoleSelectOption[]
+  /** Shown when `value` matches no offered role (default "Custom access"). */
+  customLabel?: string
   /** Accessible name (no visible label — the panels label the row). */
   ariaLabel: string
   id?: string
   disabled?: boolean
 }
 
-export function RoleSelect({ value, onChange, ariaLabel, id, disabled }: RoleSelectProps) {
+const WORKSPACE_OPTIONS: readonly RoleSelectOption[] = ASSIGNABLE_WORKSPACE_ROLES.map((role) => ({
+  id: role, label: ROLE_CAPABILITY[role], line: ROLE_DESCRIPTION[role],
+}))
+
+export function RoleSelect({ value, onChange, roles, customLabel = 'Custom access', ariaLabel, id, disabled }: RoleSelectProps) {
+  const options = roles ?? WORKSPACE_OPTIONS
+  const shown = options.find((role) => role.id === value)?.label
+    ?? (roles ? customLabel : ROLE_CAPABILITY[value as WorkspaceRole] ?? customLabel)
   return (
-    <Select value={value} onValueChange={(role) => onChange(role as WorkspaceRole)} disabled={disabled}>
+    <Select value={value} onValueChange={(role) => onChange(role)} disabled={disabled}>
       <SelectTrigger id={id} aria-label={ariaLabel}>
-        <SelectValue>{ROLE_CAPABILITY[value]}</SelectValue>
+        <SelectValue>{shown}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {ASSIGNABLE_WORKSPACE_ROLES.map((role) => (
-          <SelectItem key={role} value={role} textValue={ROLE_CAPABILITY[role]}>
-            <span className="block">{ROLE_CAPABILITY[role]}</span>
-            <span className="block font-normal text-muted-foreground" data-role-description>{ROLE_DESCRIPTION[role]}</span>
+        {options.map((role) => (
+          <SelectItem key={role.id} value={role.id} textValue={role.label}>
+            <span className="block">{role.label}</span>
+            <span className="block font-normal text-muted-foreground" data-role-description>{role.line}</span>
           </SelectItem>
         ))}
       </SelectContent>
