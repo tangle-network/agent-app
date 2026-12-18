@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.139
+
+- fix(worker): keep lazy routes available to open tabs across a deploy (#1725)
+
 ## 4.0.138
 
 - docs: check what readers understand in generated app journeys (#1724)
