@@ -229,7 +229,7 @@ async function runProof() {
   markPhase('local-configuration')
   // Only this throwaway generated project's local config is changed. No real
   // account, provider secret, production database, or hosted endpoint is used.
-  if (flow === 'review') copyFileSync(new URL('./review-worker.mjs', import.meta.url), join(project, 'review-worker.mjs'))
+  if (flow === 'review') copyFileSync(new URL('./review-worker.mjs.in', import.meta.url), join(project, 'review-worker.mjs'))
   writeFileSync(config, readFileSync(join(project, 'wrangler.toml'), 'utf8')
     .replace('main = "src/worker.ts"', flow === 'review' ? 'main = "review-worker.mjs"' : 'main = "src/worker.ts"')
     .replace('REPLACE_WITH_D1_DATABASE_ID', '00000000-0000-0000-0000-000000000001')
