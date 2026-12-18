@@ -43,6 +43,7 @@
     "agent-app-agent-surfaces": "./dist/agent-surfaces/cli.js",
     "agent-app-verify-proof": "./dist/signoff/proof-cli.js",
     "tangle-agent": "bin/tangle-agent.mjs",
+    "agent-app-carry-assets": "bin/carry-assets.mjs",
     "agent-app-invariants": "./dist/launch-invariants/cli.js",
     "agent-app-rollout-check": "./dist/rollout/cli.js",
     "agent-app-journeys": "./dist/journeys/cli.js",
