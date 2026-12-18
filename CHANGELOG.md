@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.142
+
+- feat(agent-surfaces): let agents request one product with the Tangle CLI (#1728)
+
 ## 4.0.141
 
 - fix: retry company navigation without accepting an invitation twice (#1727)
