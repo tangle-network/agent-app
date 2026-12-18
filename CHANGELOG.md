@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.133
+
+- Recover a lost first script in generated chat workspaces (#1714)
+
 ## 4.0.132
 
 - Keep phase offsets in failed turn records (#1713)
