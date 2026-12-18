@@ -1,5 +1,5 @@
 // One case file drives both the evaluation and the recording. The application
-// handles every turn, permission check and write. Only the author is scripted.
+// handles each turn, permission check and write. Both human roles are scripted.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
@@ -26,7 +26,7 @@ function containsFact(text, fact) {
   const numbers = text.match(/-?\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []
   return numbers.some(value => Number(value.replaceAll(',', '')) === Number(fact))
 }
-const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+const digest = value => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex')
 const threadPath = id => '/?threadId=' + encodeURIComponent(id)
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = page => page.getByLabel('Your copy', { exact: true })
@@ -74,6 +74,9 @@ async function version(page, n) {
   const row = await get(page, '/api/reviews/' + encodeURIComponent(state.reviewId) + '/versions/' + n)
   assert.equal(row.id, state.reviewId)
   assert.equal(row.version, n)
+  // On an interrupted send, a matching reference alone cannot prove which
+  // bytes reached the reviewer. Never accept a replacement under the same ID.
+  assert.equal(digest(row.copy), state.submissions?.[n], 'The reviewed version differs from the approved preview')
   assert.ok(row.copy.startsWith(ref) && !JSON.stringify(row).includes(privateMarker))
   return row
 }
@@ -202,6 +205,9 @@ async function act(visit) {
   assert.ok(!copy.includes(privateMarker))
   await field(page).fill(copy)
   await j.shot(leg.id, page, { phone: false })
+  state.submissions ??= {}
+  state.submissions[leg.version] = digest(copy)
+  save()
   await j.click(button(page, initial ? 'Send for review' : 'Send revision'))
   await button(page, 'View copy').waitFor()
   const saved = await authorView(page)

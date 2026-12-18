@@ -212,6 +212,8 @@ async function reviewProof() {
   assert.equal(first.thread, final.thread)
   assert.equal(first.reviewId, final.reviewId)
   assert.ok(final.download)
+  assert.equal(final.submissions[1], first.submissions[1])
+  assert.equal(final.download, final.submissions[2])
   const steps = final.checkpoint.completed.map(s => s.leg)
   assert.deepEqual(steps, ['access', 'turn-1', 'turn-2', 'send', 'changes', 'revise', 'approve', 'download'])
   writeFileSync(join(evidence, 'review-proof.json'), JSON.stringify({
