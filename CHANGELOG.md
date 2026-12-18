@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.144
+
+- agent-access: connect an agent with a short code and a role (#1732)
+- Session rail: a row state from the product's records, and a grouped presentation (#1733)
+
 ## 4.0.143
 
 - Let a chat app mount its own MCP tools on each sandbox turn (#1731)
