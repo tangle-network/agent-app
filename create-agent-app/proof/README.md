@@ -28,7 +28,10 @@ it allocates a separate temporary directory and prints that path instead.
 
 The gate then invokes `workspace-browser.mjs` against that generated project.
 The proof starts the real Worker on loopback and applies the real migrations to
-an isolated local D1 directory. Chromium signs up through the rendered form,
+an isolated local D1 directory. Chromium drops the entry module twice. The first
+failure must trigger a single automatic GET. The second must expose a working
+retry button. Clicking it must reach the sign-in form on the original route.
+Chromium then signs up through that form,
 creates a thread through the authenticated HTTP route, opens it through History,
 reloads its exact URL and uses the shared mobile navigation drawer and account menu.
 It signs out and checks unauthenticated access. After a Worker restart, a fresh

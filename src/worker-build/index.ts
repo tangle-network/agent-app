@@ -1,6 +1,6 @@
 /**
- * `@tangle-network/agent-app/worker-build` — the chunk rules for a Worker that
- * `@cloudflare/vite-plugin` builds in the `ssr` environment.
+ * `@tangle-network/agent-app/worker-build` — Vite build helpers for a Worker
+ * and its HTML client. {@link startupRecovery} handles a failed client entry.
  *
  * Cloudflare evaluates a Worker's chunks in import order. When two chunks
  * import each other, one of them runs before the chunk it reads, and the Worker
@@ -15,6 +15,8 @@
  */
 
 import type { Plugin } from 'vite'
+
+export { startupRecovery, type StartupRecoveryOptions } from './startup.js'
 
 /** Every module of the agent-interface package, matched by its install path. */
 const AGENT_INTERFACE_MODULES = /[\\/]@tangle-network[\\/]agent-interface[\\/]/

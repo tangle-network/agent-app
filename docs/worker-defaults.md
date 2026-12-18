@@ -47,6 +47,39 @@ Cloudflare caps a Worker's source maps at 15 MB gzipped.
 gtm-agent's server maps measured 13.3 MB with embedded sources and 2.6 MB without; mappings and names are all that symbolizing stack traces and profiles needs.
 After a build, `build/server` holds `.map` files and `build/client` holds none.
 
+## Recover a failed browser entry
+
+The generated chat starter uses `startupRecovery` in its client build. An existing
+Vite app with an empty `#root` mount can use the same plugin.
+
+```ts
+import { startupRecovery } from '@tangle-network/agent-app/worker-build'
+
+plugins: [startupRecovery({ retryRoutes: ['/'] }), react()],
+```
+
+Serve `agent-app-start.js` and `agent-app-start.css` from the same origin at
+the Vite base path. Keep them outside the immutable asset cache. The opening
+screen works with a self-only script policy. If the independent script is also
+unavailable, the HTML tells the reader how to refresh.
+
+Only list routes where requesting a new document is safe and read-only.
+On a matching route, a failed entry script gets one fresh GET before the user
+has to retry. Omit `retryRoutes` for manual recovery only. Query strings,
+forms, offline browsers, and unavailable session storage suppress automatic
+navigation. Hash routes match their exact path, such as `/#/chat`. Manual
+retry preserves the current URL. A slow page never reloads itself. After 30
+seconds with an empty mount the user can choose to reload. The first rendered
+content ends recovery permanently for that document.
+
+To reuse a static opening screen, supply `openingId` for its container and
+`retryId` for a nested slot with plain refresh instructions. Include a
+`role="status"` paragraph. Reserve space for the slot and hide it with
+`html[data-starting] #your-retry-id { visibility: hidden }`. Hide the entire
+panel once the mount has content, even if the independent script fails.
+An app that detects a failed initial import can add `data-failed` to the
+container to offer immediate manual recovery.
+
 ## Keep the Worker's chunks out of cycles
 
 Cloudflare evaluates a Worker's chunks in import order.

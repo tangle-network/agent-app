@@ -157,7 +157,7 @@ _158 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./web/entry-server`](api/web-entry-server.md) | 1 | — |
 | [`./work-product`](api/work-product.md) | 90 | `eval-campaign`, `tools` |
 | [`./work-product-react`](api/work-product-react.md) | 3 | `web-react`, `work-product` |
-| [`./worker-build`](api/worker-build.md) | 1 | — |
+| [`./worker-build`](api/worker-build.md) | 3 | — |
 | [`./workspace-apps`](api/workspace-apps.md) | 54 | `crypto`, `object-store`, `teams`, `tools`, `web-react` |
 | [`./workspace-apps/react`](api/workspace-apps-react.md) | 5 | `crypto`, `object-store`, `teams`, `tools`, `web-react` |
 | [`./workspace-export`](api/workspace-export.md) | 44 | `object-store` |
@@ -1571,9 +1571,9 @@ Depends on: `web-react`, `work-product`
 
 ## `./worker-build`
 
-Source: `src/worker-build/index.ts` · 1 exports
+Source: `src/worker-build/index.ts` · 3 exports
 
-`workerChunkGraph`
+`startupRecovery`, `StartupRecoveryOptions`, `workerChunkGraph`
 
 [Full API →](api/worker-build.md)
 
