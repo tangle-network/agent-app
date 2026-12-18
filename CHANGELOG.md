@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.136
+
+- fix(eval): ground opening requests in the participant brief (#1723)
+
 ## 4.0.135
 
 - docs(journeys): index recorded sessions and saved conversations (#1722)
