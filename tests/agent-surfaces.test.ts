@@ -80,6 +80,15 @@ describe('agent setup skill', () => {
     expect(skill).toContain('https://widget.tangle.tools/agent-setup.md')
   })
 
+  it('does not suggest an all-products request when IDs are absent or malformed', () => {
+    for (const products of [undefined, [], ['*'], ['sandbox,router'], ['']]) {
+      const signup = { kind: 'device' as const, ...(products ? { products } : {}) }
+      const config = { ...product, signup }
+      expect(renderAgentManifest(config).signup).not.toHaveProperty('recommended_request')
+      expect(renderAgentSetupSkill(config)).toContain('--products "<required product IDs>"')
+    }
+  })
+
   it('pins a single downloadable helper and rejects changed bytes before signup', async () => {
     const config = { ...product, signup: { kind: 'device' as const, products: ['sandbox'], budgetUsd: 1 } }
     const script = agentSignupScript()
@@ -88,10 +97,13 @@ describe('agent setup skill', () => {
     expect(renderAgentManifest(config).signup).toMatchObject({
       client: { url, sha256 },
       request: { products: ['sandbox'] },
+      recommended_request: { products: ['sandbox'], budget_usd: 1 },
+      key: { reuse: expect.stringContaining('exact products and lifetime cap') },
     })
     for (const text of [renderAgentSetupSkill(config), renderLlmsFullTxt(config)]) {
       expect(text).toContain(url)
       expect(text).toContain('--budget-usd 1 --products sandbox')
+      expect(text).toContain('If the cap is spent, stop')
       expect(text).not.toContain('cross-site/device/poll')
       expect(text).not.toContain(script)
     }

@@ -257,6 +257,15 @@ process.exit(2)
 `
 }
 
+// A missing list requests every product on Platform. Never emit such an example.
+function requestedProducts(signup: AgentSignup): string[] | undefined {
+  if (signup.kind !== 'device' || !signup.products?.length) return undefined
+  if (!signup.products.every((id) => /^[a-z0-9_-]+$/i.test(id))) return undefined
+  return signup.products
+}
+
+const keyReuse = 'Reuse a key only if the owner confirms the same agent, exact products and lifetime cap. If the cap is spent, stop and ask the owner.'
+
 function signupSection(config: AgentSurfaceConfig): string[] {
   const env = config.apiKeyEnv
   if (config.signup.kind === 'manual') {
@@ -271,13 +280,14 @@ function signupSection(config: AgentSurfaceConfig): string[] {
     ]
   }
   const budget = config.signup.budgetUsd ?? 25
-  const ids = config.signup.products?.join(',')
-  const products = ids && (ids === '*' || /^[a-z0-9_-]+(?:,[a-z0-9_-]+)*$/i.test(ids)) ? ids : undefined
-  const requested = products === '*' ? '"*"' : products ?? '"<required product IDs>"'
+  const products = requestedProducts(config.signup)?.join(',')
+  const requested = products ?? '"<required product IDs>"'
   return [
     '## 1. Get a scoped key (one owner approval)',
     '',
-    `If you have a key approved for ${products || config.name}, load it as \`${env}\` and go to step 2. Never print, log, paste or commit a key.`,
+    `For this first call, use a key approved for ${products || config.name} with a $${budget} lifetime cap.`,
+    keyReuse,
+    `Load a matching key as \`${env}\` and go to step 2. Never print, log, paste or commit a key.`,
     '',
     `For a new key, save [tangle-signup.mjs](${signupClient.url}) in an empty private directory outside your project. Use Node.js 18 or newer.`,
     'Verify the download before starting. Stop if the checksum fails.',
@@ -289,8 +299,8 @@ function signupSection(config: AgentSurfaceConfig): string[] {
     fence({
       language: 'bash',
       code: [
-        `node -e 'const b=require(${JSON.stringify('node:fs')}).readFileSync("tangle-signup.mjs")`,
-        `if(require(${JSON.stringify('node:crypto')}).createHash("sha256").update(b).digest("hex")!=="${signupClient.sha256}")throw Error("Checksum mismatch")' &&`,
+        `node -e 'const b=require("node:fs").readFileSync("tangle-signup.mjs")`,
+        `if(require("node:crypto").createHash("sha256").update(b).digest("hex")!=="${signupClient.sha256}")throw Error("Checksum mismatch")' &&`,
         `node tangle-signup.mjs start --agent-name "<agent name>" --budget-usd ${budget} --products ${requested}`,
       ].join('\n'),
     }),
@@ -485,7 +495,10 @@ export function renderHomeMarkdown(config: AgentSurfaceConfig): string {
     '',
     '## Hand this to your agent',
     '',
-    `An AI agent can set ${config.name} up by itself: fetch ${origin}/agent-setup.md and follow it. The owner approves once; nothing else needs a human.`,
+    `Use ${origin}/agent-setup.md to check access and make one verified call to ${config.name}.`,
+    config.signup.kind === 'device'
+      ? 'Check the requested products and spending cap with the owner before approval.'
+      : 'Ask the owner to provide the required access.',
     '',
     '## Pricing',
     '',
@@ -506,6 +519,7 @@ export function renderHomeMarkdown(config: AgentSurfaceConfig): string {
 /** The `/.well-known/tangle-agent.json` document. */
 export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, unknown> {
   const origin = trimOrigin(config.origin)
+  const products = requestedProducts(config.signup)
   const signup =
     config.signup.kind === 'device'
       ? {
@@ -518,11 +532,13 @@ export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, 
             agent_name: 'string, 1-64 characters',
             owner_email: 'optional; Tangle emails this owner the approval link',
             budget_usd: `optional lifetime spend cap shared by every granted product, 1-1000; the setup skill asks for ${config.signup.budgetUsd ?? 25}, and Platform's default when it is omitted is in the contract above`,
-            products: config.signup.products ?? 'optional; default every agent-ready product, or ["*"]',
+            products: products ?? 'Select only the required IDs from the signup contract. Omitting the list requests all products.',
           },
+          ...(products ? { recommended_request: { products, budget_usd: config.signup.budgetUsd ?? 25 } } : {}),
           human_inputs: ['The owner approves the request once.'],
           key: {
-            scope: 'One key for every product the owner approved; use it as Bearer at each product.',
+            scope: 'Send the key as Bearer only to the approved products.',
+            reuse: keyReuse,
             revocable_at: `${TANGLE_PLATFORM_ORIGIN}/app/keys`,
           },
           payment: 'Prepaid credit on the owner account. A paid call the account cannot fund is refused, and its error names how to continue.',
