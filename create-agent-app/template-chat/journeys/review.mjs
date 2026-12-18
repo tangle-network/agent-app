@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from '
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { runMultishotConversation } from '@tangle-network/agent-eval/multishot'
-import { runJourneySessions, startJourney } from '@tangle-network/agent-app/journeys'
+import { CHAT_MESSAGE_SELECTORS, checkConversation, readConversation, runJourneySessions, startJourney } from '@tangle-network/agent-app/journeys'
 
 const { values } = parseArgs({ options: {
   case: { type: 'string' }, run: { type: 'string' }, resume: { type: 'boolean' }, webm: { type: 'boolean' }, until: { type: 'string' },
@@ -80,6 +80,24 @@ async function conversationTurn(visit, replay) {
   return active.receipt
 }
 
+const surface = {
+  ...CHAT_MESSAGE_SELECTORS,
+  viewport: '[aria-label="Conversation"]',
+  composer: j.config.chat.composer,
+  thread: page => new URL(page.url()).searchParams.get('threadId') ?? '',
+}
+async function checkPage(page, count, prior) {
+  const view = await readConversation(page, surface)
+  checkConversation(view, prior, turns[count - 1].message)
+  assert.equal(view.thread, state.thread)
+  assert.equal(view.turns.length, count)
+  for (const [index, turn] of view.turns.entries()) {
+    assert.ok(turn.question === turns[index].message, 'The visible prompt changed')
+    for (const fact of turns[index].mustInclude) assert.ok(turn.answer.includes(fact), 'Missing visible evidence at turn ' + (index + 1))
+  }
+  return view
+}
+
 async function agentTransport({ messages }) {
   const { page, replay } = active
   const { message, mustInclude } = turns[turnIndex]
@@ -87,7 +105,11 @@ async function agentTransport({ messages }) {
   if (!replay) {
     await page.goto(turnIndex ? threadPath(state.thread) : '/')
     await j.composerInput(page).waitFor()
-    if (turnIndex) await button(page, 'Review before sending').waitFor()
+    let prior
+    if (turnIndex) {
+      await button(page, 'Review before sending').waitFor()
+      prior = await checkPage(page, turnIndex)
+    }
     assert.ok(Object.values(await j.checkChatContract(page)).every(Boolean), 'Check the shared chat contract')
     const result = turnIndex ? await j.sendInThread(page, message) : await j.sendNew(page, message)
     assert.equal(result.outcome, 'completed', result.error ?? 'No usable answer')
@@ -96,6 +118,7 @@ async function agentTransport({ messages }) {
     assert.equal(result.threadId, state.thread)
     save()
     await button(page, 'Review before sending').waitFor()
+    await checkPage(page, turnIndex + 1, prior)
     await j.shot(active.leg.id, page, { phone: false })
   }
   const rows = await transcript(page)
@@ -113,7 +136,7 @@ async function act(visit) {
   page.setDefaultTimeout(20_000)
   if (leg.turn !== undefined) return conversationTurn(visit, false)
   if (leg.identity === 'reviewer') {
-    await page.goto('/?view=reviews')
+    await page.goto('/')
     await page.getByRole('heading', { name: 'Review inbox' }).waitFor()
     if (leg.id === 'access') {
       const access = await get(page, '/api/reviews/access')
@@ -138,6 +161,8 @@ async function act(visit) {
   await page.goto(threadPath(state.thread))
   const current = await authorView(page)
   if (leg.id === 'download') {
+    await button(page, 'View copy').waitFor()
+    await checkPage(page, turns.length)
     await j.click(button(page, 'View copy'))
     await page.getByRole('heading', { name: 'Approved copy' }).waitFor()
     assert.equal(await field(page).isEditable(), false)

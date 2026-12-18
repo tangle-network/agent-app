@@ -1,4 +1,4 @@
-import { defineJourneys } from '@tangle-network/agent-app/journeys'
+import { CHAT_MESSAGE_SELECTORS, defineJourneys } from '@tangle-network/agent-app/journeys'
 import { readFileSync } from 'node:fs'
 
 const task = JSON.parse(readFileSync(new URL('./task.json', import.meta.url), 'utf8'))
@@ -12,7 +12,7 @@ export default defineJourneys({
   },
   chat: {
     transcript: '[data-agent-conversation]',
-    assistant: '[data-agent-answer]',
+    assistant: CHAT_MESSAGE_SELECTORS.answers,
     newSendName: task.action,
     threadQuery: 'threadId',
     runningTurns: ({ threadId }) => '/api/chat/running?threadId=' + encodeURIComponent(threadId),

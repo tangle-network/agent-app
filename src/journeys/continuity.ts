@@ -14,17 +14,27 @@ export interface ConversationView {
   composerVisible: boolean
   sideways: number
 }
+/** The viewer's own prompts and the readable answer segments in ChatMessages.
+ * Model labels, tool activity and per-message controls are excluded. */
+export const CHAT_MESSAGE_SELECTORS = {
+  questions: '[data-chat-content="user"]',
+  answers: '[data-chat-content="assistant"]',
+  answerGroup: '[data-chat-message="assistant"]',
+} as const
+
 export interface ConversationSurface {
   viewport: string
   questions: string
   answers: string
+  /** A message may contain multiple answer segments around intervening tools. */
+  answerGroup?: string
   composer: string
   thread: (page: Page) => string
 }
 
 /** Measure what the reader can see before Playwright scrolls anything into view. */
 export async function readConversation(page: Page, surface: ConversationSurface): Promise<ConversationView> {
-  const { viewport, questions, answers, composer } = surface
+  const { viewport, questions, answers, answerGroup, composer } = surface
   const view = await page.locator(viewport).evaluate(async (panel, selectors) => {
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     const box = panel.getBoundingClientRect()
@@ -32,7 +42,15 @@ export async function readConversation(page: Page, surface: ConversationSurface)
       && r.left >= -1 && r.right <= innerWidth + 1
     const original = Array.from(panel.querySelectorAll<HTMLElement>(selectors.questions))
     const replies = Array.from(panel.querySelectorAll<HTMLElement>(selectors.answers))
-    if (original.length !== replies.length) throw new Error('Conversation has unmatched prompts and answers')
+    const groups = new Map<Element, string[]>()
+    for (const part of replies) {
+      const row = selectors.answerGroup ? part.closest(selectors.answerGroup) : part
+      if (!row || !panel.contains(row)) throw new Error('Answer has no message container')
+      const segments = groups.get(row) ?? []
+      segments.push(part.innerText.trim())
+      groups.set(row, segments)
+    }
+    if (original.length !== groups.size) throw new Error('Conversation has unmatched prompts and answers')
     const last = replies.at(-1)
     let lastLineVisible = false
     if (last) {
@@ -52,11 +70,11 @@ export async function readConversation(page: Page, surface: ConversationSurface)
     const composerVisible = !!input && !!r && visible(r) && !input.matches(':disabled, [aria-disabled="true"]')
       && input.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
     return {
-      turns: replies.map((answer, i) => ({ question: original[i]!.innerText.trim(), answer: answer.innerText.trim() })),
+      turns: Array.from(groups.values(), (parts, i) => ({ question: original[i]!.innerText.trim(), answer: parts.join('\n') })),
       bottomGap: Math.max(0, panel.scrollHeight - panel.clientHeight - panel.scrollTop), lastLineVisible, composerVisible,
       sideways: Math.max(0, panel.scrollWidth - panel.clientWidth, document.documentElement.scrollWidth - innerWidth),
     }
-  }, { questions, answers, composer })
+  }, { questions, answers, answerGroup, composer })
   return { thread: surface.thread(page), ...view }
 }
 

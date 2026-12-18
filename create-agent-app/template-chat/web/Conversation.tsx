@@ -5,7 +5,6 @@ import {
   streamChatTurn, useChatInteractions, useChatScroll,
   type ChatUiMessage, type ChatStreamCallbacks, type ComposerFilePart,
 } from '@tangle-network/agent-app/web-react'
-import { Markdown } from '@tangle-network/ui/markdown'
 import { json, post, threadHref, toUiMessage, type Message, type Thread } from './api'
 import { useInlineUploads } from './uploads'
 import { nextStep } from '../src/journey'
@@ -212,10 +211,14 @@ export function Conversation({ initialThreadId, onThread, onChanged, canShare }:
         <div ref={transcript.contentRef} className="mx-auto w-full max-w-[820px]">
           <>{opening && <p role="status" className="text-sm text-muted-foreground">Loading conversation…</p>}</>
           <ChatMessages messages={messages} loading={busy && asks.pending.length === 0} error={error}
-            renderMarkdown={content => <div data-agent-answer><Markdown>{content}</Markdown></div>}
             renderExtras={attachmentLabels} renderUserExtras={attachmentLabels}
             onRetry={() => location.reload()} chrome="quiet"
             renderEmpty={() => busy || opening ? null : <p className="text-muted-foreground">Send a message to continue this thread.</p>} />
+          {step.kind === 'review' && canShare !== null && threadId && !draft.trim() && !uploads.files.length && (
+            <div className="mx-auto max-w-3xl px-6 py-2">
+              <ReviewReply key={step.id} threadId={threadId} reply={step} canShare={canShare} />
+            </div>
+          )}
           {asks.interactions.map((interaction) => interaction.kind === 'plan'
             ? <InteractionPlanCard key={interaction.id} interaction={interaction} canWrite={!needsReload} submitAnswer={submitAnswer} onResolved={asks.markResolved} />
             : <InteractionQuestionCard key={interaction.id} interaction={interaction} canWrite={!needsReload} submitAnswer={submitAnswer} onResolved={asks.markResolved} />)}
@@ -225,16 +228,12 @@ export function Conversation({ initialThreadId, onThread, onChanged, canShare }:
         <div className="mx-auto w-full max-w-[820px]">
           {empty && <h1 className="mb-7 text-center text-3xl font-medium tracking-tight">{task.opening}</h1>}
           {empty && error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
-          {step.kind === 'review' && canShare !== null && threadId && !draft.trim() && !uploads.files.length && <div className="mb-3">
-            <ReviewReply key={step.id} threadId={threadId} reply={step} canShare={canShare} />
-          </div>}
           <ChatComposer value={draft} onValueChange={setDraft} onSendParts={send}
             placeholder="Message the agent…" sendLabel={step.kind === 'compose' ? step.label : 'Send'}
             sendVariant={task.review && empty ? 'pill' : 'icon'} autoFocus={empty}
             disabled={busy || opening || needsReload} canSubmitAttachmentsOnly accept="*/*"
             pendingFiles={uploads.files} onAttach={uploads.add} onRemoveFile={uploads.remove} onRetryFile={uploads.retry}
             onRejectFiles={(rejections) => setError(rejections.map((item) => item.reason).join('; '))} />
-          {empty && <p className="mt-4 text-center text-sm text-muted-foreground">Your conversations are saved in History.</p>}
         </div>
       </div>
     </div>

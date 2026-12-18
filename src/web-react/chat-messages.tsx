@@ -182,7 +182,7 @@ function AssistantMessageImpl({
     <MessageAuthor author={msg.author} className={authorClassName} />
   ) : null
   return (
-    <div className={`mx-auto w-full max-w-3xl px-6 ${quiet ? 'group pb-1 pt-3' : 'py-3'}`}>
+    <div data-chat-message="assistant" className={`mx-auto w-full max-w-3xl px-6 ${quiet ? 'group pb-1 pt-3' : 'py-3'}`}>
       {quiet && author}
       {!quiet && (
         <div
@@ -490,7 +490,7 @@ export function ChatMessages({
               <div
                 className={`rounded-2xl bg-[hsl(var(--foreground))] px-4 py-2.5 text-[hsl(var(--background))] ${quiet ? '' : 'rounded-tr-md '}${messageClassName}`}
               >
-                <p className="whitespace-pre-wrap">{msg.content}</p>
+                <p data-chat-content="user" className="whitespace-pre-wrap">{msg.content}</p>
               </div>
               {resolveAttachmentUrl && attachmentPartsFromMessageParts(msg.parts).length > 0 && (
                 <div className="mt-1.5">

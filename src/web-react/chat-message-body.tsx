@@ -34,7 +34,7 @@ export function AnswerText({
   const text = useSmoothText(content, streaming)
   const body = useMemo(() => renderBody(text), [renderBody, text])
   return (
-    <div className={messageClassName}>
+    <div data-chat-content="assistant" className={messageClassName}>
       {body}
       {/* Gate on showCaret (not the smoothed `text`, which is '' on the first
           frame) so the caret is steady from the start instead of flickering. */}

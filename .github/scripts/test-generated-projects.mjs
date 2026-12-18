@@ -378,7 +378,7 @@ function installAndRunScaffolder({
   if (variant === 'chat') {
     // Exercise the installed command before dependencies, a browser, or model access.
     const intent = 'Compare the invoice with the accepted quote and list any differences.'
-    run(installedCli, [intentApp, '--intent', intent, '--action', 'Review invoice',
+    run(installedCli, [intentApp, '--name', 'Invoice review', '--intent', intent, '--action', 'Review invoice',
       '--opening', 'What did you order?', '--model', 'example/review'], { cwd: runner, env, timeout: PACK_TIMEOUT_MS })
     const task = readFileSync(join(intentApp, 'task.json'), 'utf8')
     assertEqual(JSON.parse(task).action, 'Review invoice', 'task action')

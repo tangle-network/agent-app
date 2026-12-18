@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
+import { CHAT_MESSAGE_SELECTORS } from '../journeys/continuity'
 import { ChatMessages, useChatScroll, type ChatUiMessage } from './index'
 
 afterEach(cleanup)
@@ -20,6 +21,14 @@ const thread: ChatUiMessage[] = [
 ]
 
 describe('ChatMessages quiet chrome', () => {
+  it('exposes the rendered conversation to journeys without role or model metadata', () => {
+    const { questions, answers, answerGroup } = CHAT_MESSAGE_SELECTORS
+    const { container } = render(<ChatMessages messages={thread} />)
+    expect(container.querySelector(questions)?.textContent).toBe(thread[0]!.content)
+    expect(container.querySelector(answers)?.textContent).toBe(thread[1]!.content)
+    expect(container.querySelector(answers)?.closest(answerGroup)).toBeTruthy()
+  })
+
   it('renders no role labels in quiet mode', () => {
     const { queryByText, getByText } = render(<ChatMessages messages={thread} chrome="quiet" />)
     expect(queryByText('User')).toBeNull()

@@ -30,10 +30,10 @@ function Review({ item, settled }: { item: CopyReceipt; settled: (message: strin
   })
   const busy = action.state.status === 'pending'
   return <article className="flex flex-col gap-4 border-b py-6">
-    <header className="text-sm text-muted-foreground">Version {item.version} · {new Date(item.at).toLocaleString()}</header>
+    <header className="text-sm text-muted-foreground">Version {item.version} · {new Date(item.at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</header>
     <p className="whitespace-pre-wrap break-words leading-relaxed">{item.copy}</p>
     <Textarea aria-label="Note for the author" value={note} onChange={e => setNote(e.target.value)}
-      disabled={busy} placeholder="What should the author change?" maxLength={2000} />
+      disabled={busy} placeholder="Add a note for the author" maxLength={2000} />
     {action.state.status === 'failed' && <p role="alert" className="text-sm text-destructive">{action.state.message}</p>}
     <footer className="flex flex-wrap gap-2">
       <Button type="button" disabled={busy} onClick={() => void action.run('approve')}>Approve</Button>

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
-import { History, House } from 'lucide-react'
+import { FileCheck2, History, House, Inbox, KeyRound } from 'lucide-react'
+import { DropdownMenuItem } from '@tangle-network/ui/primitives'
 
 import { AgentWorkspaceLayout } from '../../workspace-react'
 
@@ -48,6 +49,29 @@ const meta: Meta<typeof RailIdentityStory> = {
 
 export default meta
 type Story = StoryObj<typeof RailIdentityStory>
+
+/** A dedicated review account has no workspace switcher. Account tools stay in its menu. */
+export const ReviewDesk: Story = {
+  args: { name: 'Invoice review' },
+  render: ({ name }) => (
+    <AgentWorkspaceLayout
+      product={{ name, mark: <FileCheck2 aria-hidden className="size-5 text-primary" />, href: '/' }}
+      navItems={[{ id: 'inbox', label: 'Review inbox', icon: Inbox, href: '/?view=reviews' }]}
+      activeId="inbox" user={{ name: 'Reviewer', email: 'desk@example.test' }} settingsHref={null}
+      profileMenuItems={<DropdownMenuItem asChild>
+        <a href="/?view=api-access"><KeyRound aria-hidden />API access</a>
+      </DropdownMenuItem>}
+      contentClassName="flex h-dvh min-h-0 flex-col overflow-hidden"
+    >
+      <section className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-3xl px-6 py-8">
+          <h1 className="text-2xl font-medium">Review inbox</h1>
+          <p className="mt-6 text-muted-foreground">No copies awaiting review.</p>
+        </div>
+      </section>
+    </AgentWorkspaceLayout>
+  ),
+}
 
 export const RepeatedSessions: Story = { args: { name: 'Casa Azul', sessions: true } }
 export const ShortName: Story = { args: { name: 'Casa Azul' } }
