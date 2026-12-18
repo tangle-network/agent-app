@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.140
+
+- feat: record full conversation decisions and open direct staff text drafts (#1726)
+
 ## 4.0.139
 
 - fix(worker): keep lazy routes available to open tabs across a deploy (#1725)
