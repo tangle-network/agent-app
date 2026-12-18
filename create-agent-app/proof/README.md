@@ -49,7 +49,7 @@ evidence, and proof-owned processes and local state are removed on exit.
 
 The same gate also installs a fresh `--intent` app. It runs the emitted
 `journeys/review.mjs` against two local QA accounts with real sessions,
-Worker routes and D1. Only this proof injects [two recorded answers](./review-worker.mjs)
+Worker routes and D1. Only this proof injects [two recorded answers](./review-worker.mjs.in)
 at the sandbox event boundary. That producer stays out of the published
 generator. No model or provider credentials are needed.
 
