@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.137
+
+- Use one verified signup download in agent setup guides (#1721)
+
 ## 4.0.136
 
 - fix(eval): ground opening requests in the participant brief (#1723)
