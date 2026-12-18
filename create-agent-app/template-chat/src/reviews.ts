@@ -35,7 +35,10 @@ export async function reviews(request: Request, env: AppEnv, app: ChatApp, adapt
   const configured = !!(reviewer && name)
   const url = new URL(request.url)
   const read = request.method === 'GET'
-  if (read && url.pathname === '/api/reviews/access') return json({ inbox: configured && actor === reviewer, canShare: configured && actor !== reviewer })
+  if (read && url.pathname === '/api/reviews/access') return json({
+    inbox: configured && actor === reviewer, canShare: configured && actor !== reviewer,
+    ...(reviewer && name && actor === reviewer ? { audience: await audienceKey(reviewer, name) } : {}),
+  })
   if (!reviewer || !name) return missing()
   if (!read && (request.method !== 'POST' || request.headers.get('origin') !== new URL(env.BETTER_AUTH_URL).origin
       || request.headers.get('content-type')?.split(';')[0] !== 'application/json')) return missing()

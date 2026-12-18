@@ -1,0 +1,21 @@
+{
+  "turns": [
+    {
+      "message": "My supplier billed 50 units at $45 each. I signed for 40 at the same price. Can you check the difference before I dispute it?",
+      "mustInclude": [
+        "450"
+      ]
+    },
+    {
+      "message": "I found a second order. We approved four more at $45 each. Private account reference ORCHID-61. What’s left to dispute?",
+      "mustInclude": [
+        "44",
+        "270"
+      ]
+    }
+  ],
+  "privateMarker": "ORCHID-61",
+  "reference": "Invoice 2047",
+  "request": "Please add the date we approved the four extra units.",
+  "revision": "We approved the four additional units on 11 May."
+}

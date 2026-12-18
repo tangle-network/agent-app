@@ -5,6 +5,7 @@ import {
   streamChatTurn, useChatInteractions, useChatScroll,
   type ChatUiMessage, type ChatStreamCallbacks, type ComposerFilePart,
 } from '@tangle-network/agent-app/web-react'
+import { Markdown } from '@tangle-network/ui/markdown'
 import { json, post, threadHref, toUiMessage, type Message, type Thread } from './api'
 import { useInlineUploads } from './uploads'
 import { nextStep } from '../src/journey'
@@ -200,7 +201,7 @@ export function Conversation({ initialThreadId, onThread, onChanged, canShare }:
     opening, pending: busy, waitingForInput: asks.pending.length > 0, recovery: needsReload,
   })
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div data-agent-conversation className="flex h-full min-h-0 flex-col">
       {!empty && <div
         ref={transcript.viewportRef}
         tabIndex={0}
@@ -211,6 +212,7 @@ export function Conversation({ initialThreadId, onThread, onChanged, canShare }:
         <div ref={transcript.contentRef} className="mx-auto w-full max-w-[820px]">
           <>{opening && <p role="status" className="text-sm text-muted-foreground">Loading conversation…</p>}</>
           <ChatMessages messages={messages} loading={busy && asks.pending.length === 0} error={error}
+            renderMarkdown={content => <div data-agent-answer><Markdown>{content}</Markdown></div>}
             renderExtras={attachmentLabels} renderUserExtras={attachmentLabels}
             onRetry={() => location.reload()} chrome="quiet"
             renderEmpty={() => busy || opening ? null : <p className="text-muted-foreground">Send a message to continue this thread.</p>} />

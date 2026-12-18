@@ -331,6 +331,7 @@ function installAndRunScaffolder({
   const storeDir = join(scratch, 'store')
   const runner = join(scratch, 'runners', variant)
   const project = join(scratch, 'projects', variant)
+  const intentApp = join(scratch, 'projects', 'invoice-review')
   mkdirSync(runner, { recursive: true })
   writeJson(join(runner, 'package.json'), {
     name: `generated-${variant}-runner`,
@@ -376,7 +377,6 @@ function installAndRunScaffolder({
 
   if (variant === 'chat') {
     // Exercise the installed command before dependencies, a browser, or model access.
-    const intentApp = join(runner, 'invoice-review')
     const intent = 'Compare the invoice with the accepted quote and list any differences.'
     run(installedCli, [intentApp, '--intent', intent, '--action', 'Review invoice',
       '--opening', 'What did you order?', '--model', 'example/review'], { cwd: runner, env, timeout: PACK_TIMEOUT_MS })
@@ -456,6 +456,15 @@ function installAndRunScaffolder({
     const evidence = process.env.VERIFICATION_DIR ?? mkdtempSync(join(evidenceRoot, 'workspace-'))
     process.stdout.write(`Generated workspace evidence retained at ${evidence}\n`)
     run(process.execPath, [workspaceProof, project, evidence], { env: browserEnv })
+
+    // Install the actual --intent app with the same cohort as the no-flag
+    // workspace. The local proof injects only the sidecar event stream.
+    const intentManifest = JSON.parse(readFileSync(join(intentApp, 'package.json'), 'utf8'))
+    applyDependencyCohort(intentManifest, dependencyCohort, variant)
+    intentManifest.dependencies['@tangle-network/agent-app'] = `file:${packedAgentApp}`
+    writeJson(join(intentApp, 'package.json'), intentManifest)
+    run('pnpm', ['install', '--strict-peer-dependencies', '--prefer-offline', '--store-dir', storeDir], { cwd: intentApp, env })
+    run(process.execPath, [workspaceProof, intentApp, join(evidence, 'intent'), 'review'], { env: browserEnv })
   }
   assertEqual(
     readFileSync(workspacePath, 'utf8'),
