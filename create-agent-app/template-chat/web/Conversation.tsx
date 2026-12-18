@@ -18,7 +18,7 @@ function attachmentLabels(message: ChatUiMessage) {
 }
 
 export function Conversation({ initialThreadId, onThread, onChanged, canShare }: {
-  canShare: boolean
+  canShare: boolean | null
   initialThreadId: string | null
   onThread: (id: string) => void
   onChanged: () => Promise<void>
@@ -223,7 +223,7 @@ export function Conversation({ initialThreadId, onThread, onChanged, canShare }:
         <div className="mx-auto w-full max-w-[820px]">
           {empty && <h1 className="mb-7 text-center text-3xl font-medium tracking-tight">{task.opening}</h1>}
           {empty && error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
-          {step.kind === 'review' && threadId && !draft.trim() && !uploads.files.length && <div className="mb-3">
+          {step.kind === 'review' && canShare !== null && threadId && !draft.trim() && !uploads.files.length && <div className="mb-3">
             <ReviewReply key={step.id} threadId={threadId} reply={step} canShare={canShare} />
           </div>}
           <ChatComposer value={draft} onValueChange={setDraft} onSendParts={send}

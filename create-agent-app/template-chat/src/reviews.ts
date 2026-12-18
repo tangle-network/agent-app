@@ -28,6 +28,7 @@ async function audienceKey(id: string, name: string) {
 export async function reviews(request: Request, env: AppEnv, app: ChatApp, adapter?: SqlAdapter) {
   const session = await app.auth.getSession(request)
   if (!session) return json({ error: 'Sign in to continue.' }, 401)
+  if (!task.review) return missing()
   const actor = session.user.id
   const reviewer = env.REVIEWER_USER_ID?.trim()
   const name = env.REVIEWER_NAME?.trim()
@@ -42,6 +43,14 @@ export async function reviews(request: Request, env: AppEnv, app: ChatApp, adapt
   const ledger = reviewLedger(sql, actor)
   const input: Record<string, unknown> | null = read ? {} : await request.json<Record<string, unknown>>().catch(() => null)
   if (!input || typeof input !== 'object' || Array.isArray(input)) return json({ error: 'Invalid request.' }, 400)
+
+  const versionPath = /^\/api\/reviews\/([^/]+)\/versions\/([1-9]\d*)$/.exec(url.pathname)
+  if (read && versionPath) {
+    const version = Number(versionPath[2])
+    if (!Number.isSafeInteger(version)) return missing()
+    const record = await ledger.version(versionPath[1]!, version, reviewer)
+    return record ? json(receipt(record)) : missing()
+  }
 
   // Run the shared work-product transitions against a request-local copy.
   // Only the final snapshot and its audit events commit to D1, in one guarded
@@ -86,7 +95,7 @@ export async function reviews(request: Request, env: AppEnv, app: ChatApp, adapt
       previous.record.artifact?.content === copy) return json(receipt(previous.record))
   if (version !== (previous?.record.version ?? 0) || (previous && previous.record.status !== 'changes_requested')) return changed()
   const last = await app.store.getMessage(id)
-  if (!last || last.threadId !== threadId || !canExport({ ...task, review: true }, { id, text }, [last],
+  if (!last || last.threadId !== threadId || !canExport(task, { id, text }, [last],
     !!(await app.turnStore.listRunning?.(threadId))?.length)) return changed()
   const provenance = { profileHash: await audienceKey('task', JSON.stringify(task)), runId: last.id,
     servingModels: last.model ? [last.model] : [], producedAt: last.createdAt.getTime() }

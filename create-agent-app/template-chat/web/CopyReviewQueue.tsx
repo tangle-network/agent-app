@@ -15,10 +15,11 @@ function Review({ item, settled }: { item: CopyReceipt; settled: (message: strin
   const action = useConfirmedMutation<'approve' | 'request_changes', CopyReceipt>({
     concurrency: 'reject',
     async mutate(verdict, { signal }) {
-      const saved = await json<CopyReceipt>('/api/reviews', { signal, ...post({
+      await json<CopyReceipt>('/api/reviews', { signal, ...post({
         id: item.id, version: item.version, verdict, note: note.trim() || undefined,
       }) })
-      if (saved.id !== item.id || saved.version !== item.version ||
+      const saved = await json<CopyReceipt>(`/api/reviews/${encodeURIComponent(item.id)}/versions/${item.version}`, { signal })
+      if (saved.id !== item.id || saved.version !== item.version || saved.copy !== item.copy ||
           saved.status !== (verdict === 'approve' ? 'approved' : 'changes_requested'))
         return rejectWrite('Couldn’t confirm this decision. Reload the inbox.')
       return confirmWrite(saved)

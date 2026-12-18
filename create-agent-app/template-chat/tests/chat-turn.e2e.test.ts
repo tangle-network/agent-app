@@ -313,7 +313,10 @@ describe('e2e: fake sandbox producer → streamed turn → persisted transcript'
     ])
   })
 
-  it('keeps the private turn private through consent, review, revision and replay', async () => {
+  it('keeps the private turn private through consent, review, revision and replay', async ({ onTestFinished }) => {
+    const original = task.review
+    onTestFinished(() => { task.review = original })
+    task.review = true
     const h = await createHarness()
     const author = h.cookie
     const request = (path: string, cookie: string, body?: unknown) => h.workerFetch(new Request(BASE + path, {
@@ -340,6 +343,11 @@ describe('e2e: fake sandbox producer → streamed turn → persisted transcript'
     const endpoint = '/api/reviews/thread/' + thread.id
     expect((await request('/api/reviews', reviewer.cookie)).status).toBe(404)
     h.setReviewer(reviewer.id)
+    task.review = false
+    expect((await request('/api/reviews/access', reviewer.cookie)).status).toBe(404)
+    expect((await request('/api/reviews', reviewer.cookie)).status).toBe(404)
+    expect((await request(endpoint, author)).status).toBe(404)
+    task.review = true
     expect((await request(endpoint, stranger.cookie)).status).toBe(404)
     expect((await request(endpoint, reviewer.cookie)).status).toBe(404)
     expect((await request('/api/reviews', author)).status).toBe(404)
@@ -347,6 +355,9 @@ describe('e2e: fake sandbox producer → streamed turn → persisted transcript'
     expect(await (await request('/api/reviews', reviewer.cookie)).json()).toEqual({ items: [] })
     const info = await (await request(endpoint, author)).json() as { recipient: { key: string } }
     const input = { id: answer.id, text: answer.content, copy: 'Please verify delivery.', version: 0, recipient: info.recipient.key }
+    task.review = false
+    expect((await request(endpoint, author, input)).status).toBe(404)
+    task.review = true
     expect((await request(endpoint, author, { ...input, text: 'Changed' })).status).toBe(409)
     h.setReviewer(stranger.id)
     expect((await request(endpoint, author, input)).status).toBe(409)
@@ -360,6 +371,9 @@ describe('e2e: fake sandbox producer → streamed turn → persisted transcript'
     expect(inbox).toEqual({ items: [receipt] })
     expect(JSON.stringify(inbox)).not.toMatch(/Private instructions|Private client name|Filed the summary|threadId/)
     expect((await request('/api/threads/' + thread.id + '/messages', reviewer.cookie)).status).toBe(404)
+    const versionPath = '/api/reviews/' + encodeURIComponent(receipt.id) + '/versions/'
+    expect((await request(versionPath + '1', stranger.cookie)).status).toBe(404)
+    expect((await request(versionPath + '2', reviewer.cookie)).status).toBe(404)
     const decision = { id: receipt.id, version: 1, verdict: 'request_changes', note: 'Add the delivery date.' }
     expect((await request('/api/reviews', stranger.cookie, decision)).status).toBe(404)
     expect((await request('/api/reviews', reviewer.cookie, { ...decision, note: '' })).status).toBe(400)
@@ -375,6 +389,17 @@ describe('e2e: fake sandbox producer → streamed turn → persisted transcript'
     expect(outcomes.map(r => r.status).sort()).toEqual([200, 409])
     expect(await (await request(endpoint, author)).json()).toMatchObject({ review: { status: 'approved', version: 2 } })
     expect(await (await request('/api/reviews', reviewer.cookie)).json()).toEqual({ items: [] })
+    for (const member of [author, reviewer.cookie]) {
+      expect(await (await request(versionPath + '1', member)).json()).toEqual({
+        ...receipt, status: 'changes_requested', at: expect.any(Number), note: decision.note,
+      })
+      expect(await (await request(versionPath + '2', member)).json()).toMatchObject({
+        id: receipt.id, status: 'approved', version: 2, copy: 'Delivered on 15 May.',
+      })
+    }
+    h.setReviewer(stranger.id)
+    expect((await request(versionPath + '1', stranger.cookie)).status).toBe(404)
+    expect((await request(versionPath + '1', reviewer.cookie)).status).toBe(404)
     expect(await h.sql.query('SELECT sequence FROM review_snapshot ORDER BY sequence'))
       .toEqual([1, 2, 3, 4].map(sequence => ({ sequence })))
   })

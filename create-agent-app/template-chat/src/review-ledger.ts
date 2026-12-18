@@ -16,6 +16,15 @@ export function reviewLedger(sql: SqlAdapter, userId: string) {
         WHERE s.thread_id = ? AND t.workspace_id = ? ORDER BY s.sequence DESC LIMIT 1`, [threadId, userId])
       return row ? decode(row) : null
     },
+    // Receipts are durable even after a decision removes an item from the inbox.
+    // The version is explicit so a retry cannot silently confirm a later copy.
+    async version(id: string, version: number, reviewer: string) {
+      const [row] = await sql.query<Row>(`SELECT s.* FROM review_snapshot s JOIN thread t ON t.id = s.thread_id
+        WHERE s.review_id = ? AND s.reviewer_id = ? AND (t.workspace_id = ? OR s.reviewer_id = ?)
+          AND json_extract(s.record, '$.version') = ? ORDER BY s.sequence DESC LIMIT 1`,
+        [id, reviewer, userId, userId, version])
+      return row ? decode(row).record : null
+    },
     async inbox(id?: string) {
       const rows = await sql.query<Row>(`SELECT s.* FROM review_snapshot s
         WHERE reviewer_id = ? AND ${id ? 's.review_id = ?' : "json_extract(record, '$.status') = 'ready'"}

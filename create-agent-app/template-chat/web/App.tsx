@@ -90,7 +90,7 @@ function Workspace({ session }: { session: Session }) {
           <LocalSessionHistoryPanel sessions={threads} hrefForSession={threadHref} newSessionHref="/" emptyTitle="No conversations yet" />
         </div>
       ) : <p role="status" className="p-6">Loading History…</p>
-      : <AgentWorkspaceCompanion tabs={workspaceTools} persistenceKey={`workspace:${session.user.id}:tools`}><Conversation canShare={access.status === 'ready' && access.value.canShare} initialThreadId={initialThreadId} onThread={setActiveId} onChanged={refreshThreads} /></AgentWorkspaceCompanion>}
+      : <AgentWorkspaceCompanion tabs={workspaceTools} persistenceKey={`workspace:${session.user.id}:tools`}><Conversation canShare={access.status === 'ready' ? access.value.canShare : null} initialThreadId={initialThreadId} onThread={setActiveId} onChanged={refreshThreads} /></AgentWorkspaceCompanion>}
   </AgentWorkspaceLayout>
 }
 
