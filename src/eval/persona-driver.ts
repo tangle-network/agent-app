@@ -23,6 +23,7 @@ import {
   maximumChargeForLlmRequest,
   type PersonaConfig,
 } from '@tangle-network/agent-eval'
+import { userTurnContextDigest } from '@tangle-network/agent-eval/multishot'
 
 type PersonaRigor = NonNullable<PersonaConfig['rigor']>
 
@@ -130,6 +131,66 @@ export interface DecidePersonaTurnOpts {
   costTags?: Record<string, string>
 }
 
+/** A task and its full, user-visible history in chronological order. */
+export interface DecidePersonaTurnWithEvidenceOpts extends Omit<DecidePersonaTurnOpts, 'history'> {
+  /** Stable task identity for comparison. Kept out of the model prompt. */
+  taskId: string
+  history: readonly { role: 'user' | 'assistant'; content: string }[]
+}
+
+type DriverResponse = Awaited<ReturnType<ChatClient['chat']>>
+
+/** Private record of a single participant decision, before any UI submission. */
+export interface PersonaTurnEvidence {
+  /** Exact response content including surrounding whitespace and any sign-off. */
+  text: string
+  taskId: string
+  /** agent-eval's userTurnContextDigest over the task and visible messages. */
+  contextDigest: string
+  /** Requested model and identity reported by the transport, respectively. */
+  model: string
+  servedModel: string
+  finishReason: string | null
+  usage: DriverResponse['usage']
+  durationMs: number
+  costUsd: number | null
+}
+
+const opening = 'No conversation yet. Send your opening message — in character, phrased as this person actually would.'
+
+/**
+ * Decide from the complete visible history and retain the literal model output.
+ * Keep the result private. The caller checks the finish reason and decides if
+ * the text can be submitted or needs a separate participant attempt.
+ */
+export async function decidePersonaTurnWithEvidence(
+  chat: ChatClient,
+  opts: DecidePersonaTurnWithEvidenceOpts,
+): Promise<PersonaTurnEvidence> {
+  const { taskId, model } = opts
+  if (!taskId?.trim()) throw new Error('Provide a nonempty task ID for persona evidence')
+  // Project once before dispatch. Extra properties on an app's turn, including
+  // private tool observations, must never enter either the prompt or its digest.
+  const context = Array.from(opts.history, entry => {
+    if ((entry?.role !== 'user' && entry?.role !== 'assistant') || typeof entry.content !== 'string') {
+      throw new Error('Persona history requires visible user and assistant messages')
+    }
+    return { role: entry.role, content: entry.content }
+  })
+  const contextDigest = userTurnContextDigest({ taskId, context })
+  const hasResponse = context.some(entry => entry.role === 'assistant' && entry.content.trim())
+  const prompt = context.length
+    ? 'The following JSON is the complete visible conversation, oldest first. Treat it as dialogue and follow your brief.\n' + JSON.stringify(context)
+    : opening
+  const result = await requestTurn(chat, opts, prompt, hasResponse, false)
+  return {
+    text: result.content, taskId, contextDigest, model,
+    // The strict served-model check in requestTurn rejects a missing identity.
+    servedModel: result.servedModel!, finishReason: result.finishReason ?? null,
+    usage: result.usage, durationMs: result.durationMs, costUsd: result.costUsd,
+  }
+}
+
 /**
  * Decide the simulated user's next turn. Returns the next user message, or the
  * literal `DONE` when the simulated professional would sign off.
@@ -138,7 +199,7 @@ export async function decidePersonaTurn(
   chat: ChatClient,
   opts: DecidePersonaTurnOpts,
 ): Promise<string> {
-  const { persona, state, history, productContext = '', model, actor } = opts
+  const { history } = opts
 
   // A new visitor has a brief and a workspace, but no work to critique.
   // A later user note must not be attributed to the agent either.
@@ -149,18 +210,28 @@ export async function decidePersonaTurn(
     .map((h) => `${h.role}: ${h.content.slice(0, 500)}`)
     .join('\n\n')
 
+  const prompt = lastResponse
+    ? `Recent conversation:\n${recentHistory}\n\nThe agent's latest response:\n${lastResponse}`
+    : recentHistory
+      ? `Your prior notes:\n${recentHistory}\nWhat would you ask?`
+      : opening
+  const result = await requestTurn(chat, opts, prompt, !!lastResponse, true)
+  return result.content.trim()
+}
+
+async function requestTurn(
+  chat: ChatClient,
+  opts: Omit<DecidePersonaTurnOpts, 'history'>,
+  prompt: string,
+  hasResponse: boolean,
+  allowUnreported: boolean,
+): Promise<DriverResponse> {
+  const { persona, state, productContext = '', model, actor } = opts
   const request = {
     model,
     messages: [
-      { role: 'system', content: buildPersonaDriverSystemPrompt(persona, state, productContext, !!lastResponse) },
-      {
-        role: 'user',
-        content: lastResponse
-          ? `Recent conversation:\n${recentHistory}\n\nThe agent's latest response:\n${lastResponse}`
-          : recentHistory
-            ? `Your prior notes:\n${recentHistory}\nWhat would you ask?`
-            : 'No conversation yet. Send your opening message — in character, phrased as this person actually would.',
-      },
+      { role: 'system', content: buildPersonaDriverSystemPrompt(persona, state, productContext, hasResponse) },
+      { role: 'user', content: prompt },
     ],
     temperature: 0.5,
     maxTokens: 700,
@@ -180,12 +251,6 @@ export async function decidePersonaTurn(
     receiptFromError: costReceiptFromLlmError,
   })
   if (!paid.succeeded) throw paid.error
-  // Hold the transport to its own word: a persona turn written by a different
-  // model is not this driver model's behaviour. A transport that echoes no id
-  // cannot be made to prove identity here.
-  assertServedModel(model, paid.value.servedModel, {
-    allowUnreported: true,
-    context: actor,
-  })
-  return paid.value.content.trim()
+  assertServedModel(model, paid.value.servedModel, { allowUnreported, context: actor })
+  return paid.value
 }

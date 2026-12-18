@@ -7,8 +7,15 @@ import { ChannelFailure, ChannelState, buttonClass, primaryButtonClass, inputCla
 
 const labels: Record<LineTransport, string> = { imessage: 'iMessage', whatsapp: 'WhatsApp', sms: 'SMS', email: 'Email', telegram: 'Telegram', voice: 'Voice' }
 
-/** User-facing deep links, not provider API calls. Invalid addresses render as text only. */
-export function channelMessageLink(line: Line, instruction: string): string | null {
+export type ChannelMessageTarget = Pick<Line, 'transport' | 'address'> & Partial<Pick<Line, 'routerAddress' | 'connect'>>
+const directNumber = /^\+[1-9]\d{7,14}$/
+
+/** Omit the instruction to open a blank message to a verified direct SMS line. */
+export function channelMessageLink(line: ChannelMessageTarget, instruction?: string): string | null {
+  if (instruction === undefined) {
+    if (line.transport !== 'sms' || line.routerAddress != null || line.connect != null) return null
+    return directNumber.test(line.address) ? `sms:${line.address}` : null
+  }
   if (line.transport === 'voice' || line.transport === 'telegram') return null
   if (line.transport === 'imessage' && !!line.connect !== !!line.routerAddress) return null
   if (line.transport === 'email') {
@@ -16,7 +23,7 @@ export function channelMessageLink(line: Line, instruction: string): string | nu
     return `mailto:${encodeURIComponent(line.address)}?subject=Channel%20test&body=${encodeURIComponent(instruction)}`
   }
   const address = line.routerAddress ?? line.address
-  if (!/^\+[1-9]\d{7,14}$/.test(address)) return null
+  if (!directNumber.test(address)) return null
   if (line.transport === 'whatsapp') return `https://wa.me/${address.slice(1)}?text=${encodeURIComponent(instruction)}`
   return `sms:${address}?body=${encodeURIComponent(line.connect ?? instruction)}`
 }

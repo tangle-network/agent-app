@@ -26,7 +26,7 @@ _158 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./brand`](api/brand.md) | 5 | — |
 | [`./brand-extraction`](api/brand-extraction.md) | 18 | — |
 | [`./catalog`](api/catalog.md) | 10 | `runtime` |
-| [`./channels`](api/channels.md) | 47 | `web-react` |
+| [`./channels`](api/channels.md) | 48 | `web-react` |
 | [`./chat-react`](api/chat-react.md) | 5 | `web-react` |
 | [`./chat-routes`](api/chat-routes.md) | 340 | `chat-store`, `harness`, `interactions`, `launch-invariants`, `model-resolution`, `object-store`, `plans`, `policy-filters`, `redact`, `runtime`, `sandbox`, `stream`, `tools`, `turn-stream`, `turn-trace`, `web`, `workspace-export` |
 | [`./chat-store`](api/chat-store.md) | 66 | `chat-routes`, `interactions`, `plans`, `store`, `stream`, `web-react`, `work-product` |
@@ -46,7 +46,7 @@ _158 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./documents/pdf-inspector`](api/documents-pdf-inspector.md) | 4 | — |
 | [`./documents/xlsx`](api/documents-xlsx.md) | 4 | — |
 | [`./email`](api/email.md) | 22 | — |
-| [`./eval`](api/eval.md) | 23 | `tools` |
+| [`./eval`](api/eval.md) | 26 | `tools` |
 | [`./eval-campaign`](api/eval-campaign.md) | 37 | — |
 | [`./eval/research-plan`](api/eval-research-plan.md) | 4 | `tools` |
 | [`./forms`](api/forms.md) | 29 | `crypto` |
@@ -347,11 +347,11 @@ Depends on: `runtime`
 
 ## `./channels`
 
-Source: `src/channels/index.ts` · 47 exports
+Source: `src/channels/index.ts` · 48 exports
 
 Depends on: `web-react`
 
-`ChannelConnect`, `ChannelConnection`, `ChannelConnectProps`, `ChannelConversation`, `ChannelConversations`, `channelMessageLink`, `ChannelNumber`, `ChannelReadContext`, `ChannelsClient`, `ChannelsProvider`, `ChannelsReadClient`, `ChannelVerification`, `ChannelVerificationPanel`, `ConnectChannelInput`, `EmailChannel`, `holdsNumber`, `HubNumberOrder`, `HubNumberQuote`, `HubNumberReadiness`, `IMessageChannel`, `Line`, `LineAttachment`, `LineFromConnectionInput`, `LineMessage`, `LinePayment`, `LinePayPage`, `LineThread`, `LineTransport`, `NUMBER_CHARGE_NOTICE`, `NUMBER_RETRY_NOTICE`, `NumberChannel`, `numberStage`, `safeCheckoutUrl`, `SMSChannel`, `useChannel`, `useChannelConnections`, `useChannelConversation`, `useChannelConversations`, `useChannels`, `useChannelsClient`, `useConnectChannel`, `useLinePayment`, `useNumberChannel`, `useWhatsAppNumbers`, `VerificationAction`, `verificationExpired`, `WhatsAppChannel`
+`ChannelConnect`, `ChannelConnection`, `ChannelConnectProps`, `ChannelConversation`, `ChannelConversations`, `channelMessageLink`, `ChannelMessageTarget`, `ChannelNumber`, `ChannelReadContext`, `ChannelsClient`, `ChannelsProvider`, `ChannelsReadClient`, `ChannelVerification`, `ChannelVerificationPanel`, `ConnectChannelInput`, `EmailChannel`, `holdsNumber`, `HubNumberOrder`, `HubNumberQuote`, `HubNumberReadiness`, `IMessageChannel`, `Line`, `LineAttachment`, `LineFromConnectionInput`, `LineMessage`, `LinePayment`, `LinePayPage`, `LineThread`, `LineTransport`, `NUMBER_CHARGE_NOTICE`, `NUMBER_RETRY_NOTICE`, `NumberChannel`, `numberStage`, `safeCheckoutUrl`, `SMSChannel`, `useChannel`, `useChannelConnections`, `useChannelConversation`, `useChannelConversations`, `useChannels`, `useChannelsClient`, `useConnectChannel`, `useLinePayment`, `useNumberChannel`, `useWhatsAppNumbers`, `VerificationAction`, `verificationExpired`, `WhatsAppChannel`
 
 [Full API →](api/channels.md)
 
@@ -535,11 +535,11 @@ Source: `src/email/index.ts` · 22 exports
 
 ## `./eval`
 
-Source: `src/eval/index.ts` · 23 exports
+Source: `src/eval/index.ts` · 26 exports
 
 Depends on: `tools`
 
-`calibrateGate`, `CalibrationCase`, `CalibrationOutcome`, `CalibrationReport`, `CompletionRequirement`, `CompletionVerdict`, `CorrectnessChecker`, `createLlmCorrectnessChecker`, `createTokenRecallChecker`, `decidePersonaTurn`, `DecidePersonaTurnOpts`, `extractProducedState`, `GateFn`, `producedFromToolEvents`, `ProducedState`, `recordScorecardAndDiff`, `RuntimeEventLike`, `SatisfiedBy`, `ScorecardWiringInput`, `ScorecardWiringResult`, `TaskGold`, `verifyCompletion`, `weightedComposite`
+`calibrateGate`, `CalibrationCase`, `CalibrationOutcome`, `CalibrationReport`, `CompletionRequirement`, `CompletionVerdict`, `CorrectnessChecker`, `createLlmCorrectnessChecker`, `createTokenRecallChecker`, `decidePersonaTurn`, `DecidePersonaTurnOpts`, `decidePersonaTurnWithEvidence`, `DecidePersonaTurnWithEvidenceOpts`, `extractProducedState`, `GateFn`, `PersonaTurnEvidence`, `producedFromToolEvents`, `ProducedState`, `recordScorecardAndDiff`, `RuntimeEventLike`, `SatisfiedBy`, `ScorecardWiringInput`, `ScorecardWiringResult`, `TaskGold`, `verifyCompletion`, `weightedComposite`
 
 [Full API →](api/eval.md)
 
