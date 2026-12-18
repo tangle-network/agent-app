@@ -51,17 +51,22 @@ export async function sessionUser(config: ResolvedJourneysConfig, state: string)
   const request = await playwrightRequest()
   const ctx = await request.newContext({ baseURL: config.baseUrl, storageState: state })
   try {
-    const r = await ctx.get(config.auth.session, { maxRedirects: 0, timeout: 20_000 })
-    if (!r.ok()) return null
-    type User = { id?: string; name?: string; emailVerified?: boolean }
-    const body = (await r.json().catch(() => null)) as (User & { user?: User }) | null
-    // better-auth answers `{ user }`; an app's own endpoint may answer with the user itself.
-    const user = body?.user ?? body
-    if (!user?.id) return null
-    return { id: user.id, name: user.name ?? null, emailVerified: user.emailVerified === true }
+    return await requestSessionUser(ctx, config)
   } finally {
     await ctx.dispose()
   }
+}
+
+/** Read the active browser's own authenticated principal, never the page's local state. */
+export async function requestSessionUser(ctx: APIRequestContext, config: ResolvedJourneysConfig): Promise<SessionUser | null> {
+  const r = await ctx.get(config.auth.session, { maxRedirects: 0, timeout: 20_000 })
+  if (!r.ok()) return null
+  type User = { id?: string; name?: string; emailVerified?: boolean }
+  const body = (await r.json().catch(() => null)) as (User & { user?: User }) | null
+  // better-auth answers `{ user }`; an app's own endpoint may answer with the user itself.
+  const user = body?.user ?? body
+  if (typeof user?.id !== 'string' || !user.id.trim()) return null
+  return { id: user.id, name: user.name ?? null, emailVerified: user.emailVerified === true }
 }
 
 async function signInWithPassword(ctx: APIRequestContext, config: ResolvedJourneysConfig, email: string, password: string): Promise<void> {

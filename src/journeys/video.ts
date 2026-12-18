@@ -7,9 +7,10 @@
  *   <label>-highlights.mp4  at most 178 s: waits and idle stretches sped up, and the caption
  *                           says by how much ("[01:09] First text after 23 s   » 4.2x, 21 s real (whole wait 41 s)")
  *   <label>-x2.mp4          optional: the full video at 2x
+ *   <label>-full.webm       native mode: browser capture with an SRT sidecar
  *
  * Captions sit in their own bar so they never cover the composer or a toast.
- * Needs `ffmpeg` and `ffprobe` on PATH; work runs at nice 10 on 2 threads.
+ * MP4 rendering needs `ffmpeg` and `ffprobe` on PATH; work runs at nice 10 on 2 threads.
  */
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -159,6 +160,8 @@ interface PostProcessInput {
   wallSeconds: number
   chapters: readonly Chapter[]
   speedup2x: boolean
+  /** Native capture for recording hosts without FFmpeg. Defaults to captioned MP4. */
+  format?: 'mp4' | 'webm'
   /** The recorded frame; desktop when absent. */
   size?: Frame
 }
@@ -169,6 +172,14 @@ export function postProcessVideo(o: PostProcessInput): string[] {
   if (o.webm !== keep) copyFileSync(o.webm, keep)
   const size = o.size ?? DESKTOP_FRAME
   writeFileSync(join(o.workDir, `${o.label}.chapters.json`), JSON.stringify({ t0: o.t0, wallSeconds: o.wallSeconds, chapters: o.chapters, size }))
+  if (o.format === 'webm') {
+    if (o.speedup2x) throw new Error('A sped-up copy requires MP4 encoding')
+    const full = join(o.videoDir, `${o.label}-full.webm`)
+    const srt = join(o.videoDir, `${o.label}.srt`)
+    copyFileSync(keep, full)
+    writeFileSync(srt, srtText(chapterCues(o.chapters, o.t0, o.wallSeconds)))
+    return [full, srt]
+  }
   return renderAll(keep, o.workDir, o.videoDir, o.label, o.t0, o.chapters, o.speedup2x, o.wallSeconds, size)
 }
 

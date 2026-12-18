@@ -64,7 +64,6 @@ const CURSOR_SCRIPT = `(() => {
 
 interface Recorded {
   label: string
-  identity: string
   device: JourneyDevice
   /** The rendered video’s frame size before the caption bar. */
   size: { width: number; height: number }
@@ -72,6 +71,8 @@ interface Recorded {
   page: Page
   t0: number
   rawDir: string
+  phone?: BrowserContext
+  stopped?: { rawTrace: string; webm: string | null; endedAt: number }
 }
 
 export interface TurnRecord {
@@ -138,7 +139,6 @@ export class Journey {
   readonly steps: StepRecord[] = []
   readonly turns: TurnRecord[] = []
   private recorded: Recorded[] = []
-  private phones = new Map<string, BrowserContext>()
   private screenshots = new Set<string>()
   private readonly startedAt = Date.now()
 
@@ -153,7 +153,7 @@ export class Journey {
   /**
    * A recorded, traced context: 1440x900, or with `device: 'phone'` a 390x844 touch phone. A config identity starts signed in
    * from the cached session (no login form is ever recorded); `'anon'` starts
-   * signed out, for public pages. Open at most two per journey.
+   * signed out, for public pages. Close finished sessions before opening more.
    */
   async open(label: string, identity: string, opts: { fresh?: boolean; device?: JourneyDevice } = {}): Promise<Page> {
     if (this.recorded.some((r) => r.label === label)) throw new Error(`a context labelled ${label} is already open`)
@@ -195,7 +195,7 @@ export class Journey {
     // (24,845 JPEGs in one journey); the DOM snapshots, network and actions stay.
     await context.tracing.start({ screenshots: false, snapshots: true, title: `${this.id} ${label}` })
     const page = await context.newPage()
-    this.recorded.push({ label, identity, device, size, context, page, t0: Date.now(), rawDir })
+    this.recorded.push({ label, device, size, context, page, t0: Date.now(), rawDir })
     return page
   }
 
@@ -317,7 +317,9 @@ export class Journey {
       transcript: await visible(page.locator(this.config.chat.transcript)),
       composer: await visible(page.locator(this.config.chat.composer)),
       input: await visible(this.composerInput(page)),
-      send: await visible(this.composerButton(page, this.config.chat.sendName)),
+      send: await visible(this.composerButton(page, threadRouteIn(page.url(), this.config)
+        ? this.config.chat.sendName
+        : this.config.chat.newSendName ?? this.config.chat.sendName)),
     }
   }
 
@@ -339,13 +341,13 @@ export class Journey {
     const desktop = own
     if (opts.phone === false) return { desktop }
     const phonePath = join(this.outDir, `${slug}-phone.png`)
-    let ctx = this.phones.get(r.identity)
-    if (!ctx) {
-      const storageState = r.identity === 'anon' ? undefined : (await storageStateFor(this.config, r.identity)).path
-      ctx = await this.browser.newContext({ baseURL: this.config.baseUrl, storageState, ...PHONE_CONTEXT, locale: 'en-US', timezoneId: 'America/Denver' })
-      this.phones.set(r.identity, ctx)
+    if (!r.phone) {
+      // A fresh visit can have a different signed-in user from a cached state
+      // with the same label. Carry just this visit's cookies, never local drafts.
+      const storageState = { cookies: await r.context.cookies(), origins: [] }
+      r.phone = await this.browser.newContext({ baseURL: this.config.baseUrl, storageState, ...PHONE_CONTEXT, locale: 'en-US', timezoneId: 'America/Denver' })
     }
-    const phone = await ctx.newPage()
+    const phone = await r.phone.newPage()
     try {
       await phone.goto(opts.phoneUrl ?? r.page.url(), { waitUntil: 'load' })
       await phone.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {})
@@ -373,7 +375,7 @@ export class Journey {
     this.budgetTurn()
     if (opts.from && !page.url().startsWith(new URL(opts.from, this.config.baseUrl).href)) await page.goto(opts.from)
     await this.typePrompt(page, prompt, { delay: opts.delay, keepDraft: opts.keepDraft })
-    const send = this.composerButton(page, this.config.chat.sendName)
+    const send = this.composerButton(page, this.config.chat.newSendName ?? this.config.chat.sendName)
     await send.waitFor({ state: 'visible' })
     const box = await send.boundingBox()
     if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 14 })
@@ -395,7 +397,7 @@ export class Journey {
         wait: () => page.waitForRequest((r) => tracker.matches(r.method(), r.url()), { timeout: 1_000 }).then(() => undefined).catch(() => undefined),
         attempts: 15,
       })
-      if (this.config.chat.threadPath) await page.waitForURL((url) => threadRouteIn(url.href, this.config) !== null, { timeout: 45_000 })
+      if (this.config.chat.threadPath || this.config.chat.threadQuery) await page.waitForURL((url) => threadRouteIn(url.href, this.config) !== null, { timeout: 45_000 })
     } catch (error) {
       return this.notSent(page, prompt, sentAt, String((error as Error).message).slice(0, 300))
     } finally {
@@ -577,32 +579,43 @@ export class Journey {
     return settleText(async () => (await page.locator(sel).allInnerTexts()).join('\n').trim())
   }
 
+  /** End one browser session now. Its trace and film are processed once by finish(). */
+  async close(page: Page): Promise<void> {
+    const r = this.recordedFor(page)
+    if (r.stopped) return
+    await r.phone?.close().catch(() => {})
+    const endedAt = Date.now()
+    const rawTrace = join(r.rawDir, 'trace.raw.zip')
+    await r.context.tracing.stop({ path: rawTrace }).catch((e) => console.warn(`tracing.stop failed for ${r.label}: ${e}`))
+    const video = r.page.video()
+    await r.context.close()
+    r.stopped = { rawTrace, webm: video ? await video.path().catch(() => null) : null, endedAt }
+  }
+
   /**
    * Close everything, then per context: a captioned full .mp4, a highlights cut
    * (at most 178 s, long waits sped up and labelled), an .srt and a scrubbed
-   * trace.zip; plus timings.json and chapters.json. Refuses (throws) when any
-   * output file still holds a password or cookie value.
+   * trace.zip; plus timings.json and chapters.json. The WebM option keeps the
+   * browser's film and separate captions without an encoder or highlights cut.
+   * Refuses output that still holds a password or cookie value.
    */
-  async finish(opts: { speedup2x?: boolean } = {}): Promise<{ outDir: string; files: string[] }> {
-    for (const ctx of this.phones.values()) await ctx.close().catch(() => {})
+  async finish(opts: { speedup2x?: boolean; format?: 'mp4' | 'webm' } = {}): Promise<{ outDir: string; files: string[] }> {
     const files: string[] = []
     // Stop every recording first, so one context's video does not run on through another's processing.
-    const stopped: { r: Recorded; rawTrace: string; webm: string | null; endedAt: number }[] = []
-    for (const r of this.recorded) {
-      const endedAt = Date.now()
-      const rawTrace = join(r.rawDir, 'trace.raw.zip')
-      await r.context.tracing.stop({ path: rawTrace }).catch((e) => console.warn(`tracing.stop failed for ${r.label}: ${e}`))
-      const video = r.page.video()
-      await r.context.close()
-      stopped.push({ r, rawTrace, webm: video ? await video.path().catch(() => null) : null, endedAt })
+    try {
+      for (const r of this.recorded) await this.close(r.page)
+    } finally {
+      await this.browser.close()
     }
     const needles = secretNeedles(this.config)
-    for (const { r, rawTrace, webm, endedAt } of stopped) {
+    for (const r of this.recorded) {
+      const { rawTrace, webm, endedAt } = r.stopped!
+      if (!webm && opts.format === 'webm') throw new Error(`Missing native recording for ${r.label}`)
       if (webm) {
         files.push(...postProcessVideo({
           webm, workDir: r.rawDir, videoDir: join(this.outDir, 'video'), label: r.label, t0: r.t0, size: r.size,
           wallSeconds: (endedAt - r.t0) / 1000, chapters: this.chapters.filter((c) => c.label === null || c.label === r.label),
-          speedup2x: opts.speedup2x ?? false,
+          speedup2x: opts.speedup2x ?? false, format: opts.format,
         }))
       }
       try {
@@ -616,7 +629,6 @@ export class Journey {
     }
     writeFileSync(join(this.outDir, 'chapters.json'), JSON.stringify(this.chapters.map((c) => ({ ...c, at: new Date(c.at).toISOString(), until: c.until ? new Date(c.until).toISOString() : undefined, offsetS: secs(c.at - this.startedAt) })), null, 2))
     writeFileSync(join(this.outDir, 'timings.json'), JSON.stringify({ journey: this.id, app: this.config.app, base: this.config.baseUrl, startedAt: new Date(this.startedAt).toISOString(), wallS: secs(Date.now() - this.startedAt), steps: this.steps, turns: this.turns }, null, 2))
-    await this.browser.close()
     assertNoSecrets(this.outDir, needles)
     pruneJourneyArtifacts(this.outDir, new Set([
       ...files,
