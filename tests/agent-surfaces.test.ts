@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -70,12 +71,40 @@ describe('agent setup skill', () => {
     expect(order.every((index) => index > 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(skill).toContain('node tangle-signup.mjs start --agent-name')
-    expect(skill).toContain('The same key works for every Tangle product the owner approves')
+    expect(skill).toContain('key approved for Tangle Widget')
+    expect(skill).toContain('--products "<required product IDs>"')
     expect(skill).toContain('node tangle-signup.mjs wait')
     expect(skill).toContain('--budget-usd 10')
     // A pipe inside a table cell is escaped so the row keeps three columns.
     expect(skill).toContain('| HTTP 402 | No credit \\| none | Add credits |')
     expect(skill).toContain('https://widget.tangle.tools/agent-setup.md')
+  })
+
+  it('pins a single downloadable helper and rejects changed bytes before signup', async () => {
+    const config = { ...product, signup: { kind: 'device' as const, products: ['sandbox'], budgetUsd: 1 } }
+    const script = agentSignupScript()
+    const sha256 = createHash('sha256').update(script).digest('hex')
+    const url = `https://id.tangle.tools/agent/tangle-signup.${sha256}.mjs`
+    expect(renderAgentManifest(config).signup).toMatchObject({
+      client: { url, sha256 },
+      request: { products: ['sandbox'] },
+    })
+    for (const text of [renderAgentSetupSkill(config), renderLlmsFullTxt(config)]) {
+      expect(text).toContain(url)
+      expect(text).toContain('--budget-usd 1 --products sandbox')
+      expect(text).not.toContain('cross-site/device/poll')
+      expect(text).not.toContain(script)
+    }
+
+    const dir = tempDir()
+    const verification = renderAgentSetupSkill(config).match(/node -e '([^']+)' &&\nnode tangle-signup\.mjs start/)
+    expect(verification).toBeTruthy()
+    const verify = () => run(process.execPath, ['-e', verification![1]!], { cwd: dir })
+    const file = join(dir, 'tangle-signup.mjs')
+    writeFileSync(file, script + ' ')
+    await expect(verify()).rejects.toThrow('Checksum mismatch')
+    writeFileSync(file, script)
+    await expect(verify()).resolves.toMatchObject({ stdout: '' })
   })
 
   it('numbers the sections a product has without gaps', () => {

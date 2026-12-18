@@ -26,6 +26,13 @@ export const AGENT_MANIFEST_SCHEMA_VERSION = '2026-10-09'
 
 export const TANGLE_PLATFORM_ORIGIN = 'https://id.tangle.tools'
 
+// Platform serves this exact release of agentSignupScript(). Old guides keep their pin.
+const signupDigest = 'f6a75e3cf4ab2fd7ecec6fd2d5d57ed29cef75582370b1cff2990677631a705a'
+const signupClient = {
+  url: `${TANGLE_PLATFORM_ORIGIN}/agent/tangle-signup.${signupDigest}.mjs`,
+  sha256: signupDigest,
+}
+
 export interface AgentSurfaceStep {
   title: string
   /** Fence language for the code block. */
@@ -68,8 +75,8 @@ export type AgentSignup =
   | {
       kind: 'device'
       /**
-       * Products to ask for. Omitted, the one signup asks for every
-       * agent-ready product, so the same key works across Tangle.
+       * Platform product IDs required for the first call. If omitted, the
+       * guide asks the agent to choose IDs before requesting approval.
        */
       products?: string[]
       /** Default lifetime spend cap the skill asks for, in USD. */
@@ -264,41 +271,39 @@ function signupSection(config: AgentSurfaceConfig): string[] {
     ]
   }
   const budget = config.signup.budgetUsd ?? 25
+  const ids = config.signup.products?.join(',')
+  const products = ids && (ids === '*' || /^[a-z0-9_-]+(?:,[a-z0-9_-]+)*$/i.test(ids)) ? ids : undefined
+  const requested = products === '*' ? '"*"' : products ?? '"<required product IDs>"'
   return [
     '## 1. Get a scoped key (one owner approval)',
     '',
-    'Tangle issues each agent one key, owned by a person who approves it once. The same key works for every Tangle product the owner approves: Tangle Sandbox, Tangle Router and the agent apps such as Tangle GTM Agent. If you already hold one from another Tangle product\'s setup, reuse it and skip to step 2.',
-    `Ask your owner which email address their Tangle account uses (or should use). Nothing is charged by signing up. ${config.name} work is paid from the owner's prepaid balance; a call the balance cannot pay is refused, and its error says how to continue.`,
+    `If you have a key approved for ${products || config.name}, load it as \`${env}\` and go to step 2. Never print, log, paste or commit a key.`,
     '',
-    'Save this script as `tangle-signup.mjs` (Node.js 18 or newer, no dependencies):',
-    '',
-    fence({ language: 'js', code: agentSignupScript() }),
-    '',
-    'Start the request with your own name and the owner\'s email. It returns at once:',
+    `For a new key, save [tangle-signup.mjs](${signupClient.url}) in an empty private directory outside your project. Use Node.js 18 or newer.`,
+    'Verify the download before starting. Stop if the checksum fails.',
+    ...(!products ? [
+      '',
+      `Choose the required IDs from the [Platform product list](${TANGLE_PLATFORM_ORIGIN}/.well-known/tangle-agent.json). Separate multiple IDs with commas.`,
+    ] : []),
     '',
     fence({
       language: 'bash',
-      code: `node tangle-signup.mjs start --agent-name "<your agent name>" --owner-email "<owner email>" --budget-usd ${budget}${config.signup.products ? ` --products ${config.signup.products.join(',')}` : ''}`,
+      code: [
+        `node -e 'const b=require(${JSON.stringify('node:fs')}).readFileSync("tangle-signup.mjs")`,
+        `if(require(${JSON.stringify('node:crypto')}).createHash("sha256").update(b).digest("hex")!=="${signupClient.sha256}")throw Error("Checksum mismatch")' &&`,
+        `node tangle-signup.mjs start --agent-name "<agent name>" --budget-usd ${budget} --products ${requested}`,
+      ].join('\n'),
     }),
     '',
-    'It prints the approval link and a confirmation code. Tangle emails the owner the same link; if you cannot give an email, omit `--owner-email` and send the owner the printed link yourself. When Tangle has already sent that owner the most approval emails it allows, `start` says so and prints the link without emailing it: send it to the owner yourself. Tell the owner the code if you can reach them.',
-    '',
-    'Then wait for the approval. Each run returns within about 8 seconds: exit code 3 and `Still waiting` mean run it again; exit code 0 and `Approved` mean the key is saved. Keep each run short rather than wrapping it in one long blocking loop, since many agent tools stop long commands.',
+    'Give the owner the link and code privately. They sign in, check the code, products and cap, then approve. Run this from the same directory.',
     '',
     fence({ language: 'bash', code: 'node tangle-signup.mjs wait' }),
     '',
-    'What the owner does, once: sign in (or create an account and verify the email), check the confirmation code, and approve. That is the only human step.',
+    'Exit 3 means approval is pending. Repeat `wait`. After exit 0, load the saved key in your shell.',
     '',
-    `The key in \`.tangle/api-key\` (mode 600) works only for the products the owner approved, can spend at most the cap you requested across all of them, and the owner can revoke it once under Keys to stop it everywhere. If \`wait\` says the account has no credit, ask the owner to add credits at the printed link before your first paid call.`,
+    fence({ language: 'bash', code: `export ${env}="$(cat .tangle/api-key)"` }),
     '',
-    'Then load the key without printing it, and keep it out of version control:',
-    '',
-    fence({
-      language: 'bash',
-      code: `export ${env}="$(cat .tangle/api-key)"\ngrep -qxF '.tangle/' .gitignore 2>/dev/null || echo '.tangle/' >> .gitignore`,
-    }),
-    '',
-    'Never print, log, paste, or commit the key.',
+    `The $${budget} cap limits spending across the approved products. Paid calls draw from the owner’s [prepaid balance](${TANGLE_PLATFORM_ORIGIN}/app/billing). The owner can [revoke this key](${TANGLE_PLATFORM_ORIGIN}/app/keys) at any time.`,
   ]
 }
 
@@ -502,6 +507,7 @@ export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, 
     config.signup.kind === 'device'
       ? {
           kind: 'device_authorization',
+          client: { ...signupClient },
           start: `POST ${TANGLE_PLATFORM_ORIGIN}/cross-site/device/start`,
           poll: `POST ${TANGLE_PLATFORM_ORIGIN}/cross-site/device/poll`,
           contract: `${TANGLE_PLATFORM_ORIGIN}/.well-known/tangle-agent.json`,
