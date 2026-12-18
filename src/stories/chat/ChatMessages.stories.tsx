@@ -507,3 +507,24 @@ export const QuietMultiParty: Story = {
   name: 'Quiet multi-party',
   args: { messages: multiPartyThread, viewerId: multiPartyAuthors.client.id, chrome: 'quiet' },
 }
+
+/** Restore a full transcript, then append more content while reading or following. */
+export const FollowLatest: Story = {
+  render: function FollowLatestStory() {
+    const [count, setCount] = useState(5)
+    const [loading, setLoading] = useState(false)
+    const messages: ChatMessagesProps['messages'] = Array.from({ length: count }, (_, i) => [
+      { id: 'question-' + i, role: 'user' as const, content: 'What changed on day ' + (i + 1) + '?' },
+      { id: 'answer-' + i, role: 'assistant' as const, content: 'Day ' + (i + 1) + ' was reviewed. The east doors open first.\n\nRead the visitor guide before the morning shift.' },
+    ]).flat()
+    return <section className="mx-auto max-w-2xl">
+      <div role="log" aria-label="Conversation" tabIndex={0} className="h-80 overflow-y-auto">
+        <ChatMessages chrome="quiet" messages={messages} loading={loading} />
+      </div>
+      <div className="flex flex-wrap gap-2 p-3">
+        <Button variant="outline" onClick={() => { setLoading(false); setCount(n => n + 1) }}>Append reply</Button>
+        <Button onClick={() => { setLoading(true); setCount(n => n + 1) }}>Send another question</Button>
+      </div>
+    </section>
+  },
+}

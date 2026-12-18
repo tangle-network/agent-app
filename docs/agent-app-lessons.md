@@ -22,6 +22,8 @@ The stance throughout is the one that worked here: configure the maintained prim
 
 **Follow the next click.** A saved edit, a copied invitation and a filed document can each look successful while the next action is wrong. Hold the work constant and try the next action after the result arrives. Verify the control stayed reachable, the original can be reopened and the visible consequence agrees with the record. See [Product surfaces](product-surfaces.md#keep-the-task-in-view).
 
+**Measure the last visible line.** A successful response once left a contractor 533 px above the handoff on a phone. The existing test required the last line to be offscreen. Use the [shared transcript](../examples/chat-app.md#keep-the-newest-reply-in-reach) and test the last line after a cold restore, resize and new turn. Test that scrolling up survives further output. Open linked originals and the exact saved version from a second session. A DOM match alone cannot prove the person saw the answer.
+
 ### Locks and observation
 
 7. **A lock is scoped to the human's action and dies with its holder.** A background or ticker turn never holds a workspace against a person's send; a terminal verdict in the box releases the lock in seconds, not at a 15-minute deadline. One workspace lock, held by a crashed turn and probed with the wrong credentials, refused every send for 22 hours (Disco, 2026-11-27).
