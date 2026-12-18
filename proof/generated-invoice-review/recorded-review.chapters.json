@@ -1,0 +1,38 @@
+[
+  {
+    "clip": "first",
+    "start": 0.0,
+    "end": 10.68,
+    "caption": "Local Worker with recorded model events. Purchasing checks the original invoice."
+  },
+  {
+    "clip": "share",
+    "start": 10.68,
+    "end": 25.76,
+    "caption": "Purchasing returns with a second order and shares an edited copy"
+  },
+  {
+    "clip": "ask",
+    "start": 25.76,
+    "end": 32.56,
+    "caption": "The reviewer requests the approval date"
+  },
+  {
+    "clip": "revise",
+    "start": 32.56,
+    "end": 38.44,
+    "caption": "Purchasing adds the date to the saved copy"
+  },
+  {
+    "clip": "approve",
+    "start": 38.44,
+    "end": 42.16,
+    "caption": "The reviewer approves version two"
+  },
+  {
+    "clip": "download",
+    "start": 42.16,
+    "end": 46.2,
+    "caption": "Purchasing opens and downloads the approved version on a phone"
+  }
+]
