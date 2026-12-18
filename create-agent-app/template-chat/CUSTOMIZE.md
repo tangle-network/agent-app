@@ -4,6 +4,30 @@ Customize the agent's data and credentials, then use the generated React
 workspace. The server vertical and frontend assembly already exist. Local
 injected-producer tests are not a substitute for a live model turn.
 
+## Turn an answer into a reviewed copy
+
+With `--intent`, the app starts from your prompt and the public question and
+action in `task.json`. Run `node --experimental-strip-types scripts/check-journey.mjs`
+before installation. After installation run `pnpm test` to check two accounts
+and an unrelated user against the Worker and real migrations. These use zero
+model calls. Deploy with all migrations applied.
+
+By default the author may edit and download a private copy. For one designated
+reviewer, keep `review` enabled in `task.json`, verify the reviewer's account
+in this deployment and set **both** server bindings in your deployment settings.
+
+- `REVIEWER_USER_ID` is the exact authenticated account ID, never an email from a message.
+- `REVIEWER_NAME` is the public name the author will see before consenting.
+
+The reviewer opens **Review inbox**. Only the copy the author confirms enters
+that queue. A change request goes back to the author on this conversation.
+The author can revise and resubmit, and only a decision on the current version
+counts. The server refuses a changed recipient. Review existing work before
+rotating the reviewer. For multiple organizations replace this single recipient
+with an authorized directory and use your product's membership rules.
+Connect domain-specific actions to your authorized server routes. A completed
+review never submits a filing, charges a card or sends email on its own.
+
 ## ① Identity — `agent.config.ts` + `prompts/system.md`
 
 Discovery: **Whose job does this agent do, in whose voice, under what hard rules?**

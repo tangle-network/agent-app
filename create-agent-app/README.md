@@ -6,6 +6,31 @@ The default is the full shared browser workspace: sign-in, chat, History, upload
 and replay. Use `--headless` for the unchanged tool-loop skeleton; `--chat` remains
 an explicit alias for the default.
 
+## Start with the job
+
+```sh
+npx @tangle-network/create-agent-app invoice-review \
+  --intent 'Compare the invoice with the accepted quote. Identify unsupported charges and cite their lines.' \
+  --opening 'What did the supplier charge?' --action 'Review invoice'
+```
+
+Only `--intent` is required for this path. Keep it free of customer information.
+The generator writes the goal into the Worker prompt, preserves the evidence
+rules, and puts public labels in `task.json`. Add `--model` for an approved
+model or set `MODEL_NAME` at deployment.
+
+Generation exercises the real state projection, SQLite migrations, role-scoped
+reads and duplicate-write guards before installing dependencies. Run
+`node --experimental-strip-types scripts/check-journey.mjs` inside the project to
+repeat it. With `--force`, inspect the directory before running this yourself.
+This check runs without a model, credentials or network.
+
+After installation the generated Worker tests cover session authentication,
+a saved turn with a simulated sandbox, a private preview, a named reviewer,
+changes, stale approvals and concurrent decisions. A separate deployment
+needs scoped credentials and a verified model turn. Set the two server
+bindings documented in `CUSTOMIZE.md` to activate human review.
+
 ## Choose a published version
 
 The maintained scaffolder requires Node.js 22.13 or newer. Check the published

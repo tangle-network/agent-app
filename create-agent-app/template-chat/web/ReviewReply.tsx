@@ -93,7 +93,7 @@ export function ReviewReply({ threadId, reply, canShare }: {
           </Button>
           {ready && <Button type="button" disabled={busy || !copy.trim()} onClick={() => void share.run(audience)}>
             {share.state.status === 'pending' ? 'Sending…' : last ? 'Send revision' : 'Send for review'}
-          </Button>
+          </Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
