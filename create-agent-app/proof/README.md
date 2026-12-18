@@ -22,6 +22,10 @@ the browser build, the generated server tests, and Wrangler's deploy dry-run.
 It requires the browser entry, public declarations, tokens, and compiled JS/CSS
 in their real package/build locations. There are no repository source aliases.
 
+Set `VERIFICATION_DIR` to keep evidence in a known location. By default the
+gate prints a private directory in the local state tree. On read-only hosts
+it allocates a separate temporary directory and prints that path instead.
+
 The gate then invokes `workspace-browser.mjs` against that generated project.
 The proof starts the real Worker on loopback and applies the real migrations to
 an isolated local D1 directory. Chromium signs up through the rendered form,

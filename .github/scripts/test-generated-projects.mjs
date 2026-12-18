@@ -124,6 +124,21 @@ function applyDependencyCohort(manifest, cohort, variant) {
   }
 }
 
+function browserEvidenceDir() {
+  if (process.env.VERIFICATION_DIR) return resolve(process.env.VERIFICATION_DIR)
+  const state = process.env.XDG_STATE_HOME ?? join(homedir(), '.local', 'state')
+  const root = join(state, 'agent-app', 'generated-proof')
+  try {
+    mkdirSync(root, { recursive: true, mode: 0o700 })
+    return mkdtempSync(join(root, 'workspace-'))
+  } catch (error) {
+    // A verification host may mount an existing state directory read-only.
+    // Preserve the recording outside the project's scrubbed scratch tree.
+    if (!['EACCES', 'EPERM', 'EROFS'].includes(error.code)) throw error
+    return mkdtempSync(join(tmpdir(), 'agent-app-generated-proof-'))
+  }
+}
+
 function assertGeneratedPeerFloors(project, env) {
   const source = [
     "import { checkAllPeerFloors } from '@tangle-network/agent-app/peer-floors'",
@@ -451,9 +466,7 @@ function installAndRunScaffolder({
     run(process.execPath, [playwrightCli, 'install', '--only-shell', 'chromium'], { env: browserEnv })
     // Keep sanitized proof diagnostics and browser evidence after the scrubbed
     // project/home scratch is removed, including when the Worker dies mid-flow.
-    const evidenceRoot = join(process.env.XDG_STATE_HOME ?? join(homedir(), '.local', 'state'), 'agent-app', 'generated-proof')
-    mkdirSync(evidenceRoot, { recursive: true, mode: 0o700 })
-    const evidence = process.env.VERIFICATION_DIR ?? mkdtempSync(join(evidenceRoot, 'workspace-'))
+    const evidence = browserEvidenceDir()
     process.stdout.write(`Generated workspace evidence retained at ${evidence}\n`)
     run(process.execPath, [workspaceProof, project, evidence], { env: browserEnv })
 
@@ -464,6 +477,8 @@ function installAndRunScaffolder({
     intentManifest.dependencies['@tangle-network/agent-app'] = `file:${packedAgentApp}`
     writeJson(join(intentApp, 'package.json'), intentManifest)
     run('pnpm', ['install', '--strict-peer-dependencies', '--prefer-offline', '--store-dir', storeDir], { cwd: intentApp, env })
+    // The new project's Playwright may resolve to a newer browser revision.
+    run('pnpm', ['exec', 'playwright', 'install', '--only-shell', 'chromium'], { cwd: intentApp, env: browserEnv })
     run(process.execPath, [workspaceProof, intentApp, join(evidence, 'intent'), 'review'], { env: browserEnv })
   }
   assertEqual(
