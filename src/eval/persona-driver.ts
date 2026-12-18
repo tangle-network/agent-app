@@ -59,10 +59,20 @@ function describeCompletion(persona: PersonaConfig, state: DriverState): string 
 function buildPersonaDriverSystemPrompt(
   persona: PersonaConfig,
   state: DriverState,
-  productContext = '',
+  productContext: string,
+  hasResponse: boolean,
 ): string {
   const rigor: PersonaRigor = persona.rigor ?? 'demanding'
   const expertise = persona.expertise ? ` You are ${persona.expertise}.` : ''
+
+  if (!hasResponse) {
+    return `You are a ${persona.role} starting a conversation.${expertise}
+Your objective: ${persona.goal}
+${productContext ? productContext + '\n' : ''}Files visible in the workspace: ${state.vaultFiles.slice(0, 10).join(', ') || 'none'}.
+Use the supplied situation to write a natural first-person request. Ask for the information you need.
+Use only the details in your brief and any prior user notes. The agent has not answered. Leave unknown facts open.
+Output only the message you would send.`
+  }
 
   const pressure =
     persona.pressurePoints && persona.pressurePoints.length > 0
@@ -97,7 +107,6 @@ How to choose your next message:
 3. If it makes a claim you can challenge — challenge it. Make the agent defend or correct it.
 4. If it missed something a ${persona.role} would catch — press on exactly that, without naming it for the agent.
 5. If it is genuinely solid — escalate: go a layer deeper, or introduce a curveball.
-6. First message — state your situation as you really would: realistic, specific, with the messy detail, but do not coach the agent.
 
 Sign-off: respond with exactly "DONE" only when a ${persona.role} would act on this work without redoing it. Nominal task completion is NOT sign-off — sloppy-but-complete still fails. If the agent never gets there, keep pushing; never sign off on weak work.
 
@@ -131,10 +140,9 @@ export async function decidePersonaTurn(
 ): Promise<string> {
   const { persona, state, history, productContext = '', model, actor } = opts
 
-  const lastResponse =
-    history.length > 0
-      ? history[history.length - 1]!.content.slice(0, 2000)
-      : '(no conversation yet — this is the first message)'
+  // A new visitor has a brief and a workspace, but no work to critique.
+  // A later user note must not be attributed to the agent either.
+  const lastResponse = history.slice().reverse().find(entry => entry.role === 'assistant' && entry.content.trim())?.content.slice(0, 2000)
 
   const recentHistory = history
     .slice(-6)
@@ -144,12 +152,14 @@ export async function decidePersonaTurn(
   const request = {
     model,
     messages: [
-      { role: 'system', content: buildPersonaDriverSystemPrompt(persona, state, productContext) },
+      { role: 'system', content: buildPersonaDriverSystemPrompt(persona, state, productContext, !!lastResponse) },
       {
         role: 'user',
-        content: recentHistory
+        content: lastResponse
           ? `Recent conversation:\n${recentHistory}\n\nThe agent's latest response:\n${lastResponse}`
-          : 'No conversation yet. Send your opening message — in character, phrased as this person actually would.',
+          : recentHistory
+            ? `Your prior notes:\n${recentHistory}\nWhat would you ask?`
+            : 'No conversation yet. Send your opening message — in character, phrased as this person actually would.',
       },
     ],
     temperature: 0.5,
