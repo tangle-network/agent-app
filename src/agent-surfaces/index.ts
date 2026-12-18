@@ -62,6 +62,13 @@ export interface AgentSurfaceEndpoint {
   summary: string
   /** `key` when the call needs the API key; `none` when it is public. */
   auth: 'key' | 'none'
+  /** Optional first request for a product with public data. Use on one public GET. */
+  publicExample?: {
+    /** Unencoded values for placeholders in the endpoint path and query. */
+    params?: Record<string, string>
+    /** How the reader can verify and use the response. */
+    expect: string
+  }
 }
 
 /** Index of every Tangle product's llms.txt; each product links to it. */
@@ -397,6 +404,7 @@ function setupSkill(config: AgentSurfaceConfig, afterIndex: boolean): string {
     '',
     config.summary,
     '',
+    ...(afterIndex ? [] : publicReadLines(config)),
     'Use it when:',
     '',
     ...config.useWhen.map((item) => `- ${item}`),
@@ -444,6 +452,42 @@ function setupSkill(config: AgentSurfaceConfig, afterIndex: boolean): string {
     '',
   ]
   return lines.join('\n')
+}
+
+function publicRead(config: AgentSurfaceConfig) {
+  const examples = config.endpoints?.filter((endpoint) => endpoint.publicExample) ?? []
+  const endpoint = examples[0]
+  if (!endpoint?.publicExample) return
+  if (examples.length !== 1) throw new Error('Choose just one public example.')
+  const { method, path, auth, publicExample: { params, expect } } = endpoint
+  if (method !== 'GET' || auth !== 'none' || !path.startsWith('/') || /^\/[\/\\]/.test(path) || path.includes('#')) {
+    throw new Error('A public example must be a public GET on the product origin.')
+  }
+  const expanded = path.replace(/\{([^{}]+)\}/g, (_, key: string) => {
+    const value = params && Object.hasOwn(params, key) ? params[key] : undefined
+    if (!value) throw new Error('Missing public example value for ' + key)
+    return encodeURIComponent(value)
+  })
+  const url = new URL(expanded, config.origin)
+  if (url.origin !== new URL(config.origin).origin || /[{}]/.test(expanded) || !expect.trim()) {
+    throw new Error('A public example needs a concrete product URL and an expected result.')
+  }
+  return { method, url: url.href.replaceAll("'", '%27'), auth, expect }
+}
+
+function publicReadLines(config: AgentSurfaceConfig): string[] {
+  const read = publicRead(config)
+  if (!read) return []
+  return [
+    'Try this public request without signing in or sending a key.',
+    '',
+    fence({ language: 'bash', code: "curl -fsS '" + read.url + "'" }),
+    '',
+    read.expect,
+    '',
+    'Stop here if public data is enough. Continue only for calls that require access.',
+    '',
+  ]
 }
 
 function quickStartLines(config: AgentSurfaceConfig): string[] {
@@ -498,6 +542,7 @@ export function renderLlmsTxt(config: AgentSurfaceConfig): string {
     '',
     `> ${config.summary}`,
     '',
+    ...publicReadLines(config),
     `For setup instructions and a first call you can verify, fetch ${origin}/agent-setup.md.`,
     '',
     ...quickStartLines(config),
@@ -550,6 +595,7 @@ export function renderHomeMarkdown(config: AgentSurfaceConfig): string {
     '',
     config.summary,
     '',
+    ...publicReadLines(config),
     '## Use it when',
     '',
     ...config.useWhen.map((item) => `- ${item}`),
@@ -581,6 +627,7 @@ export function renderHomeMarkdown(config: AgentSurfaceConfig): string {
 export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, unknown> {
   const origin = trimOrigin(config.origin)
   const products = requestedProducts(config.signup)
+  const read = publicRead(config)
   const cli = signupCli(config.signup)
   const signup =
     config.signup.kind === 'device'
@@ -614,6 +661,7 @@ export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, 
     name: config.name,
     description: config.summary,
     homepage: `${origin}/`,
+    ...(read ? { public_read: read } : {}),
     llms: `${origin}/llms.txt`,
     llms_full: `${origin}/llms-full.txt`,
     agent_setup: `${origin}/agent-setup.md`,

@@ -75,6 +75,25 @@ Set up the Tangle product at <product origin> for me.
 5. Finish by running the product's verification call and report its output.
 ```
 
+## Start with a public request
+
+If someone can answer a question with public data, let them try it before installing a client or asking the owner for access. Put one `publicExample` on a GET endpoint with `auth: 'none'`. Supply plain values for every placeholder. The generator encodes them in the URL.
+
+```ts
+{
+  method: 'GET',
+  path: '/catalog?q={terms}',
+  auth: 'none',
+  summary: 'Find a public dataset.',
+  publicExample: {
+    params: { terms: 'river gauges' },
+    expect: 'Open the first match to see the stations and their observation periods.',
+  },
+}
+```
+
+The index, full text, home markdown and standalone setup guide all start with the same curl request. The manifest exposes its method, URL, auth and expected result in `public_read`. Leave out the example to keep the original setup flow. Keep `firstCall` for the first authorized action. Verify both calls against the product before shipping.
+
 ## Writing a config
 
 - `summary` and `useWhen` say what the product is for, in plain sentences; no marketing copy.

@@ -335,6 +335,45 @@ describe('llms.txt', () => {
     ],
   }
 
+  it('offers one working public read before signup on every discovery surface', async () => {
+    const endpoint = {
+      method: 'GET',
+      path: '/widgets?q={terms}',
+      summary: 'Search public widgets.',
+      auth: 'none',
+      publicExample: { params: { terms: "Stella's A&B" }, expect: 'Open the matching widget.' },
+    } as const
+    const handler = createAgentSurfaceHandler({ ...product, endpoints: [endpoint] })
+    const url = 'https://widget.tangle.tools/widgets?q=Stella%27s%20A%26B'
+    const command = "curl -fsS '" + url + "'"
+    for (const path of ['llms.txt', 'llms-full.txt', 'agent-setup.md', '']) {
+      const response = handler.handle(new Request(product.origin + path, { headers: { Accept: 'text/markdown' } }))
+      const body = await response!.text()
+      expect(body.split('```')[1]?.trim(), path).toBe('bash\n' + command)
+      expect(body.split(command), path).toHaveLength(2)
+      expect(body, path).toContain(endpoint.publicExample.expect)
+      if (path) expect(body.split('node call.mjs'), path).toHaveLength(2)
+    }
+    const manifest = await handler.handle(new Request(product.origin + '.well-known/tangle-agent.json'))!.json()
+    expect(manifest).toMatchObject({
+      public_read: { method: 'GET', url, auth: 'none', expect: endpoint.publicExample.expect },
+      signup: { kind: 'device_authorization' },
+    })
+  })
+
+  it('rejects public examples for writes, private calls, missing arguments and external URLs', () => {
+    const sample = { expect: 'A public widget.' }
+    for (const endpoint of [
+      { method: 'POST', path: '/widgets', auth: 'none' },
+      { method: 'GET', path: '/private', auth: 'key' },
+      { method: 'GET', path: '/widgets/{id}', auth: 'none' },
+      { method: 'GET', path: '//elsewhere.example/widgets', auth: 'none' },
+    ] as const) {
+      const config = { ...product, endpoints: [{ ...endpoint, summary: 'Show widgets.', publicExample: sample }] }
+      expect(() => agentSurfaceFiles(config)).toThrow(/public example/i)
+    }
+  })
+
   it('follows llmstxt.org: H1, summary blockquote, link sections, Optional last', () => {
     const llms = renderLlmsTxt(withEndpoints)
     const lines = llms.split('\n')
