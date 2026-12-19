@@ -37,6 +37,10 @@ export interface ChatToolCallInfo {
 export type ChatMessageSegment =
   | { kind: 'text'; content: string }
   | { kind: 'tool'; call: ChatToolCallInfo }
+  /** A run of the model's thinking, in the order it thought: before a tool call, between calls, before the answer.
+   *  Rendered as a {@link ReasoningRow} in place; a message whose segments carry one draws no reasoning row above
+   *  its body. `startedAt` and `endedAt` are epoch ms; without `endedAt` a trailing live run is still thinking. */
+  | { kind: 'reasoning'; content: string; startedAt?: number; endedAt?: number }
   /** An out-of-band transcript notice — a failed turn's error, a warning —
    *  rendered in its status tone so it never reads as answer prose. Map a
    *  persisted `notice` part (`noticeKind: 'error' | 'warning'`) to this. */

@@ -31,17 +31,38 @@ export function toolCallsFromParts(parts: ReadonlyArray<unknown> | null | undefi
   return (parts ?? []).map(toolCallFromPart).filter((call): call is ChatToolCallInfo => call !== null)
 }
 
+/** Options for {@link segmentsFromParts}. */
+export interface SegmentsFromPartsOptions {
+  /** Project reasoning parts as `reasoning` segments in stored order, so the thinking before each tool call and
+   *  before the answer reads where it happened. Off by default: reasoning then has its own row above the body. */
+  reasoning?: boolean
+}
+
 /** The ordered text, tool and notice runs of a message, as the transcript
- *  interleaves them. Adjacent text parts fold into one run; reasoning,
- *  speaker, mention and file parts are not segments (they have their own
- *  rows). Returns an empty list for a message with no tool or notice, so a
- *  caller can keep the plain body for the common case. */
-export function segmentsFromParts(parts: ReadonlyArray<unknown> | null | undefined): ChatMessageSegment[] {
+ *  interleaves them. Adjacent text parts fold into one run; speaker, mention
+ *  and file parts are not segments (they have their own rows), and reasoning is
+ *  one only with `{ reasoning: true }`. Returns an empty list for a message with
+ *  no tool or notice, so a caller can keep the plain body for the common case. */
+export function segmentsFromParts(parts: ReadonlyArray<unknown> | null | undefined, options: SegmentsFromPartsOptions = {}): ChatMessageSegment[] {
   const segments: ChatMessageSegment[] = []
   let interleaved = false
   for (const raw of parts ?? []) {
     const part = record(raw)
     if (!part) continue
+    if (options.reasoning && part.type === 'reasoning' && typeof part.text === 'string') {
+      if (!part.text.trim()) continue
+      const time = record(part.time) ?? {}
+      const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+      const last = segments[segments.length - 1]
+      if (last && last.kind === 'reasoning') {
+        segments[segments.length - 1] = { ...last, content: `${last.content.trimEnd()}\n\n${part.text.trim()}`,
+          ...(finite(time.end) ? { endedAt: time.end } : {}) }
+      } else {
+        segments.push({ kind: 'reasoning', content: part.text.trim(),
+          ...(finite(time.start) ? { startedAt: time.start } : {}), ...(finite(time.end) ? { endedAt: time.end } : {}) })
+      }
+      continue
+    }
     if (part.type === 'text' && typeof part.text === 'string') {
       const last = segments[segments.length - 1]
       if (last && last.kind === 'text') segments[segments.length - 1] = { kind: 'text', content: last.content + part.text }
@@ -56,4 +77,24 @@ export function segmentsFromParts(parts: ReadonlyArray<unknown> | null | undefin
     }
   }
   return interleaved ? segments : []
+}
+
+/** A live reasoning delta on a turn's ordered segments: it extends a trailing reasoning run, or opens a new run, timed
+ *  from `at` (epoch ms), after a tool call, text or notice. Pure: returns a new list. */
+export function appendReasoningSegment(segments: readonly ChatMessageSegment[], delta: string, at: number = Date.now()): ChatMessageSegment[] {
+  if (!delta) return [...segments]
+  const last = segments[segments.length - 1]
+  if (last && last.kind === 'reasoning' && last.endedAt === undefined) {
+    return [...segments.slice(0, -1), { ...last, content: last.content + delta }]
+  }
+  if (!delta.trim()) return [...segments]
+  return [...segments, { kind: 'reasoning', content: delta.trimStart(), startedAt: at }]
+}
+
+/** End a trailing live reasoning run at `at` (epoch ms): the model called a tool, began its answer, or the turn
+ *  ended. A list without an open run is returned as it was. */
+export function settleReasoningSegment(segments: readonly ChatMessageSegment[], at: number = Date.now()): ChatMessageSegment[] {
+  const last = segments[segments.length - 1]
+  if (!last || last.kind !== 'reasoning' || last.endedAt !== undefined) return segments as ChatMessageSegment[]
+  return [...segments.slice(0, -1), { ...last, endedAt: at }]
 }

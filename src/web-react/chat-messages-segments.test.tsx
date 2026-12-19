@@ -226,6 +226,37 @@ describe('ChatMessages segmented turns', () => {
     expect(container.textContent).not.toContain('get_credit_balance')
   })
 
+  it('draws thinking where it happened, live, and never twice', () => {
+    const message: ChatUiMessage = {
+      id: 'm1',
+      role: 'assistant',
+      content: '',
+      reasoning: 'Find the plays first.\n\nTwo match.',
+      segments: [
+        { kind: 'reasoning', content: 'Find the plays first.', startedAt: 1_000, endedAt: 3_000 },
+        { kind: 'tool', call: { id: 't1', name: 'search_plays', status: 'done' } },
+        { kind: 'reasoning', content: 'Two match.', startedAt: Date.now() - 5_000 },
+      ],
+    }
+    const { container, rerender } = render(<ChatMessages chrome="quiet" loading messages={[message]} />)
+    const first = indexIn(container, 'Find the plays first.')
+    const tool = indexIn(container, 'Search plays')
+    const second = indexIn(container, 'Two match.')
+    expect(Math.min(first, tool, second)).toBeGreaterThanOrEqual(0)
+    expect(first).toBeLessThan(tool)
+    expect(tool).toBeLessThan(second)
+    // One row per run: the message-level row above the body is not drawn as well.
+    expect(container.textContent?.match(/Two match\./g)).toHaveLength(1)
+    // The settled run reads as finished; the trailing live run is still thinking and open.
+    expect(container.textContent).toContain('Thought for 2 seconds')
+    expect(container.querySelector('[data-reasoning="thinking"]')?.textContent).toContain('Two match.')
+    // A running turn has no copy or reply actions; the finished reply does.
+    expect(container.querySelector('[data-testid="message-meta-lane"]')).toBeNull()
+    rerender(<ChatMessages chrome="quiet" loading={false} messages={[message]} />)
+    expect(container.querySelector('[data-testid="message-meta-lane"]')).not.toBeNull()
+    expect(container.querySelector('[data-reasoning="thinking"]')).toBeNull()
+  })
+
   it('does not leave the reasoning panel Thinking for a segmented message with empty content', () => {
     const message: ChatUiMessage = {
       id: 'm1',
