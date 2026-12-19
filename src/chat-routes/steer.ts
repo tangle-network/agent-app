@@ -140,10 +140,11 @@ export async function steerChatTurn<TContext>(request: Request, options: {
   }
 }
 
-/** The public Sandbox session surface the delivery needs (SDK `SandboxSession`), structurally. */
+/** The public Sandbox session surface the delivery needs (SDK `SandboxSession`), structurally. The run reference is
+ *  passed back exactly as the session reported it. */
 export interface ChatSteerSandboxSession {
-  status(): Promise<{ id: string; status?: string; activeExecutionId?: string | null; runControlRef?: Record<string, unknown> & { executionId: string } } | null>
-  steerRun?(request: { operationId: string; run: Record<string, unknown> & { executionId: string }; message: string; interrupt: boolean }): Promise<{ status: string }>
+  status(): Promise<{ id: string; status?: string; activeExecutionId?: string | null; runControlRef?: { executionId: string } } | null>
+  steerRun?(request: { operationId: string; run: { executionId: string }; message: string; interrupt: boolean }): Promise<{ status: string }>
 }
 
 const STATUSES: ReadonlySet<string> = new Set(['queued', 'replayed', 'not_live', 'unsupported', 'conflict', 'unknown'])
