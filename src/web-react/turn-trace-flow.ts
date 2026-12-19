@@ -32,6 +32,10 @@ function flowKind(name: string, spanKind: OtlpDecodedValue | undefined, isRoot: 
 export interface TurnTraceFlow {
   flow: FlowTrace
   traceId: string
+  /** The turn root's attributes as served: the host's labels (checks, scores, costs, tiers) for a product's facts. */
+  attributes: Readonly<Record<string, OtlpDecodedValue>>
+  /** The host's own wall time for the turn. A host that adds lanes before or after it (a browser click, a Workflow
+   *  tail) draws a root longer than this, and `flow.totalMs` is then the longer whole. */
   wallMs?: number
   coveragePct?: number
   firstVisibleMs?: number
@@ -91,6 +95,7 @@ export function turnTraceFlow(exported: unknown): TurnTraceFlow | null {
   const firstTextMs = num(attr['tangle.turn.first_text_ms'])
   return {
     traceId: root.trace_id,
+    attributes: attr,
     flow: {
       spans: flow,
       totalMs: nanosToMs(root.end_time_unix_nano) - origin,
@@ -106,4 +111,28 @@ export function turnTraceFlow(exported: unknown): TurnTraceFlow | null {
     ...(firstVisibleMs !== undefined ? { firstVisibleMs } : {}),
     ...(firstTextMs !== undefined ? { firstTextMs } : {}),
   }
+}
+
+const seconds = (ms: number | undefined) => (ms === undefined ? 'unknown' : `${(ms / 1000).toFixed(1)} s`)
+
+/** A host whose lanes run past its own wall time (a browser click before it, a Workflow tail after) draws a longer root. */
+const LONGER_ROOT_MS = 100
+
+/** The turn's headline numbers, each with its unit. "In all" is the drawn root, the same whole the waterfall shows; when
+ *  the host's own wall time is shorter, it is named as the host's part, with the marks measured on its clock. */
+export function turnTraceSummary(trace: TurnTraceFlow): string {
+  const wall = trace.wallMs
+  if (wall === undefined || trace.flow.totalMs - wall < LONGER_ROOT_MS) {
+    return [
+      `${seconds(wall ?? trace.flow.totalMs)} in all`,
+      `first output after ${seconds(trace.firstVisibleMs)}`,
+      `first answer text after ${seconds(trace.firstTextMs)}`,
+      ...(trace.coveragePct === undefined ? [] : [`${trace.coveragePct}% of the time inside a named step`]),
+    ].join(' · ')
+  }
+  return [
+    `${seconds(trace.flow.totalMs)} in all`,
+    `${seconds(wall)} of it on the server, which showed the first output after ${seconds(trace.firstVisibleMs)} and the first answer text after ${seconds(trace.firstTextMs)}`,
+    ...(trace.coveragePct === undefined ? [] : [`${trace.coveragePct}% of the server's time inside a named step`]),
+  ].join(' · ')
 }

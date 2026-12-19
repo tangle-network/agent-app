@@ -6,8 +6,8 @@
 import { FlowWaterfall, type FlowWaterfallProps } from '@tangle-network/charts/react'
 import { Button, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@tangle-network/ui/primitives'
 import { Activity } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
-import { turnTraceFlow, type TurnTraceFlow } from './turn-trace-flow'
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { turnTraceFlow, turnTraceSummary, type TurnTraceFlow } from './turn-trace-flow'
 
 type TraceState =
   | { status: 'loading' }
@@ -48,20 +48,11 @@ export interface TurnTraceDrawerProps {
   trigger?: ReactElement
   /** Marks for span rows, e.g. sandbox-ui's `traceSpanMark`; the inspector draws a kind glyph without one. */
   renderIcon?: FlowWaterfallProps['renderIcon']
+  /** The host's own facts about the turn, drawn between the summary and the waterfall: its checks, scores and costs,
+   *  read from `trace.attributes` (the root's labels). */
+  renderFacts?: (trace: TurnTraceFlow) => ReactNode
   /** Test seam; default `fetch` with the page's own session. */
   fetchImpl?: typeof fetch
-}
-
-const seconds = (ms: number | undefined) => (ms === undefined ? 'unknown' : `${(ms / 1000).toFixed(1)} s`)
-
-/** The turn's headline numbers, each with its unit. */
-function summaryLine(trace: TurnTraceFlow): string {
-  return [
-    `${seconds(trace.wallMs ?? trace.flow.totalMs)} in all`,
-    `first output after ${seconds(trace.firstVisibleMs)}`,
-    `first answer text after ${seconds(trace.firstTextMs)}`,
-    ...(trace.coveragePct === undefined ? [] : [`${trace.coveragePct}% of the time inside a named step`]),
-  ].join(' · ')
 }
 
 /** Save the JSON the route served, exactly as served. */
@@ -74,7 +65,7 @@ function download(body: string, traceId: string): void {
 }
 
 /** The turn's trace in a side sheet: its summary, the span waterfall, and its OTLP JSON to download. */
-export function TurnTraceDrawer({ traceUrl, open, onOpenChange, trigger, renderIcon, fetchImpl }: TurnTraceDrawerProps) {
+export function TurnTraceDrawer({ traceUrl, open, onOpenChange, trigger, renderIcon, renderFacts, fetchImpl }: TurnTraceDrawerProps) {
   const [state, setState] = useState<TraceState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   // A parent that passes an inline fetch must not refetch on every render.
@@ -102,7 +93,7 @@ export function TurnTraceDrawer({ traceUrl, open, onOpenChange, trigger, renderI
           <SheetTitle>Turn trace</SheetTitle>
           <SheetDescription>
             {state.status === 'ready'
-              ? summaryLine(state.trace)
+              ? turnTraceSummary(state.trace)
               : 'Where this turn spent its time: each step, model call and tool call, on one clock.'}
           </SheetDescription>
         </SheetHeader>
@@ -122,6 +113,7 @@ export function TurnTraceDrawer({ traceUrl, open, onOpenChange, trigger, renderI
           )}
           {state.status === 'ready' && (
             <>
+              {renderFacts?.(state.trace)}
               <div className="rounded-md border border-border bg-secondary p-2">
                 <FlowWaterfall trace={state.trace.flow} defaultView="spans" {...(renderIcon ? { renderIcon } : {})} />
               </div>

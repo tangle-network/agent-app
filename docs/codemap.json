@@ -32975,7 +32975,7 @@
         {
           "name": "TurnTraceDrawer",
           "kind": "function",
-          "signature": "({ traceUrl, open, onOpenChange, trigger, renderIcon, fetchImpl }: TurnTraceDrawerProps) => Element",
+          "signature": "({ traceUrl, open, onOpenChange, trigger, renderIcon, renderFacts, fetchImpl }: TurnTraceDrawerProps) => Element",
           "doc": "The turn's trace in a side sheet: its summary, the span waterfall, and its OTLP JSON to download."
         },
         {
@@ -32995,6 +32995,12 @@
           "kind": "interface",
           "signature": "interface TurnTraceFlow",
           "doc": null
+        },
+        {
+          "name": "turnTraceSummary",
+          "kind": "function",
+          "signature": "(trace: TurnTraceFlow) => string",
+          "doc": "The turn's headline numbers, each with its unit."
         },
         {
           "name": "turnTraceUrlForMessage",
