@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.152
+
+- Refuse an oversize isolated dispatch before any box call, and keep the settings menu open on its first click (#1744)
+- Profile editor hides the small model for a host that does not run one (#1743)
+
 ## 4.0.151
 
 - Send a message to a running turn, read at its next step (#1742)
