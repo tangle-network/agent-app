@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.159
+
+- Wrap the model row's capability line instead of cutting it off (#1752)
+- Find a settled Sandbox turn's message by its id when it carries no turn stamp (#1753)
+
 ## 4.0.158
 
 - Agent apps draw confirmations, fields, status marks, row menus and copy buttons with Brand components (#1754)
