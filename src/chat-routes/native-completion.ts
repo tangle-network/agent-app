@@ -14,6 +14,7 @@ import {
   readCompletedSandboxTurn,
   recoverSandboxAssistantMessage,
   usageFromResult,
+  messageOfTurn,
 } from './completed-sandbox-turn'
 import { TURN_USAGE_KEYS } from './sandbox-turn-usage'
 
@@ -225,13 +226,13 @@ async function failedResultUsage(
 function interruptedMessages(messages: SessionMessage[], turnId: string): SessionMessage[] {
   return messages.filter((message) =>
     message.role === 'assistant'
-    && message.metadata?.turnId === turnId
-    && (message.metadata.interrupted === true || message.metadata.status === 'interrupted'),
+    && messageOfTurn(message, turnId)
+    && (message.metadata?.interrupted === true || message.metadata?.status === 'interrupted'),
   )
 }
 
 function turnAssistantMessages(messages: SessionMessage[], turnId: string): SessionMessage[] {
-  return messages.filter((message) => message.role === 'assistant' && message.metadata?.turnId === turnId)
+  return messages.filter((message) => message.role === 'assistant' && messageOfTurn(message, turnId))
 }
 
 function consistent<T>(values: Array<T | undefined>): T | undefined {

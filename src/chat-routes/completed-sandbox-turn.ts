@@ -135,13 +135,28 @@ function textFromResult(result: JsonRecord | undefined): string | undefined {
     ?? asString(result?.output)
 }
 
+/**
+ * Whether a session message belongs to a turn. A message that carries a turn id
+ * belongs to that turn only. The Sandbox sidecar's run history never stamps one:
+ * it names each attempt's message after the execution id (this turn id) and a
+ * visible-output continuation `${turnId}-visible-output-continuation`
+ * (agent-container apps/sidecar/src/events/execution-messages.ts). Matching the
+ * stamp alone found no message for a settled turn, so its reasoning and tool
+ * parts were dropped for the result text (disco-agent#623).
+ */
+export function messageOfTurn(message: SessionMessage, turnId: string): boolean {
+  const stamped = message.metadata?.turnId
+  if (typeof stamped === 'string') return stamped === turnId
+  return message.id === turnId || message.id === `${turnId}-visible-output-continuation`
+}
+
 function completedMessagesForTurn(
   messages: SessionMessage[],
   turnId: string,
 ): SessionMessage[] {
   return messages.filter((message) =>
     message.role === 'assistant'
-    && message.metadata?.turnId === turnId
+    && messageOfTurn(message, turnId)
     && message.metadata?.interrupted !== true
     && (
       message.metadata?.completed === true
