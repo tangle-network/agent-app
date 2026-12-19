@@ -71,7 +71,7 @@ the rest of the answer.
 
 ## Start with one interrupted task
 
-Before naming controls, write down the person’s decision, one familiar record and the result they should find when they come back. Compare two layouts using the same busy record on a phone. Keep the shared workspace and change what the person sees first. Use [the worked examples](https://github.com/tangle-network/agent-app/blob/main/docs/product-surfaces.md#before-choosing-a-visual-theme) and the [design exercise](https://github.com/tangle-network/brand/blob/main/docs/design-refresh.md#give-an-agent-app-a-recognizable-place-to-work) to record the choice.
+Before naming controls, write down the person’s decision, one familiar record and the result they should find when they come back. Compare two layouts using the same busy record on a phone. Keep the shared workspace and change what the person sees first. Use [the worked examples](https://github.com/tangle-network/agent-app/blob/main/docs/product-surfaces.md#before-choosing-a-visual-theme) and the [design exercise](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#give-an-agent-app-a-recognizable-place-to-work) to record the choice.
 
 ## ① Identity — `agent.config.ts` + `prompts/system.md`
 

@@ -13,7 +13,7 @@ import { createChatTurnRoutes, type ChatTurnMessageStore } from '../../src/chat-
 import { createChatTables, createChatStore, type ChatDatabase } from '../../src/chat-store/index'
 import { createMemoryTurnEventStore } from '../../src/stream/index'
 import { createIntelligenceTurnTraceReader, createIntelligenceTurnTraceSink } from '../../src/turn-trace/index'
-import { turnTraceFlow, turnTraceUrlForMessage } from '../../src/web-react/turn-trace-flow'
+import { turnTraceFlow, turnTraceSummary, turnTraceUrlForMessage } from '../../src/web-react/turn-trace-flow'
 import { openDatabase } from '../teams/db-helper'
 
 type Row = Record<string, unknown> & { id: string; tenantId: string; traceId: string }
@@ -140,6 +140,9 @@ it('serves a turn its receipt names to the thread owner as OTLP, 404 to another 
     expect(drawn.flow.spans.filter((span) => span.name.startsWith('admission.')).every((span) => span.kind === 'waiting')).toBe(true)
     expect(drawn.flow.spans.find((span) => span.name === 'model.call')).toMatchObject({ kind: 'model', detail: 'test-model', promptTokens: 120 })
     expect(drawn.flow).toMatchObject({ promptTokens: 120, completionTokens: 8 })
+    // The root's labels reach a product's facts as served; one clock, so the summary's whole is the server's wall time.
+    expect(drawn.attributes['tangle.execution_id']).toBe(root.span_attributes['tangle.execution_id'])
+    expect(turnTraceSummary(drawn)).toMatch(/ in all · first output after /)
     // On the turn's own clock: the root starts at 0 and every span sits inside it.
     expect(drawn.flow.spans.find((span) => span.kind === 'pipeline')).toMatchObject({ startMs: 0, endMs: drawn.flow.totalMs })
     expect(drawn.flow.spans.every((span) => span.startMs >= 0 && span.endMs >= span.startMs && span.endMs <= drawn.flow.totalMs)).toBe(true)

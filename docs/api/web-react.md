@@ -4,7 +4,7 @@
 
 Source: `src/web-react/index.tsx`
 
-660 exports.
+661 exports.
 
 ### `acceptRejectionReason`
 
@@ -4747,7 +4747,7 @@ interface TurnTraceButtonProps
 `function` — The turn's trace in a side sheet: its summary, the span waterfall, and its OTLP JSON to download.
 
 ```ts
-({ traceUrl, open, onOpenChange, trigger, renderIcon, fetchImpl }: TurnTraceDrawerProps) => Element
+({ traceUrl, open, onOpenChange, trigger, renderIcon, renderFacts, fetchImpl }: TurnTraceDrawerProps) => Element
 ```
 
 ### `TurnTraceDrawerProps`
@@ -4772,6 +4772,14 @@ interface TurnTraceDrawerProps
 
 ```ts
 interface TurnTraceFlow
+```
+
+### `turnTraceSummary`
+
+`function` — The turn's headline numbers, each with its unit.
+
+```ts
+(trace: TurnTraceFlow) => string
 ```
 
 ### `turnTraceUrlForMessage`
