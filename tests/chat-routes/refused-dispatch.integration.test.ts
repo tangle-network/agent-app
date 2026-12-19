@@ -1,0 +1,211 @@
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import type { SandboxInstance } from '@tangle-network/sandbox'
+import { expect, it } from 'vitest'
+import { createChatTurnRoutes, type ChatTurnDefaultBackend, type ChatTurnMessageStore } from '../../src/chat-routes/index'
+import { NATIVE_DISPATCH_REFUSED_ERROR } from '../../src/chat-routes/native-completion'
+import { createNativeCompletionOwner } from '../../src/preset-cloudflare/native-completion-owner'
+import type { NativeCompletionPayload } from '../../src/preset-cloudflare/native-completion-store'
+import { runNativeCompletionWorkflow } from '../../src/preset-cloudflare/native-completion-workflow'
+import { PREWARM_CLAIM_TABLE_DDL } from '../../src/sandbox/prewarm-claim-d1'
+import { WARM_RECEIPT_TABLE_DDL } from '../../src/sandbox/warm-receipts'
+import { createD1TurnEventStore, TURN_EVENTS_MIGRATION_SQL } from '../../src/stream/index'
+import { peekDurableTurnLock, type TurnLockReleaseInput } from '../../src/turn-stream/index'
+import { createMemoryTurnStreamHarness, MEMORY_TURN_STREAM_AUTH_SECRET } from '../../src/turn-stream/memory'
+import { sqliteD1 } from '../launch-invariants/sqlite-d1'
+
+/**
+ * A dispatch the Sandbox refuses creates no execution (#1738). The shipped chat route and default backend, the public
+ * Sandbox SDK over a loopback platform peer, the native completion owner on a migrated SQLite D1 and the authenticated
+ * TurnStreamDO lock; no SDK method, store, fetch or clock is replaced. The peer refuses `agents/run/stream` with 400 for
+ * a turn and answers 500 (outcome unknown) for an `unknown-` thread.
+ */
+const WORKSPACE = 'refused-workspace'
+const REFUSAL = 'This session cannot carry runtimeSecrets; create an isolated session first.'
+const auth = { secret: MEMORY_TURN_STREAM_AUTH_SECRET }
+
+async function boundary() {
+  // The admission table as products migrate it (Disco 0013): `state` admits only open and closed.
+  const db = sqliteD1(`${TURN_EVENTS_MIGRATION_SQL};${WARM_RECEIPT_TABLE_DDL};${PREWARM_CLAIM_TABLE_DDL};
+    CREATE TABLE message(id TEXT PRIMARY KEY, thread TEXT, role TEXT, content TEXT, parts TEXT);
+    CREATE TABLE native_completion (execution_id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL, checkpoint TEXT NOT NULL,
+      state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'closed')), owner_lease_until INTEGER NOT NULL,
+      closed_at INTEGER, updated_at INTEGER NOT NULL, finalized_at INTEGER, vault_reconciled_at INTEGER)`)
+  const requests: string[] = []
+  let origin = ''
+  const box = () => ({
+    id: 'refused-box', name: `refused-dispatch-${WORKSPACE}`, status: 'running', metadata: { app: 'refused-dispatch', harness: 'opencode' },
+    filesystemIncarnationId: 'refused-incarnation', filesystemIncarnationProvenance: 'fresh', filesystemIncarnationReadiness: 'ready',
+    connection: { runtimeUrl: `${origin}/v1/sandboxes/refused-box/runtime` },
+  })
+  const server = createServer((request, response) => {
+    let body = ''
+    request.on('data', chunk => { body += chunk })
+    request.on('end', () => {
+      const path = new URL(request.url!, 'http://peer').pathname
+      requests.push(`${request.method} ${path}`)
+      const json = (status: number, value: unknown) => response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value))
+      if (path === '/v1/sandboxes') return json(200, { sandboxes: [box()], total: 1 })
+      if (path === '/v1/sandboxes/refused-box') return json(200, box())
+      if (path === '/v1/sandboxes/refused-box/runtime/messages/turns') return void response.writeHead(204).end()
+      if (path.startsWith('/v1/sandboxes/refused-box/runtime/agents/sessions/')) return json(404, { error: { code: 'NOT_FOUND', message: 'No such session.' } })
+      if (request.method === 'POST' && path === '/v1/sandboxes/refused-box/runtime/agents/run/stream') {
+        return (JSON.parse(body) as { sessionId: string }).sessionId.startsWith('unknown-')
+          ? json(500, { error: { code: 'INTERNAL_ERROR', message: 'The sidecar failed before it answered.' } })
+          : json(400, { error: { code: 'VALIDATION_ERROR', message: REFUSAL } })
+      }
+      return json(404, { error: { code: 'NOT_FOUND', message: `No local route for ${request.method} ${path}.` } })
+    })
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const durable = createMemoryTurnStreamHarness()
+  const store: ChatTurnMessageStore = {
+    async listMessages(thread) {
+      return db.sqlite.prepare<[string], { id: string; role: 'user' | 'assistant'; content: string; parts: string }>(
+        'SELECT id, role, content, parts FROM message WHERE thread = ? ORDER BY rowid').all(thread).map(row => ({ ...row, parts: JSON.parse(row.parts) }))
+    },
+    async appendMessage(input) {
+      const id = input.id ?? crypto.randomUUID()
+      db.sqlite.prepare('INSERT INTO message VALUES (?, ?, ?, ?, ?)').run(id, input.threadId, input.role, input.content, JSON.stringify(input.parts ?? []))
+      return { id }
+    },
+    async updateMessage(id, patch) {
+      if (patch.content !== undefined) db.sqlite.prepare('UPDATE message SET content = ? WHERE id = ?').run(patch.content, id)
+      if (patch.parts !== undefined) db.sqlite.prepare('UPDATE message SET parts = ? WHERE id = ?').run(JSON.stringify(patch.parts), id)
+      return { id }
+    },
+  }
+  // The Workflow binding records each registration; the test runs the owner's Workflow itself.
+  const registered: NativeCompletionPayload[] = []
+  const boxes: SandboxInstance[] = []
+  const owner = createNativeCompletionOwner<NativeCompletionPayload, SandboxInstance>({
+    database: db.d1, table: 'native_completion', messages: store, model: () => 'native/model',
+    lock: { namespace: durable.namespace, auth },
+    workflow: { prefix: 'refused', binding: {
+      create: async ({ params }) => { registered.push(params); return { status: async () => ({ status: 'queued' }) } },
+      get: async () => { throw new Error('Each registration creates its own Workflow') },
+    } },
+    reconcile: async () => { throw new Error('A turn that never ran has no files to reconcile') },
+  })
+  // The registration Disco's completionOwner makes (src/disco/native-completion.ts), returned to the backend.
+  const completionOwner: NonNullable<ChatTurnDefaultBackend<undefined>['completionOwner']> = async ({ args, box, sessionId, executionId }) => {
+    boxes.push(box)
+    const trace = args.trace!
+    return owner.register({
+      payload: { executionId: args.executionId, nativeExecutionId: executionId, turnId: executionId, sessionId,
+        workspaceId: args.identity.tenantId, threadId: args.identity.sessionId, userId: args.identity.userId,
+        turnStreamId: args.turnStreamId, registeredAt: Date.now(), lock: args.lock!() as TurnLockReleaseInput },
+      trace, turnStartedAt: trace.startedAt, source: box,
+      timing: { startedAt: trace.startedAt, phases: () => ({}), concurrent: () => ({}), queries: () => ({}) },
+      handoffCompletion: () => args.handoffCompletion!(),
+    })
+  }
+  const routes = (produce: ChatTurnDefaultBackend<undefined>) => createChatTurnRoutes<undefined>({
+    projectId: 'refused-dispatch', store, turnStore: createD1TurnEventStore(db.d1), turnTrace: false, produce,
+    env: {
+      DB: db.d1, TURN_STREAM: durable.namespace, TURN_STREAM_AUTH_SECRET: MEMORY_TURN_STREAM_AUTH_SECRET,
+      TANGLE_API_KEY: 'loopback-only-router-key', TANGLE_ROUTER_URL: origin, MODEL_NAME: 'native/model',
+      SANDBOX_API_KEY: 'loopback-only-sandbox-key', SANDBOX_GATEWAY_URL: origin,
+    },
+    authorize: async () => ({ ok: true as const, tenantId: WORKSPACE, userId: 'member', context: undefined }),
+  })
+  const pending: Promise<unknown>[] = []
+  /** One message, read to its end with every waitUntil settled. */
+  const send = async (produce: ChatTurnDefaultBackend<undefined>, threadId: string) => {
+    const response = await routes(produce).turn(new Request('http://app.local/api/chat', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ threadId, turnId: crypto.randomUUID(), content: 'Run the director.' }),
+    }), { waitUntil(work: Promise<unknown>) { pending.push(work) } })
+    const text = await response.text()
+    for (let at = 0; at < pending.length; at++) await pending[at]
+    return { status: response.status, text }
+  }
+  const statusOf = (threadId: string) => db.sqlite.prepare<[string], { status: string }>('SELECT status FROM turn_status WHERE scopeId = ?').all(threadId)
+  const admission = (executionId: string) => {
+    const row = db.sqlite.prepare<[string], { state: string; checkpoint: string; finalized_at: number | null }>(
+      'SELECT state, checkpoint, finalized_at FROM native_completion WHERE execution_id = ?').get(executionId)!
+    return { state: row.state, finalized: row.finalized_at !== null, refusal: (JSON.parse(row.checkpoint) as { dispatchRefusal?: { error: string } }).dispatchRefusal }
+  }
+  return { db, store, owner, completionOwner, registered, boxes, requests, send, statusOf, admission,
+    heldLock: () => peekDurableTurnLock(durable.namespace, { workspaceId: WORKSPACE, scope: 'workspace' }, auth),
+    close: async () => {
+      server.closeAllConnections()
+      await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+      db.sqlite.close()
+    },
+  }
+}
+
+it('settles a dispatch the Sandbox refused at once: the person reads the refusal, the turn ends as error and the workspace is free', async () => {
+  const peer = await boundary()
+  try {
+    const refused = await peer.send({ router: false, completionOwner: peer.completionOwner }, 'refused')
+    // The live request still carries the refusal to the person.
+    expect(refused.status).toBe(200)
+    expect(refused.text).toContain('"noticeKind":"error"')
+    expect(peer.requests.filter(request => request.endsWith('/agents/run/stream'))).toEqual(['POST /v1/sandboxes/refused-box/runtime/agents/run/stream'])
+    const [payload] = peer.registered
+    expect(peer.registered).toHaveLength(1)
+    // The owner wrote a running row at registration (#1740); the refusal ends it as error, and frees the lock now.
+    expect(peer.statusOf('refused')).toEqual([{ status: 'error' }])
+    expect(await peer.heldLock()).toBeNull()
+    expect(peer.admission(payload!.executionId)).toMatchObject({ state: 'closed', finalized: false,
+      refusal: { error: expect.stringContaining(REFUSAL) } })
+    const answer = (await peer.store.listMessages('refused')).find(message => message.role === 'assistant')
+    expect(answer?.parts).toEqual([expect.objectContaining({ type: 'notice', noticeKind: 'error', code: 'native_dispatch_refused',
+      text: `${NATIVE_DISPATCH_REFUSED_ERROR}.` })])
+    // The request's last snapshot (`projectionEnded`) replaces the checkpoint but keeps the refusal.
+    const { dispatchRefusal: _recorded, ...snapshot } = (await peer.owner.store.read(payload!.executionId))!.checkpoint
+    await peer.owner.store.checkpoint(payload!.executionId, { ...snapshot, firstVisibleAt: snapshot.requestStartedAt })
+    expect(peer.admission(payload!.executionId).refusal).toMatchObject({ error: expect.stringContaining(REFUSAL), turnId: payload!.nativeExecutionId })
+    expect((await peer.owner.store.read(payload!.executionId))!.checkpoint.firstVisibleAt).toBe(snapshot.requestStartedAt)
+
+    // The owner's Workflow settles the refusal on its first observation: it never sleeps for a second one.
+    const steps: string[] = []
+    const result = await runNativeCompletionWorkflow(peer.owner.workflow({
+      event: { payload: payload! }, initialize: () => {}, source: async () => peer.boxes[0]!,
+      step: {
+        do: async <T>(name: string, callback: (context: unknown) => Promise<T>) => { steps.push(name); return callback(undefined) },
+        sleep: async (name: string) => { throw new Error(`${name}: a refused dispatch waited for another observation`) },
+      },
+      settle: async () => {}, timing: async () => {}, exportTrace: async () => {},
+    }))
+    expect(result.state).toBe('failed')
+    expect(result.error?.startsWith(`${NATIVE_DISPATCH_REFUSED_ERROR}: `)).toBe(true)
+    expect(result.error).toContain(REFUSAL)
+    expect(steps.filter(step => step.includes(':observe:drive:'))).toEqual(['native-completion:observe:drive:0'])
+    expect(steps).toEqual(expect.arrayContaining(['native-completion:finalize-buffer', 'native-completion:release-lock', 'refused:finalized']))
+    expect(peer.statusOf('refused')).toEqual([{ status: 'error' }])
+    expect(peer.admission(payload!.executionId)).toMatchObject({ state: 'closed', finalized: true })
+
+    // The workspace's next message is admitted, not answered `workspace_turn_in_flight`.
+    expect((await peer.send({ router: false, completionOwner: peer.completionOwner }, 'next')).status).toBe(200)
+  } finally { await peer.close() }
+}, 15_000)
+
+it('keeps a dispatch whose outcome is unknown with its owner: a 500 may have admitted the run, so the workspace stays held', async () => {
+  const peer = await boundary()
+  try {
+    await peer.send({ router: false, completionOwner: peer.completionOwner }, 'unknown-outcome')
+    const [payload] = peer.registered
+    expect(peer.admission(payload!.executionId)).toMatchObject({ state: 'open', refusal: undefined })
+    expect(await peer.owner.observe(payload!, peer.boxes[0]!)).toEqual({ state: 'running' })
+    expect(peer.statusOf('unknown-outcome')).toEqual([{ status: 'running' }])
+    expect(await peer.heldLock()).toMatchObject({ executionId: payload!.executionId })
+    const contender = await peer.send({ router: false, completionOwner: peer.completionOwner }, 'contender')
+    expect(contender.status).toBe(409)
+    expect(JSON.parse(contender.text)).toMatchObject({ error: { code: 'workspace_turn_in_flight', threadId: 'unknown-outcome' } })
+  } finally { await peer.close() }
+}, 15_000)
+
+it('releases a turn with no durable owner when the Sandbox refused its run, rather than parking the lock', async () => {
+  const peer = await boundary()
+  try {
+    const refused = await peer.send({ router: false }, 'unowned')
+    expect(refused.text).toContain('"noticeKind":"error"')
+    expect(peer.statusOf('unowned')).toEqual([{ status: 'error' }])
+    expect(await peer.heldLock()).toBeNull()
+    expect((await peer.send({ router: false }, 'unowned-next')).status).toBe(200)
+  } finally { await peer.close() }
+}, 15_000)

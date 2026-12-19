@@ -4,7 +4,7 @@
 
 Source: `src/sandbox/index.ts`
 
-320 exports.
+321 exports.
 
 ### `adaptSandboxStream`
 
@@ -780,6 +780,14 @@ interface InspectablePrewarmClaimStore
 
 ```ts
 (diagnostics: SafeSandboxErrorDiagnostics) => boolean
+```
+
+### `isSandboxRunDispatchRefusal`
+
+`function` — Whether the Sandbox answered the run dispatch itself (`agents/run/stream`) with a 4xx, so no execution was admitted: the opposite of a transient failure, as a resend gets the same answer.
+
+```ts
+(error: unknown) => boolean
 ```
 
 ### `isTerminalPromptEvent`

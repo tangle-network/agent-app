@@ -30,6 +30,9 @@ export interface NativeCompletionReceipt {
   completedTurnIds: string[]
 }
 
+/** The failure a refused dispatch settles with (`NativeCompletionAdmission.dispatchRefusal`); its notice reads it as a sentence. */
+export const NATIVE_DISPATCH_REFUSED_ERROR = 'The Sandbox did not start this turn'
+
 /** Parts recorded on this turn's stable assistant row, including the terminal notice for a failed execution. */
 export function nativeCompletionTranscriptParts(receipt: NativeCompletionReceipt, executionId: string): Array<Record<string, unknown>> {
   if (receipt.state !== 'failed' || receipt.parts.some(part => part.type === 'notice' && part.noticeKind === 'error')) return receipt.parts
@@ -45,6 +48,9 @@ export interface NativeCompletionAdmission {
   ownerLeaseUntil: Date | number
   updatedAt?: Date | number
   closedAt?: Date | number | null
+  /** Why the dispatch created no execution: nothing reached the box, or the Sandbox refused the run (a 4xx). The
+   *  observer then settles the admission at once as failed, rather than waiting out its absent-dispatch deadline. */
+  dispatchRefusal?: string
 }
 
 /** Product persistence for the one admission that authorizes this observer. */
@@ -330,6 +336,14 @@ export async function observeNativeCompletion(
   let admission = await options.admissionStore.read(options.executionId)
   if (!admission) throw new Error('Native completion admission is missing')
   if (admission.executionId !== options.executionId) throw new Error('Native completion admission identity conflict')
+  // A refused dispatch created no execution, so nothing can still be running: its refusal is the receipt. The
+  // person reads a fixed sentence; the refusal's own reason stays in `error`.
+  if (admission.dispatchRefusal !== undefined) {
+    return terminal(aggregateNativeCompletionReceipts([{ turnId: options.turnId, state: 'failed', text: '', usage: {},
+      parts: [{ type: 'notice', noticeKind: 'error', id: `native-refusal-${options.executionId}`, code: 'native_dispatch_refused',
+        text: `${NATIVE_DISPATCH_REFUSED_ERROR}.` }],
+      error: `${NATIVE_DISPATCH_REFUSED_ERROR}: ${admission.dispatchRefusal}` }]))
+  }
   const leaseUntil = timestamp(admission.ownerLeaseUntil) ?? 0
   const source = options.source
   const session = source?.session(options.sessionId)

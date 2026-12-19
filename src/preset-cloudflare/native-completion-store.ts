@@ -37,6 +37,8 @@ export interface NativeCompletionCheckpoint {
   phasesMs: Record<string, number>
   concurrentMs: Record<string, number>
   queries: Record<string, number>
+  /** Set by `refuse`: the dispatch of native attempt `turnId` created no execution. Later checkpoints keep it. */
+  dispatchRefusal?: { error: string; turnId: string; at: number }
 }
 
 interface StoredRow {
@@ -64,6 +66,8 @@ export function createD1NativeCompletionStore<TPayload extends NativeCompletionP
     executionId: row.payload.executionId, state: row.state,
     admittedTurnIds: [row.payload.nativeExecutionId], ownerLeaseUntil: row.ownerLeaseUntil,
     closedAt: row.closedAt, updatedAt: row.updatedAt,
+    ...(row.checkpoint.dispatchRefusal?.turnId === row.payload.nativeExecutionId
+      ? { dispatchRefusal: row.checkpoint.dispatchRefusal.error } : {}),
   } : null
   const admissionStore: NativeCompletionAdmissionStore = {
     read: async id => admission(await read(id)),
@@ -109,10 +113,23 @@ export function createD1NativeCompletionStore<TPayload extends NativeCompletionP
     },
     async checkpoint(executionId: string, value: NativeCompletionCheckpoint) {
       // Only two event transitions write after registration: first visible and
-      // first text. A delayed request write cannot overwrite terminal state.
-      await db.prepare(`UPDATE ${table} SET checkpoint = ?, updated_at = ?
+      // first text. A delayed request write cannot overwrite terminal state,
+      // and a request's final snapshot keeps a recorded dispatch refusal.
+      const json = JSON.stringify(value)
+      await db.prepare(`UPDATE ${table} SET checkpoint = CASE WHEN json_type(checkpoint, '$.dispatchRefusal') IS NULL THEN ?
+          ELSE json_set(?, '$.dispatchRefusal', json(json_extract(checkpoint, '$.dispatchRefusal'))) END, updated_at = ?
         WHERE execution_id = ? AND finalized_at IS NULL`)
-        .bind(JSON.stringify(value), Date.now(), executionId).run()
+        .bind(json, json, Date.now(), executionId).run()
+    },
+    /** Close the admission because native attempt `turnId`'s dispatch created no execution. True when it was recorded:
+     *  false for a finalized admission, or one a later attempt has taken over. */
+    async refuse(executionId: string, turnId: string, error: string): Promise<boolean> {
+      const now = Date.now()
+      const refused = await db.prepare(`UPDATE ${table} SET state = 'closed', closed_at = coalesce(closed_at, ?), updated_at = ?,
+          checkpoint = json_set(checkpoint, '$.dispatchRefusal', json(?))
+        WHERE execution_id = ? AND finalized_at IS NULL AND json_extract(payload, '$.nativeExecutionId') = ?`)
+        .bind(now, now, JSON.stringify({ error, turnId, at: now }), executionId, turnId).run()
+      return (refused as { meta?: { changes?: number } }).meta?.changes === 1
     },
     async vaultReconciled(executionId: string) {
       await db.prepare(`UPDATE ${table} SET vault_reconciled_at = ?

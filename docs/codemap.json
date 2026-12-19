@@ -3219,6 +3219,12 @@
           "doc": "What a settled turn reports to `onTurnComplete` — the product's post-processing seam (billing, titles, audit)."
         },
         {
+          "name": "ChatTurnCompletionRegistration",
+          "kind": "interface",
+          "signature": "interface ChatTurnCompletionRegistration",
+          "doc": "A registered durable owner, as `completionOwner` returns it (preset-cloudflare `createNativeCompletionOwner().register()`)."
+        },
+        {
           "name": "ChatTurnDefaultBackend",
           "kind": "interface",
           "signature": "interface ChatTurnDefaultBackend",
@@ -4027,6 +4033,12 @@
           "kind": "const",
           "signature": "number",
           "doc": "Serialized UTF-8 budget for inline native completion checkpoints and final Workflow output."
+        },
+        {
+          "name": "NATIVE_DISPATCH_REFUSED_ERROR",
+          "kind": "const",
+          "signature": "\"The Sandbox did not start this turn\"",
+          "doc": "The failure a refused dispatch settles with (`NativeCompletionAdmission.dispatchRefusal`); its notice reads it as a sentence."
         },
         {
           "name": "NativeCompletionAdmission",
@@ -18959,6 +18971,12 @@
           "kind": "function",
           "signature": "(diagnostics: SafeSandboxErrorDiagnostics) => boolean",
           "doc": "True when a resume failed because the host the box is pinned to cannot seat it — the host's slot budget is exhausted, not the box's fault and not something waiting fixes."
+        },
+        {
+          "name": "isSandboxRunDispatchRefusal",
+          "kind": "function",
+          "signature": "(error: unknown) => boolean",
+          "doc": "Whether the Sandbox answered the run dispatch itself (`agents/run/stream`) with a 4xx, so no execution was admitted: the opposite of a transient failure, as a resend gets the same answer."
         },
         {
           "name": "isTerminalPromptEvent",

@@ -20,29 +20,54 @@ interface SqliteStatement {
   raw(): Promise<unknown[][]>
 }
 
+/** D1 binds `bind(a, b)` to `?1`/`?2` as well as to `?`; better-sqlite3 reads `?NNN` as a named parameter and refuses
+ *  positional values for it. Rewrite each placeholder outside a quoted literal to `?`, with the values in the order
+ *  SQLite numbers them (a bare `?` takes the largest index so far plus one). */
+function positional(sql: string, values: unknown[]): { sql: string; values: unknown[] } {
+  if (!/\?\d/.test(sql)) return { sql, values }
+  const ordered: unknown[] = []
+  let text = '', largest = 0, quote = ''
+  for (let at = 0; at < sql.length; at++) {
+    const char = sql[at]!
+    if (quote) { text += char; if (char === quote) quote = ''; continue }
+    if (char === '\'' || char === '"' || char === '`') { quote = char; text += char; continue }
+    if (char !== '?') { text += char; continue }
+    const digits = /^\d*/.exec(sql.slice(at + 1))![0]
+    const index = digits ? Number(digits) : largest + 1
+    largest = Math.max(largest, index)
+    ordered.push(values[index - 1])
+    text += '?'
+    at += digits.length
+  }
+  return { sql: text, values: ordered }
+}
+
 export function sqliteD1(schema = ''): SqliteD1 {
   const sqlite = new Database(':memory:')
   if (schema) sqlite.exec(schema)
-  const statement = (sql: string, values: unknown[] = []): SqliteStatement => ({
-    bind(...next) {
-      if (next.length > 100) throw new Error('D1_ERROR: too many SQL variables')
-      return statement(sql, next)
-    },
-    async all<T>() {
-      const results = sqlite.prepare(sql).all(...values) as T[]
-      return { results, meta: { rows_read: results.length } }
-    },
-    async first<T>() {
-      return (sqlite.prepare(sql).get(...values) as T | undefined) ?? null
-    },
-    async run() {
-      const info = sqlite.prepare(sql).run(...values)
-      return { success: true as const, meta: { changes: info.changes, rows_read: 0 } }
-    },
-    async raw() {
-      return sqlite.prepare(sql).raw().all(...values) as unknown[][]
-    },
-  })
+  const statement = (source: string, bound: unknown[] = []): SqliteStatement => {
+    const { sql, values } = positional(source, bound)
+    return {
+      bind(...next) {
+        if (next.length > 100) throw new Error('D1_ERROR: too many SQL variables')
+        return statement(source, next)
+      },
+      async all<T>() {
+        const results = sqlite.prepare(sql).all(...values) as T[]
+        return { results, meta: { rows_read: results.length } }
+      },
+      async first<T>() {
+        return (sqlite.prepare(sql).get(...values) as T | undefined) ?? null
+      },
+      async run() {
+        const info = sqlite.prepare(sql).run(...values)
+        return { success: true as const, meta: { changes: info.changes, rows_read: 0 } }
+      },
+      async raw() {
+        return sqlite.prepare(sql).raw().all(...values) as unknown[][]
+      },
+    }
+  }
   return {
     sqlite,
     d1: {

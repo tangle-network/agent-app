@@ -139,6 +139,23 @@ export function classifySandboxTransientFailure(error: unknown, options: Sandbox
   return options.network ? networkTransient(causeChain(error)) : null
 }
 
+/** 4xx answers to the run dispatch that do not prove the run absent: a timeout (408) may have been admitted, and a
+ *  conflict (409) may name an execution that already exists. */
+const ADMISSION_UNPROVEN = new Set([408, 409])
+
+/**
+ * Whether the Sandbox answered the run dispatch itself (`agents/run/stream`) with a 4xx, so no execution was
+ * admitted: the opposite of a transient failure, as a resend gets the same answer. Disco's 400 of 19 Dec (#1738)
+ * is one. Read it only for a dispatch that delivered no event; an admitted run's own failures are not refusals.
+ */
+export function isSandboxRunDispatchRefusal(error: unknown): boolean {
+  return causeChain(error).some(cause => {
+    const code = status(cause.status)
+    return code !== undefined && code >= 400 && code < 500 && !ADMISSION_UNPROVEN.has(code)
+      && typeof cause.endpoint === 'string' && RUN_DISPATCH_ENDPOINT.test(cause.endpoint)
+  })
+}
+
 /** The error a caller raises when a transient failure outlasted the deadline. */
 export class SandboxTransientDeadlineError extends Error {
   readonly code: SandboxTransientFailureCode

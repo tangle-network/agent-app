@@ -4,7 +4,7 @@
 
 Source: `src/chat-routes/index.ts`
 
-356 exports.
+358 exports.
 
 ### `AbortAttachmentWriteFn`
 
@@ -588,6 +588,14 @@ interface ChatTurnCancelTarget
 
 ```ts
 interface ChatTurnCompleteInput
+```
+
+### `ChatTurnCompletionRegistration`
+
+`interface` — A registered durable owner, as `completionOwner` returns it (preset-cloudflare `createNativeCompletionOwner().register()`).
+
+```ts
+interface ChatTurnCompletionRegistration
 ```
 
 ### `ChatTurnDefaultBackend`
@@ -1668,6 +1676,14 @@ interface ModelFallbackInfo
 
 ```ts
 number
+```
+
+### `NATIVE_DISPATCH_REFUSED_ERROR`
+
+`const` — The failure a refused dispatch settles with (`NativeCompletionAdmission.dispatchRefusal`); its notice reads it as a sentence.
+
+```ts
+"The Sandbox did not start this turn"
 ```
 
 ### `NativeCompletionAdmission`
