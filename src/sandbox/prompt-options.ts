@@ -36,9 +36,16 @@ export interface StreamSandboxPromptOptions {
   runtimeAttachments?: { mcp: Record<string, AgentProfileMcpServer> }
   /** Per-turn secret values used by runtime attachments; never stored in the profile or sandbox environment. */
   runtimeSecrets?: Record<string, string>
-  /** Mark a backend prepared for a secret-isolated native session. The caller creates
-   * that session and prepares its exact backend before dispatch. */
+  /** Run this turn in a secret-isolated native session. With the two pins below the caller has already created
+   * the session and prepared its exact backend; without them `streamSandboxPrompt` creates the session when it
+   * is missing and prepares the backend it sends, so the receipt always matches what is dispatched. */
   secretProfileIsolation?: true
+  /** Who a secret-isolated session's turns run for: a stable member id, never a credential. One session and
+   * principal keep one UID, HOME and native session, so the member's turns resume natively. */
+  isolationPrincipal?: string
+  /** The plain session whose native history a newly created secret-isolated session imports. A plain session
+   * can never become isolated, so a chat that began before its first secret turn continues in a second session. */
+  importFromSessionId?: string
   /** SDK-issued digest of the prepared public backend request. */
   expectedPublicProfileRequestDigest?: `sha256:${string}`
   /** SDK-issued receipt for the prepared secret native profile revision. */

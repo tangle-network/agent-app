@@ -6,6 +6,7 @@ import { createSandboxPrewarmer } from '../sandbox/prewarm'
 import { runForegroundSandboxSingleFlight } from '../sandbox/foreground-single-flight'
 import { ensureWorkspaceSandbox, peekWorkspaceSandbox, streamSandboxPrompt } from '../sandbox/index'
 import type { SandboxRuntimeConfig } from '../sandbox/configuration'
+import { secretSessionId } from '../sandbox/secret-session'
 import type { ProviderResolutionConfig } from '../sandbox/model'
 import { sandboxPromptExecutionOptions, type StreamSandboxPromptOptions } from '../sandbox/prompt-options'
 import type { ChatTurnStoreBindings } from './route-storage'
@@ -68,7 +69,9 @@ export interface ChatTurnDefaultBackend<TContext = unknown, TResource = unknown>
   completionOwner?(input: { args: ChatTurnProduceArgs<TContext, TResource>; box: SandboxInstance; sessionId: string; executionId: string }): Promise<void>
   /** The product's own MCP tools for this sandbox turn, mounted outside the authored profile, and the secret values their
    *  headers reference (`runtimeAttachments` and `runtimeSecrets` on the prompt). A secret reaches neither the profile nor
-   *  the box environment, so an agent holds no credential to call the product outside its tools. A value that stays the
+   *  the box environment, so an agent holds no credential to call the product outside its tools. A turn with secrets
+   *  runs in the chat's secret-isolated session (`secretSessionId`), created on its first such turn with the plain
+   *  session's history, for the member who sent it; `completionOwner` receives that session. A value that stays the
    *  same between turns keeps the box's agent process; a changed one restarts it. Resolved with the turn's binding,
    *  before its box: a throw fails the turn before any native work starts. */
   runtimeTools?(args: ChatTurnProduceArgs<TContext, TResource>, binding: ChatTurnSandboxBinding):
@@ -172,15 +175,20 @@ export function createDefaultChatBackend<TContext, TResource>(projectId: string,
       const own = connected ? undefined : config.providers?.[model]
       const provider = typeof own === 'function' ? await own(args) : own
       const tools = await config.runtimeTools?.(args, binding)
+      // The Sandbox admits secrets only in an isolated session prepared for the exact backend (streamSandboxPrompt).
+      const secret = Object.keys(tools?.runtimeSecrets ?? {}).length > 0
+      const sessionId = secret ? secretSessionId(args.identity.sessionId) : args.identity.sessionId
+      const isolation = secret ? { sessionId, secretProfileIsolation: true as const,
+        isolationPrincipal: args.identity.userId, importFromSessionId: args.identity.sessionId } : {}
       const box = await acquire(args, binding)
       const completionOwner = config.completionOwner
       const dispatch = (signal: AbortSignal) => streamSandboxPrompt(provider ? { ...binding.shell, provider } : binding.shell, box,
-        normalizeChatPromptForSandbox(args.prompt), { ...promptOptions(args), ...tools, model, harness: binding.harness, signal })
+        normalizeChatPromptForSandbox(args.prompt), { ...promptOptions(args), ...tools, ...isolation, model, harness: binding.harness, signal })
       return { model, modelPolicy, modelFailover: false as const, errorNotice: true,
         // The route pulls openEvents only after the turn lock, so the durable owner registers holding it.
         openEvents: ({ signal }: { model: string; signal: AbortSignal }) => completionOwner
           ? (async function* () {
-            await completionOwner({ args, box, sessionId: args.identity.sessionId, executionId: args.executionId })
+            await completionOwner({ args, box, sessionId, executionId: args.executionId })
             yield* dispatch(signal)
           })()
           : dispatch(signal),
