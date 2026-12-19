@@ -4,6 +4,7 @@ export interface RouterKeyConnection {
   id: string
   provider: string
   displayName: string
+  /** The models this key may serve; empty when it serves every model of its provider. */
   models: string[]
   createdAt: string
   disabled: boolean
@@ -51,8 +52,15 @@ export function createRouterConnections(options: { baseUrl: string; bearer: stri
         if (!page.data.length || offset >= page.total_count) return result
       }
     },
-    async connect(input: { provider: string; key: string; name: string; models: string[] }) {
-      const response = await request(base + '/explicit', 'POST', { provider: input.provider, key: input.key, name: input.name, explicit_only: true, allowed_models: input.models })
+    /** `models` limits the key to those IDs; omitted or null, the key serves every model of its provider. A provider
+     *  API key authorizes its whole catalog, so limit it only when the person asks to. */
+    async connect(input: { provider: string; key: string; name: string; models?: string[] | null }) {
+      const response = await request(base + '/explicit', 'POST', { provider: input.provider, key: input.key, name: input.name, explicit_only: true, allowed_models: input.models ?? null })
+      return publicRecord(((await response.json()) as { data: RouterRecord }).data)
+    },
+    /** Replace the models a saved key may serve; null lets it serve every model of its provider. */
+    async setModels(id: string, models: string[] | null) {
+      const response = await request(routerConnectionBaseUrl(endpoint.href, id), 'PATCH', { allowed_models: models })
       return publicRecord(((await response.json()) as { data: RouterRecord }).data)
     },
     async get(id: string) {
