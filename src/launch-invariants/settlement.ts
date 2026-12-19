@@ -2,7 +2,8 @@
  * Honest turn settlement, checked over a product's turn records.
  *
  * A turn ends in exactly one terminal state: an answer, a typed failure the
- * person can Retry, or a Stop the person chose, counted on its own. It gets
+ * person can Retry (or a typed refusal, which would fail the same way again),
+ * or a Stop the person chose, counted on its own. It gets
  * there within 15 minutes of its owner stopping. A failure belongs to the time
  * the turn was requested, not the time it was noticed, and how late it was
  * noticed is measured. A run that completed with a tool call the Sandbox
@@ -16,6 +17,7 @@
  * however the product derives it, and names every turn that breaks the rule.
  */
 import { LAUNCH_BUDGETS, type InvariantVerdict } from './catalog.js'
+import { noticeOffersTryAgain } from '../web/turn-failure-retry.js'
 
 export type TurnTerminalState = 'answered' | 'failed' | 'stopped'
 
@@ -88,7 +90,9 @@ export function checkTurnSettlement(
     }
     if (terminal.state === 'failed') {
       if (!terminal.code) findings.push(`${label} failed without a typed failure code`)
-      if (terminal.retryable !== true) findings.push(`${label} failed without offering Retry`)
+      // A typed refusal fails the same way again, so it rightly offers no Retry; any other failure must.
+      const refusal = noticeOffersTryAgain({ noticeKind: 'error', code: terminal.code }) === false
+      if (terminal.retryable !== true && !refusal) findings.push(`${label} failed without offering Retry`)
       if (terminal.attributedTo !== undefined && terminal.attributedTo !== turn.requestedAt) {
         findings.push(`${label}'s failure is reported at ${new Date(terminal.attributedTo).toISOString()}, not its request time ${new Date(turn.requestedAt).toISOString()}`)
       }
@@ -102,7 +106,7 @@ export function checkTurnSettlement(
     subject: options.subject ?? 'turns',
     pass: findings.length === 0,
     details: findings.length ? findings : [
-      `${counts.turns} turns: ${counts.answered} answered, ${counts.failed} failed with Retry, ${counts.stopped} stopped, ${counts.open} held by a live owner`,
+      `${counts.turns} turns: ${counts.answered} answered, ${counts.failed} failed with Retry or a typed refusal, ${counts.stopped} stopped, ${counts.open} held by a live owner`,
       `longest detection lag ${counts.maxDetectionLagMinutes} min`,
     ],
     data: { ...counts },

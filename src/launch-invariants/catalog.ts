@@ -84,7 +84,7 @@ export const LAUNCH_INVARIANTS: readonly LaunchInvariant[] = [
   {
     id: 'honest-settlement',
     title: 'Honest turn settlement',
-    rule: 'Every turn reaches exactly one terminal state (an answer, a typed failure with Retry, or a Stop counted on its own) within 15 minutes of its owner stopping; failures are attributed to the request time, and a completed run with an aborted tool is a failure.',
+    rule: 'Every turn reaches exactly one terminal state (an answer, a typed failure with Retry or a typed refusal without it, or a Stop counted on its own) within 15 minutes of its owner stopping; failures are attributed to the request time, and a completed run with an aborted tool is a failure.',
     incident: 'Stale running rows (51 settled by hand), failure notices 8–11 h late, and completions with aborted tools counted as answers.',
   },
   {
