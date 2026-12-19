@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
+import { Button, Input } from '@tangle-network/ui/primitives'
 import { ConfirmDialog } from '../../vault/ConfirmDialog'
 
 function KeyboardConfirmation({ create = false }: { create?: boolean }) {
@@ -8,13 +9,9 @@ function KeyboardConfirmation({ create = false }: { create?: boolean }) {
   const [outcome, setOutcome] = useState('No action selected')
   return (
     <div className="p-6">
-      <button
-        type="button"
-        className="rounded bg-primary px-3 py-2 text-primary-foreground"
-        onClick={() => { setOpen(true); setOutcome('No action selected') }}
-      >
+      <Button type="button" onClick={() => { setOpen(true); setOutcome('No action selected') }}>
         {create ? 'Create file' : 'Discard draft'}
-      </button>
+      </Button>
       <p role="status" className="mt-3 text-sm">{outcome}</p>
       <ConfirmDialog
         open={open}
@@ -31,19 +28,19 @@ function KeyboardConfirmation({ create = false }: { create?: boolean }) {
       >
         {create && (
           <div className="space-y-2">
-            <input
+            <Input
               aria-label="New file path"
               value={path}
               onChange={(event) => setPath(event.target.value)}
-              className="h-9 w-full rounded border border-border bg-background px-3"
             />
-            {/* Public dialog children do not require form-aware button markup. */}
-            <button
-              className="rounded border border-border px-3 py-2 text-sm"
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() => { setPath('notes.md'); setOutcome('Template selected') }}
             >
               Use template
-            </button>
+            </Button>
           </div>
         )}
       </ConfirmDialog>
