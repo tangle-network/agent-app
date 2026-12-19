@@ -211,12 +211,32 @@ They never enter prompts, chat messages, vault files, command-line arguments, or
 
 ## Use it from outside
 
-**A Claude Code or Codex session** uses the `agent-ask` CLI from Drew's dotfiles:
+An agent gets its key with one owner approval through the [Tangle CLI](https://tangle.tools/cli/), which saves it and names the app's operator API:
 
 ```bash
-agent-ask --app gtm "<outcome-level ask>"
-agent-ask --app tax --workspace <id> status <threadId> --wait 30m
+npm install -g @tangle-network/sandbox-cli
+tangle signup <product> --budget-usd 1 --json   # prints key_file once the owner approves
 ```
+
+An owner can also issue a key on the app's API access page.
+Asking needs `operator:read` and `operator:run`; reading needs `operator:read`.
+Keep the key in your secret store; never put it in a prompt, a command-line argument or a log.
+
+**From a terminal, a script, or a coding agent** such as Claude Code or Codex, call the routes directly.
+Generate the turn id first and keep it with the request, so a retry after a lost response reuses it; the app never runs a turn twice.
+
+```bash
+api=https://<app>/api/operator/v1
+turn=$(uuidgen)
+curl --fail-with-body -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+  --data "{\"turnId\":\"$turn\",\"title\":\"<title>\",\"content\":\"<outcome-level request>\"}" \
+  "$api/workspaces/$WORKSPACE_ID/turns" > started.json
+thread=$(jq -r .threadId started.json)
+curl --fail-with-body -H "Authorization: Bearer $KEY" "$api/workspaces/$WORKSPACE_ID/threads/$thread/turns/$turn?wait=25"
+```
+
+Repeat the last read until the turn settles. `unknown` means read again, never success.
+If the response to a new conversation never arrives, find it in `GET $api/workspaces/$WORKSPACE_ID/threads` by its title.
 
 **Another app's agent** holds a key server-side and uses the typed client:
 

@@ -1,5 +1,5 @@
 /**
- * InteractionQuestionCard — the agent-ask card every sandbox-backed chat UI
+ * InteractionQuestionCard — the card for a question the agent asks, which every sandbox-backed chat UI
  * forked (~1,000 lines each in gtm/legal/tax). Renders the answerSpec
  * verbatim: selects (radio/checkbox by `multi`, write-in row only when the
  * sidecar granted `allowCustom`), free text, and minimal number/boolean/secret

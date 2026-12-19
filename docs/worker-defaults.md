@@ -162,7 +162,7 @@ mode = "targeted"
 region = "aws:us-east-1"   # beside an ENAM primary
 ```
 
-Measured on Legal (`agent-ask` turns, one trace each): over 6 turns before and 5 after, `admission.lock` went from 2.1 to 1.6 s, `admission.before_turn` from 1.19 to 0.71 s and the lane's setup from 1.04 to 0.75 s, and the first model byte from 10.3 to 9.3 s, while the Worker-to-Router leg grew from 0.26 to 0.66 s.
+Measured on Legal (operator API turns, one trace each): over 6 turns before and 5 after, `admission.lock` went from 2.1 to 1.6 s, `admission.before_turn` from 1.19 to 0.71 s and the lane's setup from 1.04 to 0.75 s, and the first model byte from 10.3 to 9.3 s, while the Worker-to-Router leg grew from 0.26 to 0.66 s.
 Keep that trade in view: a Worker whose time goes to a far service gains less.
 
 Two hazards of a targeted placement on wrangler 4.127:
