@@ -47,6 +47,8 @@ export interface ModelPickerProps {
   /** The panel's last rows, below the list: the product's own actions and notices, such as "Add a model or key".
    *  Interactive elements here join the picker's arrow-key navigation when they are buttons. */
   footer?: ReactNode
+  /** Called when the panel opens or closes, so a host can load what the list needs only when it is shown. */
+  onOpenChange?: (open: boolean) => void
   /** Trigger treatment — see {@link PickerVariant}. Default `chip`. */
   variant?: PickerVariant
   /** Optional accessible trigger content for a picker docked beside an editable model field. */
@@ -192,19 +194,20 @@ function ModelRow({
 export function ModelPicker({
   value, onChange, models, loading = false, error, onRetry, disabled = false,
   id, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy, 'aria-describedby': ariaDescribedBy,
-  renderProviderBadge, recommendedLabel = 'Recommended', priorityGroup, groups, footer,
+  renderProviderBadge, recommendedLabel = 'Recommended', priorityGroup, groups, footer, onOpenChange,
   variant = 'chip', triggerContent, defaultOption,
 }: ModelPickerProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [showAll, setShowAll] = useState(false)
   const changeOpen = useCallback((next: boolean) => {
+    onOpenChange?.(next && !disabled)
     setOpen(next && !disabled)
     if (!next) {
       setQuery('')
       setShowAll(false)
     }
-  }, [disabled])
+  }, [disabled, onOpenChange])
   const expanded = open && !disabled
   const { containerRef, triggerRef, panelRef, triggerProps } = usePopover(expanded, changeOpen)
   const inputRef = useRef<HTMLInputElement>(null)
