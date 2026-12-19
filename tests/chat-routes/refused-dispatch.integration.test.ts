@@ -9,7 +9,7 @@ import type { NativeCompletionPayload } from '../../src/preset-cloudflare/native
 import { runNativeCompletionWorkflow } from '../../src/preset-cloudflare/native-completion-workflow'
 import { PREWARM_CLAIM_TABLE_DDL } from '../../src/sandbox/prewarm-claim-d1'
 import { WARM_RECEIPT_TABLE_DDL } from '../../src/sandbox/warm-receipts'
-import { TURN_EVENTS_MIGRATION_SQL } from '../../src/stream/index'
+import { createD1TurnEventStore, TURN_EVENTS_MIGRATION_SQL } from '../../src/stream/index'
 import { peekDurableTurnLock, type TurnLockReleaseInput } from '../../src/turn-stream/index'
 import { createMemoryTurnStreamHarness, MEMORY_TURN_STREAM_AUTH_SECRET } from '../../src/turn-stream/memory'
 import { sqliteD1 } from '../launch-invariants/sqlite-d1'
@@ -102,7 +102,7 @@ async function boundary() {
     })
   }
   const routes = (produce: ChatTurnDefaultBackend<undefined>) => createChatTurnRoutes<undefined>({
-    projectId: 'refused-dispatch', store, turnTrace: false, produce,
+    projectId: 'refused-dispatch', store, turnStore: createD1TurnEventStore(db.d1), turnTrace: false, produce,
     env: {
       DB: db.d1, TURN_STREAM: durable.namespace, TURN_STREAM_AUTH_SECRET: MEMORY_TURN_STREAM_AUTH_SECRET,
       TANGLE_API_KEY: 'loopback-only-router-key', TANGLE_ROUTER_URL: origin, MODEL_NAME: 'native/model',

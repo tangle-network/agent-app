@@ -102,7 +102,8 @@ export interface ChatTurnDefaultBackend<TContext = unknown, TResource = unknown>
 
 async function refuseCompletion(owner: void | ChatTurnCompletionRegistration, error: unknown, executionId: string): Promise<void> {
   if (!owner?.refused) {
-    console.warn('[chat-routes] a dispatch that created no execution stays with its durable owner until its deadline: completionOwner returned no registration', { executionId })
+    console.warn('[chat-routes] a dispatch that created no execution stays held until its owner\'s deadline: completionOwner returned no registration',
+      { executionId })
     return
   }
   try {
