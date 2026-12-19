@@ -4,7 +4,7 @@
 
 Source: `src/web-react/index.tsx`
 
-568 exports.
+660 exports.
 
 ### `acceptRejectionReason`
 
@@ -12,6 +12,30 @@ Source: `src/web-react/index.tsx`
 
 ```ts
 (file: File, accept: string) => string
+```
+
+### `ActivityList`
+
+`function` — Steps joined by a thin line through the icon column.
+
+```ts
+({ children, count }: { children: ReactNode; count: number; }) => Element
+```
+
+### `ActivityRow`
+
+`function` — One step: icon, sentence, state; opened, its card and Details.
+
+```ts
+({ calls, renderer, ctx, className, style, defaultOpen }: { calls: ResolvedCall[]; renderer: ToolRenderer; ctx: ToolCon…
+```
+
+### `ActivityTimeline`
+
+`function` — Render a turn's segments through the registry.
+
+```ts
+({ segments, streaming, registry, renderText, renderNotice, renderThinking, renderCall }: { segments: readonly ChatMess…
 ```
 
 ### `activityTone`
@@ -414,6 +438,14 @@ type AttachmentFileResult
 (byteLen: number) => number
 ```
 
+### `baseName`
+
+`function` — A path's last segment.
+
+```ts
+(path: string) => string
+```
+
 ### `buildAnswerData`
 
 `function` — All required fields answered → the respond payload; else null (not submittable yet).
@@ -436,6 +468,14 @@ type AttachmentFileResult
 
 ```ts
 (phase: string, message: string, opts?: { heartbeat?: boolean | undefined; elapsedMs?: number | undefined; sinceRequest…
+```
+
+### `CallSource`
+
+`type` — How a call reached the app: a typed tool, a `curl` in a shell, or a native harness tool.
+
+```ts
+type CallSource
 ```
 
 ### `cancelChatInteraction`
@@ -462,12 +502,28 @@ type AttachmentFileResult
 (from: ChatInteractionStatus, to: ChatInteractionStatus) => boolean
 ```
 
+### `CardBody`
+
+`function` — The padded body every card shares.
+
+```ts
+({ children, className }: { children: ReactNode; className?: string | undefined; }) => Element
+```
+
 ### `CatalogModel`
 
 `interface` — Define the structure and capabilities of a catalog item with optional pricing and feature flags
 
 ```ts
 interface CatalogModel
+```
+
+### `ChangeCard`
+
+`function` — A value before and after: a chat title, a setting.
+
+```ts
+({ was, now, wasLabel, nowLabel }: { was?: string | undefined; now: string; wasLabel?: string | undefined; nowLabel?: s…
 ```
 
 ### `ChatAttachmentInput`
@@ -758,6 +814,22 @@ interface ChatTurnRequestPayload
 interface ChatUiMessage
 ```
 
+### `ChecklistCard`
+
+`function` — A to-do list with each item's state.
+
+```ts
+({ items }: { items: { text: string; status: ChecklistStatus; }[]; }) => Element
+```
+
+### `ChecklistStatus`
+
+`type`
+
+```ts
+type ChecklistStatus
+```
+
 ### `ChoiceOption`
 
 `interface` — `description` is one muted line under the label, truncated with an ellipsis; the row's title carries the full text.
@@ -780,6 +852,22 @@ interface ChoiceOption
 
 ```ts
 interface ChoicePickerProps
+```
+
+### `CodeLanguage`
+
+`type`
+
+```ts
+type CodeLanguage
+```
+
+### `CodePane`
+
+`function` — A titled code pane with a copy button.
+
+```ts
+({ title, text, language, labels, maxHeight }: { title: ReactNode; text: string; language: CodeLanguage; labels?: MaskL…
 ```
 
 ### `CommandPalette`
@@ -998,6 +1086,14 @@ interface ComposerVoice
 interface ConsumeChatStreamResult
 ```
 
+### `CopyButton`
+
+`function` — Copy-to-clipboard button for use inside CodeBlock or other exact-text actions.
+
+```ts
+MemoExoticComponent<({ text, label: actionLabel, copiedLabel, failedLabel, className, onClick, ...props }: CopyButtonPr…
+```
+
 ### `createDurableInteractionAnswerSubmitter`
 
 `function` — Answer submitter for a durable interaction route.
@@ -1038,6 +1134,14 @@ interface ConsumeChatStreamResult
 (storage: Pick<Storage, "getItem" | "setItem" | "removeItem">, namespace?: string) => InteractionAttemptStore
 ```
 
+### `createToolRegistry`
+
+`function` — Build a registry from renderers keyed by tool name (or by the key a route resolves to).
+
+```ts
+(kinds: Record<string, ToolRenderer>, options?: ToolRegistryOptions) => ToolRegistry
+```
+
 ### `dedupeQuestionInteractionsByContent`
 
 `function` — Remove duplicate question interactions based on their content signature to ensure uniqueness
@@ -1060,6 +1164,14 @@ readonly EffortLevel[]
 
 ```ts
 3
+```
+
+### `DEFAULT_MASK_LABELS`
+
+`const`
+
+```ts
+MaskLabels
 ```
 
 ### `DEFAULT_MENTION_EMPTY_TEXT`
@@ -1172,6 +1284,14 @@ interface DictationControls
 
 ```ts
 (error: unknown) => string
+```
+
+### `DiffCard`
+
+`function` — Removed and added lines of a file.
+
+```ts
+({ path, removed, added, note, labels }: { path: string; removed: string[]; added: string[]; note?: ReactNode; labels?:…
 ```
 
 ### `diffRecordGridProposal`
@@ -1478,12 +1598,44 @@ interface EvidenceLineageTableProps
 interface ExceptionListProps
 ```
 
+### `Facts`
+
+`function` — Label/value rows.
+
+```ts
+({ rows }: { rows: readonly (false | readonly [string, ReactNode] | null | undefined)[]; }) => Element | null
+```
+
+### `fallbackRenderer`
+
+`const` — An unknown tool: its humanized name, its first argument, and its result as fields.
+
+```ts
+ToolRenderer
+```
+
+### `Favicon`
+
+`function` — A letter tile for a site: no request leaves the page for a favicon.
+
+```ts
+({ host, size }: { host: string; size?: "md" | "sm" | undefined; }) => Element
+```
+
 ### `FetchSessionPage`
 
 `type` — Data port — one page of sessions for the current view.
 
 ```ts
 type FetchSessionPage
+```
+
+### `field`
+
+`function` — A value's field, when the value is a record.
+
+```ts
+(value: unknown, ...path: string[]) => unknown
 ```
 
 ### `fieldAcceptsFreeText`
@@ -1526,6 +1678,14 @@ type FieldValues
 (fields: ({ type: "text"; name: string; label: string; multiline?: boolean | undefined; placeholder?: string | undefine…
 ```
 
+### `FileGrid`
+
+`function` — Files in a grid with their sizes.
+
+```ts
+({ files, more }: { files: { path: string; size?: number | undefined; href?: string | undefined; }[]; more?: ReactNode;…
+```
+
 ### `FileIndexReadyResponse`
 
 `interface` — Describe a ready file index response with workspace-relative entries and truncation status
@@ -1566,6 +1726,14 @@ interface FileMention
 (mentions: readonly ChatMention[], opts?: FileMentionsToPartsOptions) => ChatTurnFilePartInput[]
 ```
 
+### `FilePreviewCard`
+
+`function` — A numbered preview of a file's lines.
+
+```ts
+({ path, lines, note, labels }: { path: string; lines: { n: number; text: string; }[]; note?: ReactNode; labels?: MaskL…
+```
+
 ### `filterAcceptedFiles`
 
 `function` — Splits a batch into what the `accept` list admits and what it refuses.
@@ -1580,6 +1748,22 @@ interface FileMention
 
 ```ts
 (fields: ({ type: "text"; name: string; label: string; multiline?: boolean | undefined; placeholder?: string | undefine…
+```
+
+### `FOLD_AT`
+
+`const` — A settled run of at least this many steps folds; shorter runs stay inline.
+
+```ts
+3
+```
+
+### `FoldClass`
+
+`type` — Where a settled step sits.
+
+```ts
+type FoldClass
 ```
 
 ### `formatActivityCost`
@@ -1604,6 +1788,14 @@ interface FileMention
 
 ```ts
 (totalSeconds: number) => string
+```
+
+### `formatDuration`
+
+`function` — "820 ms", "4.2s", "1m 33s".
+
+```ts
+(ms: number) => string
 ```
 
 ### `formatInsightDelta`
@@ -1662,12 +1854,28 @@ interface FileMention
 (msg: ChatMessageMetrics) => string | null
 ```
 
+### `Gauge`
+
+`function` — A measured amount against its limit: time used of the cap, spend of the budget.
+
+```ts
+({ label, value, max, text, tone }: { label: string; value: number; max: number; text: string; tone?: "warning" | "dang…
+```
+
 ### `getChatFundingRecovery`
 
 `function` — Recognize a paid-access refusal across HTTP and SDK-wrapped chat failures.
 
 ```ts
 (failure: string | ChatFundingFailure | null | undefined) => ChatFundingRecovery | null
+```
+
+### `groupStatus`
+
+`function` — A row's state across merged calls: running while any runs, failed when any failed.
+
+```ts
+(calls: readonly ResolvedCall[]) => "error" | "done" | "running"
 ```
 
 ### `HarnessGlyph`
@@ -1708,6 +1916,38 @@ type HarnessPickerProps
 
 ```ts
 (fields: ({ type: "text"; name: string; label: string; multiline?: boolean | undefined; placeholder?: string | undefine…
+```
+
+### `heredocFiles`
+
+`function` — Files a command writes with a heredoc, by path.
+
+```ts
+(command: string) => Map<string, string>
+```
+
+### `hostOf`
+
+`function` — A URL's host without `www.`, or the text itself when it is not a URL.
+
+```ts
+(url: string) => string
+```
+
+### `httpRenderer`
+
+`const` — A call to the app's own API that no product renderer claims: method and path, and the answer as fields.
+
+```ts
+ToolRenderer
+```
+
+### `humanizeTool`
+
+`function` — Humanize a tool name: `get_credit_balance` → "Get credit balance".
+
+```ts
+(name: string) => string
 ```
 
 ### `hydrateChatInteractions`
@@ -2174,6 +2414,14 @@ type InteractionSubmitResult
 (event: unknown) => event is TurnStepEvent
 ```
 
+### `KeyValueCard`
+
+`function` — Any JSON result as readable fields: strings as text, numbers in mono, lists by count, records as compact JSON.
+
+```ts
+({ value, labels }: { value: unknown; labels?: MaskLabels | undefined; }) => Element | null
+```
+
 ### `lateAnswerMessage`
 
 `function` — Renders the late answer as a self-contained chat message: the original question, its context, and the user's answer(s).
@@ -2222,6 +2470,14 @@ type LinkLikeComponent
 interface LinkLikeProps
 ```
 
+### `LiveHairline`
+
+`function` — The 2px bar under a running row.
+
+```ts
+() => Element
+```
+
 ### `loadAttachmentFile`
 
 `function` — Fetches (and caches) the raw bytes behind one attachment url.
@@ -2244,6 +2500,78 @@ interface LinkLikeProps
 
 ```ts
 ({ sessions, ...props }: Pick<SessionHistoryPanelProps, "title" | "onDelete" | "className" | "emptyTitle" | "hrefForSes…
+```
+
+### `MaskChip`
+
+`function` — A masked secret, shown as a labeled lock chip in place of its value.
+
+```ts
+({ label }: { label: string; }) => Element
+```
+
+### `MaskedCode`
+
+`function` — Masked, highlighted code.
+
+```ts
+({ masked, language, labels }: { masked: MaskResult; language: CodeLanguage; labels?: MaskLabels | undefined; }) => Ele…
+```
+
+### `MaskedPiece`
+
+`type` — A piece of masked text: plain text, a masked secret, or a long id shown short.
+
+```ts
+type MaskedPiece
+```
+
+### `maskedString`
+
+`function` — Masked text as one plain string, for a copy button or an inline chip: each secret becomes `[label]`, ids stay whole so a copied command still names the same records.
+
+```ts
+(result: MaskResult, labels?: MaskLabels) => string
+```
+
+### `maskInline`
+
+`function` — One-line masked text for a summary chip: secrets as `[label]`, long ids shortened.
+
+```ts
+(text: string, labels?: MaskLabels) => string
+```
+
+### `MaskKind`
+
+`type` — What a masked span was.
+
+```ts
+type MaskKind
+```
+
+### `MaskLabels`
+
+`type` — Labels shown on the mask chips.
+
+```ts
+type MaskLabels
+```
+
+### `MaskResult`
+
+`interface` — The masked text as pieces, plus how many secrets were masked and which kinds.
+
+```ts
+interface MaskResult
+```
+
+### `maskSecrets`
+
+`function` — Mask `text` and split it into pieces.
+
+```ts
+(text: string) => MaskResult
 ```
 
 ### `mediaTypeForMentionPath`
@@ -2374,6 +2702,22 @@ interface MissionActivityLaneProps
 interface ModelPickerProps
 ```
 
+### `nativeAliases`
+
+`const` — Other harnesses' names for the native kinds.
+
+```ts
+Record<string, string>
+```
+
+### `nativeTools`
+
+`const` — The native kinds, keyed by OpenCode's names.
+
+```ts
+Record<string, ToolRenderer>
+```
+
 ### `nextRevealCount`
 
 `function` — Pure reveal step: how many characters should be visible after `dtMs`.
@@ -2412,6 +2756,30 @@ type NoticeKind
 
 ```ts
 type NoticePersistedPart
+```
+
+### `ObjectChip`
+
+`function` — The object a row names.
+
+```ts
+({ object, labels }: { object: ObjectRef; labels?: MaskLabels | undefined; }) => Element
+```
+
+### `ObjectRef`
+
+`type` — The object a collapsed row names, drawn as a chip.
+
+```ts
+type ObjectRef
+```
+
+### `observeCall`
+
+`function` — When this page first saw a call running and when it saw it settle, for producers that send no timing.
+
+```ts
+(id: string, running: boolean, now?: number) => { start?: number | undefined; end?: number | undefined; }
 ```
 
 ### `OOXML_SNIFFED_MIMES`
@@ -2470,6 +2838,14 @@ type ParseInteractionAnswersResult
 type ParseInteractionResult
 ```
 
+### `parseJson`
+
+`function` — Parse JSON, or return the text unchanged.
+
+```ts
+(text: string | undefined) => unknown
+```
+
 ### `parseRecordGridInput`
 
 `function` — Turn what an editor control produced into a typed value.
@@ -2484,6 +2860,14 @@ type ParseInteractionResult
 
 ```ts
 (raw: unknown) => ReviewQueueItem | null
+```
+
+### `parseSkill`
+
+`function` — A loaded skill's parts: its name, one-line description, section headings with the line each starts on, length.
+
+```ts
+(text: string | undefined) => { title?: string | undefined; description?: string | undefined; sections: { title: string…
 ```
 
 ### `pendingApprovalOf`
@@ -2534,6 +2918,30 @@ type PickerTriggerProps
 type PickerVariant
 ```
 
+### `Pill`
+
+`function` — A small status label.
+
+```ts
+({ tone, children, className }: { tone?: PillTone | undefined; children: ReactNode; className?: string | undefined; })…
+```
+
+### `PillTone`
+
+`type`
+
+```ts
+type PillTone
+```
+
+### `plural`
+
+`function` — "3 plays", "1 play".
+
+```ts
+(n: number, one: string, many?: string) => string
+```
+
 ### `POPOVER_SURFACE_ATTR`
 
 `const` — Marks the portaled panel in the DOM.
@@ -2564,6 +2972,22 @@ interface PopoverSurfaceProps
 
 ```ts
 (routes: readonly { preload: () => Promise<void>; }[], timeoutMs?: number) => () => void
+```
+
+### `pretty`
+
+`function` — JSON pretty-printed, or the text as it came.
+
+```ts
+(value: unknown) => { text: string; language: CodeLanguage; }
+```
+
+### `prettyShell`
+
+`function` — A shell command laid out for reading: one pipeline step per line, each header and body flag on its own indented line, inline JSON bodies pretty-printed.
+
+```ts
+(command: string) => string
 ```
 
 ### `ProducerErrorEvent`
@@ -2840,7 +3264,7 @@ interface ProvenanceValueProps
 
 ### `ProviderLogo`
 
-`function` — The shared brand mark when one is bundled; a tinted monogram otherwise.
+`function` — The shared brand mark when one is bundled; a neutral monogram otherwise.
 
 ```ts
 ({ provider, size }: ProviderLogoProps) => ReactNode
@@ -2916,6 +3340,22 @@ interface QuestionOptionListProps
 
 ```ts
 (files: readonly FileMention[], query: string, limit: number) => FileMention[]
+```
+
+### `RawDetails`
+
+`function` — The Details bar and its panes.
+
+```ts
+({ calls, labels, durationMs }: { calls: readonly ResolvedCall[]; labels: MaskLabels; durationMs?: number | undefined;…
+```
+
+### `readLines`
+
+`function` — OpenCode's read output: `<file>` then `00001| text` lines.
+
+```ts
+(output: string | undefined, offset?: number) => { n: number; text: string; }[]
 ```
 
 ### `readRecordGridCell`
@@ -3190,6 +3630,22 @@ type RecordGridValue
 type RecordGridWriteOutcome
 ```
 
+### `RefusalQuote`
+
+`function` — A refusal in the app's own words, quoted.
+
+```ts
+({ who, text, note }: { who: string; text: string; note?: ReactNode; }) => Element
+```
+
+### `refusalText`
+
+`function` — The error a refusal body carries: `{error}`, `{message}`, or `{error:{message}}`.
+
+```ts
+(result: unknown) => string | undefined
+```
+
 ### `renamePastedImages`
 
 `function` — Gives every generically-named clipboard image a distinct `pasted-image-<n>.<ext>` name.
@@ -3228,6 +3684,22 @@ interface ResizeHandleProps
 
 ```ts
 (list: ChatInteraction[], id: string, status: "cancelled" | "expired" | "answered" | "declined", answers?: InteractionA…
+```
+
+### `ResolvedCall`
+
+`interface` — One action as a renderer sees it.
+
+```ts
+interface ResolvedCall
+```
+
+### `ResolvedTurn`
+
+`interface` — A turn's calls, resolved: the rows each original call draws, and which calls draw none.
+
+```ts
+interface ResolvedTurn
 ```
 
 ### `resolveProvenanceStanding`
@@ -3276,6 +3748,22 @@ interface ResourceFileLimits
 
 ```ts
 interface RestoreChatInteractionsOptions
+```
+
+### `ResultItem`
+
+`interface`
+
+```ts
+interface ResultItem
+```
+
+### `ResultList`
+
+`function` — Search results or any list of records.
+
+```ts
+({ items, header, empty }: { items: ResultItem[]; header?: ReactNode; empty?: string | undefined; }) => Element
 ```
 
 ### `ReviewFeedbackDraft`
@@ -3430,6 +3918,14 @@ interface RouteChunkBoundaryProps
 interface RunDrillInProps
 ```
 
+### `safeHref`
+
+`function` — A link an agent supplied, kept only when it is a path on this site or an http(s) address.
+
+```ts
+(href: string | undefined) => string | undefined
+```
+
 ### `sameRecordGridValue`
 
 `function` — Value equality across the grid's value union, treating `undefined` as `null` so an absent key and an explicit null never read as a change.
@@ -3452,6 +3948,30 @@ interface SandboxTerminalConnection
 
 ```ts
 interface SandboxTerminalConnectionResponse
+```
+
+### `ScoreBars`
+
+`function` — Score bars with floor ticks.
+
+```ts
+({ dims, verdict, verdictTone, total, note, footer }: { dims: ScoreDimension[]; verdict?: string | undefined; verdictTo…
+```
+
+### `ScoreDimension`
+
+`interface`
+
+```ts
+interface ScoreDimension
+```
+
+### `searchSources`
+
+`function` — Sources in a web search's output: `Title:`/`URL:` pairs, markdown links, or bare URLs.
+
+```ts
+(text: string | undefined) => { url: string; title?: string | undefined; snippet?: string | undefined; }[]
 ```
 
 ### `SeatPaywall`
@@ -3492,6 +4012,14 @@ interface SeatPaywallProps
 
 ```ts
 interface SegmentsFromPartsOptions
+```
+
+### `Sentence`
+
+`function` — The collapsed sentence: verb, objects ("A and B", "A and 3 more") and meta.
+
+```ts
+({ summary, running, labels }: { summary: ToolSummary; running?: boolean | undefined; labels?: MaskLabels | undefined;…
 ```
 
 ### `SessionActionLabels`
@@ -3582,6 +4110,54 @@ interface SessionPageQuery
 (response: Response, onPhase: (phase: TurnPhaseData) => void, onIntent?: ((intent: TurnIntentData) => void) | undefined…
 ```
 
+### `ShellHttpCall`
+
+`interface` — One HTTP call found in a shell command.
+
+```ts
+interface ShellHttpCall
+```
+
+### `shellHttpCalls`
+
+`function` — The calls a command makes to URLs containing `base` (for example `/api/disco`), in order.
+
+```ts
+(command: string, base: string, output?: string | undefined, files?: ReadonlyMap<string, TurnFile> | undefined) => Shel…
+```
+
+### `shellWords`
+
+`function` — Split a shell command into words, keeping quotes on each word, with `;`, `&&`, `||`, `|` and newlines as their own words.
+
+```ts
+(command: string) => string[]
+```
+
+### `shortId`
+
+`function` — "a7d4d2…9a18": a long id shortened for reading.
+
+```ts
+(id: string) => string
+```
+
+### `SkillCard`
+
+`function` — A loaded skill: what it is for and its sections, each with the line it starts on.
+
+```ts
+({ description, sections, lineCount }: { description?: string | undefined; sections: { title: string; line: number; }[]…
+```
+
+### `skillRenderer`
+
+`function` — A loaded skill.
+
+```ts
+(label?: (name: string) => string) => ToolRenderer
+```
+
 ### `SlashCommand`
 
 `interface` — One `/` command the composer offers.
@@ -3596,6 +4172,22 @@ interface SlashCommand
 
 ```ts
 interface SmoothRevealOptions
+```
+
+### `sourceLabel`
+
+`function` — "curl in bash", "typed tool disco_page", "bash".
+
+```ts
+(call: ResolvedCall) => string
+```
+
+### `SourceList`
+
+`function` — Web sources with a letter favicon, title, address and excerpt.
+
+```ts
+({ sources, labels }: { sources: { url: string; title?: string | undefined; snippet?: string | undefined; note?: string…
 ```
 
 ### `Sparkline`
@@ -3686,6 +4278,14 @@ interface SparklineProps
 (values: readonly number[]) => number[]
 ```
 
+### `splitShellOutput`
+
+`function` — Split a command's output into one result per call: on `HTTP nnn` lines first, then into consecutive JSON values.
+
+```ts
+(output: string, count: number) => { output: string; status?: number | undefined; }[] | null
+```
+
 ### `stampInteractionAnswers`
 
 `function` — Stamps accepted values onto matching persisted interaction parts without mutating the caller's transcript or answer maps.
@@ -3702,6 +4302,22 @@ interface SparklineProps
 (confidence: number, policy?: ProvenanceConfidencePolicy) => ProvenanceStanding
 ```
 
+### `staysInView`
+
+`function` — Whether a settled row stays in view: an effect, or a failure no later call of its kind recovered.
+
+```ts
+(renderer: ToolRenderer, calls: ResolvedCall[], turn: readonly ResolvedCall[]) => boolean
+```
+
+### `str`
+
+`function` — Read a string argument by any of its names.
+
+```ts
+(args: Record<string, unknown>, ...names: string[]) => string | undefined
+```
+
 ### `StreamChatOptions`
 
 `interface` — Define options for managing and resuming streaming chat interactions with callbacks
@@ -3716,6 +4332,14 @@ interface StreamChatOptions
 
 ```ts
 (opts: StreamChatOptions) => Promise<ConsumeChatStreamResult>
+```
+
+### `SubagentCard`
+
+`function` — A helper agent's brief and what it returned.
+
+```ts
+({ agent, brief, result }: { agent?: string | undefined; brief?: string | undefined; result?: string | undefined; }) =>…
 ```
 
 ### `SubmitInteractionAnswer`
@@ -3742,12 +4366,36 @@ type SubmitInteractionAnswer
 (storageKey?: string) => string
 ```
 
+### `TeamChips`
+
+`function` — A team as chips, each with a role avatar.
+
+```ts
+({ members }: { members: { name: string; role?: string | undefined; }[]; }) => Element
+```
+
+### `TerminalCard`
+
+`function` — A command and its output, with the exit state.
+
+```ts
+({ command, output, exitCode, running, labels }: { command: string; output?: string | undefined; exitCode?: number | un…
+```
+
 ### `terminalizePendingChatInteractions`
 
 `function` — Settles every still-pending ask when the turn ends: `answered` for a turn that completed cleanly, `expired` for one that failed.
 
 ```ts
 (list: ChatInteraction[], status: "expired" | "answered") => ChatInteraction[]
+```
+
+### `ThinkingRow`
+
+`function` — A run of the model's thinking.
+
+```ts
+({ text, startedAt, endedAt, live, renderText }: { text: string; startedAt?: number | undefined; endedAt?: number | und…
 ```
 
 ### `toolCallFromPart`
@@ -3766,6 +4414,14 @@ type SubmitInteractionAnswer
 (parts: readonly unknown[] | null | undefined) => ChatToolCallInfo[]
 ```
 
+### `ToolContext`
+
+`interface` — What a renderer can read about the rest of the turn.
+
+```ts
+interface ToolContext
+```
+
 ### `ToolDetailPresentation`
 
 `interface` — Optional product-owned presentation for an existing shared tool row.
@@ -3782,6 +4438,54 @@ interface ToolDetailPresentation
 type ToolDetailRenderers
 ```
 
+### `toolGlyphs`
+
+`namespace`
+
+```ts
+namespace toolGlyphs
+```
+
+### `toolOutput`
+
+`function` — A call's output, whether the producer sent an `{ok, result, message}` envelope, a bare string, or a `{stdout, stderr, exitCode}` record.
+
+```ts
+(call: ChatToolCallInfo) => { text?: string | undefined; value: unknown; ok: boolean; error?: string | undefined; exitC…
+```
+
+### `ToolRegistry`
+
+`interface`
+
+```ts
+interface ToolRegistry
+```
+
+### `ToolRegistryOptions`
+
+`interface`
+
+```ts
+interface ToolRegistryOptions
+```
+
+### `ToolRenderer`
+
+`interface` — One kind of action: its icon, collapsed sentence, expanded card and fold class.
+
+```ts
+interface ToolRenderer
+```
+
+### `ToolRoute`
+
+`interface` — A route of the app's API, as a shell command calls it.
+
+```ts
+interface ToolRoute
+```
+
 ### `ToolRunRecord`
 
 `interface` — A retained tool run keyed by the parent message's toolCallId.
@@ -3796,6 +4500,14 @@ interface ToolRunRecord
 
 ```ts
 interface ToolRunStep
+```
+
+### `ToolSummary`
+
+`interface` — The collapsed row's sentence: verb, object, meta.
+
+```ts
+interface ToolSummary
 ```
 
 ### `trackChatReasoning`
@@ -3908,6 +4620,14 @@ Record<TurnRoutePhase, string>
 
 ```ts
 "turn_stream_lost"
+```
+
+### `TurnFile`
+
+`interface` — A file written earlier in the turn: its text, and the tool call that wrote it.
+
+```ts
+interface TurnFile
 ```
 
 ### `TurnHostControlEvent`
@@ -4060,6 +4780,14 @@ interface TurnTraceFlow
 
 ```ts
 (turnPath: string, messageId: string) => string | null
+```
+
+### `unquote`
+
+`function` — A word without its surrounding quotes.
+
+```ts
+(word: string) => string
 ```
 
 ### `upsertChatInteraction`
@@ -4548,4 +5276,12 @@ interface WorkspaceSwitcherItem
 
 ```ts
 interface WorkspaceSwitcherProps
+```
+
+### `WorkSummary`
+
+`function` — The settled turn's fold: the agent's mark, how long it worked, how many steps, what happened, and an icon strip.
+
+```ts
+({ steps, ctx, mark, children }: { steps: Step[]; ctx: ToolContext; mark?: ReactNode; children: ReactNode; }) => Element
 ```
