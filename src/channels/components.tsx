@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { copyText } from '@tangle-network/ui/utils'
 import { useChannelsClient } from './context'
 import { useChannel, useChannelConnections, useChannelConversation, useChannelConversations, useChannels, useConnectChannel, useWhatsAppNumbers, verificationExpired } from './hooks'
 import { NUMBER_CHARGE_NOTICE, NUMBER_RETRY_NOTICE, numberStage, useNumberChannel } from './numbers'
@@ -33,8 +34,7 @@ function CopyLine({ text }: { text: string }) {
   return <div className="space-y-2"><div className="flex items-start gap-2 rounded-md bg-muted p-3">
     <code className="min-w-0 flex-1 break-all">{text}</code>
     <button type="button" className={buttonClass} aria-label={`Copy ${text}`} onClick={async () => {
-      try { await navigator.clipboard.writeText(text); setMessage('Copied') }
-      catch { setMessage('Copy is unavailable. Select and copy the displayed text.') }
+      setMessage(await copyText(text) ? 'Copied' : 'Copy is unavailable. Select and copy the displayed text.')
     }}>Copy</button>
   </div>{message && <p role="status" className="text-sm">{message}</p>}</div>
 }

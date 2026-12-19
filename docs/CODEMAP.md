@@ -124,7 +124,7 @@ _159 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./store`](api/store.md) | 16 | — |
 | [`./stream`](api/stream.md) | 68 | `interactions`, `plans` |
 | [`./studio`](api/studio.md) | 68 | `media`, `runtime`, `tools`, `vault`, `web` |
-| [`./studio-react`](api/studio-react.md) | 51 | `runtime`, `studio`, `vault`, `web-react` |
+| [`./studio-react`](api/studio-react.md) | 53 | `runtime`, `studio`, `vault`, `web-react` |
 | [`./studio/generated-media`](api/studio-generated-media.md) | 39 | `media`, `tools`, `vault`, `web` |
 | [`./teams`](api/teams.md) | 38 | — |
 | [`./teams-react`](api/teams-react.md) | 8 | `teams`, `web-react` |
@@ -1264,11 +1264,11 @@ Depends on: `media`, `runtime`, `tools`, `vault`, `web`
 
 ## `./studio-react`
 
-Source: `src/studio-react/index.tsx` · 51 exports
+Source: `src/studio-react/index.tsx` · 53 exports
 
 Depends on: `runtime`, `studio`, `vault`, `web-react`
 
-`AudioTogglePill`, `ComposerBand`, `ComposerType`, `CustomSizeForm`, `DeferredDelete`, `downloadGenerationFiles`, `downloadGenerationsViaAnchor`, `formatClock`, `GenerationHistoryState`, `GenerationNoticeChip`, `GenerationSetting`, `GenerationSettings`, `MediaTile`, `MediaTileProps`, `MediaTypeSegment`, `MediaTypeSegments`, `MediaViewerModal`, `MediaViewerModalProps`, `MenuPill`, `OptionChoice`, `OptionPill`, `optionValueLabel`, `ReferencePill`, `StudioAudioElementLike`, `StudioComposer`, `StudioComposerProps`, `StudioGenerationScreen`, `StudioGenerationScreenProps`, `studioHistoryFetcher`, `StudioHistoryScreen`, `StudioHistoryScreenProps`, `StudioHomeScreen`, `StudioHomeScreenProps`, `StudioPlayback`, `StudioPlaybackProvider`, `StudioScreen`, `studioShouldRevalidate`, `StudioToastInput`, `StudioToastProvider`, `useBatchNavigation`, `UseBatchNavigationOptions`, `useDeferredDelete`, `UseDeferredDeleteOptions`, `useGenerationHistory`, `UseGenerationHistoryOptions`, `useStudioGenerations`, `useStudioPlayback`, `useStudioScreens`, `useStudioToast`, `VaultPathPopover`, `VaultPathPopoverProps`
+`AudioTogglePill`, `ComposerBand`, `ComposerType`, `CustomSizeForm`, `DeferredDelete`, `downloadGenerationFiles`, `downloadGenerationsViaAnchor`, `formatClock`, `GenerationHistoryState`, `GenerationNoticeChip`, `GenerationSetting`, `GenerationSettings`, `MediaTile`, `MediaTileProps`, `MediaTypeSegment`, `MediaTypeSegments`, `MediaViewerModal`, `MediaViewerModalProps`, `MenuPill`, `OptionChoice`, `OptionPill`, `optionValueLabel`, `ReferencePill`, `StudioAudioElementLike`, `StudioComposer`, `StudioComposerProps`, `StudioConfirmDialog`, `StudioConfirmDialogProps`, `StudioGenerationScreen`, `StudioGenerationScreenProps`, `studioHistoryFetcher`, `StudioHistoryScreen`, `StudioHistoryScreenProps`, `StudioHomeScreen`, `StudioHomeScreenProps`, `StudioPlayback`, `StudioPlaybackProvider`, `StudioScreen`, `studioShouldRevalidate`, `StudioToastInput`, `StudioToastProvider`, `useBatchNavigation`, `UseBatchNavigationOptions`, `useDeferredDelete`, `UseDeferredDeleteOptions`, `useGenerationHistory`, `UseGenerationHistoryOptions`, `useStudioGenerations`, `useStudioPlayback`, `useStudioScreens`, `useStudioToast`, `VaultPathPopover`, `VaultPathPopoverProps`
 
 [Full API →](api/studio-react.md)
 

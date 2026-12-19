@@ -31,6 +31,7 @@ import {
   type SettingsListMenuItem,
 } from '@tangle-network/ui/primitives'
 import { Check, ChevronDown, Copy } from 'lucide-react'
+import { copyText } from '@tangle-network/ui/utils'
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { INVITATION_EMAIL_HINT, INVITATION_EXPIRY_DAYS, isInvitationEmail, type InvitationDelivery } from '../teams/invitations'
 import { hasWorkspaceRole, type WorkspaceRole } from '../teams/roles'
@@ -338,7 +339,7 @@ export interface InvitationsSectionProps {
   /** Adds Resend email. A `link` delivery offers none. */
   onResend?(input: { invitationId: string }): Promise<MutationOutcome<unknown>>
   onRevoke(input: { invitationId: string }): Promise<MutationOutcome<unknown>>
-  /** Copies the invite link; defaults to `navigator.clipboard.writeText`. */
+  /** Copies the invite link; defaults to Brand's clipboard writer (`copyText`). */
   onCopy?(input: { inviteUrl: string }): void | Promise<void>
   /** `link` when the product sends no invitation email: pending rows say that no email was sent. Defaults to `email`. */
   delivery?: InvitationDelivery
@@ -361,7 +362,7 @@ function useCopyLink(onCopy?: InvitationsSectionProps['onCopy']) {
   const copy = async (inviteUrl: string) => {
     try {
       if (onCopy) await onCopy({ inviteUrl })
-      else await navigator.clipboard.writeText(inviteUrl)
+      else if (!(await copyText(inviteUrl))) throw new Error('Clipboard unavailable')
       setError(null)
       setNote('Link copied')
       return true

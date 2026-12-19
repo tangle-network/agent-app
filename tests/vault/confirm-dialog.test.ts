@@ -6,7 +6,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
+import { createElement, useState } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -144,5 +144,59 @@ describe('ConfirmDialog', () => {
     fireEvent.click(screen.getByRole('alertdialog'))
     expect(onConfirm).not.toHaveBeenCalled()
     expect(onCancel).not.toHaveBeenCalled()
+  })
+
+  it('keeps Brand\'s panel widths, so a phone keeps a margin on each side', () => {
+    mount({ className: 'studio-layer-confirm' })
+    const classes = screen.getByRole('alertdialog').className.split(/\s+/)
+    // A width class here replaced Brand's phone width, so a 390px screen showed the panel edge to edge.
+    expect(classes).toContain('max-w-[calc(100%-2rem)]')
+    expect(classes).toContain('sm:max-w-lg')
+    expect(classes.filter((name) => /^max-w-/.test(name))).toEqual(['max-w-[calc(100%-2rem)]'])
+    expect(classes).toContain('studio-layer-confirm')
+  })
+})
+
+/** A caller that opens the confirmation from its own button, the way the vault and Studio do. */
+function Opener({ field = false }: { field?: boolean }) {
+  const [open, setOpen] = useState(false)
+  return createElement('div', null,
+    createElement('button', { type: 'button', onClick: () => setOpen(true) }, 'Delete draft'),
+    createElement(ConfirmDialog, {
+      open,
+      title: 'Discard draft?',
+      confirmLabel: 'Discard',
+      destructive: true,
+      onConfirm: () => setOpen(false),
+      onCancel: () => setOpen(false),
+      children: field ? createElement('input', { 'aria-label': 'New file path' }) : undefined,
+    }),
+  )
+}
+
+describe('ConfirmDialog focus return', () => {
+  it.each([
+    ['Escape', async (user: ReturnType<typeof userEvent.setup>) => { await user.keyboard('{Escape}') }],
+    ['Cancel', async (user: ReturnType<typeof userEvent.setup>) => { await user.click(screen.getByRole('button', { name: 'Cancel' })) }],
+    ['the confirm button', async (user: ReturnType<typeof userEvent.setup>) => { await user.click(screen.getByRole('button', { name: 'Discard' })) }],
+  ])('puts focus back on the control that opened it after %s', async (_how, close) => {
+    const user = userEvent.setup()
+    render(createElement(Opener))
+    const opener = screen.getByRole('button', { name: 'Delete draft' })
+    await user.click(opener)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }))
+    await close(user)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('returns from a dialog that opened on its field', async () => {
+    const user = userEvent.setup()
+    render(createElement(Opener, { field: true }))
+    const opener = screen.getByRole('button', { name: 'Delete draft' })
+    await user.click(opener)
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'New file path' }))
+    await user.keyboard('{Escape}')
+    expect(document.activeElement).toBe(opener)
   })
 })

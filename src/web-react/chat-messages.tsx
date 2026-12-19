@@ -1,7 +1,8 @@
 /** Message-thread composition and per-message presentation. */
-import { useEffect, useMemo, useRef, useState, memo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, memo, type ReactNode } from 'react'
 import { isViewerMessage, MessageAuthor, partitionBySpeaker, SpeakerHeader, TRANSCRIPT_TEXT, type SpeakerPart } from '@tangle-network/ui/chat'
 import { Markdown } from '@tangle-network/ui/markdown'
+import { CopyButton } from '@tangle-network/ui/primitives'
 import type { ChatAuthor } from '@tangle-network/ui/types'
 import { POPOVER_OPTION_FOCUS } from './controls'
 import { DurableChatCards, type DurableChatCardsProps } from './durable-chat-cards'
@@ -85,48 +86,16 @@ function copyTextOf(msg: ChatUiMessage): string {
   return msg.content
 }
 
-/** Copies the message's plain text; swaps to a check for a beat on success.
+/** Copies the message's plain text with Brand's copy button, drawn quiet for the meta lane.
  *  Quiet chrome only — labeled mode's meta line is information, not action. */
 function CopyMessageButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(
-    () => () => {
-      if (timerRef.current !== null) clearTimeout(timerRef.current)
-    },
-    [],
-  )
-  const copy = () => {
-    const clipboard = navigator.clipboard
-    if (!clipboard) return
-    void clipboard.writeText(text).then(
-      () => {
-        setCopied(true)
-        if (timerRef.current !== null) clearTimeout(timerRef.current)
-        timerRef.current = setTimeout(() => setCopied(false), 1200)
-      },
-      () => {},
-    )
-  }
   return (
-    <button
-      type="button"
-      onClick={copy}
+    <CopyButton
+      text={text}
       aria-label="Copy message"
       title="Copy message"
-      className="rounded p-0.5 text-muted-foreground transition hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {copied ? (
-        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <polyline points="20 6 9 17 4 12" />
-        </svg>
-      ) : (
-        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <rect x="9" y="9" width="13" height="13" rx="2" />
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </svg>
-      )}
-    </button>
+      className="min-h-7 min-w-7 rounded border-transparent bg-transparent p-0.5 hover:border-transparent hover:bg-accent"
+    />
   )
 }
 

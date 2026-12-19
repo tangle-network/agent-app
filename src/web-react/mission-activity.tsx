@@ -177,11 +177,14 @@ function LaneRow({ run, staggerIndex }: { run: StepAgentActivity; staggerIndex: 
             .join(' · ')}
         </span>
       )}
-      <span className="flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums text-muted-foreground/70">
-        {tone !== 'live' && tone !== 'ok' && <span>{run.status}</span>}
-        {cost && <span>{cost}</span>}
-        {duration && <span>{duration}</span>}
-      </span>
+      {/* An empty trailer still takes the row's gap, which a live run's label needs. */}
+      {((tone !== 'live' && tone !== 'ok') || cost || duration) && (
+        <span className="flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums text-muted-foreground/70">
+          {tone !== 'live' && tone !== 'ok' && <span>{run.status}</span>}
+          {cost && <span>{cost}</span>}
+          {duration && <span>{duration}</span>}
+        </span>
+      )}
     </div>
   )
 }

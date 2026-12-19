@@ -1,26 +1,26 @@
 /** GENERATED from @tangle-network/brand/styles/legacy-light.css
- * SHA-256: 136a5a998e07ea4717bb866b2f0be6cb6d44770169eccb30f3310f0416541bcb
+ * SHA-256: 1ee104ac6220d335b1607e542402ec23187f5d0f05c47974eea4979256e1101a
  * Run node src/theme/build.mjs --write; do not edit colors or ratios here. */
 export const brandThemes = {
   "light": {
     "background": "225 26.6667% 94.1176%",
-    "foreground": "0 0% 13.7255%",
+    "foreground": "230 8.3333% 14.1176%",
     "card": "0 0% 100%",
-    "cardForeground": "0 0% 13.7255%",
+    "cardForeground": "230 8.3333% 14.1176%",
     "popover": "0 0% 100%",
-    "popoverForeground": "0 0% 13.7255%",
+    "popoverForeground": "230 8.3333% 14.1176%",
     "primary": "246.2264 92.1739% 54.902%",
     "primaryForeground": "0 0% 100%",
     "secondary": "225 28.5714% 94.5098%",
-    "secondaryForeground": "0 0% 13.7255%",
+    "secondaryForeground": "230 8.3333% 14.1176%",
     "muted": "225 28.5714% 94.5098%",
-    "mutedForeground": "0 0% 36.4706%",
+    "mutedForeground": "232.5 4.1667% 37.6471%",
     "accent": "225 28.5714% 94.5098%",
-    "accentForeground": "0 0% 13.7255%",
+    "accentForeground": "230 8.3333% 14.1176%",
     "destructive": "0 75.1244% 39.4118%",
     "destructiveForeground": "0 0% 100%",
     "border": "222.8571 6.6667% 79.4118%",
-    "input": "0 0% 36.4706%",
+    "input": "232.5 4.1667% 37.6471%",
     "ring": "245.9504 54.2601% 56.2745%",
     "success": "154.8148 64.8% 24.5098%",
     "warning": "38.2979 65.2778% 28.2353%",
@@ -33,7 +33,7 @@ export const brandThemes = {
     "cardEdge": "hsl(222.8571 6.6667% 79.4118%)",
     "canvasRender": {
       "grid": "#c7c9ce",
-      "snapGrid": "#5d5d5d",
+      "snapGrid": "#5c5d64",
       "snapGuide": "#1c6085",
       "snapPage": "#775519",
       "snapElement": "#b01919",
@@ -42,28 +42,28 @@ export const brandThemes = {
       "placeholderFill": "#f4f5fb",
       "placeholderStroke": "#c7c9ce",
       "brokenFill": "#edeff5",
-      "brokenStroke": "#5d5d5d"
+      "brokenStroke": "#5c5d64"
     }
   },
   "dark": {
     "background": "246.6667 31.0345% 5.6863%",
-    "foreground": "0 0% 90.1961%",
+    "foreground": "247.5 19.0476% 91.7647%",
     "card": "244.2857 22.5806% 12.1569%",
-    "cardForeground": "0 0% 90.1961%",
+    "cardForeground": "247.5 19.0476% 91.7647%",
     "popover": "242.7273 18.9655% 22.7451%",
-    "popoverForeground": "0 0% 90.1961%",
+    "popoverForeground": "247.5 19.0476% 91.7647%",
     "primary": "245.5556 93.1034% 88.6275%",
     "primaryForeground": "0 0% 0%",
     "secondary": "243.3333 20.4545% 17.2549%",
-    "secondaryForeground": "0 0% 90.1961%",
+    "secondaryForeground": "247.5 19.0476% 91.7647%",
     "muted": "243.3333 20.4545% 17.2549%",
-    "mutedForeground": "0 0% 67.0588%",
+    "mutedForeground": "240 4.2945% 68.0392%",
     "accent": "243.3333 20.4545% 17.2549%",
-    "accentForeground": "0 0% 90.1961%",
+    "accentForeground": "247.5 19.0476% 91.7647%",
     "destructive": "0 74.4681% 90.7843%",
     "destructiveForeground": "0 0% 0%",
     "border": "245 18.4615% 25.4902%",
-    "input": "0 0% 67.0588%",
+    "input": "240 4.2945% 68.0392%",
     "ring": "245.5556 93.1034% 88.6275%",
     "success": "155.1429 64.8148% 78.8235%",
     "warning": "38.5714 65.1163% 83.1373%",
@@ -76,7 +76,7 @@ export const brandThemes = {
     "cardEdge": "hsl(245 18.4615% 25.4902%)",
     "canvasRender": {
       "grid": "#37354d",
-      "snapGrid": "#ababab",
+      "snapGrid": "#aaaab1",
       "snapGuide": "#c4e2f3",
       "snapPage": "#f0dcb8",
       "snapElement": "#f9d6d6",
@@ -85,7 +85,7 @@ export const brandThemes = {
       "placeholderFill": "#12111d",
       "placeholderStroke": "#37354d",
       "brokenFill": "#242335",
-      "brokenStroke": "#ababab"
+      "brokenStroke": "#aaaab1"
     }
   }
 } as const

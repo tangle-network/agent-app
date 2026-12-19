@@ -12,7 +12,7 @@ import type { AgentProfileMcpServer } from '@tangle-network/agent-interface/prof
 import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from '@tangle-network/sandbox-ui/primitives'
 import { Field, fieldMessageId, StatusPill, type StatusTone } from '@tangle-network/ui/primitives'
 import { publicHttpsUrlProblem, type McpHealth, type ProfileEditorMcpPort } from '../profile-editor'
-import { formRow, formText, noAutofill } from './agent-profile-form-kit'
+import { formRow, formText, noAutofill, StatusLine } from './agent-profile-form-kit'
 import type { AgentProfileRegistryPort } from './agent-profile-registry'
 import { AgentProfileRegistryMcpSearch } from './agent-profile-registry-search'
 
@@ -254,9 +254,11 @@ export function McpServersEditor({ servers, onChange, port, disabled, lockReason
               </div>
               <p className={`truncate ${formText.muted}`} title={target || undefined}>{target || 'No address yet'}</p>
               {description && <p className={formText.muted}>{description}</p>}
-              {policyProblem && <p className={formText.error}>{policyProblem}</p>}
+              {policyProblem && <StatusLine tone="error">{policyProblem}</StatusLine>}
               {on && !local && result && result !== 'checking' && !result.ok && result.problem !== 'not-checkable' &&
-                <p className={result.problem === 'auth-required' || result.problem === 'unavailable' ? formText.muted : formText.error}>{result.message}</p>}
+                (result.problem === 'auth-required' || result.problem === 'unavailable'
+                  ? <p className={formText.muted}>{result.message}</p>
+                  : <StatusLine tone="error">{result.message}</StatusLine>)}
               {on && result && result !== 'checking' && result.ok && result.tools.length > 0 &&
                 <p className={`line-clamp-2 ${formText.muted}`}>Tools: {result.tools.map(tool => tool.name).join(', ')}</p>}
             </div>

@@ -159,26 +159,33 @@ export function GitHubSourcePicker({ port, purpose, disabled = false, connectHre
   }
 
   const repositoryInvalid = repositoryText.trim() !== '' && repository === '' && !parseGitHubLocation(repositoryText)
-  const repositoryMessage = repositoryInvalid
-    ? <span className={formText.error}>Enter a repository as owner/repo, or paste its GitHub link.</span>
-    : latest.state === 'failed' ? <span className={formText.error}>{latest.failure.message}</span>
+  // Failures go to the Field's error line, which Brand draws with its warning icon and announces.
+  const repositoryError = repositoryInvalid ? 'Enter a repository as owner/repo, or paste its GitHub link.'
+    : latest.state === 'failed' ? latest.failure.message
+    : undefined
+  const repositoryMessage = repositoryError ? undefined
     : latest.state === 'loading' ? <StatusLine tone="pending">Checking {repository}…</StatusLine>
     : latest.state === 'done' ? <StatusLine tone="success">{latest.value.repository.private ? 'Private' : 'Public'} · default branch {latest.value.repository.defaultBranch}</StatusLine>
     : repositories.state === 'failed' ? <span className={formText.muted}>{repositories.failure.message}</span>
     : undefined
   const shaInvalid = version === 'pinned' && shaText.trim() !== '' && !isCommitSha(shaText.trim())
+  const versionError = version === 'latest' ? undefined
+    : shaInvalid ? 'Enter the full 40-character commit SHA.'
+    : pinned.state === 'failed' ? pinned.failure.message
+    : undefined
   const versionMessage = version === 'latest'
     ? latest.state === 'done' ? <span className={formText.muted}>{describeCommit(latest.value.commit)}</span> : undefined
-    : shaInvalid ? <span className={formText.error}>Enter the full 40-character commit SHA.</span>
-    : pinned.state === 'failed' ? <span className={formText.error}>{pinned.failure.message}</span>
+    : versionError ? undefined
     : pinned.state === 'loading' ? <StatusLine tone="pending">Looking up the commit…</StatusLine>
     : pinned.state === 'done' ? <StatusLine tone="success">{describeCommit(pinned.value)}</StatusLine>
     : undefined
   const checked = check.state === 'done' ? check.value : null
-  const pathMessage = !commit ? undefined
-    : files.state === 'failed' ? <span className={formText.error}>{files.failure.message}</span>
+  const pathError = !commit ? undefined
+    : files.state === 'failed' ? files.failure.message
+    : check.state === 'failed' ? check.failure.message
+    : undefined
+  const pathMessage = !commit || pathError ? undefined
     : check.state === 'loading' ? <StatusLine tone="pending">Reading {path}…</StatusLine>
-    : check.state === 'failed' ? <span className={formText.error}>{check.failure.message}</span>
     : checked ? <StatusLine tone="success">{checked.skill
       ? <>Skill <span className="font-medium">{checked.skill.name}</span>: {checked.skill.description}</>
       : <>{checked.path} · {Math.max(1, Math.round(checked.size / 1024))} KB</>}</StatusLine>
@@ -187,7 +194,7 @@ export function GitHubSourcePicker({ port, purpose, disabled = false, connectHre
   const ready = checked !== null && !blocked && !disabled
 
   return <div className="space-y-4">
-    <Field label="Repository" htmlFor={fieldId('repository')} error={undefined} hint={repositoryMessage}>
+    <Field label="Repository" htmlFor={fieldId('repository')} error={repositoryError} hint={repositoryMessage}>
       <SuggestInput id={fieldId('repository')} value={repositoryText} disabled={disabled}
         placeholder={repositories.state === 'done' ? 'Search your repositories' : 'owner/repo'}
         onChange={setRepositoryText} onCommit={commitRepository}
@@ -196,7 +203,7 @@ export function GitHubSourcePicker({ port, purpose, disabled = false, connectHre
         invalid={repositoryInvalid || latest.state === 'failed'} describedBy={fieldMessageId(fieldId('repository'))} />
     </Field>
     <div className={formRow}>
-      <Field label="Version" htmlFor={fieldId('version')} hint={versionMessage}>
+      <Field label="Version" htmlFor={fieldId('version')} error={versionError} hint={versionMessage}>
         <SegmentedControl id={fieldId('version')} aria-label="Version" value={version}
           onValueChange={next => setVersion(next)}
           options={[{ value: 'latest', label: 'Latest commit' }, { value: 'pinned', label: 'Pin a commit' }]}
@@ -208,7 +215,7 @@ export function GitHubSourcePicker({ port, purpose, disabled = false, connectHre
           className="font-mono" onChange={event => setShaText(event.target.value)} />
       </Field>}
     </div>
-    <Field label={purpose === 'skill' ? 'Skill file' : 'File'} htmlFor={fieldId('path')} hint={pathMessage}>
+    <Field label={purpose === 'skill' ? 'Skill file' : 'File'} htmlFor={fieldId('path')} error={pathError} hint={pathMessage}>
       <SuggestInput id={fieldId('path')} value={pathText} disabled={disabled || !commit}
         placeholder={purpose === 'skill' ? 'skills/research/SKILL.md' : 'docs/guide.md'}
         onChange={setPathText} onCommit={next => setPath(next)}

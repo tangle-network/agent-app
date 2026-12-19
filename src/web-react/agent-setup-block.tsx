@@ -1,5 +1,6 @@
 import { ArrowUpRight, Check, Copy } from 'lucide-react'
 import { Button } from '@tangle-network/ui/primitives'
+import { copyText } from '@tangle-network/ui/utils'
 import { useEffect, useRef, useState } from 'react'
 
 export interface AgentSetupBlockProps {
@@ -38,9 +39,9 @@ export function AgentSetupBlock({ productName, setupUrl, linkLabel, markdown, de
   }, [])
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(prompt)
-      if (!mounted.current) return
+    const copiedPrompt = await copyText(prompt)
+    if (!mounted.current) return
+    if (copiedPrompt) {
       if (copiedResetTimer.current !== null) clearTimeout(copiedResetTimer.current)
       setCopied(true)
       setNotice('Copied. Paste it into your coding agent.')
@@ -48,8 +49,7 @@ export function AgentSetupBlock({ productName, setupUrl, linkLabel, markdown, de
         setCopied(false)
         copiedResetTimer.current = null
       }, 2000)
-    } catch {
-      if (!mounted.current) return
+    } else {
       if (copiedResetTimer.current !== null) clearTimeout(copiedResetTimer.current)
       copiedResetTimer.current = null
       setCopied(false)
