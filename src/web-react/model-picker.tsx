@@ -40,6 +40,13 @@ export interface ModelPickerProps {
     label: string
     match: (model: CatalogModel) => boolean
   }
+  /** Labeled sections shown when the picker opens, in order, after `priorityGroup` and before Recommended: a
+   *  product's own grouping of its models, such as one section per connected account. A model shows in the first
+   *  group it matches and nowhere below it. */
+  groups?: ReadonlyArray<{ key: string; label: string; match: (model: CatalogModel) => boolean }>
+  /** The panel's last rows, below the list: the product's own actions and notices, such as "Add a model or key".
+   *  Interactive elements here join the picker's arrow-key navigation when they are buttons. */
+  footer?: ReactNode
   /** Trigger treatment — see {@link PickerVariant}. Default `chip`. */
   variant?: PickerVariant
   /** Optional accessible trigger content for a picker docked beside an editable model field. */
@@ -185,7 +192,7 @@ function ModelRow({
 export function ModelPicker({
   value, onChange, models, loading = false, error, onRetry, disabled = false,
   id, 'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy, 'aria-describedby': ariaDescribedBy,
-  renderProviderBadge, recommendedLabel = 'Recommended', priorityGroup,
+  renderProviderBadge, recommendedLabel = 'Recommended', priorityGroup, groups, footer,
   variant = 'chip', triggerContent, defaultOption,
 }: ModelPickerProps) {
   const [open, setOpen] = useState(false)
@@ -206,8 +213,8 @@ export function ModelPicker({
   const unavailable = error != null
   const sortedModels = useMemo(() => sortModelsByFreshness(models), [models])
   const someTextModelsHaveTools = models.some(model => (!model.output || model.output === 'text') && model.supportsTools)
-  const contentKey = useMemo(() => ({ query, showAll, loading, error, models, value, priorityGroup }),
-    [query, showAll, loading, error, models, value, priorityGroup])
+  const contentKey = useMemo(() => ({ query, showAll, loading, error, models, value, priorityGroup, groups }),
+    [query, showAll, loading, error, models, value, priorityGroup, groups])
 
   useEffect(() => {
     if (disabled) changeOpen(false)
@@ -253,9 +260,15 @@ export function ModelPicker({
   const sections = useMemo(() => {
     const isPriority = priorityGroup ? (m: CatalogModel) => priorityGroup.match(m) : () => false
     const priority = priorityGroup ? sortedModels.filter(isPriority) : []
-    const featured = sortedModels.filter((model) => model.featured && !isPriority(model))
+    const grouped = new Set(priority.map((model) => model.id))
+    const named = (groups ?? []).map((group) => {
+      const items = sortedModels.filter((model) => !grouped.has(model.id) && group.match(model))
+      for (const model of items) grouped.add(model.id)
+      return { key: group.key, label: group.label, items }
+    }).filter((group) => group.items.length > 0)
+    const featured = sortedModels.filter((model) => model.featured && !grouped.has(model.id))
     const recommended = featured.slice(0, MAX_RECOMMENDED_MODELS)
-    const visibleIds = new Set([...priority, ...recommended].map((model) => model.id))
+    const visibleIds = new Set([...grouped, ...recommended.map((model) => model.id)])
     const currentSelection = sortedModels.find((model) => model.id === value && !visibleIds.has(model.id))
     const byProvider: Array<{ provider: string; items: CatalogModel[] }> = []
     for (const model of sortedModels) {
@@ -264,8 +277,8 @@ export function ModelPicker({
       if (last && last.provider === model.provider) last.items.push(model)
       else byProvider.push({ provider: model.provider, items: [model] })
     }
-    return { priority, recommended, currentSelection, byProvider }
-  }, [sortedModels, priorityGroup, value])
+    return { priority, named, recommended, currentSelection, byProvider }
+  }, [sortedModels, priorityGroup, groups, value])
 
   const select = (modelId: string) => {
     if (disabled || (modelId && (loading || unavailable))) return
@@ -394,6 +407,10 @@ export function ModelPicker({
                 <SectionHeader>{priorityGroup.label}</SectionHeader>
                 {sections.priority.map(row)}
               </>}
+              {sections.named.map((group) => <div key={group.key}>
+                <SectionHeader>{group.label}</SectionHeader>
+                {group.items.map(row)}
+              </div>)}
               {sections.currentSelection && !showAll && <>
                 <SectionHeader>Selected model</SectionHeader>
                 {row(sections.currentSelection)}
@@ -402,7 +419,7 @@ export function ModelPicker({
                 <SectionHeader>{recommendedLabel}</SectionHeader>
                 {sections.recommended.map(row)}
               </>}
-              {sections.recommended.length === 0 && sections.priority.length === 0 && !sections.currentSelection && (
+              {sections.recommended.length === 0 && sections.priority.length === 0 && sections.named.length === 0 && !sections.currentSelection && (
                 <div className="px-3 py-3 text-sm text-muted-foreground">Search or browse all models</div>
               )}
               {sections.byProvider.length > 0 && <button
@@ -420,6 +437,7 @@ export function ModelPicker({
             </>
           )}
         </div>
+        {footer && <div className="shrink-0 border-t border-border p-1">{footer}</div>}
       </PopoverSurface>
     </div>
   )

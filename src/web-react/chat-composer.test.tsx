@@ -383,6 +383,40 @@ describe('ModelPicker priorityGroup', () => {
   })
 })
 
+describe('ModelPicker groups and footer', () => {
+  it('shows each connection as its own section on open, once each, with the footer last', () => {
+    const models = [
+      model({ id: 'disco/glm', name: 'GLM 5.3', provider: 'zai', featured: true }),
+      model({ id: 'plan-a/sonnet', name: 'Claude Sonnet', provider: 'anthropic', featured: true }),
+      model({ id: 'plan-b/gpt', name: 'GPT 5', provider: 'openai' }),
+    ]
+    render(
+      <ModelPicker
+        value="disco/glm"
+        onChange={vi.fn()}
+        models={models}
+        groups={[
+          { key: 'disco', label: 'Disco', match: (m) => m.id.startsWith('disco/') },
+          { key: 'a', label: 'Claude subscription', match: (m) => m.id.startsWith('plan-a/') },
+          { key: 'b', label: 'OpenAI key', match: (m) => m.id.startsWith('plan-b/') },
+        ]}
+        footer={<a href="/settings">Add a model or key</a>}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button'))
+
+    const order = ['Disco', 'Claude subscription', 'OpenAI key', 'Add a model or key']
+      .map((text) => screen.getByText(text))
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+    // Grouped models are not repeated under Recommended or "Browse all models".
+    expect(screen.queryByText('Recommended')).toBeNull()
+    expect(screen.getAllByText('Claude Sonnet')).toHaveLength(1)
+    expect(screen.getAllByText('GPT 5')).toHaveLength(1)
+  })
+})
+
 describe('ModelPicker popover viewport clamp', () => {
   const models = [model({ id: 'anthropic/sonnet', name: 'Claude Sonnet', provider: 'anthropic' })]
   const PANEL_WIDTH = 420
