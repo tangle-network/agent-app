@@ -4,7 +4,7 @@
 
 Source: `src/web-react/index.tsx`
 
-561 exports.
+568 exports.
 
 ### `acceptRejectionReason`
 
@@ -348,6 +348,14 @@ interface ApiAccessWorkspace
 
 ```ts
 (draft: string, transcript: string) => string
+```
+
+### `appendReasoningSegment`
+
+`function` — A live reasoning delta on a turn's ordered segments: it extends a trailing reasoning run, or opens a new run, timed from `at` (epoch ms), after a tool call, text or notice.
+
+```ts
+(segments: readonly ChatMessageSegment[], delta: string, at?: number) => ChatMessageSegment[]
 ```
 
 ### `ATTACHMENT_ACCEPT`
@@ -2158,6 +2166,14 @@ type InteractionSubmitResult
 (event: unknown) => event is TurnPhaseEvent
 ```
 
+### `isTurnStepEvent`
+
+`function` — True for a {@link TURN_STEP_EVENT} with a numeric step.
+
+```ts
+(event: unknown) => event is TurnStepEvent
+```
+
 ### `lateAnswerMessage`
 
 `function` — Renders the late answer as a self-contained chat message: the original question, its context, and the user's answer(s).
@@ -3467,7 +3483,15 @@ interface SeatPaywallProps
 `function` — The ordered text, tool and notice runs of a message, as the transcript interleaves them.
 
 ```ts
-(parts: readonly unknown[] | null | undefined) => ChatMessageSegment[]
+(parts: readonly unknown[] | null | undefined, options?: SegmentsFromPartsOptions) => ChatMessageSegment[]
+```
+
+### `SegmentsFromPartsOptions`
+
+`interface` — Options for {@link segmentsFromParts}.
+
+```ts
+interface SegmentsFromPartsOptions
 ```
 
 ### `SessionActionLabels`
@@ -3540,6 +3564,14 @@ interface SessionPageQuery
 
 ```ts
 (run: () => Promise<InteractionSubmitResult>, timeoutMs?: number) => Promise<InteractionSubmitResult>
+```
+
+### `settleReasoningSegment`
+
+`function` — End a trailing live reasoning run at `at` (epoch ms): the model called a tool, began its answer, or the turn ended.
+
+```ts
+(segments: readonly ChatMessageSegment[], at?: number) => ChatMessageSegment[]
 ```
 
 ### `settleTurnResponse`
@@ -3862,6 +3894,14 @@ type TrackedChatStreamCallbacks
 Record<TurnRoutePhase, string>
 ```
 
+### `TURN_STEP_EVENT`
+
+`const` — Stream event marking that the agent began another model step: each new model request in the turn.
+
+```ts
+"session.run.step"
+```
+
 ### `TURN_STREAM_LOST_CODE`
 
 `const` — Error code {@link settleTurnResponse} reports when a progress-first stream closes before the turn started.
@@ -3948,6 +3988,22 @@ type TurnResponseData
 
 ```ts
 type TurnRoutePhase
+```
+
+### `TurnStepData`
+
+`type` — The data of a {@link TURN_STEP_EVENT}.
+
+```ts
+type TurnStepData
+```
+
+### `TurnStepEvent`
+
+`type` — A {@link TURN_STEP_EVENT} as it crosses the wire.
+
+```ts
+type TurnStepEvent
 ```
 
 ### `TurnTraceButton`

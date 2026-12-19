@@ -819,7 +819,7 @@ type VaultHeadReader
 `function` — The per-path write count: 0 for a path never written, and deletes count.
 
 ```ts
-(state: Pick<VaultHeadState, "metadata" | "sequence" | "revision">) => number
+(state: Pick<VaultHeadState, "metadata" | "revision" | "sequence">) => number
 ```
 
 ### `VaultHeadState`

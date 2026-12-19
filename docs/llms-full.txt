@@ -3884,6 +3884,14 @@ interface BuildDispatchPartsInput
 <TContext>(request: Request, options: { authorize: (args: ChatTurnAuthorizeArgs) => Promise<ChatTurnAuthorization<TCont…
 ```
 
+### `CHAT_STEER_MAX_CHARS`
+
+`const` — The words a steered message may carry: the runtime's bounded event content, with room for the frame.
+
+```ts
+8000
+```
+
 ### `ChatAttachmentInput`
 
 `interface` — `POST` turn-body entry describing a file already uploaded to the product's store (vault/object-store) — distinct from an inline {@link * ChatTurnFilePartInput} (which carries bytes) and from a {@link…
@@ -3946,6 +3954,30 @@ type ChatRouteDurableProjectionLogger
 
 ```ts
 type ChatRouteEvent
+```
+
+### `ChatSteerMarker`
+
+`interface` — What the shell keeps on the recorded message's text part, so a transcript can say where the message stands.
+
+```ts
+interface ChatSteerMarker
+```
+
+### `ChatSteerRow`
+
+`interface` — The message row the route records for a delivered message.
+
+```ts
+interface ChatSteerRow
+```
+
+### `ChatSteerSandboxSession`
+
+`interface` — The public Sandbox session surface the delivery needs (SDK `SandboxSession`), structurally.
+
+```ts
+interface ChatSteerSandboxSession
 ```
 
 ### `ChatTurnAfterAuthorizeArgs`
@@ -4356,6 +4388,46 @@ type ChatTurnSandboxBackend
 interface ChatTurnSandboxBinding
 ```
 
+### `ChatTurnSteerArgs`
+
+`interface` — Identity and access have been checked before `target` is called.
+
+```ts
+interface ChatTurnSteerArgs
+```
+
+### `ChatTurnSteerOptions`
+
+`interface`
+
+```ts
+interface ChatTurnSteerOptions
+```
+
+### `ChatTurnSteerRequest`
+
+`interface` — POST body of the steer route.
+
+```ts
+interface ChatTurnSteerRequest
+```
+
+### `ChatTurnSteerStatus`
+
+`type` — The runtime's acknowledgement status (agent-interface `AgentRunSteerAcknowledgement`).
+
+```ts
+type ChatTurnSteerStatus
+```
+
+### `ChatTurnSteerTarget`
+
+`interface` — The exact running execution, as the product's own turn record names it.
+
+```ts
+interface ChatTurnSteerTarget
+```
+
 ### `ChatTurnStoreBindings`
 
 `interface` — One application binding descriptor, shared by chat admission and workspace prewarm.
@@ -4626,6 +4698,14 @@ number
 
 ```ts
 number
+```
+
+### `defaultSteerFrame`
+
+`function` — The default frame: the agent reads the person's words as theirs, written while it worked.
+
+```ts
+(content: string) => string
 ```
 
 ### `defaultValidateAttachmentPath`
@@ -4954,6 +5034,14 @@ interface HybridTurnProducerOptions
 
 ```ts
 (event: unknown) => event is TurnPhaseEvent
+```
+
+### `isTurnStepEvent`
+
+`function` — True for a {@link TURN_STEP_EVENT} with a numeric step.
+
+```ts
+(event: unknown) => event is TurnStepEvent
 ```
 
 ### `MACRO_ENABLED_OOXML_SNIFFED_MIMES`
@@ -5876,6 +5964,22 @@ type StaleTurnLockSessionProbeResult
 (body: Pick<ChatTurnRequestPayload, "content" | "parts">, acquire: () => Promise<SandboxInstance>) => Promise<SandboxIn…
 ```
 
+### `steerChatTurn`
+
+`function` — Deliver a message to the exact running turn and record it.
+
+```ts
+<TContext>(request: Request, options: { authorize: (args: ChatTurnAuthorizeArgs) => Promise<ChatTurnAuthorization<TCont…
+```
+
+### `steerSandboxExecution`
+
+`function` — Deliver to one exact Sandbox execution: the session's own run reference for that execution, never another run's.
+
+```ts
+(session: ChatSteerSandboxSession, input: { executionId: string; message: string; interrupt: boolean; operationId: stri…
+```
+
 ### `StoredChatAttachments`
 
 `interface` — Scoped stored bytes behind the existing chat attachment reader and writer ports.
@@ -6044,6 +6148,14 @@ interface StreamingSniffer
 Record<TurnRoutePhase, string>
 ```
 
+### `TURN_STEP_EVENT`
+
+`const` — Stream event marking that the agent began another model step: each new model request in the turn.
+
+```ts
+"session.run.step"
+```
+
 ### `TURN_STREAM_LOST_CODE`
 
 `const` — Error code {@link settleTurnResponse} reports when a progress-first stream closes before the turn started.
@@ -6138,6 +6250,22 @@ type TurnResponseData
 
 ```ts
 type TurnRoutePhase
+```
+
+### `TurnStepData`
+
+`type` — The data of a {@link TURN_STEP_EVENT}.
+
+```ts
+type TurnStepData
+```
+
+### `TurnStepEvent`
+
+`type` — A {@link TURN_STEP_EVENT} as it crosses the wire.
+
+```ts
+type TurnStepEvent
 ```
 
 ### `unwrapSessionEventPayload`
@@ -21929,7 +22057,7 @@ interface ReviewRecordEntryInput
 `function` — Project a stored row onto the slice the pure fold reads.
 
 ```ts
-(row: { id: string; createdAt: number; path: string; seq: number; dimension: string; period: number; conflict: boolean;…
+(row: { id: string; createdAt: number; path: string; conflict: boolean; seq: number; dimension: string; period: number;…
 ```
 
 ### `WriteRecordEntryInput`
@@ -24476,6 +24604,14 @@ type PeekWorkspaceSandboxOutcome
 type PreparedSandboxEnvironment
 ```
 
+### `prepareSecretTurn`
+
+`function` — Create the turn's isolated session if needed and prepare the exact backend it will send.
+
+```ts
+(box: SandboxInstance, input: { sessionId: string; importFrom?: string | undefined; backend: TurnBackendConfig; }) => P…
+```
+
 ### `PREWARM_CLAIM_TABLE_DDL`
 
 `const` — Paste into a migration.
@@ -24718,7 +24854,7 @@ interface ResolveSandboxClientCredentialsOptions
 
 ### `resolveSandboxPromptBackend`
 
-`function` — Prepare one effective backend for SDK dispatch or product-specific transport.
+`function`
 
 ```ts
 (shell: SandboxPromptConfig, options: StreamSandboxPromptOptions, operation?: string) => Promise<{ interactions?: { que…
@@ -25346,6 +25482,14 @@ interface SandboxTransientRetryOptions
 
 ```ts
 interface ScopedTokenResult
+```
+
+### `secretSessionId`
+
+`function` — The secret-isolated session a chat's secret turns run in.
+
+```ts
+(sessionId: string) => string
 ```
 
 ### `SecretStore`
@@ -36777,7 +36921,7 @@ type VaultHeadReader
 `function` — The per-path write count: 0 for a path never written, and deletes count.
 
 ```ts
-(state: Pick<VaultHeadState, "metadata" | "sequence" | "revision">) => number
+(state: Pick<VaultHeadState, "metadata" | "revision" | "sequence">) => number
 ```
 
 ### `VaultHeadState`
@@ -38110,6 +38254,14 @@ interface ApiAccessWorkspace
 
 ```ts
 (draft: string, transcript: string) => string
+```
+
+### `appendReasoningSegment`
+
+`function` — A live reasoning delta on a turn's ordered segments: it extends a trailing reasoning run, or opens a new run, timed from `at` (epoch ms), after a tool call, text or notice.
+
+```ts
+(segments: readonly ChatMessageSegment[], delta: string, at?: number) => ChatMessageSegment[]
 ```
 
 ### `ATTACHMENT_ACCEPT`
@@ -39920,6 +40072,14 @@ type InteractionSubmitResult
 (event: unknown) => event is TurnPhaseEvent
 ```
 
+### `isTurnStepEvent`
+
+`function` — True for a {@link TURN_STEP_EVENT} with a numeric step.
+
+```ts
+(event: unknown) => event is TurnStepEvent
+```
+
 ### `lateAnswerMessage`
 
 `function` — Renders the late answer as a self-contained chat message: the original question, its context, and the user's answer(s).
@@ -41229,7 +41389,15 @@ interface SeatPaywallProps
 `function` — The ordered text, tool and notice runs of a message, as the transcript interleaves them.
 
 ```ts
-(parts: readonly unknown[] | null | undefined) => ChatMessageSegment[]
+(parts: readonly unknown[] | null | undefined, options?: SegmentsFromPartsOptions) => ChatMessageSegment[]
+```
+
+### `SegmentsFromPartsOptions`
+
+`interface` — Options for {@link segmentsFromParts}.
+
+```ts
+interface SegmentsFromPartsOptions
 ```
 
 ### `SessionActionLabels`
@@ -41302,6 +41470,14 @@ interface SessionPageQuery
 
 ```ts
 (run: () => Promise<InteractionSubmitResult>, timeoutMs?: number) => Promise<InteractionSubmitResult>
+```
+
+### `settleReasoningSegment`
+
+`function` — End a trailing live reasoning run at `at` (epoch ms): the model called a tool, began its answer, or the turn ended.
+
+```ts
+(segments: readonly ChatMessageSegment[], at?: number) => ChatMessageSegment[]
 ```
 
 ### `settleTurnResponse`
@@ -41624,6 +41800,14 @@ type TrackedChatStreamCallbacks
 Record<TurnRoutePhase, string>
 ```
 
+### `TURN_STEP_EVENT`
+
+`const` — Stream event marking that the agent began another model step: each new model request in the turn.
+
+```ts
+"session.run.step"
+```
+
 ### `TURN_STREAM_LOST_CODE`
 
 `const` — Error code {@link settleTurnResponse} reports when a progress-first stream closes before the turn started.
@@ -41710,6 +41894,22 @@ type TurnResponseData
 
 ```ts
 type TurnRoutePhase
+```
+
+### `TurnStepData`
+
+`type` — The data of a {@link TURN_STEP_EVENT}.
+
+```ts
+type TurnStepData
+```
+
+### `TurnStepEvent`
+
+`type` — A {@link TURN_STEP_EVENT} as it crosses the wire.
+
+```ts
+type TurnStepEvent
 ```
 
 ### `TurnTraceButton`

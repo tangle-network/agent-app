@@ -4,7 +4,7 @@
 
 Source: `src/sandbox/index.ts`
 
-318 exports.
+320 exports.
 
 ### `adaptSandboxStream`
 
@@ -982,6 +982,14 @@ type PeekWorkspaceSandboxOutcome
 type PreparedSandboxEnvironment
 ```
 
+### `prepareSecretTurn`
+
+`function` — Create the turn's isolated session if needed and prepare the exact backend it will send.
+
+```ts
+(box: SandboxInstance, input: { sessionId: string; importFrom?: string | undefined; backend: TurnBackendConfig; }) => P…
+```
+
 ### `PREWARM_CLAIM_TABLE_DDL`
 
 `const` — Paste into a migration.
@@ -1224,7 +1232,7 @@ interface ResolveSandboxClientCredentialsOptions
 
 ### `resolveSandboxPromptBackend`
 
-`function` — Prepare one effective backend for SDK dispatch or product-specific transport.
+`function`
 
 ```ts
 (shell: SandboxPromptConfig, options: StreamSandboxPromptOptions, operation?: string) => Promise<{ interactions?: { que…
@@ -1852,6 +1860,14 @@ interface SandboxTransientRetryOptions
 
 ```ts
 interface ScopedTokenResult
+```
+
+### `secretSessionId`
+
+`function` — The secret-isolated session a chat's secret turns run in.
+
+```ts
+(sessionId: string) => string
 ```
 
 ### `SecretStore`
