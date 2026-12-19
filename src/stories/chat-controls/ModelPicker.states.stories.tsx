@@ -83,12 +83,14 @@ export const Disabled: Story = {
 
 /** A chat that offers several connected accounts: the app's included model, a balance-paid one, a subscription and a
  *  key. One section per account shows on open, and the product's own action closes the panel. */
+const account = (id: string, name: string, provider: string, capability?: string) =>
+  ({ id, name, provider, supportsTools: true, supportsReasoning: true, featured: true, ...(capability ? { capability } : {}) })
 const accountModels = [
-  { id: 'disco/glm-5.3', name: 'GLM 5.3', provider: 'zai', capability: 'Included with Disco' },
-  { id: 'balance/claude-sonnet-5-5', name: 'Claude Sonnet 5.5', provider: 'anthropic', capability: 'Tangle balance · up to $0.50 for one reply' },
-  { id: 'plan-claude/claude-opus-5-5', name: 'Claude Opus 5.5', provider: 'anthropic', capability: 'Usual model' },
-  { id: 'plan-claude/claude-sonnet-5-5', name: 'Claude Sonnet 5.5', provider: 'anthropic' },
-  { id: 'plan-openai/gpt-5.5', name: 'GPT 5.5', provider: 'openai', capability: 'Usual model' },
+  account('disco/glm-5.3', 'GLM 5.3', 'zai', 'Included with Disco'),
+  account('balance/claude-sonnet-5-5', 'Claude Sonnet 5.5', 'anthropic', 'Tangle balance · up to $0.50 for one reply'),
+  account('plan-claude/claude-opus-5-5', 'Claude Opus 5.5', 'anthropic', 'Usual model'),
+  account('plan-claude/claude-sonnet-5-5', 'Claude Sonnet 5.5', 'anthropic'),
+  account('plan-openai/gpt-5.5', 'GPT 5.5', 'openai', 'Usual model'),
 ]
 
 export const AccountsUngrouped: Story = {

@@ -388,7 +388,7 @@ describe('ModelPicker groups and footer', () => {
     const models = [
       model({ id: 'disco/glm', name: 'GLM 5.3', provider: 'zai', featured: true }),
       model({ id: 'plan-a/sonnet', name: 'Claude Sonnet', provider: 'anthropic', featured: true }),
-      model({ id: 'plan-b/gpt', name: 'GPT 5', provider: 'openai' }),
+      model({ id: 'plan-b/gpt', name: 'GPT 5', provider: 'openai', featured: true }),
     ]
     render(
       <ModelPicker
