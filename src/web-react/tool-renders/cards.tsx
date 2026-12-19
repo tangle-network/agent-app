@@ -11,6 +11,16 @@ import { baseName, Favicon, hostOf, MaskedCode, Pill, plural, type PillTone } fr
 
 const LABEL = 'text-xs text-muted-foreground'
 
+/** A link an agent supplied, kept only when it is a path on this site or an http(s) address. */
+export function safeHref(href: string | undefined): string | undefined {
+  if (!href) return undefined
+  if (/^\/(?!\/)/.test(href)) return href
+  try { return /^https?:$/.test(new URL(href).protocol) ? href : undefined } catch { return undefined }
+}
+
+/** Card text comes from the agent and the app's answers: masked like the raw view, so a key never shows in a card. */
+const m = (text: string) => maskInline(text)
+
 /** The padded body every card shares. */
 export function CardBody({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`min-w-0 space-y-3 px-4 py-3 text-sm ${className}`}>{children}</div>
@@ -23,10 +33,10 @@ export function ChangeCard({ was, now, wasLabel = 'Was', nowLabel = 'Now' }: { w
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1.5">
         <dt className={LABEL}>{wasLabel}</dt>
         <dd className="min-w-0 break-words text-muted-foreground">
-          {was ? <span className="line-through decoration-muted-foreground/60">{was}</span> : <span className="italic">Untitled</span>}
+          {was ? <span className="line-through decoration-muted-foreground/60">{m(was)}</span> : <span className="italic">Untitled</span>}
         </dd>
         <dt className={LABEL}>{nowLabel}</dt>
-        <dd className="min-w-0 break-words text-[15px] font-medium text-foreground">{now}</dd>
+        <dd className="min-w-0 break-words text-[15px] font-medium text-foreground">{m(now)}</dd>
       </dl>
     </CardBody>
   )
@@ -49,9 +59,10 @@ export function ResultList({ items, header, empty = 'No results' }: { items: Res
       {items.length === 0 ? <p className="text-muted-foreground">{empty}</p> : (
         <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius-sm)] border border-border">
           {items.map((item, i) => {
-            const title = item.href
-              ? <a href={item.href} className="font-medium text-foreground underline-offset-2 hover:underline">{item.title}</a>
-              : <span className="font-medium text-foreground">{item.title}</span>
+            const href = safeHref(item.href)
+            const title = href
+              ? <a href={href} className="font-medium text-foreground underline-offset-2 hover:underline">{m(item.title)}</a>
+              : <span className="font-medium text-foreground">{m(item.title)}</span>
             return (
               <li key={i} className="flex min-w-0 items-start gap-2.5 px-3 py-2">
                 {item.badge && <span className="mt-0.5 shrink-0 rounded-[4px] bg-muted px-1.5 font-mono text-[11px] leading-5 text-muted-foreground">{item.badge}</span>}
@@ -60,7 +71,7 @@ export function ResultList({ items, header, empty = 'No results' }: { items: Res
                     <span className="min-w-0 flex-1 break-words">{title}</span>
                     {item.note && <span className="shrink-0 text-xs text-[var(--accent-text)]">{item.note}</span>}
                   </div>
-                  {item.snippet && <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{item.snippet}</p>}
+                  {item.snippet && <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{m(item.snippet)}</p>}
                 </div>
               </li>
             )
@@ -112,8 +123,8 @@ export function ScoreBars({ dims, verdict, verdictTone = 'neutral', total, note,
                 </span>
                 <span className="text-right font-mono text-xs tabular-nums text-muted-foreground">{d.score}/{d.max}</span>
                 {d.reason && (
-                  <span className={`col-span-3 text-[13px] leading-snug @xl:col-span-1 @xl:truncate ${below ? 'text-[var(--surface-warning-text)]' : 'text-muted-foreground'}`} title={d.reason}>
-                    {d.reason}
+                  <span className={`col-span-3 text-[13px] leading-snug @xl:col-span-1 @xl:truncate ${below ? 'text-[var(--surface-warning-text)]' : 'text-muted-foreground'}`} title={m(d.reason)}>
+                    {m(d.reason)}
                   </span>
                 )}
               </li>
@@ -152,7 +163,7 @@ export function Facts({ rows }: { rows: ReadonlyArray<readonly [string, ReactNod
       {shown.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className={LABEL}>{k}</dt>
-          <dd className="min-w-0 break-words text-[13px] text-foreground">{v}</dd>
+          <dd className="min-w-0 break-words text-[13px] text-foreground">{typeof v === 'string' ? m(v) : v}</dd>
         </div>
       ))}
     </dl>
@@ -168,12 +179,13 @@ function initials(name: string): string {
 export function TeamChips({ members }: { members: Array<{ name: string; role?: string }> }) {
   return (
     <ul className="flex flex-wrap gap-1.5">
-      {members.map((m, i) => (
-        <li key={i} title={m.role ? `${m.name} · ${m.role}` : m.name} className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-background py-0.5 pl-0.5 pr-2.5 text-xs text-foreground">
+      {members.map((member, i) => (
+        <li key={i} title={member.role ? `${m(member.name)} · ${member.role}` : m(member.name)}
+          className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-background py-0.5 pl-0.5 pr-2.5 text-xs text-foreground">
           <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[9px] font-semibold text-[var(--accent-text)]">
-            {initials(m.role ?? m.name)}
+            {initials(member.role ?? member.name)}
           </span>
-          <span className="truncate">{m.name}</span>
+          <span className="truncate">{m(member.name)}</span>
         </li>
       ))}
     </ul>
@@ -190,12 +202,13 @@ export function FileGrid({ files, more }: { files: Array<{ path: string; size?: 
           const name = (
             <span className="flex min-w-0 items-center gap-1.5">
               <FileTextGlyph className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="truncate font-mono text-xs text-foreground" title={f.path}>{f.path}</span>
+              <span className="truncate font-mono text-xs text-foreground" title={m(f.path)}>{m(f.path)}</span>
             </span>
           )
+          const href = safeHref(f.href)
           return (
             <li key={i} className="flex min-w-0 items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-border bg-background px-2 py-1.5">
-              {f.href ? <a href={f.href} className="min-w-0 hover:underline">{name}</a> : name}
+              {href ? <a href={href} className="min-w-0 hover:underline">{name}</a> : name}
               {f.size !== undefined && <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">{formatBytes(f.size)}</span>}
             </li>
           )
@@ -212,7 +225,7 @@ export function RefusalQuote({ who, text, note }: { who: string; text: string; n
     <CardBody>
       <blockquote className="border-l-2 border-[var(--surface-danger-border)] pl-3">
         <p className="text-xs text-muted-foreground">{who}</p>
-        <p className="mt-0.5 break-words text-foreground">“{text}”</p>
+        <p className="mt-0.5 break-words text-foreground">“{m(text)}”</p>
       </blockquote>
       {note && <p className="text-[13px] text-muted-foreground">{note}</p>}
     </CardBody>
@@ -306,13 +319,15 @@ export function SourceList({ sources, labels = DEFAULT_MASK_LABELS }: { sources:
       <ol className="space-y-2.5">
         {sources.map((s, i) => {
           const host = hostOf(s.url)
+          const href = safeHref(s.url)
+          const title = s.title ? maskInline(s.title, labels) : host
           return (
             <li key={i} className="flex min-w-0 gap-2.5">
               <Favicon host={host} size="md" />
               <div className="min-w-0 flex-1">
-                <a href={s.url} target="_blank" rel="noreferrer" className="block truncate font-medium text-foreground underline-offset-2 hover:underline">
-                  {s.title ? maskInline(s.title, labels) : host}
-                </a>
+                {href
+                  ? <a href={href} target="_blank" rel="noreferrer" className="block truncate font-medium text-foreground underline-offset-2 hover:underline">{title}</a>
+                  : <span className="block truncate font-medium text-foreground">{title}</span>}
                 <p className="truncate text-xs text-muted-foreground">{maskInline(s.url.replace(/^https?:\/\/(www\.)?/, ''), labels)}</p>
                 {s.snippet && <p className="mt-1 line-clamp-3 text-[13px] leading-snug text-muted-foreground">{maskInline(s.snippet, labels)}</p>}
                 {s.note && <p className="mt-1 text-xs text-[var(--surface-danger-text)]">{s.note}</p>}
@@ -341,7 +356,7 @@ export function ChecklistCard({ items }: { items: Array<{ text: string; status: 
               {item.status === 'in_progress' && <span className="size-1.5 rounded-full bg-[var(--accent-solid)]" />}
             </span>
             <span className={`min-w-0 break-words text-[13px] ${item.status === 'completed' || item.status === 'cancelled' ? 'text-muted-foreground' : 'text-foreground'} ${item.status === 'cancelled' ? 'line-through' : ''}`}>
-              {item.text}
+              {m(item.text)}
             </span>
           </li>
         ))}
@@ -356,11 +371,11 @@ export function SubagentCard({ agent, brief, result }: { agent?: string; brief?:
   return (
     <CardBody>
       <Facts rows={[agent ? (['Agent', agent] as const) : null]} />
-      {brief && <p className="line-clamp-4 whitespace-pre-wrap text-[13px] text-muted-foreground">{brief}</p>}
+      {brief && <p className="line-clamp-4 whitespace-pre-wrap text-[13px] text-muted-foreground">{m(brief)}</p>}
       {result && (
         <div className="rounded-[var(--radius-sm)] border border-border bg-background px-3 py-2">
           <p className="mb-1 text-xs text-muted-foreground">Returned</p>
-          <p className="line-clamp-6 whitespace-pre-wrap text-[13px] text-foreground">{result}</p>
+          <p className="line-clamp-6 whitespace-pre-wrap text-[13px] text-foreground">{m(result)}</p>
         </div>
       )}
     </CardBody>
@@ -371,7 +386,7 @@ export function SubagentCard({ agent, brief, result }: { agent?: string; brief?:
 export function SkillCard({ description, sections, lineCount }: { description?: string; sections: Array<{ title: string; line: number }>; lineCount?: number }) {
   return (
     <CardBody>
-      {description && <p className="text-[13px] leading-snug text-foreground">{description}</p>}
+      {description && <p className="text-[13px] leading-snug text-foreground">{m(description)}</p>}
       {sections.length > 0 && (
         <ol className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
           {sections.map((s, i) => (

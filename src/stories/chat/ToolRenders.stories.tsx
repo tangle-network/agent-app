@@ -25,15 +25,15 @@ const search: ToolRenderer = {
   icon: <toolGlyphs.FolderSearchGlyph />,
   merge: true,
   summary: (calls) => ({
-    verb: calls.some((c) => c.status === 'running') ? 'Searching the catalog for' : 'Searched the catalog for',
+    verb: calls.some((c) => c.status === 'running') ? 'Searching the projects for' : 'Searched the projects for',
     object: calls.map((c) => ({ kind: 'query' as const, text: String(c.args.q ?? '') })),
     meta: `${calls.reduce((n, c) => n + (((c.result as { results?: unknown[] } | undefined)?.results?.length) ?? 0), 0)} results`,
   }),
   card: (calls) => (
     <ResultList items={calls.flatMap((c) => ((c.result as { results?: Array<{ title: string; snippet: string }> } | undefined)?.results ?? [])
-      .map((r) => ({ title: r.title, snippet: r.snippet, badge: 'play' })))} />
+      .map((r) => ({ title: r.title, snippet: r.snippet, badge: 'project' })))} />
   ),
-  summarize: (n) => (n > 1 ? `searched the catalog ${n}×` : 'searched the catalog'),
+  summarize: (n) => (n > 1 ? `searched the projects ${n}×` : 'searched the projects'),
 }
 
 const score: ToolRenderer = {
@@ -41,9 +41,9 @@ const score: ToolRenderer = {
   summary: () => ({ verb: 'Checked the question', meta: 'passes · 16 of 20' }),
   card: () => (
     <ScoreBars verdict="Passes" verdictTone="success" note="every dimension at or above its floor" total="16/20 · floor 13" dims={[
-      { name: 'Stakes', score: 4, max: 4, floor: 3, reason: 'Proof-system teams and inference providers can act on it.' },
-      { name: 'Novelty', score: 3, max: 4, floor: 3, reason: 'Proving full outputs on a tuned prover is new.' },
-      { name: 'Tractability', score: 2, max: 4, floor: 2, reason: 'The largest models will not fit the budget.' },
+      { name: 'Impact', score: 4, max: 4, floor: 3, reason: 'Every service that parses logs would ship it.' },
+      { name: 'Novelty', score: 3, max: 4, floor: 3, reason: 'No published parser vectorizes number decoding this way.' },
+      { name: 'Effort', score: 2, max: 4, floor: 2, reason: 'The ARM path needs a second implementation.' },
     ]} footer={<><span>Tick marks each floor</span><span>No compute spent</span></>} />
   ),
 }
@@ -63,32 +63,32 @@ const t = (id: string, name: string, args: Record<string, unknown>, result?: unk
   ({ id, name, args, result, status, startedAt: 1_000_000, endedAt: 1_000_000 + ms })
 
 const results = (q: string) => JSON.stringify({ query: q, results: [
-  { title: 'Magnetar zkVM in Rust', snippet: 'Can agents build a correct Rust proof system that matches the paper?' },
-  { title: 'magnetar-rust-peers4', snippet: 'Four peer roots claim distinct paths from 22a rc2.' },
+  { title: 'Streaming JSON parser', snippet: 'A SIMD parser that reads 4 GB/s on one core, with a fuzzed test suite.' },
+  { title: 'json-parse-arm', snippet: 'The same parser on ARM NEON, two releases behind.' },
 ] })
 
 const calls: ChatToolCallInfo[] = [
-  t('skill', 'skill', { name: 'research-director' }, '<skill_content name="research-director">\n# Skill: Research director\n\nRun the person’s research.\n\n## Search, then read\n## Check the question\n## Save a play\n</skill_content>', 'done', 17),
-  t('title', 'bash', { command: `${wrapper}\napp -X PATCH "$APP_URL/api/app/sessions/a7d4d2bb47dea7d580f8ca84d24c9a18" -d '{"title":"Mega-swarm magnetar to fastest physically possible"}'` },
-    '{"thread":{"id":"a7d4d2bb47dea7d580f8ca84d24c9a18","title":"Mega-swarm magnetar to fastest physically possible"}}\nHTTP 200\n', 'done', 547),
-  t('search', 'bash', { command: `app "$APP_URL/api/app/search?q=magnetar%20zkVM"; app "$APP_URL/api/app/search?q=prove%20LLM%20inference"` },
-    `${results('magnetar zkVM')}\nHTTP 200\n${results('prove LLM inference')}\nHTTP 200\n`, 'done', 20_500),
-  t('read', 'read', { filePath: '/workspace/magnetar-rust/README.md' }, '<file>\n00001| # magnetar-rust\n00002| \n00003| A zkVM prover in Rust.\n</file>', 'done', 8),
-  t('fetch', 'webfetch', { url: 'https://eprint.iacr.org/2024/325', format: 'markdown' }, { ok: false, message: 'Request failed with status 403' }, 'error', 350),
-  t('score', 'app_score', { title: 'Mega-swarm magnetar' }, '{"pass":true,"sum":16}', 'done', 12_400),
-  t('write', 'write', { filePath: '/tmp/draft-play.json', content: '{\n  "title": "Mega-swarm magnetar",\n  "stakes": "high"\n}\n' }, 'Wrote file', 'done', 8),
-  t('todo', 'todowrite', { todos: [{ content: 'Read the repository', status: 'completed' }, { content: 'Draft the play', status: 'in_progress' }, { content: 'Check the question', status: 'pending' }] }, ''),
+  t('skill', 'skill', { name: 'project-planner' }, '<skill_content name="project-planner">\n# Skill: Project planner\n\nPlan the person’s project.\n\n## Search, then read\n## Check the idea\n## Save the plan\n</skill_content>', 'done', 17),
+  t('title', 'bash', { command: `${wrapper}\napp -X PATCH "$APP_URL/api/app/sessions/a7d4d2bb47dea7d580f8ca84d24c9a18" -d '{"title":"Fastest possible JSON parser"}'` },
+    '{"thread":{"id":"a7d4d2bb47dea7d580f8ca84d24c9a18","title":"Fastest possible JSON parser"}}\nHTTP 200\n', 'done', 547),
+  t('search', 'bash', { command: `app "$APP_URL/api/app/search?q=json%20parser"; app "$APP_URL/api/app/search?q=simd%20number%20decoding"` },
+    `${results('json parser')}\nHTTP 200\n${results('simd number decoding')}\nHTTP 200\n`, 'done', 20_500),
+  t('read', 'read', { filePath: '/workspace/json-parse/README.md' }, '<file>\n00001| # json-parse\n00002| \n00003| A streaming SIMD JSON parser.\n</file>', 'done', 8),
+  t('fetch', 'webfetch', { url: 'https://example.com/papers/simd-json', format: 'markdown' }, { ok: false, message: 'Request failed with status 403' }, 'error', 350),
+  t('score', 'app_score', { title: 'Fastest possible JSON parser' }, '{"pass":true,"sum":16}', 'done', 12_400),
+  t('write', 'write', { filePath: '/tmp/draft-plan.json', content: '{\n  "title": "Fastest possible JSON parser",\n  "impact": "high"\n}\n' }, 'Wrote file', 'done', 8),
+  t('todo', 'todowrite', { todos: [{ content: 'Read the repository', status: 'completed' }, { content: 'Draft the plan', status: 'in_progress' }, { content: 'Check the idea', status: 'pending' }] }, ''),
   t('unknown', 'get_credit_balance', { account: 'acct_123' }, { ok: true, result: { balance: 42.5, currency: 'USD', api_key: 'sk-proj-abcdefghijklmnopqrstuvwx' } }),
 ]
 
 const settled: ChatUiMessage[] = [
-  { id: 'u1', role: 'user', content: 'Build on Magnetar and make it the fastest physically possible, then use it to prove an LLM’s outputs.' },
+  { id: 'u1', role: 'user', content: 'Plan the fastest JSON parser we could build, starting from what exists.' },
   {
     id: 'a1', role: 'assistant', content: '',
     segments: [
-      { kind: 'reasoning', content: 'Title the chat first, then look for a Magnetar play to build on.', startedAt: 999_000, endedAt: 1_000_000 },
+      { kind: 'reasoning', content: 'Title the chat first, then look for an existing parser to build on.', startedAt: 999_000, endedAt: 1_000_000 },
       ...calls.map((call) => ({ kind: 'tool' as const, call })),
-      { kind: 'text', content: 'I read the repository and drafted the play. The revised draft passes at 16 of 20.' },
+      { kind: 'text', content: 'I read the repository and drafted the plan. It passes the idea check at 16 of 20.' },
     ],
   },
 ]
@@ -102,7 +102,7 @@ const live: ChatUiMessage[] = [
       { kind: 'tool', call: { ...calls[0]!, startedAt: undefined, endedAt: undefined } },
       { kind: 'tool', call: { ...calls[1]!, startedAt: undefined, endedAt: undefined } },
       { kind: 'tool', call: { ...calls[2]!, status: 'running', result: undefined, startedAt: Date.now() - 6_000, endedAt: undefined } },
-      { kind: 'reasoning', content: 'Search found magnetar-rust and two variants. None of them goes below the Rust layer, and none proves an LLM’s outputs, so this is a new play that builds on them rather than a press of an existing one. Before drafting I should read all three pages', startedAt: Date.now() - 4_000 },
+      { kind: 'reasoning', content: 'Search found json-parse and an ARM variant. Neither vectorizes number decoding, so this is a new plan that builds on them rather than a copy of either. Before drafting I should read both READMEs and the benchmark notes', startedAt: Date.now() - 4_000 },
     ],
   },
 ]

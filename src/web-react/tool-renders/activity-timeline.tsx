@@ -34,7 +34,9 @@ function itemsOf(segments: readonly ChatMessageSegment[], turn: ResolvedTurn, re
   segments.forEach((s, i) => {
     if (s.kind === 'text') items.push({ kind: 'text', key: `text-${i}`, index: i, content: s.content })
     else if (s.kind === 'notice') items.push({ kind: 'notice', key: `notice-${i}`, index: i, segment: s })
-    else if (s.kind === 'reasoning') items.push({ kind: 'thinking', key: `thinking-${i}`, index: i, text: s.content, startedAt: s.startedAt, endedAt: s.endedAt })
+    else if (s.kind === 'reasoning') {
+      if (s.content.trim()) items.push({ kind: 'thinking', key: `thinking-${i}`, index: i, text: s.content, startedAt: s.startedAt, endedAt: s.endedAt })
+    }
     else if (!turn.hidden.has(s.call.id)) {
       const custom = renderCall?.(s.call)
       if (custom) { items.push({ kind: 'custom', key: `custom-${s.call.id}`, node: custom }); return }

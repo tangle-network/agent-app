@@ -139,7 +139,8 @@ const DEFAULT_WRITERS = ['write', 'Write', 'write_file']
 export function toolOutput(call: ChatToolCallInfo): { text?: string; value: unknown; ok: boolean; error?: string; exitCode?: number } {
   const raw = call.result
   const failedStatus = call.status === 'error'
-  if (raw && typeof raw === 'object' && !Array.isArray(raw) && ('ok' in raw || 'message' in raw)) {
+  // The `{ok, result?, message?}` envelope a producer wraps a result in; a result that merely has a `message` field is data.
+  if (raw && typeof raw === 'object' && !Array.isArray(raw) && typeof (raw as { ok?: unknown }).ok === 'boolean') {
     const env = raw as { ok?: boolean; result?: unknown; message?: string }
     const inner = fromValue(env.result)
     const ok = env.ok !== false && !failedStatus
@@ -252,7 +253,7 @@ export function createToolRegistry(kinds: Record<string, ToolRenderer>, options:
             if (writer) hidden.add(writer)
           }
         })
-        for (const [path, content] of heredocFiles(command)) files.set(path, { content })
+        for (const [path, content] of heredocFiles(command)) if (path !== '-') files.set(path, { content })
         if (!own.length) own.push({ ...base, id: call.id, key: keyOf('bash'), source: { kind: 'native', name: call.name }, index: 0 })
       } else {
         const key = keyOf(call.name)

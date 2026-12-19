@@ -72,12 +72,13 @@ export function Sentence({ summary, running, labels = DEFAULT_MASK_LABELS }: { s
   const meta = metaList.filter((m): m is string => typeof m === 'string' && m.length > 0)
   const shown = objects.length > 2 ? objects.slice(0, 1) : objects
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-      <span className={`shrink-0 whitespace-nowrap text-muted-foreground transition-colors group-hover/row:text-foreground ${running ? 'agent-shimmer' : ''}`}>
+    // Wraps rather than clipping: on a phone the object moves to a second line whole instead of losing its words.
+    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0.5">
+      <span className={`whitespace-nowrap text-muted-foreground transition-colors group-hover/row:text-foreground ${running ? 'agent-shimmer' : ''}`}>
         {summary.verb}
       </span>
       {shown.map((o, i) => (
-        <span key={i} className="flex min-w-0 shrink items-center gap-1.5">
+        <span key={i} className="flex min-w-0 max-w-full items-center gap-1.5">
           {i > 0 && <span className="shrink-0 text-muted-foreground">and</span>}
           <ObjectChip object={o} labels={labels} />
         </span>

@@ -27,7 +27,8 @@ function panesOf(calls: readonly ResolvedCall[]): Pane[] {
     if (http?.bodyFile) {
       const known = http.bodyText !== undefined
       const shown = known ? pretty(http.bodyText) : { text: '(not written in this turn)', language: 'text' as const }
-      panes.push({ title: `Body · ${http.bodyFile}${known ? ', written earlier this turn' : ''}`, ...shown })
+      const title = http.bodyFile === '-' ? 'Body · the heredoc it read' : `Body · ${http.bodyFile}${known ? ', written earlier this turn' : ''}`
+      panes.push({ title, ...shown })
     }
   }
   calls.forEach((call, i) => {

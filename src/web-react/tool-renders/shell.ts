@@ -98,6 +98,8 @@ function scanHeredocs(command: string): Heredocs {
     if (j >= lines.length) continue
     const target = /(?:^|[\s;&|])(?:>\s*|tee\s+(?:-a\s+)?)(['"]?[^\s'"<>;&|]+['"]?)/.exec(line.replace(open[0], ' '))
     if (target?.[1] && /\b(?:cat|tee)\b/.test(line)) files.set(unquote(target[1]), body.join('\n'))
+    // `curl -d @- <<'EOF'` sends the heredoc as the body: it reads as the file `-`.
+    else if (/(?:^|\s)(?:-d|--data(?:-raw|-binary)?|--json)\s+['"]?@-/.test(line)) files.set('-', body.join('\n'))
     i = j
   }
   return { files, stripped: kept.join('\n') }

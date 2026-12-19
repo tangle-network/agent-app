@@ -12,7 +12,7 @@ export { ActivityTimeline, ActivityList, WorkSummary, FOLD_AT } from './activity
 export { RawDetails, sourceLabel } from './raw-details'
 export {
   CardBody, ChangeCard, ResultList, ScoreBars, Gauge, Facts, TeamChips, FileGrid, RefusalQuote, TerminalCard, FilePreviewCard, DiffCard,
-  SourceList, ChecklistCard, SubagentCard, SkillCard, KeyValueCard,
+  SourceList, ChecklistCard, SubagentCard, SkillCard, KeyValueCard, safeHref,
   type ResultItem, type ScoreDimension, type ChecklistStatus,
 } from './cards'
 export { ObjectChip, Pill, MaskChip, CodePane, CopyButton, Favicon, formatDuration, plural, baseName, hostOf, pretty, type PillTone } from './parts'

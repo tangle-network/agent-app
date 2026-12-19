@@ -167,12 +167,15 @@ function tokenize(text: string, language: CodeLanguage): Token[] {
   return tokens
 }
 
-const PLACEHOLDER = /\u0000(\d+)\u0001/g
+/** A masked piece as the highlighter sees it: private-use characters no token pattern matches, so a placeholder is
+ *  never split by a number or keyword rule. The index rides in one character after U+E100. */
+const PLACEHOLDER = /\uE000([\uE100-\uF8FF])\uE001/g
+const placeholder = (i: number) => `\uE000${String.fromCharCode(0xe100 + Math.min(i, 0xf8ff - 0xe100))}\uE001`
 
 /** Masked, highlighted code. The masker runs first; highlighting sees each secret as an opaque placeholder, so a
  *  string that held a token still reads as one string. */
 export function MaskedCode({ masked, language, labels = DEFAULT_MASK_LABELS }: { masked: MaskResult; language: CodeLanguage; labels?: MaskLabels }) {
-  const joined = masked.pieces.map((p, i) => (p.kind === 'text' ? p.text : `\u0000${i}\u0001`)).join('')
+  const joined = masked.pieces.map((p, i) => (p.kind === 'text' ? p.text.replace(/[\uE000\uE001]/g, '') : placeholder(i))).join('')
   const out: ReactNode[] = []
   tokenize(joined, language).forEach((token, t) => {
     let last = 0
@@ -180,7 +183,7 @@ export function MaskedCode({ masked, language, labels = DEFAULT_MASK_LABELS }: {
     for (const m of token.text.matchAll(PLACEHOLDER)) {
       const at = m.index ?? 0
       if (at > last) parts.push(token.text.slice(last, at))
-      const piece = masked.pieces[Number(m[1])]
+      const piece = masked.pieces[(m[1] ?? '').charCodeAt(0) - 0xe100]
       if (piece?.kind === 'mask') parts.push(<MaskChip key={`m${t}-${at}`} label={labels[piece.mask]} />)
       else if (piece?.kind === 'id') parts.push(<span key={`i${t}-${at}`} title={piece.id} className="underline decoration-dotted underline-offset-2">{shortId(piece.id)}</span>)
       last = at + m[0].length

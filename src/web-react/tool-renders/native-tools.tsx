@@ -12,6 +12,7 @@ import {
   ChecklistCard, DiffCard, FileGrid, FilePreviewCard, KeyValueCard, ResultList, SkillCard, SourceList, SubagentCard, TerminalCard,
   type ChecklistStatus,
 } from './cards'
+import { maskInline } from './mask'
 import { baseName, plural } from './parts'
 import { groupStatus, str, toolOutput, type ResolvedCall, type ToolRenderer } from './registry'
 
@@ -202,7 +203,9 @@ const grep: ToolRenderer = {
 const list: ToolRenderer = {
   icon: <ListTreeGlyph />,
   summary: (calls) => ({ verb: running(calls) ? 'Listing' : 'Listed', object: { kind: 'file', path: pathOf(calls[0]!) || '.' } }),
-  card: (calls) => <pre className="max-h-72 overflow-auto px-4 py-3 font-mono text-xs leading-relaxed text-foreground">{calls[0]!.output}</pre>,
+  card: (calls, ctx) => (
+    <pre className="max-h-72 overflow-auto px-4 py-3 font-mono text-xs leading-relaxed text-foreground">{maskInline(calls[0]!.output ?? '', ctx.labels)}</pre>
+  ),
   summarize: () => 'listed a folder',
 }
 
