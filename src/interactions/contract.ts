@@ -312,12 +312,15 @@ export type NoticePersistedPart = {
   code?: string
   /** The failure's redacted cause chain, for operators and support. Kept with the transcript; not rendered. */
   detail?: string
+  /** For an `error` notice, whether the failed answer offers Try again. */
+  retryable?: boolean
 }
 
 /** Builds the persisted/streamed `notice` part — a one-line transcript notice
  *  explaining an out-of-band event (warning, auto-declined interaction, turn error). */
-export function noticePart(noticeKind: NoticeKind, id: string, text: string, code?: string, detail?: string): NoticePersistedPart {
-  return { type: 'notice', id, noticeKind, text, ...(code ? { code } : {}), ...(detail ? { detail } : {}) }
+export function noticePart(noticeKind: NoticeKind, id: string, text: string, code?: string, detail?: string, retryable?: boolean): NoticePersistedPart {
+  return { type: 'notice', id, noticeKind, text, ...(code ? { code } : {}), ...(detail ? { detail } : {}),
+    ...(typeof retryable === 'boolean' ? { retryable } : {}) }
 }
 
 /** Reads a wire request into the client's pending `ChatInteraction`. */

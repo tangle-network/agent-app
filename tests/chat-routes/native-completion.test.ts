@@ -3,6 +3,9 @@ import {
   aggregateNativeCompletionReceipts,
   boundNativeCompletionReceipt,
   NATIVE_COMPLETION_RECEIPT_MAX_BYTES,
+  NATIVE_DISPATCH_REFUSED_ERROR,
+  nativeCompletionTranscriptParts,
+  nativeFailureView,
   observeNativeCompletion,
   RUNTIME_RESTARTED_ERROR,
   TOOL_ABORTED_ERROR,
@@ -11,6 +14,7 @@ import {
   type NativeCompletionSessionSource,
   type NativeCompletionTurnReceipt,
 } from '../../src/chat-routes/index'
+import { ANSWER_NOT_ARRIVED_TEXT, FAILED_TURN_TEXT } from '../../src/chat-routes/failure-wording'
 
 const usageKeys = [
   'inputTokens',
@@ -422,5 +426,86 @@ describe('observeNativeCompletion', () => {
   it('returns a receipt under the budget unchanged', () => {
     const receipt = { state: 'completed' as const, text: 'short', parts: [{ type: 'text', text: 'short' }], usage: {}, completedTurnIds: ['turn-1'] }
     expect(boundNativeCompletionReceipt(receipt)).toBe(receipt)
+  })
+})
+
+describe('a failed native turn reads in plain words and says whether it offers Try again', () => {
+  const failedNotice = async (options: Parameters<typeof observeNativeCompletion>[0]) => {
+    const observed = await observeNativeCompletion(options)
+    if (observed.state !== 'failed') throw new Error(`expected a failed observation, got ${observed.state}`)
+    const notices = nativeCompletionTranscriptParts(observed.receipt, options.executionId).filter((part) => part.type === 'notice')
+    return { error: observed.receipt.error, notices }
+  }
+
+  it('reads a turn the execution ledger lost as an answer that did not arrive, and offers Try again', async () => {
+    // Magnetar, 19 Dec 09:24Z and 09:25Z: "no work?" and "hello" each settled with this ledger error and an empty row.
+    const { error, notices } = await failedNotice({
+      source: source({ status: { id: 'session-1', status: 'completed' }, runs: [] }), admissionStore: store(),
+      executionId: 'turn-1', sessionId: 'session-1', turnId: 'turn-1', registeredAt: 0, now: 700_000,
+    })
+    expect(error).toBe('Native Sandbox execution ledger is missing the admitted turn')
+    expect(notices).toEqual([{ type: 'notice', noticeKind: 'error', id: 'native-failure-turn-1', code: 'native_completion_failed',
+      text: ANSWER_NOT_ARRIVED_TEXT, retryable: true }])
+  })
+
+  it('reads a dispatch never observed past its deadline the same way', async () => {
+    const { error, notices } = await failedNotice({
+      source: null, admissionStore: store(),
+      executionId: 'turn-1', sessionId: 'session-1', turnId: 'turn-1', registeredAt: 0, now: 700_000,
+    })
+    expect(error).toBe('Native Sandbox dispatch was not observed before the admission deadline')
+    expect(notices).toEqual([expect.objectContaining({ text: ANSWER_NOT_ARRIVED_TEXT, retryable: true })])
+  })
+
+  it("keeps the person's own Stop as it reads and offers no Try again", async () => {
+    const { error, notices } = await failedNotice({
+      source: source({
+        status: { id: 'session-1', status: 'idle' }, messages: [],
+        runs: [{ executionId: 'turn-1', sessionId: 'session-1', status: 'cancelled', startedAt: 1, completedAt: 2, eventCount: 3, lastEventId: '3' }],
+        result: { executionId: 'turn-1', sessionId: 'session-1', success: false, status: 'cancelled', error: 'Execution cancelled by user' },
+      }),
+      admissionStore: store(),
+      executionId: 'turn-1', sessionId: 'session-1', turnId: 'turn-1', registeredAt: 0, now: 700_000,
+    })
+    expect(error).toBe('Execution cancelled by the user')
+    expect(notices).toEqual([expect.objectContaining({ text: 'Execution cancelled by the user', retryable: false })])
+  })
+
+  it.each([
+    ['a refusal that names missing funds', 'Insufficient credits to start this agent.', {
+      kind: 'refused', retryable: false, text: 'Insufficient credits. Open billing to add funds before trying again.' }],
+    ['a refusal no sentence names', 'This session cannot carry runtimeSecrets; create an isolated session first.', {
+      kind: 'not_arrived', retryable: true, text: ANSWER_NOT_ARRIVED_TEXT }],
+  ])('reads %s by its class, keeping the refusal in the receipt', async (_kind, refusal, view) => {
+    const { error, notices } = await failedNotice({
+      source: null, admissionStore: store({ ...admission, dispatchRefusal: refusal }),
+      executionId: 'turn-1', sessionId: 'session-1', turnId: 'turn-1', registeredAt: 0, now: 1,
+    })
+    expect(error).toBe(`${NATIVE_DISPATCH_REFUSED_ERROR}: ${refusal}`)
+    expect(notices).toEqual([{ type: 'notice', noticeKind: 'error', id: 'native-refusal-turn-1', code: 'native_dispatch_refused',
+      text: view.text, retryable: view.retryable }])
+    expect(nativeFailureView(error)).toEqual(view)
+  })
+
+  it.each([
+    // Raw receipt errors a product stored as notice text before this view, and the fallback a product writes itself.
+    ['Native Sandbox execution ledger is missing the admitted turn', { kind: 'not_arrived', retryable: true, text: ANSWER_NOT_ARRIVED_TEXT }],
+    ['Director stopped before producing an answer.', { kind: 'not_arrived', retryable: true, text: ANSWER_NOT_ARRIVED_TEXT }],
+    ['Native Sandbox execution failed before producing an answer.', { kind: 'not_arrived', retryable: true, text: ANSWER_NOT_ARRIVED_TEXT }],
+    [`${NATIVE_DISPATCH_REFUSED_ERROR}.`, { kind: 'not_arrived', retryable: true, text: ANSWER_NOT_ARRIVED_TEXT }],
+    [undefined, { kind: 'not_arrived', retryable: true, text: ANSWER_NOT_ARRIVED_TEXT }],
+    ['write failed: ENOSPC', { kind: 'interrupted', retryable: true, text: 'The Sandbox ran out of disk space before the execution finished.' }],
+    [RUNTIME_RESTARTED_ERROR, { kind: 'interrupted', retryable: true, text: RUNTIME_RESTARTED_ERROR }],
+    [`${TOOL_ABORTED_ERROR} (bash)`, { kind: 'interrupted', retryable: true, text: TOOL_ABORTED_ERROR }],
+    ['Execution cancelled by user', { kind: 'stopped', retryable: false, text: 'Execution cancelled by the user' }],
+  ] as const)('reads %j as the person sees it', (error, view) => {
+    expect(nativeFailureView(error)).toEqual(view)
+  })
+
+  it('reads a failure of ours after visible text as an answer that stopped before it finished', () => {
+    expect(nativeFailureView('Native Sandbox execution ledger is missing the admitted turn', 'Here is the first half.'))
+      .toEqual({ kind: 'interrupted', retryable: true, text: FAILED_TURN_TEXT })
+    expect(nativeFailureView('Native Sandbox execution ledger is missing the admitted turn', '  ')).toMatchObject({ kind: 'not_arrived' })
+    expect(nativeFailureView('Execution cancelled by the user', 'Here is the first half.')).toMatchObject({ kind: 'stopped', retryable: false })
   })
 })

@@ -153,7 +153,9 @@ export interface ChatStreamCallbacks {
   onToolCall?: (call: ChatStreamToolCall) => void
   onToolResult?: (result: ChatStreamToolResult) => void
   onUsage?: (usage: { promptTokens: number; completionTokens: number }) => void
-  onNotice?: (notice: { id: string; noticeKind: 'warning' | 'auto-declined' | 'error'; text: string }) => void
+  /** A transcript notice. An `error` notice carries its typed `code` and whether the failed answer offers Try again
+   *  (`retryable`); put `retryable` on the row's notice segment so the transcript offers it. */
+  onNotice?: (notice: { id: string; noticeKind: 'warning' | 'auto-declined' | 'error'; text: string; code?: string; retryable?: boolean }) => void
   onMetadata?: (data: Record<string, unknown>) => void
   /** Structured detail from a loop-level error event. Fired alongside the
    *  legacy string-only `onErrorEvent` callback. */
@@ -161,6 +163,8 @@ export interface ChatStreamCallbacks {
     message: string
     code?: string
     details?: Record<string, unknown>
+    /** Whether sending the same message again can help; false for a refusal that fails the same way again. */
+    retryable?: boolean
   }) => void
   /** A loop-level error event (the turn failed server-side). Optional, but the
    *  error never vanishes: when omitted, the message is synthesized into the
@@ -405,7 +409,9 @@ export function dispatchChatStreamLine(line: string, cb: ChatStreamCallbacks): {
         (evt.noticeKind === 'warning' || evt.noticeKind === 'auto-declined' || evt.noticeKind === 'error') &&
         typeof evt.text === 'string'
       ) {
-        cb.onNotice?.({ id: evt.id, noticeKind: evt.noticeKind, text: evt.text })
+        cb.onNotice?.({ id: evt.id, noticeKind: evt.noticeKind, text: evt.text,
+          ...(typeof evt.code === 'string' ? { code: evt.code } : {}),
+          ...(typeof evt.retryable === 'boolean' ? { retryable: evt.retryable } : {}) })
         receivedContent = true
       }
       break
@@ -446,12 +452,14 @@ export function dispatchChatStreamLine(line: string, cb: ChatStreamCallbacks): {
         message?: string
         code?: string
         details?: Record<string, unknown>
+        retryable?: unknown
       } | undefined
       const message = String(data?.message ?? evt.details ?? evt.error ?? 'Unknown stream error')
       cb.onErrorEventDetail?.({
         message,
         ...(typeof data?.code === 'string' ? { code: data.code } : {}),
         ...(data?.details && typeof data.details === 'object' ? { details: data.details } : {}),
+        ...(typeof data?.retryable === 'boolean' ? { retryable: data.retryable } : {}),
       })
       if (cb.onErrorEvent) {
         cb.onErrorEvent(message)

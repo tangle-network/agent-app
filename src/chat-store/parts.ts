@@ -227,6 +227,9 @@ export interface ChatNoticePart {
   code?: string
   /** The failure's redacted cause chain, for operators and support. Kept with the transcript; not rendered. */
   detail?: string
+  /** For an `error` notice, whether the failed answer offers Try again (false for a refusal that fails the same way
+   *  again). Absent on notices stored before it was stamped; `noticeOffersTryAgain` reads those by code. */
+  retryable?: boolean
 }
 
 /**

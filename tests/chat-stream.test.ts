@@ -127,6 +127,29 @@ describe('consumeChatStream', () => {
     expect(notices).toEqual([{ id: 'error-1', noticeKind: 'error', text: 'The sandbox agent returned an error.' }])
   })
 
+  it('passes an error notice\'s code and whether it offers Try again', () => {
+    const notices: unknown[] = []
+    dispatchChatStreamLine(JSON.stringify({
+      type: 'notice', id: 'error-1', noticeKind: 'error', text: 'The answer did not arrive.', code: 'native_completion_failed', retryable: true,
+    }), { onNotice: (notice) => notices.push(notice) })
+    dispatchChatStreamLine(JSON.stringify({
+      type: 'notice', id: 'error-2', noticeKind: 'error', text: 'Refused.', code: 42, retryable: 'no',
+    }), { onNotice: (notice) => notices.push(notice) })
+
+    expect(notices).toEqual([
+      { id: 'error-1', noticeKind: 'error', text: 'The answer did not arrive.', code: 'native_completion_failed', retryable: true },
+      { id: 'error-2', noticeKind: 'error', text: 'Refused.' },
+    ])
+  })
+
+  it('passes whether a failed turn offers Try again on its error detail', () => {
+    const details: unknown[] = []
+    dispatchChatStreamLine(JSON.stringify({ type: 'error', data: { message: 'Refused.', code: 'MODEL_REFUSED', retryable: false } }), {
+      onErrorEvent: () => {}, onErrorEventDetail: (detail) => details.push(detail),
+    })
+    expect(details).toEqual([{ message: 'Refused.', code: 'MODEL_REFUSED', retryable: false }])
+  })
+
   it('dispatches structured error detail alongside the legacy message callback', () => {
     const messages: string[] = []
     const details: unknown[] = []
