@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.162
+
+- Turn trace drawer: one total that matches the waterfall, and a facts slot for the root's labels (#1757)
+
 ## 4.0.161
 
 - Point the design exercise links at Brand's design bible (#1756)
