@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.150
+
+- Draw a turn's thinking where it happened, and keep reply actions off a running turn (#1741)
+- Test reads the order without an unchecked index (#1739)
+
 ## 4.0.149
 
 - Native completion owner holds a handed-off turn's running row (#1740)
