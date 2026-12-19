@@ -59,7 +59,7 @@ import { GenerationNoticeChip } from './generation-notice'
 import { MediaTile } from './media-tile'
 import { MediaViewerModal } from './media-viewer'
 import { StudioComposer, type StudioComposerProps } from './studio-composer'
-import { StudioConfirmDialog } from './studio-confirm'
+import { ConfirmDialog } from '../vault/ConfirmDialog'
 import { useStudioPlayback } from './studio-playback'
 import { useStudioToast } from './studio-toasts'
 import { useBatchNavigation } from './use-batch-navigation'
@@ -299,9 +299,13 @@ export function StudioGenerationScreen({
         onRequestDelete={remove ? setDeleteTarget : undefined}
         onSaved={onSaved}
       />
-      <StudioConfirmDialog
+      <ConfirmDialog
         open={deleteTarget !== null}
-        count={1}
+        title={'Delete 1 item?'}
+        description="This cannot be undone."
+        confirmLabel="Delete"
+        destructive
+        className="studio-layer-confirm"
         onConfirm={confirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />

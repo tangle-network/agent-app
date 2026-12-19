@@ -51,7 +51,7 @@ import { MenuPill } from './composer-option-controls'
 import { downloadGenerationsViaAnchor } from './download-generations'
 import { MediaTile } from './media-tile'
 import { MediaViewerModal } from './media-viewer'
-import { StudioConfirmDialog } from './studio-confirm'
+import { ConfirmDialog } from '../vault/ConfirmDialog'
 import { useStudioPlayback } from './studio-playback'
 import { useStudioToast } from './studio-toasts'
 import { useDeferredDelete } from './use-deferred-delete'
@@ -442,9 +442,13 @@ function StudioHistoryScreenView({ className, selectMode, exitSelectMode, select
         onSaved={onSaved}
       />
 
-      <StudioConfirmDialog
+      <ConfirmDialog
         open={confirmTargets !== null}
-        count={confirmTargets?.length ?? 0}
+        title={`Delete ${confirmTargets?.length ?? 0} item${confirmTargets?.length === 1 ? '' : 's'}?`}
+        description="This cannot be undone."
+        confirmLabel="Delete"
+        destructive
+        className="studio-layer-confirm"
         onConfirm={confirmDelete}
         onCancel={() => setConfirmTargets(null)}
       />

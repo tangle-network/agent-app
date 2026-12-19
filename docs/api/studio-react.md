@@ -4,7 +4,7 @@
 
 Source: `src/studio-react/index.tsx`
 
-53 exports.
+51 exports.
 
 ### `AudioTogglePill`
 
@@ -212,22 +212,6 @@ interface StudioAudioElementLike
 
 ```ts
 interface StudioComposerProps
-```
-
-### `StudioConfirmDialog`
-
-`function`
-
-```ts
-({ open, count, onConfirm, onCancel, }: StudioConfirmDialogProps) => Element | null
-```
-
-### `StudioConfirmDialogProps`
-
-`interface`
-
-```ts
-interface StudioConfirmDialogProps
 ```
 
 ### `StudioGenerationScreen`

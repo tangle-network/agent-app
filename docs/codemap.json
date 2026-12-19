@@ -24882,6 +24882,7 @@
       "dependsOn": [
         "runtime",
         "studio",
+        "vault",
         "web-react"
       ],
       "error": null,
@@ -25040,18 +25041,6 @@
           "name": "StudioComposerProps",
           "kind": "interface",
           "signature": "interface StudioComposerProps",
-          "doc": null
-        },
-        {
-          "name": "StudioConfirmDialog",
-          "kind": "function",
-          "signature": "({ open, count, onConfirm, onCancel, }: StudioConfirmDialogProps) => Element | null",
-          "doc": null
-        },
-        {
-          "name": "StudioConfirmDialogProps",
-          "kind": "interface",
-          "signature": "interface StudioConfirmDialogProps",
           "doc": null
         },
         {
@@ -27694,15 +27683,14 @@
         "sandbox",
         "store",
         "teams",
-        "web",
-        "web-react"
+        "web"
       ],
       "error": null,
       "exports": [
         {
           "name": "ConfirmDialog",
           "kind": "function",
-          "signature": "({ open, title, description, confirmLabel, cancelLabel, destructive, confirmDisabled, onConfirm, onCancel, children, }:…",
+          "signature": "({ open, title, description, confirmLabel, cancelLabel, destructive, confirmDisabled, onConfirm, onCancel, children, cl…",
           "doc": null
         },
         {
@@ -27847,8 +27835,7 @@
         "sandbox",
         "store",
         "teams",
-        "web",
-        "web-react"
+        "web"
       ],
       "error": null,
       "exports": [
@@ -27940,8 +27927,7 @@
         "sandbox",
         "store",
         "teams",
-        "web",
-        "web-react"
+        "web"
       ],
       "error": null,
       "exports": [
@@ -27973,8 +27959,7 @@
         "sandbox",
         "store",
         "teams",
-        "web",
-        "web-react"
+        "web"
       ],
       "error": null,
       "exports": [
@@ -29442,6 +29427,24 @@
           "doc": "The reason an `accept` list refused a file."
         },
         {
+          "name": "ActivityList",
+          "kind": "function",
+          "signature": "({ children, count }: { children: ReactNode; count: number; }) => Element",
+          "doc": "Steps joined by a thin line through the icon column."
+        },
+        {
+          "name": "ActivityRow",
+          "kind": "function",
+          "signature": "({ calls, renderer, ctx, className, style, defaultOpen }: { calls: ResolvedCall[]; renderer: ToolRenderer; ctx: ToolCon…",
+          "doc": "One step: icon, sentence, state; opened, its card and Details."
+        },
+        {
+          "name": "ActivityTimeline",
+          "kind": "function",
+          "signature": "({ segments, streaming, registry, renderText, renderNotice, renderThinking, renderCall }: { segments: readonly ChatMess…",
+          "doc": "Render a turn's segments through the registry."
+        },
+        {
           "name": "activityTone",
           "kind": "function",
           "signature": "(status: string) => ActivityTone",
@@ -29742,6 +29745,12 @@
           "doc": "Size a base64-encoded string occupies on the wire given the raw (pre-encoding) byte length: base64 packs 3 raw bytes into 4 output characters, rounded up to the next multiple of 4."
         },
         {
+          "name": "baseName",
+          "kind": "function",
+          "signature": "(path: string) => string",
+          "doc": "A path's last segment."
+        },
+        {
           "name": "buildAnswerData",
           "kind": "function",
           "signature": "(fields: ({ type: \"text\"; name: string; label: string; multiline?: boolean | undefined; placeholder?: string | undefine…",
@@ -29758,6 +29767,12 @@
           "kind": "function",
           "signature": "(phase: string, message: string, opts?: { heartbeat?: boolean | undefined; elapsedMs?: number | undefined; sinceRequest…",
           "doc": "Build a {@link TURN_PHASE_EVENT}."
+        },
+        {
+          "name": "CallSource",
+          "kind": "type",
+          "signature": "type CallSource",
+          "doc": "How a call reached the app: a typed tool, a `curl` in a shell, or a native harness tool."
         },
         {
           "name": "cancelChatInteraction",
@@ -29778,10 +29793,22 @@
           "doc": "Statuses only move forward (pending → terminal); a replayed/stale `pending` must never resurrect a resolved card."
         },
         {
+          "name": "CardBody",
+          "kind": "function",
+          "signature": "({ children, className }: { children: ReactNode; className?: string | undefined; }) => Element",
+          "doc": "The padded body every card shares."
+        },
+        {
           "name": "CatalogModel",
           "kind": "interface",
           "signature": "interface CatalogModel",
           "doc": "Define the structure and capabilities of a catalog item with optional pricing and feature flags"
+        },
+        {
+          "name": "ChangeCard",
+          "kind": "function",
+          "signature": "({ was, now, wasLabel, nowLabel }: { was?: string | undefined; now: string; wasLabel?: string | undefined; nowLabel?: s…",
+          "doc": "A value before and after: a chat title, a setting."
         },
         {
           "name": "ChatAttachmentInput",
@@ -30000,6 +30027,18 @@
           "doc": "Describe the structure and properties of a chat message with roles, content, and optional metadata"
         },
         {
+          "name": "ChecklistCard",
+          "kind": "function",
+          "signature": "({ items }: { items: { text: string; status: ChecklistStatus; }[]; }) => Element",
+          "doc": "A to-do list with each item's state."
+        },
+        {
+          "name": "ChecklistStatus",
+          "kind": "type",
+          "signature": "type ChecklistStatus",
+          "doc": null
+        },
+        {
           "name": "ChoiceOption",
           "kind": "interface",
           "signature": "interface ChoiceOption",
@@ -30016,6 +30055,18 @@
           "kind": "interface",
           "signature": "interface ChoicePickerProps",
           "doc": null
+        },
+        {
+          "name": "CodeLanguage",
+          "kind": "type",
+          "signature": "type CodeLanguage",
+          "doc": null
+        },
+        {
+          "name": "CodePane",
+          "kind": "function",
+          "signature": "({ title, text, language, labels, maxHeight }: { title: ReactNode; text: string; language: CodeLanguage; labels?: MaskL…",
+          "doc": "A titled code pane with a copy button."
         },
         {
           "name": "CommandPalette",
@@ -30180,6 +30231,12 @@
           "doc": "Represent the result of consuming a chat stream including turn ID and content reception status"
         },
         {
+          "name": "CopyButton",
+          "kind": "function",
+          "signature": "MemoExoticComponent<({ text, label: actionLabel, copiedLabel, failedLabel, className, onClick, ...props }: CopyButtonPr…",
+          "doc": "Copy-to-clipboard button for use inside CodeBlock or other exact-text actions."
+        },
+        {
           "name": "createDurableInteractionAnswerSubmitter",
           "kind": "function",
           "signature": "(options: DurableInteractionAnswerSubmitterOptions) => SubmitInteractionAnswer",
@@ -30210,6 +30267,12 @@
           "doc": "Create a session-based store to manage interaction attempts using provided storage and optional namespace"
         },
         {
+          "name": "createToolRegistry",
+          "kind": "function",
+          "signature": "(kinds: Record<string, ToolRenderer>, options?: ToolRegistryOptions) => ToolRegistry",
+          "doc": "Build a registry from renderers keyed by tool name (or by the key a route resolves to)."
+        },
+        {
           "name": "dedupeQuestionInteractionsByContent",
           "kind": "function",
           "signature": "(interactions: ChatInteraction[]) => ChatInteraction[]",
@@ -30225,6 +30288,12 @@
           "name": "DEFAULT_INSIGHT_PAGE_SIZE",
           "kind": "const",
           "signature": "3",
+          "doc": null
+        },
+        {
+          "name": "DEFAULT_MASK_LABELS",
+          "kind": "const",
+          "signature": "MaskLabels",
           "doc": null
         },
         {
@@ -30310,6 +30379,12 @@
           "kind": "function",
           "signature": "(error: unknown) => string",
           "doc": "The failure as a sentence."
+        },
+        {
+          "name": "DiffCard",
+          "kind": "function",
+          "signature": "({ path, removed, added, note, labels }: { path: string; removed: string[]; added: string[]; note?: ReactNode; labels?:…",
+          "doc": "Removed and added lines of a file."
         },
         {
           "name": "diffRecordGridProposal",
@@ -30540,10 +30615,34 @@
           "doc": "Properties for the severity-badged exception list"
         },
         {
+          "name": "Facts",
+          "kind": "function",
+          "signature": "({ rows }: { rows: readonly (false | readonly [string, ReactNode] | null | undefined)[]; }) => Element | null",
+          "doc": "Label/value rows."
+        },
+        {
+          "name": "fallbackRenderer",
+          "kind": "const",
+          "signature": "ToolRenderer",
+          "doc": "An unknown tool: its humanized name, its first argument, and its result as fields."
+        },
+        {
+          "name": "Favicon",
+          "kind": "function",
+          "signature": "({ host, size }: { host: string; size?: \"md\" | \"sm\" | undefined; }) => Element",
+          "doc": "A letter tile for a site: no request leaves the page for a favicon."
+        },
+        {
           "name": "FetchSessionPage",
           "kind": "type",
           "signature": "type FetchSessionPage",
           "doc": "Data port — one page of sessions for the current view."
+        },
+        {
+          "name": "field",
+          "kind": "function",
+          "signature": "(value: unknown, ...path: string[]) => unknown",
+          "doc": "A value's field, when the value is a record."
         },
         {
           "name": "fieldAcceptsFreeText",
@@ -30576,6 +30675,12 @@
           "doc": "Converts acknowledged, persisted answers back into the local field state consumed by the shared cards."
         },
         {
+          "name": "FileGrid",
+          "kind": "function",
+          "signature": "({ files, more }: { files: { path: string; size?: number | undefined; href?: string | undefined; }[]; more?: ReactNode;…",
+          "doc": "Files in a grid with their sizes."
+        },
+        {
           "name": "FileIndexReadyResponse",
           "kind": "interface",
           "signature": "interface FileIndexReadyResponse",
@@ -30606,6 +30711,12 @@
           "doc": "Maps resolved file mentions to path-only `ChatTurnFilePartInput`s — `image` vs `file` by extension, and always a `path`, never a `url` (the url/path XOR invariant: a mention is a sandbox path referen…"
         },
         {
+          "name": "FilePreviewCard",
+          "kind": "function",
+          "signature": "({ path, lines, note, labels }: { path: string; lines: { n: number; text: string; }[]; note?: ReactNode; labels?: MaskL…",
+          "doc": "A numbered preview of a file's lines."
+        },
+        {
           "name": "filterAcceptedFiles",
           "kind": "function",
           "signature": "(files: File[] | FileList, accept?: string | undefined) => { accepted: File[]; rejected: ComposerFileRejection[]; }",
@@ -30616,6 +30727,18 @@
           "kind": "function",
           "signature": "(fields: ({ type: \"text\"; name: string; label: string; multiline?: boolean | undefined; placeholder?: string | undefine…",
           "doc": "The first required field still without an answer, or null when every required field has one: the reason `buildAnswerData` returned null."
+        },
+        {
+          "name": "FOLD_AT",
+          "kind": "const",
+          "signature": "3",
+          "doc": "A settled run of at least this many steps folds; shorter runs stay inline."
+        },
+        {
+          "name": "FoldClass",
+          "kind": "type",
+          "signature": "type FoldClass",
+          "doc": "Where a settled step sits."
         },
         {
           "name": "formatActivityCost",
@@ -30634,6 +30757,12 @@
           "kind": "function",
           "signature": "(totalSeconds: number) => string",
           "doc": "`0:00`, `0:09`, `1:05`, `60:00` — minutes unbounded, seconds always two digits."
+        },
+        {
+          "name": "formatDuration",
+          "kind": "function",
+          "signature": "(ms: number) => string",
+          "doc": "\"820 ms\", \"4.2s\", \"1m 33s\"."
         },
         {
           "name": "formatInsightDelta",
@@ -30678,10 +30807,22 @@
           "doc": "\"38 tok/s\" from completion tokens over first-token→end duration; null when unknown."
         },
         {
+          "name": "Gauge",
+          "kind": "function",
+          "signature": "({ label, value, max, text, tone }: { label: string; value: number; max: number; text: string; tone?: \"warning\" | \"dang…",
+          "doc": "A measured amount against its limit: time used of the cap, spend of the budget."
+        },
+        {
           "name": "getChatFundingRecovery",
           "kind": "function",
           "signature": "(failure: string | ChatFundingFailure | null | undefined) => ChatFundingRecovery | null",
           "doc": "Recognize a paid-access refusal across HTTP and SDK-wrapped chat failures."
+        },
+        {
+          "name": "groupStatus",
+          "kind": "function",
+          "signature": "(calls: readonly ResolvedCall[]) => \"error\" | \"done\" | \"running\"",
+          "doc": "A row's state across merged calls: running while any runs, failed when any failed."
         },
         {
           "name": "HarnessGlyph",
@@ -30712,6 +30853,30 @@
           "kind": "function",
           "signature": "(fields: ({ type: \"text\"; name: string; label: string; multiline?: boolean | undefined; placeholder?: string | undefine…",
           "doc": "Secrets must never leave the sidecar answer channel for the visible chat transcript, so a secret-bearing ask cannot be late-answered."
+        },
+        {
+          "name": "heredocFiles",
+          "kind": "function",
+          "signature": "(command: string) => Map<string, string>",
+          "doc": "Files a command writes with a heredoc, by path."
+        },
+        {
+          "name": "hostOf",
+          "kind": "function",
+          "signature": "(url: string) => string",
+          "doc": "A URL's host without `www.`, or the text itself when it is not a URL."
+        },
+        {
+          "name": "httpRenderer",
+          "kind": "const",
+          "signature": "ToolRenderer",
+          "doc": "A call to the app's own API that no product renderer claims: method and path, and the answer as fields."
+        },
+        {
+          "name": "humanizeTool",
+          "kind": "function",
+          "signature": "(name: string) => string",
+          "doc": "Humanize a tool name: `get_credit_balance` → \"Get credit balance\"."
         },
         {
           "name": "hydrateChatInteractions",
@@ -31062,6 +31227,12 @@
           "doc": "True for a {@link TURN_STEP_EVENT} with a numeric step."
         },
         {
+          "name": "KeyValueCard",
+          "kind": "function",
+          "signature": "({ value, labels }: { value: unknown; labels?: MaskLabels | undefined; }) => Element | null",
+          "doc": "Any JSON result as readable fields: strings as text, numbers in mono, lists by count, records as compact JSON."
+        },
+        {
           "name": "lateAnswerMessage",
           "kind": "function",
           "signature": "(interaction: ChatInteraction, data: InteractionData) => string",
@@ -31098,6 +31269,12 @@
           "doc": null
         },
         {
+          "name": "LiveHairline",
+          "kind": "function",
+          "signature": "() => Element",
+          "doc": "The 2px bar under a running row."
+        },
+        {
           "name": "loadAttachmentFile",
           "kind": "function",
           "signature": "(url: string, fetchFile?: (url: string) => Promise<Response>) => Promise<AttachmentFileResult>",
@@ -31114,6 +31291,60 @@
           "kind": "function",
           "signature": "({ sessions, ...props }: Pick<SessionHistoryPanelProps, \"title\" | \"onDelete\" | \"className\" | \"emptyTitle\" | \"hrefForSes…",
           "doc": "Search a complete, newest-first session list already loaded by the workspace."
+        },
+        {
+          "name": "MaskChip",
+          "kind": "function",
+          "signature": "({ label }: { label: string; }) => Element",
+          "doc": "A masked secret, shown as a labeled lock chip in place of its value."
+        },
+        {
+          "name": "MaskedCode",
+          "kind": "function",
+          "signature": "({ masked, language, labels }: { masked: MaskResult; language: CodeLanguage; labels?: MaskLabels | undefined; }) => Ele…",
+          "doc": "Masked, highlighted code."
+        },
+        {
+          "name": "MaskedPiece",
+          "kind": "type",
+          "signature": "type MaskedPiece",
+          "doc": "A piece of masked text: plain text, a masked secret, or a long id shown short."
+        },
+        {
+          "name": "maskedString",
+          "kind": "function",
+          "signature": "(result: MaskResult, labels?: MaskLabels) => string",
+          "doc": "Masked text as one plain string, for a copy button or an inline chip: each secret becomes `[label]`, ids stay whole so a copied command still names the same records."
+        },
+        {
+          "name": "maskInline",
+          "kind": "function",
+          "signature": "(text: string, labels?: MaskLabels) => string",
+          "doc": "One-line masked text for a summary chip: secrets as `[label]`, long ids shortened."
+        },
+        {
+          "name": "MaskKind",
+          "kind": "type",
+          "signature": "type MaskKind",
+          "doc": "What a masked span was."
+        },
+        {
+          "name": "MaskLabels",
+          "kind": "type",
+          "signature": "type MaskLabels",
+          "doc": "Labels shown on the mask chips."
+        },
+        {
+          "name": "MaskResult",
+          "kind": "interface",
+          "signature": "interface MaskResult",
+          "doc": "The masked text as pieces, plus how many secrets were masked and which kinds."
+        },
+        {
+          "name": "maskSecrets",
+          "kind": "function",
+          "signature": "(text: string) => MaskResult",
+          "doc": "Mask `text` and split it into pieces."
         },
         {
           "name": "mediaTypeForMentionPath",
@@ -31212,6 +31443,18 @@
           "doc": null
         },
         {
+          "name": "nativeAliases",
+          "kind": "const",
+          "signature": "Record<string, string>",
+          "doc": "Other harnesses' names for the native kinds."
+        },
+        {
+          "name": "nativeTools",
+          "kind": "const",
+          "signature": "Record<string, ToolRenderer>",
+          "doc": "The native kinds, keyed by OpenCode's names."
+        },
+        {
           "name": "nextRevealCount",
           "kind": "function",
           "signature": "(shown: number, targetLength: number, dtMs: number, opts?: SmoothRevealOptions) => number",
@@ -31240,6 +31483,24 @@
           "kind": "type",
           "signature": "type NoticePersistedPart",
           "doc": "Define a persisted notice part with type, id, kind, and text properties"
+        },
+        {
+          "name": "ObjectChip",
+          "kind": "function",
+          "signature": "({ object, labels }: { object: ObjectRef; labels?: MaskLabels | undefined; }) => Element",
+          "doc": "The object a row names."
+        },
+        {
+          "name": "ObjectRef",
+          "kind": "type",
+          "signature": "type ObjectRef",
+          "doc": "The object a collapsed row names, drawn as a chip."
+        },
+        {
+          "name": "observeCall",
+          "kind": "function",
+          "signature": "(id: string, running: boolean, now?: number) => { start?: number | undefined; end?: number | undefined; }",
+          "doc": "When this page first saw a call running and when it saw it settle, for producers that send no timing."
         },
         {
           "name": "OOXML_SNIFFED_MIMES",
@@ -31284,6 +31545,12 @@
           "doc": "Resolve interaction parsing outcome as success with value or failure with error message"
         },
         {
+          "name": "parseJson",
+          "kind": "function",
+          "signature": "(text: string | undefined) => unknown",
+          "doc": "Parse JSON, or return the text unchanged."
+        },
+        {
           "name": "parseRecordGridInput",
           "kind": "function",
           "signature": "(column: RecordGridColumn, raw: string) => RecordGridCellOutcome",
@@ -31294,6 +31561,12 @@
           "kind": "function",
           "signature": "(raw: unknown) => ReviewQueueItem | null",
           "doc": "Re-validate one JSON-boundary row into a queue item; null for junk."
+        },
+        {
+          "name": "parseSkill",
+          "kind": "function",
+          "signature": "(text: string | undefined) => { title?: string | undefined; description?: string | undefined; sections: { title: string…",
+          "doc": "A loaded skill's parts: its name, one-line description, section headings with the line each starts on, length."
         },
         {
           "name": "pendingApprovalOf",
@@ -31332,6 +31605,24 @@
           "doc": "How a picker's TRIGGER is drawn."
         },
         {
+          "name": "Pill",
+          "kind": "function",
+          "signature": "({ tone, children, className }: { tone?: PillTone | undefined; children: ReactNode; className?: string | undefined; })…",
+          "doc": "A small status label."
+        },
+        {
+          "name": "PillTone",
+          "kind": "type",
+          "signature": "type PillTone",
+          "doc": null
+        },
+        {
+          "name": "plural",
+          "kind": "function",
+          "signature": "(n: number, one: string, many?: string) => string",
+          "doc": "\"3 plays\", \"1 play\"."
+        },
+        {
           "name": "POPOVER_SURFACE_ATTR",
           "kind": "const",
           "signature": "\"data-agent-app-popover\"",
@@ -31354,6 +31645,18 @@
           "kind": "function",
           "signature": "(routes: readonly { preload: () => Promise<void>; }[], timeoutMs?: number) => () => void",
           "doc": "Load routes while the browser is idle (at most `timeoutMs` later), so a first visit waits only on its data."
+        },
+        {
+          "name": "pretty",
+          "kind": "function",
+          "signature": "(value: unknown) => { text: string; language: CodeLanguage; }",
+          "doc": "JSON pretty-printed, or the text as it came."
+        },
+        {
+          "name": "prettyShell",
+          "kind": "function",
+          "signature": "(command: string) => string",
+          "doc": "A shell command laid out for reading: one pipeline step per line, each header and body flag on its own indented line, inline JSON bodies pretty-printed."
         },
         {
           "name": "ProducerErrorEvent",
@@ -31563,7 +31866,7 @@
           "name": "ProviderLogo",
           "kind": "function",
           "signature": "({ provider, size }: ProviderLogoProps) => ReactNode",
-          "doc": "The shared brand mark when one is bundled; a tinted monogram otherwise."
+          "doc": "The shared brand mark when one is bundled; a neutral monogram otherwise."
         },
         {
           "name": "ProviderLogoProps",
@@ -31618,6 +31921,18 @@
           "kind": "function",
           "signature": "(files: readonly FileMention[], query: string, limit: number) => FileMention[]",
           "doc": "Ranks `files` against `query` (case-insensitive), capped to `limit`: name-prefix matches first, then name-substring, then path-substring."
+        },
+        {
+          "name": "RawDetails",
+          "kind": "function",
+          "signature": "({ calls, labels, durationMs }: { calls: readonly ResolvedCall[]; labels: MaskLabels; durationMs?: number | undefined;…",
+          "doc": "The Details bar and its panes."
+        },
+        {
+          "name": "readLines",
+          "kind": "function",
+          "signature": "(output: string | undefined, offset?: number) => { n: number; text: string; }[]",
+          "doc": "OpenCode's read output: `<file>` then `00001| text` lines."
         },
         {
           "name": "readRecordGridCell",
@@ -31824,6 +32139,18 @@
           "doc": "Outcome of an update or a delete."
         },
         {
+          "name": "RefusalQuote",
+          "kind": "function",
+          "signature": "({ who, text, note }: { who: string; text: string; note?: ReactNode; }) => Element",
+          "doc": "A refusal in the app's own words, quoted."
+        },
+        {
+          "name": "refusalText",
+          "kind": "function",
+          "signature": "(result: unknown) => string | undefined",
+          "doc": "The error a refusal body carries: `{error}`, `{message}`, or `{error:{message}}`."
+        },
+        {
           "name": "renamePastedImages",
           "kind": "function",
           "signature": "(files: File[], startIndex: number, stagedNames?: Iterable<string>) => { files: File[]; nextIndex: number; }",
@@ -31852,6 +32179,18 @@
           "kind": "function",
           "signature": "(list: ChatInteraction[], id: string, status: \"cancelled\" | \"expired\" | \"answered\" | \"declined\", answers?: InteractionA…",
           "doc": "Marks one ask resolved locally (the card's `onResolved`)."
+        },
+        {
+          "name": "ResolvedCall",
+          "kind": "interface",
+          "signature": "interface ResolvedCall",
+          "doc": "One action as a renderer sees it."
+        },
+        {
+          "name": "ResolvedTurn",
+          "kind": "interface",
+          "signature": "interface ResolvedTurn",
+          "doc": "A turn's calls, resolved: the rows each original call draws, and which calls draw none."
         },
         {
           "name": "resolveProvenanceStanding",
@@ -31888,6 +32227,18 @@
           "kind": "interface",
           "signature": "interface RestoreChatInteractionsOptions",
           "doc": "Define options to control how chat interactions are restored during the restore process"
+        },
+        {
+          "name": "ResultItem",
+          "kind": "interface",
+          "signature": "interface ResultItem",
+          "doc": null
+        },
+        {
+          "name": "ResultList",
+          "kind": "function",
+          "signature": "({ items, header, empty }: { items: ResultItem[]; header?: ReactNode; empty?: string | undefined; }) => Element",
+          "doc": "Search results or any list of records."
         },
         {
           "name": "ReviewFeedbackDraft",
@@ -32004,6 +32355,12 @@
           "doc": "Define properties required to run a drill and handle its closure event"
         },
         {
+          "name": "safeHref",
+          "kind": "function",
+          "signature": "(href: string | undefined) => string | undefined",
+          "doc": "A link an agent supplied, kept only when it is a path on this site or an http(s) address."
+        },
+        {
           "name": "sameRecordGridValue",
           "kind": "function",
           "signature": "(a: RecordGridValue | undefined, b: RecordGridValue | undefined) => boolean",
@@ -32020,6 +32377,24 @@
           "kind": "interface",
           "signature": "interface SandboxTerminalConnectionResponse",
           "doc": "Define the response structure for a sandbox terminal connection including URLs, token, status, and errors The browser-direct scoped-token route (`createSandboxTerminalConnectionRoute`, `src/sandbox/t…"
+        },
+        {
+          "name": "ScoreBars",
+          "kind": "function",
+          "signature": "({ dims, verdict, verdictTone, total, note, footer }: { dims: ScoreDimension[]; verdict?: string | undefined; verdictTo…",
+          "doc": "Score bars with floor ticks."
+        },
+        {
+          "name": "ScoreDimension",
+          "kind": "interface",
+          "signature": "interface ScoreDimension",
+          "doc": null
+        },
+        {
+          "name": "searchSources",
+          "kind": "function",
+          "signature": "(text: string | undefined) => { url: string; title?: string | undefined; snippet?: string | undefined; }[]",
+          "doc": "Sources in a web search's output: `Title:`/`URL:` pairs, markdown links, or bare URLs."
         },
         {
           "name": "SeatPaywall",
@@ -32050,6 +32425,12 @@
           "kind": "interface",
           "signature": "interface SegmentsFromPartsOptions",
           "doc": "Options for {@link segmentsFromParts}."
+        },
+        {
+          "name": "Sentence",
+          "kind": "function",
+          "signature": "({ summary, running, labels }: { summary: ToolSummary; running?: boolean | undefined; labels?: MaskLabels | undefined;…",
+          "doc": "The collapsed sentence: verb, objects (\"A and B\", \"A and 3 more\") and meta."
         },
         {
           "name": "SessionActionLabels",
@@ -32118,6 +32499,42 @@
           "doc": "Settle a turn response for a client that sent {@link TURN_PROGRESS_HEADER}."
         },
         {
+          "name": "ShellHttpCall",
+          "kind": "interface",
+          "signature": "interface ShellHttpCall",
+          "doc": "One HTTP call found in a shell command."
+        },
+        {
+          "name": "shellHttpCalls",
+          "kind": "function",
+          "signature": "(command: string, base: string, output?: string | undefined, files?: ReadonlyMap<string, TurnFile> | undefined) => Shel…",
+          "doc": "The calls a command makes to URLs containing `base` (for example `/api/disco`), in order."
+        },
+        {
+          "name": "shellWords",
+          "kind": "function",
+          "signature": "(command: string) => string[]",
+          "doc": "Split a shell command into words, keeping quotes on each word, with `;`, `&&`, `||`, `|` and newlines as their own words."
+        },
+        {
+          "name": "shortId",
+          "kind": "function",
+          "signature": "(id: string) => string",
+          "doc": "\"a7d4d2…9a18\": a long id shortened for reading."
+        },
+        {
+          "name": "SkillCard",
+          "kind": "function",
+          "signature": "({ description, sections, lineCount }: { description?: string | undefined; sections: { title: string; line: number; }[]…",
+          "doc": "A loaded skill: what it is for and its sections, each with the line it starts on."
+        },
+        {
+          "name": "skillRenderer",
+          "kind": "function",
+          "signature": "(label?: (name: string) => string) => ToolRenderer",
+          "doc": "A loaded skill."
+        },
+        {
           "name": "SlashCommand",
           "kind": "interface",
           "signature": "interface SlashCommand",
@@ -32128,6 +32545,18 @@
           "kind": "interface",
           "signature": "interface SmoothRevealOptions",
           "doc": "Define configuration options for controlling smooth text reveal animation rates"
+        },
+        {
+          "name": "sourceLabel",
+          "kind": "function",
+          "signature": "(call: ResolvedCall) => string",
+          "doc": "\"curl in bash\", \"typed tool disco_page\", \"bash\"."
+        },
+        {
+          "name": "SourceList",
+          "kind": "function",
+          "signature": "({ sources, labels }: { sources: { url: string; title?: string | undefined; snippet?: string | undefined; note?: string…",
+          "doc": "Web sources with a letter favicon, title, address and excerpt."
         },
         {
           "name": "Sparkline",
@@ -32196,6 +32625,12 @@
           "doc": "The readings that can be plotted."
         },
         {
+          "name": "splitShellOutput",
+          "kind": "function",
+          "signature": "(output: string, count: number) => { output: string; status?: number | undefined; }[] | null",
+          "doc": "Split a command's output into one result per call: on `HTTP nnn` lines first, then into consecutive JSON values."
+        },
+        {
           "name": "stampInteractionAnswers",
           "kind": "function",
           "signature": "(parts: Record<string, unknown>[], answersByInteractionId: Readonly<Record<string, InteractionAnswers>>) => Record<stri…",
@@ -32208,6 +32643,18 @@
           "doc": "The standing a bare confidence maps to under a policy."
         },
         {
+          "name": "staysInView",
+          "kind": "function",
+          "signature": "(renderer: ToolRenderer, calls: ResolvedCall[], turn: readonly ResolvedCall[]) => boolean",
+          "doc": "Whether a settled row stays in view: an effect, or a failure no later call of its kind recovered."
+        },
+        {
+          "name": "str",
+          "kind": "function",
+          "signature": "(args: Record<string, unknown>, ...names: string[]) => string | undefined",
+          "doc": "Read a string argument by any of its names."
+        },
+        {
           "name": "StreamChatOptions",
           "kind": "interface",
           "signature": "interface StreamChatOptions",
@@ -32218,6 +32665,12 @@
           "kind": "function",
           "signature": "(opts: StreamChatOptions) => Promise<ConsumeChatStreamResult>",
           "doc": "Run one chat turn with bounded automatic resume: reconnect with backoff and resume from the last stamped seq — a live drop resets and replays from 0, a replay drop resumes the tail only, one reasonin…"
+        },
+        {
+          "name": "SubagentCard",
+          "kind": "function",
+          "signature": "({ agent, brief, result }: { agent?: string | undefined; brief?: string | undefined; result?: string | undefined; }) =>…",
+          "doc": "A helper agent's brief and what it returned."
         },
         {
           "name": "SubmitInteractionAnswer",
@@ -32238,10 +32691,28 @@
           "doc": "Stable-per-tab, unique-per-client terminal connection id."
         },
         {
+          "name": "TeamChips",
+          "kind": "function",
+          "signature": "({ members }: { members: { name: string; role?: string | undefined; }[]; }) => Element",
+          "doc": "A team as chips, each with a role avatar."
+        },
+        {
+          "name": "TerminalCard",
+          "kind": "function",
+          "signature": "({ command, output, exitCode, running, labels }: { command: string; output?: string | undefined; exitCode?: number | un…",
+          "doc": "A command and its output, with the exit state."
+        },
+        {
           "name": "terminalizePendingChatInteractions",
           "kind": "function",
           "signature": "(list: ChatInteraction[], status: \"expired\" | \"answered\") => ChatInteraction[]",
           "doc": "Settles every still-pending ask when the turn ends: `answered` for a turn that completed cleanly, `expired` for one that failed."
+        },
+        {
+          "name": "ThinkingRow",
+          "kind": "function",
+          "signature": "({ text, startedAt, endedAt, live, renderText }: { text: string; startedAt?: number | undefined; endedAt?: number | und…",
+          "doc": "A run of the model's thinking."
         },
         {
           "name": "toolCallFromPart",
@@ -32256,6 +32727,12 @@
           "doc": "Every tool call on a message, in stored order."
         },
         {
+          "name": "ToolContext",
+          "kind": "interface",
+          "signature": "interface ToolContext",
+          "doc": "What a renderer can read about the rest of the turn."
+        },
+        {
           "name": "ToolDetailPresentation",
           "kind": "interface",
           "signature": "interface ToolDetailPresentation",
@@ -32268,6 +32745,42 @@
           "doc": "Per-tool custom renderers, keyed by tool name."
         },
         {
+          "name": "toolGlyphs",
+          "kind": "namespace",
+          "signature": "namespace toolGlyphs",
+          "doc": null
+        },
+        {
+          "name": "toolOutput",
+          "kind": "function",
+          "signature": "(call: ChatToolCallInfo) => { text?: string | undefined; value: unknown; ok: boolean; error?: string | undefined; exitC…",
+          "doc": "A call's output, whether the producer sent an `{ok, result, message}` envelope, a bare string, or a `{stdout, stderr, exitCode}` record."
+        },
+        {
+          "name": "ToolRegistry",
+          "kind": "interface",
+          "signature": "interface ToolRegistry",
+          "doc": null
+        },
+        {
+          "name": "ToolRegistryOptions",
+          "kind": "interface",
+          "signature": "interface ToolRegistryOptions",
+          "doc": null
+        },
+        {
+          "name": "ToolRenderer",
+          "kind": "interface",
+          "signature": "interface ToolRenderer",
+          "doc": "One kind of action: its icon, collapsed sentence, expanded card and fold class."
+        },
+        {
+          "name": "ToolRoute",
+          "kind": "interface",
+          "signature": "interface ToolRoute",
+          "doc": "A route of the app's API, as a shell command calls it."
+        },
+        {
           "name": "ToolRunRecord",
           "kind": "interface",
           "signature": "interface ToolRunRecord",
@@ -32278,6 +32791,12 @@
           "kind": "interface",
           "signature": "interface ToolRunStep",
           "doc": "One step of a retained tool run (e.g."
+        },
+        {
+          "name": "ToolSummary",
+          "kind": "interface",
+          "signature": "interface ToolSummary",
+          "doc": "The collapsed row's sentence: verb, object, meta."
         },
         {
           "name": "trackChatReasoning",
@@ -32362,6 +32881,12 @@
           "kind": "const",
           "signature": "\"turn_stream_lost\"",
           "doc": "Error code {@link settleTurnResponse} reports when a progress-first stream closes before the turn started."
+        },
+        {
+          "name": "TurnFile",
+          "kind": "interface",
+          "signature": "interface TurnFile",
+          "doc": "A file written earlier in the turn: its text, and the tool call that wrote it."
         },
         {
           "name": "TurnHostControlEvent",
@@ -32476,6 +33001,12 @@
           "kind": "function",
           "signature": "(turnPath: string, messageId: string) => string | null",
           "doc": "The trace URL of the turn an assistant row answered, from the path the client posts turns to; null for a row the chat route did not key by its execution id."
+        },
+        {
+          "name": "unquote",
+          "kind": "function",
+          "signature": "(word: string) => string",
+          "doc": "A word without its surrounding quotes."
         },
         {
           "name": "upsertChatInteraction",
@@ -32842,6 +33373,12 @@
           "kind": "interface",
           "signature": "interface WorkspaceSwitcherProps",
           "doc": null
+        },
+        {
+          "name": "WorkSummary",
+          "kind": "function",
+          "signature": "({ steps, ctx, mark, children }: { steps: Step[]; ctx: ToolContext; mark?: ReactNode; children: ReactNode; }) => Element",
+          "doc": "The settled turn's fold: the agent's mark, how long it worked, how many steps, what happened, and an icon strip."
         }
       ]
     },

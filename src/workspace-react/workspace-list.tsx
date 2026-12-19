@@ -1,8 +1,7 @@
-import { useId, useMemo, useState, type ComponentType, type ReactNode } from 'react'
-import { Input, PageHeader } from '@tangle-network/ui/primitives'
+import { Fragment, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { DropdownMenuItem, DropdownMenuSeparator, Input, ItemActions, PageHeader } from '@tangle-network/ui/primitives'
 
 import { ActionDialog, ActionDialogButton } from '../web-react/action-dialog'
-import { OVERLAY_SHADOW, PopoverSurface, usePopover } from '../web-react/controls'
 import { WorkspaceInitial } from '../web-react/workspace-switcher'
 import { DEFAULT_WORKSPACE_NOUN, type AgentWorkspaceNoun } from './rail-identity'
 
@@ -271,7 +270,7 @@ export function WorkspaceList({
                     <span key={field.id} className={`${FIELD_CELL} truncate`}>{field.label}</span>
                   ))}
                   <span className={DATE_CELL}>{hasDates ? 'Updated' : ''}</span>
-                  {hasMenu && <span className="w-8 shrink-0 [@media(pointer:coarse)]:w-11" />}
+                  {hasMenu && <span className="w-[var(--control-height,2.25rem)] shrink-0 pointer-coarse:w-11" />}
                 </div>
               )}
               <ul className="divide-y divide-border">
@@ -439,7 +438,7 @@ function ListRow({ item, fields, menu, reserveMenu, Link, formatDate }: ItemProp
         </div>
       ))}
       <UpdatedAt value={item.updatedAt} formatDate={formatDate} className={DATE_CELL} />
-      {menu.length > 0 ? <ItemMenu item={item} entries={menu} /> : reserveMenu ? <span className="w-8 shrink-0 [@media(pointer:coarse)]:w-11" /> : null}
+      {menu.length > 0 ? <RowActions item={item} entries={menu} /> : reserveMenu ? <span className="w-[var(--control-height,2.25rem)] shrink-0 pointer-coarse:w-11" /> : null}
     </li>
   )
 }
@@ -463,7 +462,7 @@ function GridCard({ item, fields, menu, Link, formatDate }: ItemProps) {
           </Link>
           {detail && <p className="mt-0.5 truncate text-sm text-muted-foreground" title={detail}>{detail}</p>}
         </div>
-        {menu.length > 0 && <ItemMenu item={item} entries={menu} />}
+        {menu.length > 0 && <RowActions item={item} entries={menu} />}
       </div>
       <div className="mt-auto flex items-end justify-between gap-3 pt-4">
         {shownFields.length > 0 ? (
@@ -482,55 +481,36 @@ function GridCard({ item, fields, menu, Link, formatDate }: ItemProps) {
   )
 }
 
-function ItemMenu({ item, entries }: { item: WorkspaceListItem; entries: MenuEntry[] }) {
-  const [open, setOpen] = useState(false)
-  const panelId = useId()
-  const { containerRef, triggerRef, panelRef, triggerProps } = usePopover(open, setOpen)
+/**
+ * The row's overflow menu, Brand's `ItemActions`. On a pointer that hovers it
+ * shows on row hover, focus or while open; a touch screen always shows it. The
+ * chosen entry runs once the menu has closed and returned focus to its button,
+ * so a dialog it opens returns focus there too.
+ */
+function RowActions({ item, entries }: { item: WorkspaceListItem; entries: MenuEntry[] }) {
+  const chosen = useRef<MenuEntry | null>(null)
   return (
-    <div ref={containerRef} className="relative z-10 shrink-0">
-      <button
-        type="button"
-        {...triggerProps}
-        aria-label={`Actions for ${item.name}`}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen(!open)}
-        // Hidden until hover only where hover exists; a touch screen of any width shows it.
-        className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 transition hover:bg-muted hover:text-foreground focus-visible:opacity-100 aria-expanded:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
-      >
-        <svg aria-hidden className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
-          <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
-        </svg>
-      </button>
-      <PopoverSurface
-        open={open}
-        id={panelId}
-        role="menu"
-        aria-label={`Actions for ${item.name}`}
-        side="below"
-        align="end"
-        triggerRef={triggerRef}
-        panelRef={panelRef}
-        className={`w-44 overflow-hidden rounded-md border border-card-edge bg-popover py-1 ${OVERLAY_SHADOW}`}
+    <div className="relative z-10 shrink-0 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100 [@media(hover:hover)]:has-[[aria-expanded=true]]:opacity-100">
+      <ItemActions
+        label={`Actions for ${item.name}`}
+        onCloseAutoFocus={() => {
+          const entry = chosen.current
+          chosen.current = null
+          entry?.onSelect()
+        }}
       >
         {entries.map((entry, index) => (
-          <button
-            key={entry.id}
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false)
-              // The dialog this opens returns focus to whatever had it — the trigger, not <body>.
-              triggerRef.current?.focus()
-              entry.onSelect()
-            }}
-            className={`block w-full px-3 py-1.5 text-left text-sm transition ${
-              entry.destructive ? 'text-destructive hover:bg-destructive/10' : 'text-foreground hover:bg-accent'
-            } ${entry.destructive && index > 0 ? 'mt-1 border-t border-border pt-2' : ''}`}
-          >
-            {entry.label}
-          </button>
+          <Fragment key={entry.id}>
+            {entry.destructive && index > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuItem
+              onSelect={() => { chosen.current = entry }}
+              className={entry.destructive ? 'text-[var(--surface-danger-text)] focus:text-[var(--surface-danger-text)]' : undefined}
+            >
+              {entry.label}
+            </DropdownMenuItem>
+          </Fragment>
         ))}
-      </PopoverSurface>
+      </ItemActions>
     </div>
   )
 }

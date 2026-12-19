@@ -1,11 +1,25 @@
-import { containDialogTab } from '../web-react/focus-navigation'
 /**
- * Self-contained confirm dialog — no dialog library. A focus-trapped modal with
- * Escape-to-cancel and Enter from text inputs, used for create / delete / discard-unsaved
- * flows so the pane carries zero UI-kit dependency.
+ * The plain confirmation: a question, an optional body such as a file-path
+ * field, and Cancel beside the confirming button. Brand's `AlertDialog` draws
+ * it and owns the backdrop, focus containment, Escape and focus return.
+ *
+ * It opens on its first field, otherwise on Cancel, so Enter never confirms a
+ * destructive action by accident. Enter in a one-line text field confirms.
+ * A confirmation that performs a write and keeps the server's refusal in the
+ * dialog is `ConfirmAction` from `@tangle-network/agent-app/settings-react`.
  */
 
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@tangle-network/ui/primitives'
 
 export interface ConfirmDialogProps {
   open: boolean
@@ -21,7 +35,11 @@ export interface ConfirmDialogProps {
   onCancel: () => void
   /** Optional body (e.g. an input field for the create flow). */
   children?: ReactNode
+  /** Classes for the dialog panel, such as a host's layer above its own overlays. */
+  className?: string
 }
+
+const SUBMITTING_INPUTS = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number'])
 
 export function ConfirmDialog({
   open,
@@ -34,23 +52,11 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   children,
+  className,
 }: ConfirmDialogProps) {
-  const panelRef = useRef<HTMLDivElement>(null)
-  const confirmRef = useRef<HTMLButtonElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    confirmRef.current?.focus()
-  }, [open])
-
-  if (!open) return null
-
-  function onKeyDown(event: React.KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      onCancel()
-      return
-    }
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const target = event.target
     if (
       event.key === 'Enter'
@@ -58,54 +64,44 @@ export function ConfirmDialog({
       && !event.nativeEvent.isComposing
       && !confirmDisabled
       && target instanceof HTMLInputElement
-      && ['text', 'search', 'email', 'url', 'tel', 'password', 'number'].includes(target.type)
+      && SUBMITTING_INPUTS.has(target.type)
     ) {
       event.preventDefault()
       onConfirm()
-      return
     }
-    containDialogTab(event, panelRef.current)
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel() }}
-    >
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
+    <AlertDialog open={open} onOpenChange={(next) => { if (!next) onCancel() }}>
+      <AlertDialogContent
+        className={['max-w-md', className].filter(Boolean).join(' ')}
+        // With no description, say so, rather than pointing at an element that is not there.
+        {...(description == null ? { 'aria-describedby': undefined } : {})}
+        onOpenAutoFocus={(event) => {
+          const field = bodyRef.current?.querySelector<HTMLElement>('input, textarea')
+          if (!field) return
+          event.preventDefault()
+          field.focus()
+        }}
         onKeyDown={onKeyDown}
-        className="w-full max-w-md rounded-lg border border-border bg-card p-5 shadow-lg"
       >
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        {description && <p className="mt-1.5 text-xs text-muted-foreground">{description}</p>}
-        {children && <div className="mt-3">{children}</div>}
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex h-8 items-center rounded-md px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            {cancelLabel}
-          </button>
-          <button
-            ref={confirmRef}
-            type="button"
-            onClick={onConfirm}
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {description != null && <AlertDialogDescription>{description}</AlertDialogDescription>}
+        </AlertDialogHeader>
+        {children != null && <div ref={bodyRef}>{children}</div>}
+        <AlertDialogFooter>
+          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogAction
+            tone={destructive ? 'destructive' : 'default'}
             disabled={confirmDisabled}
-            className={`inline-flex h-8 items-center rounded-md px-3 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 ${
-              destructive
-                ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
-                : 'bg-primary text-primary-foreground hover:bg-primary/90'
-            }`}
+            // The caller closes the dialog by changing `open`; the click only confirms.
+            onClick={(event) => { event.preventDefault(); onConfirm() }}
           >
             {confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

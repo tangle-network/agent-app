@@ -3,13 +3,13 @@ import {
   MediaTile,
   MediaViewerModal,
   MenuPill,
-  StudioConfirmDialog,
   StudioPlaybackProvider,
   StudioToastProvider,
   useDeferredDelete,
   useStudioToast,
 } from '@tangle-network/agent-app/studio-react'
 import '@tangle-network/agent-app/studio-react/styles'
+import { ConfirmDialog } from '@tangle-network/agent-app/vault'
 import {
   MEDIA_TYPE_FILTERS,
   generationVaultPath,
@@ -183,9 +183,13 @@ function StudioLibrary() {
         onSaved={onSaved}
       />
 
-      <StudioConfirmDialog
+      <ConfirmDialog
         open={confirming !== null}
-        count={1}
+        title="Delete 1 item?"
+        description="This cannot be undone."
+        confirmLabel="Delete"
+        destructive
+        className="studio-layer-confirm"
         onConfirm={confirmDelete}
         onCancel={() => setConfirming(null)}
       />

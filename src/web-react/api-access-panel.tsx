@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { CalendarClock, Check, Copy, Folder, KeyRound, Layers, LockKeyhole, ShieldCheck } from 'lucide-react'
-import { Button, Checkbox, Input, Label, PageHeader, SegmentedControl, SettingsRow, SettingsSection } from '@tangle-network/ui/primitives'
+import { CalendarClock, Folder, KeyRound, Layers, LockKeyhole, ShieldCheck } from 'lucide-react'
+import { Button, Checkbox, CopyButton, Input, Label, PageHeader, SegmentedControl, SettingsRow, SettingsSection } from '@tangle-network/ui/primitives'
 import { ChoicePicker } from './agent-session-controls'
 
 export interface ApiAccessKey {
@@ -218,14 +218,7 @@ export function ApiAccessPanel({ keys, access, defaultScopes, baseUrl, accountHr
             </p>
             <div className="flex flex-wrap gap-2">
               <Input size="lg" aria-label="New API key" type="password" value={created.key} readOnly autoComplete="off" className="min-w-0 flex-1 basis-32 font-mono" />
-              <Button onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(created.key)
-                  setNotice('Key copied')
-                } catch {
-                  setError('Clipboard unavailable. Select the key field and copy it manually.')
-                }
-              }}>{notice === 'Key copied' ? <Check aria-hidden size={16}/> : <Copy aria-hidden size={16}/>}Copy key</Button>
+              <CopyButton text={created.key} label="Copy key" copiedLabel="Key copied" failedLabel="Copy failed. Select the key field and copy it." />
             </div>
             <Button variant="outline" onClick={() => { setCreated(null); setNotice(null) }}>I’ve saved it</Button>
           </section>

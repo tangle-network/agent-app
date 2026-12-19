@@ -84,7 +84,8 @@ continue to paint. Brand's full-color MD3 surface ladder remains available as
 `--md3-surface-container*`; the preset points to those actual tiers.
 
 The field edge and well are distinct. `--input` and `border-input` refer to the
-border/off-track channel; `--bg-input` and `bg-input` use Brand's recessed fill.
+border/off-track channel; `--bg-input` and `bg-input` use Brand's field well
+(see [surfaces and states](https://github.com/tangle-network/brand/blob/main/docs/surfaces-and-states.md)).
 `AgentAppTheme.inputFill` is optional for existing custom theme objects, which
 fall back to the previous card fill. `--radius-base` remains a host scaling
 hook. Agent App does not declare the host-owned bare `--radius`.

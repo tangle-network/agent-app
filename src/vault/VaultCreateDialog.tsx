@@ -1,4 +1,5 @@
 /** Controlled file-creation confirmation; mutation and dismissal stay with the pane. */
+import { Input } from '@tangle-network/ui/primitives'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { VaultOperationFailure } from './contracts'
 
@@ -30,15 +31,14 @@ export function VaultCreateDialog({ open: createOpen, path: newPath, label, fold
       onCancel={onCancel}
     >
       <div className="space-y-2">
-        <input
+        <Input
           value={newPath}
-          autoFocus
           onChange={(e) => onPathChange(e.target.value)}
           placeholder="e.g. playbooks/new-strategy.md"
           aria-label="New file path"
-          className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground"
+          aria-invalid={createError ? true : undefined}
         />
-        {createError && <p role="alert" className="text-xs text-[var(--surface-danger-text)]">{createError.message}</p>}
+        {createError && <p role="alert" className="text-sm text-[var(--surface-danger-text)]">{createError.message}</p>}
       </div>
     </ConfirmDialog>
   )

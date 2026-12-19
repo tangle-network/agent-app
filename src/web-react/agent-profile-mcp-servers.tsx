@@ -10,8 +10,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { AgentProfileMcpServer } from '@tangle-network/agent-interface/profile'
 import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from '@tangle-network/sandbox-ui/primitives'
+import { Field, fieldMessageId, StatusPill, type StatusTone } from '@tangle-network/ui/primitives'
 import { publicHttpsUrlProblem, type McpHealth, type ProfileEditorMcpPort } from '../profile-editor'
-import { Field, fieldMessageId, formRow, formText, noAutofill, StatusPill, type StatusTone } from './agent-profile-form-kit'
+import { formRow, formText, noAutofill } from './agent-profile-form-kit'
 import type { AgentProfileRegistryPort } from './agent-profile-registry'
 import { AgentProfileRegistryMcpSearch } from './agent-profile-registry-search'
 
@@ -67,17 +68,17 @@ function healthKey(server: AgentProfileMcpServer): string {
 }
 
 function healthStatus(health: McpHealth | 'checking' | undefined): { tone: StatusTone; label: string } {
-  if (health === 'checking') return { tone: 'pending', label: 'Checking' }
+  if (health === 'checking') return { tone: 'running', label: 'Checking' }
   if (!health) return { tone: 'neutral', label: 'Not checked' }
   if (health.ok) return { tone: 'success', label: `Connected · ${health.tools.length} ${health.tools.length === 1 ? 'tool' : 'tools'}` }
   const labels: Record<Exclude<McpHealth, { ok: true }>['problem'], [StatusTone, string]> = {
     'auth-required': ['warning', 'Needs credentials'],
-    'invalid-url': ['error', 'Invalid address'],
-    'blocked-url': ['error', 'Address not allowed'],
+    'invalid-url': ['danger', 'Invalid address'],
+    'blocked-url': ['danger', 'Address not allowed'],
     'not-checkable': ['neutral', 'Checked at run time'],
-    unreachable: ['error', 'Unreachable'],
-    timeout: ['error', 'Timed out'],
-    'protocol-error': ['error', 'Not an MCP server'],
+    unreachable: ['danger', 'Unreachable'],
+    timeout: ['danger', 'Timed out'],
+    'protocol-error': ['danger', 'Not an MCP server'],
     unavailable: ['warning', 'Check unavailable'],
   }
   const [tone, label] = labels[health.problem]
@@ -249,7 +250,7 @@ export function McpServersEditor({ servers, onChange, port, disabled, lockReason
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center justify-between gap-x-3">
                 <label htmlFor={toggleId} className={`min-w-0 break-words ${formText.label}`}>{name}</label>
-                <StatusPill tone={status.tone}>{status.label}</StatusPill>
+                <StatusPill bare size="md" tone={status.tone}>{status.label}</StatusPill>
               </div>
               <p className={`truncate ${formText.muted}`} title={target || undefined}>{target || 'No address yet'}</p>
               {description && <p className={formText.muted}>{description}</p>}

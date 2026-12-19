@@ -1,4 +1,4 @@
-# Agent app bible
+# Agent app lessons
 
 Every agent app built on agent-app inherits this.
 Part I is the principles, in priority order: the compressed learnings of how not to break, how not to be slow, and how to pick the decision that is fastest, best and most reliable the first time. Part II is the incidents that taught each one and the check that enforces it.

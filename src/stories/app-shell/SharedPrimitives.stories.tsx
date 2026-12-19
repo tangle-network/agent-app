@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { ActionDialog, ActionDialogButton } from '../../web-react/action-dialog'
-import { Section, StatusPill } from '../../web-react/agent-profile-form-kit'
+import { StatusPill } from '@tangle-network/ui/primitives'
+import { Section } from '../../web-react/agent-profile-form-kit'
 import { AsyncView, type AsyncResourceState } from '../../web-react/async'
 import { RecordGrid, type RecordGridRow } from '../../web-react/record-grid'
 import { ApiAccessPanel } from '../../web-react/api-access-panel'
@@ -21,7 +22,7 @@ function SharedPrimitives() {
   return <main ref={evidenceRoot} data-design-evidence-root="shared-primitives" className="mx-auto max-w-4xl space-y-6 p-4 text-foreground sm:p-8">
     <output data-design-calibration hidden aria-live="off" />
     <h1 className="text-2xl font-semibold">Shared application controls</h1>
-    <Section title="Profile" description="Edit and check your assistant." summary={<StatusPill tone="success">Ready</StatusPill>}>
+    <Section title="Profile" description="Edit and check your assistant." summary={<StatusPill bare size="md" tone="success">Ready</StatusPill>}>
       <p data-design-anchor="saved-profile">Saved profile: {saved}</p>
       <ActionDialogButton onClick={() => setDialog(true)}>Rename profile</ActionDialogButton>
     </Section>

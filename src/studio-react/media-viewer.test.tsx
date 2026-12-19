@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Generation, StudioMediaActions } from '../studio'
 import { MediaViewerModal, type MediaViewerModalProps } from './media-viewer'
-import { StudioConfirmDialog } from './studio-confirm'
+import { ConfirmDialog } from '../vault/ConfirmDialog'
 import {
   type StudioAudioElementLike,
   StudioPlaybackProvider,
@@ -163,7 +163,7 @@ describe('MediaViewerModal', () => {
     render(
       <StudioPlaybackProvider createAudioElement={() => new FakeAudio()}>
         <MediaViewerModal generation={generation()} onClose={onClose} />
-        <StudioConfirmDialog open count={1} onConfirm={() => {}} onCancel={onCancel} />
+        <ConfirmDialog open title="Delete 1 item?" confirmLabel="Delete" destructive onConfirm={() => {}} onCancel={onCancel} />
       </StudioPlaybackProvider>,
     )
 
@@ -174,7 +174,8 @@ describe('MediaViewerModal', () => {
 
     expect(onCancel).toHaveBeenCalledOnce()
     expect(onClose).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog', { name: 'Media detail' })).toBeTruthy()
+    // The open confirm hides the page beneath it from assistive tech; the viewer is still there.
+    expect(screen.getByRole('dialog', { name: 'Media detail', hidden: true })).toBeTruthy()
   })
 
   it('renders a failed generation error without a skeleton or speech transport', () => {

@@ -115,8 +115,8 @@ describe('WorkspaceList', () => {
   it('gives the row menu a 44px target on touch screens and a readable avatar letter', () => {
     render(<WorkspaceList items={[item('a', 'Acme')]} remove={async () => {}} />)
     const menu = screen.getByRole('button', { name: 'Actions for Acme' })
-    expect(menu.className).toContain('[@media(pointer:coarse)]:h-11')
-    expect(menu.className).toContain('[@media(pointer:coarse)]:w-11')
+    expect(menu.className).toContain('pointer-coarse:min-h-11')
+    expect(menu.className).toContain('pointer-coarse:min-w-11')
     const avatar = screen.getByRole('link', { name: 'Acme' }).closest('li')!.querySelector('span[aria-hidden]')!
     // Accent on an accent tint vanishes on a dim dark-theme primary. The mark is
     // an IconTile: its initials use the tone's own text token, solved against
@@ -145,9 +145,9 @@ describe('WorkspaceList', () => {
     // Nothing destructive is on the row itself.
     expect(screen.queryByRole('button', { name: /delete/i })).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Acme' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
-    const dialog = screen.getByRole('dialog', { name: 'Delete workspace?' })
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Acme' }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete workspace?' })
     expect(remove).not.toHaveBeenCalled()
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
@@ -159,7 +159,7 @@ describe('WorkspaceList', () => {
     expect(remove.mock.calls[0]![0].id).toBe('a')
   })
 
-  it('never offers Delete on an item the viewer may not delete', () => {
+  it('never offers Delete on an item the viewer may not delete', async () => {
     render(
       <WorkspaceList
         items={[item('mine', 'Acme'), item('shared', 'Globex')]}
@@ -168,14 +168,14 @@ describe('WorkspaceList', () => {
         actions={(entry) => entry.id === 'shared' ? [{ id: 'open', label: 'Open', onSelect: () => {} }] : []}
       />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Globex' }))
-    expect(screen.getByRole('menuitem', { name: 'Open' })).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Globex' }), { key: 'Enter' })
+    expect(await screen.findByRole('menuitem', { name: 'Open' })).toBeTruthy()
     expect(screen.queryAllByRole('menuitem', { name: 'Delete' })).toHaveLength(0)
     cleanup()
 
     render(<WorkspaceList items={[item('mine', 'Acme')]} remove={async () => {}} canRemove={(entry) => entry.id === 'mine'} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Acme' }))
-    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Acme' }), { key: 'Enter' })
+    expect(await screen.findByRole('menuitem', { name: 'Delete' })).toBeTruthy()
   })
 
   it('shows no menu on an item whose only action is a Delete the viewer may not use', () => {

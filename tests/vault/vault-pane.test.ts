@@ -363,7 +363,7 @@ describe('VaultPane — dirty-guard state machine', () => {
     fireEvent.click(screen.getByTestId('tree-b.md'))
 
     // discard dialog shown; selection unchanged; no extra read fired
-    expect(screen.getByRole('dialog', { name: 'Discard unsaved changes?' })).toBeTruthy()
+    expect(screen.getByRole('alertdialog', { name: 'Discard unsaved changes?' })).toBeTruthy()
     expect(currentPath()).toBe('a.md')
     expect((port.readFile as ReturnType<typeof vi.fn>).mock.calls.length).toBe(readsBefore)
   })
@@ -390,7 +390,7 @@ describe('VaultPane — dirty-guard state machine', () => {
     fireEvent.click(screen.getByTestId('tree-b.md'))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
-    expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).toBeNull()
+    expect(screen.queryByRole('alertdialog', { name: 'Discard unsaved changes?' })).toBeNull()
     expect(currentPath()).toBe('a.md')
     expect(screen.getByText('Unsaved changes')).toBeTruthy()
   })
@@ -409,7 +409,7 @@ describe('VaultPane — dirty-guard state machine', () => {
     await waitFor(() => expect(screen.getByText('Saved')).toBeTruthy())
     // not dirty anymore: opening another file switches without a prompt
     await openFile('b.md')
-    expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).toBeNull()
+    expect(screen.queryByRole('alertdialog', { name: 'Discard unsaved changes?' })).toBeNull()
   })
 
   it('surfaces a save failure, preserves the source draft, and retries the current draft', async () => {
@@ -468,7 +468,7 @@ describe('VaultPane — dirty-guard state machine', () => {
     mount()
     await openFile('a.md')
     await openFile('b.md')
-    expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).toBeNull()
+    expect(screen.queryByRole('alertdialog', { name: 'Discard unsaved changes?' })).toBeNull()
     expect(screen.getByTestId('artifact').getAttribute('data-path')).toBe('b.md')
   })
 })
@@ -569,7 +569,7 @@ describe('VaultPaneHandle.openFile completion', () => {
 
     let opened!: Promise<boolean>
     act(() => { opened = paneRef.current!.openFile('b.md') })
-    expect(screen.getByRole('dialog', { name: 'Discard unsaved changes?' })).toBeTruthy()
+    expect(screen.getByRole('alertdialog', { name: 'Discard unsaved changes?' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(await opened).toBe(false)
@@ -727,10 +727,10 @@ describe('VaultPaneHandle.openFile completion', () => {
     try {
       let opened!: Promise<boolean>
       act(() => { opened = paneRef.current!.openFile('b.md') })
-      expect(screen.getByRole('dialog', { name: 'Discard unsaved changes?' })).toBeTruthy()
+      expect(screen.getByRole('alertdialog', { name: 'Discard unsaved changes?' })).toBeTruthy()
       await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
 
-      expect(screen.getByRole('dialog', { name: 'Discard unsaved changes?' })).toBeTruthy()
+      expect(screen.getByRole('alertdialog', { name: 'Discard unsaved changes?' })).toBeTruthy()
       expect(await Promise.race([opened, Promise.resolve('pending')])).toBe('pending')
       expect(document.querySelector('[data-vault-path]')?.textContent).toBe('a.md')
       expect((screen.getByLabelText('Source editor') as HTMLTextAreaElement).value).toBe('unsaved A')
@@ -854,7 +854,7 @@ describe('VaultPane — create / delete call the port', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
 
     await waitFor(() => expect(screen.getByText('create exploded')).toBeTruthy())
-    expect(screen.getByRole('dialog', { name: 'Create file' })).toBeTruthy()
+    expect(screen.getByRole('alertdialog', { name: 'Create file' })).toBeTruthy()
     expect((screen.getByLabelText('New file path') as HTMLInputElement).value).toBe('new.md')
     expect((screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement).disabled).toBe(false)
     expect(onOperationError).toHaveBeenCalledWith(expect.objectContaining({
@@ -867,7 +867,7 @@ describe('VaultPane — create / delete call the port', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
 
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create file' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Create file' })).toBeNull())
     await waitFor(() => expect(screen.getByTestId('artifact').getAttribute('data-path')).toBe('new.md'))
     expect(createFile).toHaveBeenCalledTimes(2)
   })
@@ -889,7 +889,7 @@ describe('VaultPane — create / delete call the port', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
 
     await waitFor(() => expect(screen.getByText('delete exploded')).toBeTruthy())
-    expect(screen.getByRole('dialog', { name: 'Delete file?' })).toBeTruthy()
+    expect(screen.getByRole('alertdialog', { name: 'Delete file?' })).toBeTruthy()
     expect(currentPath()).toBe('a.md')
     expect((screen.getByRole('button', { name: 'Delete file' }) as HTMLButtonElement).disabled).toBe(false)
     expect(onOperationError).toHaveBeenCalledWith(expect.objectContaining({
@@ -902,7 +902,7 @@ describe('VaultPane — create / delete call the port', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete file' }))
 
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete file?' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Delete file?' })).toBeNull())
     await waitFor(() => expect(screen.queryByTestId('artifact')).toBeNull())
     expect(deleteFile).toHaveBeenCalledTimes(2)
   })
@@ -925,7 +925,7 @@ describe('VaultPane — create / delete call the port', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
 
     await waitFor(() => expect(screen.getByText(/The file was created, but Vault couldn't refresh/)).toBeTruthy())
-    expect(screen.queryByRole('dialog', { name: 'Create file' })).toBeNull()
+    expect(screen.queryByRole('alertdialog', { name: 'Create file' })).toBeNull()
     expect(createFile).toHaveBeenCalledTimes(1)
     expect(onOperationError).toHaveBeenCalledTimes(1)
     expect(onOperationError).toHaveBeenCalledWith(expect.objectContaining({

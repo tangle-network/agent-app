@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Bookmark, Camera, ChevronLeft, ChevronRight, Heart, MessageCircle, MoreHorizontal, Repeat2, Search, Send, Share2, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { useMediaQuery } from '../web-react/media-query'
-import { Button } from '@tangle-network/ui/primitives'
+import { Avatar, AvatarFallback, Button } from '@tangle-network/ui/primitives'
 import type { HubActionPreview, HubPreviewMedia } from '../hub-approvals'
 import { embeddedPreviewImage, linkedText } from './email'
 
@@ -100,10 +100,6 @@ function Carousel({ media, square = false }: { media: readonly HubPreviewMedia[]
   </div>
 }
 
-function Avatar({ name, square = false }: { name?: string | null; square?: boolean }) {
-  return <span aria-hidden className={`flex size-10 shrink-0 items-center justify-center bg-[#eef0f2] text-base font-semibold text-[#536471] ${square ? 'rounded-sm' : 'rounded-full'}`}>{name?.charAt(0).toUpperCase() || '?'}</span>
-}
-
 /** Feed controls are visual context only; previews cannot like, share or follow. */
 function ChromeActions({ channel, vertical = false }: { channel: Post['channel']; vertical?: boolean }) {
   const actions: Array<[string, ReactNode]> = channel === 'youtube'
@@ -175,7 +171,9 @@ export function HubMediaPreview({ preview, account }: { preview: Post; account?:
   return <div className="space-y-2"><article aria-label={`${CHANNELS[preview.channel]} ${preview.sponsored ? 'sponsored ' : ''}feed preview`} data-hub-media-channel={preview.channel}
     className={`overflow-hidden border border-[#d8dee3] bg-white text-[#0f1419] [color-scheme:light] ${x ? 'rounded-2xl' : 'rounded-lg'}`}>
     <header className="flex min-w-0 items-start gap-3 px-4 pt-4">
-      <Avatar name={preview.displayName ?? account} square={preview.channel === 'linkedin'} />
+      <Avatar aria-hidden className={preview.channel === 'linkedin' ? 'rounded-sm' : undefined}>
+        <AvatarFallback className={`bg-[#eef0f2] text-base font-semibold text-[#536471] ${preview.channel === 'linkedin' ? 'rounded-sm' : ''}`}>{(preview.displayName ?? account)?.charAt(0).toUpperCase() || '?'}</AvatarFallback>
+      </Avatar>
       <div className="min-w-0 flex-1 text-sm"><p className="break-words font-semibold">{name}{preview.handle && <span className="ml-1.5 font-normal text-[#536471]">{preview.handle}</span>}</p>
         {preview.sponsored && <p className="mt-0.5 text-xs text-[#536471]">{preview.channel === 'linkedin' || x ? 'Promoted' : 'Sponsored'}</p>}
       </div><MoreHorizontal aria-hidden className="size-5 shrink-0 text-[#536471]" />
