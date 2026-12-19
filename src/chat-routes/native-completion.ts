@@ -26,6 +26,8 @@ export interface NativeCompletionReceipt {
   servedModel?: string
   servedProvider?: string
   servedSource?: 'request' | 'environment' | 'profile'
+  /** Why a failed turn ended, for logs and traces. Runtime stderr never reaches it. A person reads
+   *  `nativeCompletionFailureText(receipt)` instead. */
   error?: string
   completedTurnIds: string[]
 }
@@ -36,9 +38,34 @@ export const NATIVE_DISPATCH_REFUSED_ERROR = 'The Sandbox did not start this tur
 /** Parts recorded on this turn's stable assistant row, including the terminal notice for a failed execution. */
 export function nativeCompletionTranscriptParts(receipt: NativeCompletionReceipt, executionId: string): Array<Record<string, unknown>> {
   if (receipt.state !== 'failed' || receipt.parts.some(part => part.type === 'notice' && part.noticeKind === 'error')) return receipt.parts
+  return [...receipt.parts, { type: 'notice', noticeKind: 'error', id: `native-failure-${executionId}`, code: 'native_completion_failed',
+    text: nativeCompletionFailureText(receipt) }]
+}
+
+/**
+ * What a person reads when a native turn fails: that the agent did not answer (or stopped partway), why in plain
+ * words when the cause is known, and that Retry sends the message again. `receipt.error` keeps the reason for logs.
+ * A receipt persisted by an earlier release maps the same way, since only its reason string is read.
+ */
+export function nativeCompletionFailureText(receipt: Pick<NativeCompletionReceipt, 'error' | 'text'>): string {
   const error = receipt.error ?? ''
-  const text = error.startsWith(TOOL_ABORTED_ERROR) ? TOOL_ABORTED_ERROR : terminalFailureMessage(error, isCanonicalUserStop(error))
-  return [...receipt.parts, { type: 'notice', noticeKind: 'error', id: `native-failure-${executionId}`, code: 'native_completion_failed', text }]
+  const retry = 'Retry sends your message again.'
+  if (isCanonicalUserStop(error)) return `You stopped the agent before it finished. ${retry}`
+  const cause = failureCause(error)
+  const lead = receipt.text.trim() ? 'The agent stopped before it finished answering' : 'The agent did not answer'
+  return `${lead}${cause ? ` because ${cause}` : ''}. ${retry}`
+}
+
+/** The plain cause of a receipt's reason, or undefined when the reason names none a person can use. */
+function failureCause(error: string): string | undefined {
+  if (error.startsWith(TOOL_ABORTED_ERROR) || error === RUNTIME_RESTARTED_ERROR) return 'its Sandbox restarted'
+  if (error === DISPATCH_NOT_OBSERVED_ERROR || error === LEDGER_MISSING_ERROR) return 'the Sandbox never ran this message'
+  if (error.startsWith(NO_EXACT_COMPLETION_ERROR)) return 'its run ended without a reply'
+  const reason = terminalFailureMessage(error, false)
+  if (reason === DISK_FULL) return 'its Sandbox ran out of disk space'
+  if (reason === BOOT_FAILED) return 'its Sandbox could not start the agent'
+  if (reason === CANCELLED) return 'its run was cancelled'
+  return undefined
 }
 
 export interface NativeCompletionAdmission {
@@ -175,15 +202,19 @@ function isCanonicalUserStop(error: unknown): boolean {
 
 const DISK_FULL = 'The Sandbox ran out of disk space before the execution finished.'
 const BOOT_FAILED = 'The Sandbox could not start the agent runtime.'
+const CANCELLED = 'Native Sandbox execution was cancelled.'
+const DISPATCH_NOT_OBSERVED_ERROR = 'Native Sandbox dispatch was not observed before the admission deadline'
+const LEDGER_MISSING_ERROR = 'Native Sandbox execution ledger is missing the admitted turn'
+const NO_EXACT_COMPLETION_ERROR = 'Admitted native execution did not produce an exact completion'
 
-/** A terminal receipt is public; runtime stderr stays in the native record. */
+/** A receipt's reason is safe to log and export; runtime stderr stays in the native record. */
 function terminalFailureMessage(error: string, provenUserStop: boolean): string {
   if (provenUserStop) return 'Execution cancelled by the user'
   if (error === DISK_FULL || /\bENOSPC\b|no space left on device/i.test(error)) {
     return DISK_FULL
   }
   if (error === RUNTIME_RESTARTED_ERROR) return RUNTIME_RESTARTED_ERROR
-  if (/\bcancelled\b|\bcanceled\b/i.test(error)) return 'Native Sandbox execution was cancelled.'
+  if (/\bcancelled\b|\bcanceled\b/i.test(error)) return CANCELLED
   if (error === BOOT_FAILED || /MCP.*(?:did not become ready|bootstrap)|(?:MCP|runtime) bootstrap failed/i.test(error)) {
     return BOOT_FAILED
   }
@@ -257,8 +288,7 @@ export function aggregateNativeCompletionReceipts(turns: readonly NativeCompleti
   // earlier execution also failed. Preserve that earlier partial transcript,
   // but surface why this aggregate could not be fully reconciled.
   const error = turns.find((turn) =>
-    turn.error?.startsWith('Admitted native execution did not produce')
-    || turn.error?.startsWith('Native Sandbox execution ledger is missing'),
+    turn.error?.startsWith(NO_EXACT_COMPLETION_ERROR) || turn.error === LEDGER_MISSING_ERROR,
   )?.error ?? turns.find((turn) => turn.error)?.error
   return {
     state: failed ? 'failed' : 'completed',
@@ -367,7 +397,7 @@ export async function observeNativeCompletion(
       return { state: 'running' }
     }
     return terminal(aggregateNativeCompletionReceipts([
-      missingTurnReceipt(options.turnId, 'Native Sandbox dispatch was not observed before the admission deadline'),
+      missingTurnReceipt(options.turnId, DISPATCH_NOT_OBSERVED_ERROR),
     ]))
   }
   const exactSession = session
@@ -406,7 +436,7 @@ export async function observeNativeCompletion(
   for (const turnId of admittedTurnIds) {
     const run = ledger.get(turnId)
     if (!run) {
-      recovered.push(missingTurnReceipt(turnId, 'Native Sandbox execution ledger is missing the admitted turn'))
+      recovered.push(missingTurnReceipt(turnId, LEDGER_MISSING_ERROR))
       continue
     }
     const completed = run.status === 'completed'
@@ -483,7 +513,7 @@ export async function observeNativeCompletion(
     if (now - closedAt < (options.receiptDeadlineMs ?? DEFAULT_RECEIPT_DEADLINE_MS)) return { state: 'running' }
     recovered.push(missingTurnReceipt(
       turnId,
-      `Admitted native execution did not produce an exact completion: ${turnId}`,
+      `${NO_EXACT_COMPLETION_ERROR}: ${turnId}`,
     ))
   }
   return terminal(aggregateNativeCompletionReceipts(recovered))
