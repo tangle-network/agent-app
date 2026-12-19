@@ -7,6 +7,7 @@
  * Pure: no React, no DOM.
  */
 import type { ChatMessageSegment, ChatToolCallInfo } from './chat-message-types'
+import { noticeOffersTryAgain } from '../web/turn-failure-retry'
 
 const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : null
@@ -43,7 +44,7 @@ export interface SegmentsFromPartsOptions {
 }
 
 /** The ordered text, tool and notice runs of a message, as the transcript
- *  interleaves them. Adjacent text parts fold into one run; speaker, mention
+ *  interleaves them. An error notice says whether its failed answer offers Try again (`noticeOffersTryAgain`). Adjacent text parts fold into one run; speaker, mention
  *  and file parts are not segments (they have their own rows), and reasoning is
  *  one only with `{ reasoning: true }`. Returns an empty list for a message with
  *  no tool or notice, so a caller can keep the plain body for the common case. */
@@ -76,7 +77,9 @@ export function segmentsFromParts(parts: ReadonlyArray<unknown> | null | undefin
     const call = toolCallFromPart(part)
     if (call) { segments.push({ kind: 'tool', call }); interleaved = true; continue }
     if (part.type === 'notice' && typeof part.text === 'string' && (part.noticeKind === 'error' || part.noticeKind === 'warning')) {
-      segments.push({ kind: 'notice', tone: part.noticeKind, content: part.text })
+      segments.push(part.noticeKind === 'error'
+        ? { kind: 'notice', tone: 'error', content: part.text, retryable: noticeOffersTryAgain(part) }
+        : { kind: 'notice', tone: 'warning', content: part.text })
       interleaved = true
     }
   }
