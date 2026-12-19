@@ -60,6 +60,20 @@ describe('AgentSessionControls locked harness', () => {
     expect(props.onHarnessChange).not.toHaveBeenCalled()
   })
 
+  it('forwards connection groups, a footer and open notifications to its model list', () => {
+    const onOpen = vi.fn()
+    render(<AgentSessionControls models={MODELS} model="anthropic/claude-opus-4-8" onModelChange={vi.fn()}
+      harness="claude-code" onHarnessChange={vi.fn()} effort="medium" onEffortChange={vi.fn()}
+      modelGroups={[{ key: 'mine', label: 'My Anthropic key', match: (m) => m.provider === 'anthropic' }]}
+      modelFooter={<a href="/keys">Add a model or key</a>} onModelPickerOpenChange={onOpen} />)
+    const trigger = screen.getByText('Claude Opus 4.8').closest('button')
+    if (!trigger) throw new Error('model trigger did not render')
+    fireEvent.click(trigger)
+    expect(onOpen).toHaveBeenLastCalledWith(true)
+    expect(screen.getByText('My Anthropic key')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Add a model or key' })).toBeTruthy()
+  })
+
   it('draws model, harness and effort as the md outline Chip', () => {
     render(<Chip size="md" emphasis="outline">Budget</Chip>)
     const chip = screen.getByRole('button', { name: 'Budget' }).className.split(/\s+/)
