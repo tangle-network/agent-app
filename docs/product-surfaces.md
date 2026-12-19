@@ -10,7 +10,7 @@ against the rendered product.
 
 ## Before choosing a visual theme
 
-Give the first screen a job. Ask the person to finish this sentence in their own words. “I open it when ___, I need to decide ___, and I know I’m done when ___.” Write down one real interruption and what has to survive it. Use the [design exercise](https://github.com/tangle-network/brand/blob/main/docs/design-refresh.md#give-an-agent-app-a-recognizable-place-to-work) for alternatives and evidence.
+Give the first screen a job. Ask the person to finish this sentence in their own words. “I open it when ___, I need to decide ___, and I know I’m done when ___.” Write down one real interruption and what has to survive it. Use the [design exercise](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#give-an-agent-app-a-recognizable-place-to-work) for alternatives and evidence.
 
 | Person and moment | Artifact they recognize | Which part of it helps? | What would make the screen wrong? |
 | --- | --- | --- | --- |
