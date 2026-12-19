@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.147
+
+- Run runtimeTools turns with secrets in a prepared isolated session (#1737)
+
 ## 4.0.146
 
 - Describe outside access and enforcement without private tooling (#1735)
