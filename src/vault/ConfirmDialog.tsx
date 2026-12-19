@@ -80,8 +80,8 @@ export function ConfirmDialog({
   return (
     <AlertDialog open={open} onOpenChange={(next) => { if (!next) onCancel() }}>
       <AlertDialogContent
-        // `sm:` keeps Brand's phone width (the screen less a 1rem margin each side).
-        className={['sm:max-w-md', className].filter(Boolean).join(' ')}
+        // Brand sizes the panel: the screen less a 1rem margin each side on a phone, 32rem from `sm` up.
+        className={className}
         // With no description, say so, rather than pointing at an element that is not there.
         {...(description == null ? { 'aria-describedby': undefined } : {})}
         onOpenAutoFocus={(event) => {

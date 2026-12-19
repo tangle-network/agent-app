@@ -146,13 +146,14 @@ describe('ConfirmDialog', () => {
     expect(onCancel).not.toHaveBeenCalled()
   })
 
-  it('keeps Brand\'s phone margin and only narrows the panel from the small breakpoint up', () => {
-    mount()
+  it('keeps Brand\'s panel widths, so a phone keeps a margin on each side', () => {
+    mount({ className: 'studio-layer-confirm' })
     const classes = screen.getByRole('alertdialog').className.split(/\s+/)
-    // A bare max-w-md outranks Brand's phone width, so a 390px screen showed the panel edge to edge.
+    // A width class here replaced Brand's phone width, so a 390px screen showed the panel edge to edge.
     expect(classes).toContain('max-w-[calc(100%-2rem)]')
-    expect(classes).not.toContain('max-w-md')
-    expect(classes).toContain('sm:max-w-md')
+    expect(classes).toContain('sm:max-w-lg')
+    expect(classes.filter((name) => /^max-w-/.test(name))).toEqual(['max-w-[calc(100%-2rem)]'])
+    expect(classes).toContain('studio-layer-confirm')
   })
 })
 
