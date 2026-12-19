@@ -28,6 +28,8 @@ const meta: Meta<typeof WorkspaceList> = {
     LinkComponent: StoryLink,
   },
   parameters: {
+    // A page, not a widget: it fills the frame, as it does in a product.
+    layout: 'fullscreen',
     docs: {
       description: {
         component: 'Each row\'s overflow menu is Brand\'s ItemActions: Rename, product actions, then Delete behind a confirmation.',
