@@ -1,8 +1,9 @@
 import { ArrowRight, CalendarDays, GitBranch, GitCommitHorizontal, GitPullRequest, MapPin, Phone, Users } from 'lucide-react'
+import { Tag } from '@tangle-network/ui/primitives'
 import { ApprovalDiffSummary } from '@tangle-network/ui/run'
 
 import { formatMinorAmount, formatWhen, type HubActionPreview } from '../hub-approvals'
-import { Chip, HubFieldList } from './parts'
+import { HubFieldList } from './parts'
 import { EmailPreview, linkedText } from './email'
 import { HubMediaPreview, previewMediaSource } from './media'
 
@@ -23,9 +24,9 @@ function PullRequestPreview({ preview }: { preview: Extract<HubActionPreview, { 
           {preview.repository && <span className="font-medium text-foreground">{preview.repository}</span>}
           {preview.head && preview.base && (
             <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <Chip mono>{preview.head}</Chip>
+              <Tag size="md" className="font-mono">{preview.head}</Tag>
               <ArrowRight aria-label="into" className="size-4 shrink-0" />
-              <Chip mono>{preview.base}</Chip>
+              <Tag size="md" className="font-mono">{preview.base}</Tag>
             </span>
           )}
           {preview.draft && <span className="rounded-md border border-border px-1.5 py-0.5 text-sm text-muted-foreground">Draft</span>}
@@ -76,8 +77,8 @@ function SpeechPreview({ preview }: { preview: Extract<HubActionPreview, { kind:
       <blockquote className="border-l-2 border-[var(--accent-text)] pl-3 text-base leading-7 text-foreground">{preview.text}</blockquote>
       {(preview.voice || preview.seconds) && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {preview.voice && <Chip>Voice: {preview.voice}</Chip>}
-          {preview.seconds && <Chip>About {preview.seconds} s</Chip>}
+          {preview.voice && <Tag size="md">Voice: {preview.voice}</Tag>}
+          {preview.seconds && <Tag size="md">About {preview.seconds} s</Tag>}
         </div>
       )}
     </Panel>
@@ -151,7 +152,7 @@ export function HubActionPreviewView({ preview, account }: { preview: HubActionP
       return (
         <Panel className="flex flex-wrap items-center gap-2 px-3 py-3 text-sm">
           <GitBranch aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          {preview.branch && <Chip mono>{preview.branch}</Chip>}
+          {preview.branch && <Tag size="md" className="font-mono">{preview.branch}</Tag>}
           {preview.sha && <span className="text-muted-foreground">at <span className="font-mono text-foreground">{preview.sha.slice(0, 7)}</span></span>}
         </Panel>
       )

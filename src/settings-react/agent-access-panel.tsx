@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Pencil } from 'lucide-react'
 import {
-  Button, CodeField, IconTile, Input, SettingsList, SettingsListItem, SettingsSection,
+  Button, CodeField, CopyButton, IconTile, Input, SettingsList, SettingsListItem, SettingsSection,
   Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle,
 } from '@tangle-network/ui/primitives'
 import type { AgentAccessRole } from '../agent-access/roles'
@@ -445,7 +445,7 @@ function CreateKeySheet({ roles, accessPath, keyEnv = 'API_KEY', onClose }: {
           </SheetHeader>
           <div className="flex gap-2 px-4 py-2">
             <Input type="password" readOnly value={key} aria-label="Key" className="font-mono" />
-            <Button type="button" variant="outline" onClick={() => void navigator.clipboard?.writeText(key)}>Copy</Button>
+            <CopyButton text={key} label="Copy" />
           </div>
           <SheetFooter><Button type="button" onClick={onClose}>Done</Button></SheetFooter>
         </>}

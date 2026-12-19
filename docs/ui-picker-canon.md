@@ -5,8 +5,7 @@ Model/effort/harness picking has exactly one canonical implementation:
 `@tangle-network/agent-app/web-react`.
 
 sandbox-ui's `dashboard/ModelPicker` and the model menu in
-`chat/AgentSessionControls` are **legacy** — deprecated, frozen, and removed at
-sandbox-ui's next major. agent-app's `/chat-react` `ComposerAgentControls`
+`chat/AgentSessionControls` are **gone**: sandbox-ui no longer exports either. agent-app's `/chat-react` `ComposerAgentControls`
 adapter over that legacy strip is **removed**: it no longer exists, and
 `EntryComposer`'s `agent` prop now takes the canonical
 `AgentSessionControlsProps` directly. The props mapping below is the migration

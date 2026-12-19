@@ -58,7 +58,8 @@ function useNow(intervalMs: number) {
   return now
 }
 
-function Progress({ item }: { item: HubApprovalItem }) {
+/** The approved action's phase as one line: queued or running, its receipt, or why it stopped. Not a progress bar. */
+function OutcomeLine({ item }: { item: HubApprovalItem }) {
   const provider = presentHubAction(item).provider.name
   if (item.phase === 'queued' || item.phase === 'running') {
     return (
@@ -251,7 +252,7 @@ export function HubApprovalDock({ items, onDecide, resolveRevisionDigest, permis
             {submitting.label}
           </p>
         )}
-        <Progress item={active} />
+        <OutcomeLine item={active} />
         {HUB_APPROVAL_OPEN_PHASES.has(active.phase) && active.executionMode === 'dry-run' && <p className="text-sm text-muted-foreground">Dry run. This exact payload stays held until you approve this action live.</p>}
         {error?.id === active.id && active.phase === 'waiting' && <p role="alert" className="text-sm text-[var(--surface-danger-text)]">{error.message}</p>}
         {HUB_APPROVAL_OPEN_PHASES.has(active.phase) && active.wait && <HubApprovalWaitNote wait={active.wait} />}

@@ -6,13 +6,13 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button, Input } from '@tangle-network/sandbox-ui/primitives'
-import { SegmentedControl } from '@tangle-network/ui/primitives'
+import { Field, fieldMessageId, SegmentedControl } from '@tangle-network/ui/primitives'
 import {
   isCommitSha, parseGitHubLocation,
   type GitHubCommitSummary, type GitHubFileList, type GitHubRepositorySummary, type GitHubSourceCheck,
   type GitHubSourceFailure, type GitHubSourceOutcome, type GitHubSourcePurpose, type ProfileEditorGitHubPort,
 } from '../profile-editor'
-import { Field, fieldMessageId, formRow, formText, noAutofill, StatusLine } from './agent-profile-form-kit'
+import { formRow, formText, noAutofill, StatusLine } from './agent-profile-form-kit'
 import { SuggestInput, type Suggestion } from './agent-profile-suggest-input'
 
 type Load<T> = { state: 'idle' } | { state: 'loading' } | { state: 'done'; value: T } | { state: 'failed'; failure: GitHubSourceFailure }

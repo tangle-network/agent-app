@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * The self-contained ConfirmDialog (no dialog library): it must expose a modal
- * role, activate the focused control, cancel on Esc, and keep focus inside the panel.
+ * The plain ConfirmDialog, drawn by Brand's AlertDialog: it opens on Cancel or
+ * on its first field, cancels on Escape and Cancel, confirms from the confirm
+ * button or Enter in a one-line field, and never confirms from a child control.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -31,42 +32,52 @@ function mount(over: Partial<Parameters<typeof ConfirmDialog>[0]> = {}) {
 describe('ConfirmDialog', () => {
   it('renders nothing when closed', () => {
     const { onConfirm, onCancel } = mount({ open: false })
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(onConfirm).not.toHaveBeenCalled()
     expect(onCancel).not.toHaveBeenCalled()
   })
 
-  it('exposes an aria-modal dialog labelled by its title', () => {
-    mount()
-    const dialog = screen.getByRole('dialog', { name: 'Delete file?' })
-    expect(dialog.getAttribute('aria-modal')).toBe('true')
+  it('is an alert dialog named by its title and described by its description', () => {
+    mount({ description: 'This permanently removes notes.md.' })
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete file?' })
+    const describedBy = dialog.getAttribute('aria-describedby')
+    expect(describedBy && document.getElementById(describedBy)?.textContent).toBe('This permanently removes notes.md.')
   })
 
-  it('Enter activates the focused confirm button once, Esc cancels', async () => {
+  it('opens on Cancel, so Enter never confirms a destructive action by accident', async () => {
     const user = userEvent.setup()
-    const { onConfirm, onCancel } = mount()
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm' }))
-    await user.keyboard('{Enter}')
-    expect(onConfirm).toHaveBeenCalledTimes(1)
-    await user.keyboard('{Escape}')
-    expect(onCancel).toHaveBeenCalledTimes(1)
-  })
-
-  it.each([false, true])('Enter activates Cancel when confirmation is disabled=%s', async (confirmDisabled) => {
-    const user = userEvent.setup()
-    const { onConfirm, onCancel } = mount({ confirmDisabled })
-    screen.getByRole('button', { name: 'Cancel' }).focus()
+    const { onConfirm, onCancel } = mount({ destructive: true })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }))
     await user.keyboard('{Enter}')
     expect(onCancel).toHaveBeenCalledTimes(1)
     expect(onConfirm).not.toHaveBeenCalled()
   })
 
-  it('Enter in the file path submits once', async () => {
+  it('confirms once from the confirm button without also cancelling, and Escape cancels', async () => {
+    const user = userEvent.setup()
+    const { onConfirm, onCancel } = mount()
+    await user.click(screen.getByRole('button', { name: 'Confirm' }))
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onCancel).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    expect(onCancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a disabled confirm from confirming', () => {
+    const { onConfirm } = mount({ confirmDisabled: true })
+    const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm' })
+    expect(confirm.disabled).toBe(true)
+    fireEvent.click(confirm)
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('opens on its field, and Enter in the file path submits once', async () => {
     const user = userEvent.setup()
     const { onConfirm, onCancel } = mount({
       children: createElement('input', { 'aria-label': 'New file path' }),
     })
-    await user.type(screen.getByRole('textbox', { name: 'New file path' }), 'notes.md{Enter}')
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'New file path' }))
+    await user.keyboard('notes.md{Enter}')
     expect(onConfirm).toHaveBeenCalledTimes(1)
     expect(onCancel).not.toHaveBeenCalled()
   })
@@ -95,7 +106,7 @@ describe('ConfirmDialog', () => {
     const user = userEvent.setup()
     const onPreview = vi.fn()
     const { onConfirm, onCancel } = mount({
-      children: createElement('button', { onClick: onPreview }, 'Preview'),
+      children: createElement('button', { type: 'button', onClick: onPreview }, 'Preview'),
     })
     const preview = screen.getByRole('button', { name: 'Preview' })
     if (activation === 'pointer') await user.click(preview)
@@ -128,9 +139,10 @@ describe('ConfirmDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled()
   })
 
-  it('clicking the backdrop cancels; clicking the panel does not', () => {
-    const { onCancel } = mount()
-    fireEvent.click(screen.getByRole('dialog'))
+  it('a click on the panel neither confirms nor cancels', () => {
+    const { onConfirm, onCancel } = mount()
+    fireEvent.click(screen.getByRole('alertdialog'))
+    expect(onConfirm).not.toHaveBeenCalled()
     expect(onCancel).not.toHaveBeenCalled()
   })
 })

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { ChevronRight, Clock, Zap } from 'lucide-react'
 import { Button, StatusPill, type StatusTone } from '@tangle-network/ui/primitives'
 
@@ -106,14 +106,6 @@ export function HubFieldList({ fields }: { fields: ReadonlyArray<{ label: string
         </div>
       ))}
     </dl>
-  )
-}
-
-export function Chip({ children, mono }: { children: ReactNode; mono?: boolean }) {
-  return (
-    <span className={`inline-flex max-w-full items-center truncate rounded-md border border-border bg-muted/50 px-1.5 py-0.5 text-sm text-foreground ${mono ? 'font-mono' : ''}`}>
-      {children}
-    </span>
   )
 }
 

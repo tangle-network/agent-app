@@ -38,7 +38,7 @@ interface ChipSpec {
  * audio h-14, caption h-9). All callbacks log to the console; snapping passes
  * through unchanged.
  */
-function Chip({ spec }: { spec: ChipSpec }) {
+function ClipInLane({ spec }: { spec: ChipSpec }) {
   return (
     <TimelineClipChip
       clip={spec.clip}
@@ -75,7 +75,7 @@ function Lane(props: { height: string; children: React.ReactNode }) {
 export const Normal: Story = {
   render: () => (
     <Lane height="h-16">
-      <Chip spec={{ clip: clipOf(reel, 'clip-demo'), track: videoTrack }} />
+      <ClipInLane spec={{ clip: clipOf(reel, 'clip-demo'), track: videoTrack }} />
     </Lane>
   ),
 }
@@ -83,7 +83,7 @@ export const Normal: Story = {
 export const Selected: Story = {
   render: () => (
     <Lane height="h-16">
-      <Chip spec={{ clip: clipOf(reel, 'clip-demo'), track: videoTrack, selected: true }} />
+      <ClipInLane spec={{ clip: clipOf(reel, 'clip-demo'), track: videoTrack, selected: true }} />
     </Lane>
   ),
 }
@@ -94,7 +94,7 @@ export const Disabled: Story = {
     const base = clipOf(reel, 'clip-demo')
     return (
       <Lane height="h-16">
-        <Chip spec={{ clip: { ...base, id: 'clip-disabled', disabled: true }, track: videoTrack }} />
+        <ClipInLane spec={{ clip: { ...base, id: 'clip-disabled', disabled: true }, track: videoTrack }} />
       </Lane>
     )
   },
@@ -105,7 +105,7 @@ export const LockedTrack: Story = {
   name: 'Locked Track',
   render: () => (
     <Lane height="h-16">
-      <Chip spec={{ clip: clipOf(reel, 'clip-demo'), track: { ...videoTrack, locked: true } }} />
+      <ClipInLane spec={{ clip: clipOf(reel, 'clip-demo'), track: { ...videoTrack, locked: true } }} />
     </Lane>
   ),
 }
@@ -115,7 +115,7 @@ export const ReadOnly: Story = {
   name: 'Read Only (canWrite=false)',
   render: () => (
     <Lane height="h-16">
-      <Chip spec={{ clip: clipOf(reel, 'clip-demo'), track: videoTrack, canWrite: false }} />
+      <ClipInLane spec={{ clip: clipOf(reel, 'clip-demo'), track: videoTrack, canWrite: false }} />
     </Lane>
   ),
 }
@@ -125,7 +125,7 @@ export const CaptionClip: Story = {
   name: 'Caption Clip',
   render: () => (
     <Lane height="h-9">
-      <Chip spec={{ clip: clipOf(reel, 'cap-2'), track: captionTrack }} />
+      <ClipInLane spec={{ clip: clipOf(reel, 'cap-2'), track: captionTrack }} />
     </Lane>
   ),
 }
@@ -135,7 +135,7 @@ export const AudioClip: Story = {
   name: 'Audio Clip',
   render: () => (
     <Lane height="h-14">
-      <Chip spec={{ clip: makeAudioClip(), track: audioTrack }} />
+      <ClipInLane spec={{ clip: makeAudioClip(), track: audioTrack }} />
     </Lane>
   ),
 }
@@ -147,7 +147,7 @@ export const NarrowClip: Story = {
     const base = clipOf(reel, 'clip-demo')
     return (
       <Lane height="h-16">
-        <Chip spec={{ clip: { ...base, id: 'clip-narrow', startFrame: 40, durationFrames: 24 }, track: videoTrack }} />
+        <ClipInLane spec={{ clip: { ...base, id: 'clip-narrow', startFrame: 40, durationFrames: 24 }, track: videoTrack }} />
       </Lane>
     )
   },
@@ -178,7 +178,7 @@ export const AllStates: Story = {
           <div key={label}>
             <p className="mb-1 text-xs font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)]">{label}</p>
             <Lane height={height}>
-              <Chip spec={spec} />
+              <ClipInLane spec={spec} />
             </Lane>
           </div>
         ))}

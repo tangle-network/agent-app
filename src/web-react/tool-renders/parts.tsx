@@ -1,8 +1,7 @@
 /** Small pieces every tool render shares: object chips, masked code, pills, copy, favicons and durations. */
-import { useState, type ReactNode } from 'react'
-import { CheckGlyph } from '../control-glyphs'
+import type { ReactNode } from 'react'
+import { CopyButton } from '@tangle-network/ui/primitives'
 import { LockGlyph } from '../editor-glyphs'
-import { CopyGlyph } from './glyphs'
 import { DEFAULT_MASK_LABELS, maskedString, maskInline, maskSecrets, shortId, type MaskLabels, type MaskResult } from './mask'
 import type { ObjectRef } from './registry'
 
@@ -108,23 +107,8 @@ export function MaskChip({ label }: { label: string }) {
   )
 }
 
-/** Copy masked text: secrets copy as `[label]`, never as their value. */
-export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
-  const [done, setDone] = useState(false)
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1200) }, () => undefined)
-      }}
-      className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-    >
-      {done ? <CheckGlyph className="size-3.5" /> : <CopyGlyph className="size-3.5" />}
-    </button>
-  )
-}
+/** Brand's copy button. Masked code passes it the masked text, so secrets copy as `[label]`, never as their value. */
+export { CopyButton }
 
 export type CodeLanguage = 'json' | 'shell' | 'text'
 

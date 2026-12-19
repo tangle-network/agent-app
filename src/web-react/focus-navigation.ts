@@ -1,22 +1,3 @@
-/** Keep a modal's Tab navigation inside its current controls. No UI runtime dependency. */
-export function containDialogTab(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'preventDefault'>, panel: HTMLElement | null): void {
-  if (event.key !== 'Tab') return
-  const focusable = panel?.querySelectorAll<HTMLElement>(
-    'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-  )
-  if (!focusable || focusable.length === 0) return
-  const first = focusable[0]
-  const last = focusable[focusable.length - 1]
-  const active = document.activeElement as HTMLElement | null
-  if (event.shiftKey && active === first) {
-    event.preventDefault()
-    last?.focus()
-  } else if (!event.shiftKey && active === last) {
-    event.preventDefault()
-    first?.focus()
-  }
-}
-
 /** Native-button navigation shared by the model and time-zone search popovers. */
 export function bindSearchPickerNavigation({ panel, input, trigger, onClose, buttonSelector, homeEnd = false, activateFirst = false }: {
   panel: HTMLElement

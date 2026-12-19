@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useEffect, useRef, useState } from 'react'
 
-import { StudioConfirmDialog } from '../../studio-react/studio-confirm'
+import { ConfirmDialog } from '../../vault/ConfirmDialog'
 import { MediaViewerModal } from '../../studio-react/media-viewer'
 import { useStudioToast } from '../../studio-react/studio-toasts'
 import { VaultPathPopover } from '../../studio-react/vault-path-popover'
@@ -60,9 +60,13 @@ function OverlayLadder() {
         }}
         onCancel={() => setVaultOpen(false)}
       />
-      <StudioConfirmDialog
+      <ConfirmDialog
         open={confirmOpen}
-        count={1}
+        title="Delete 1 item?"
+        description="This cannot be undone."
+        confirmLabel="Delete"
+        destructive
+        className="studio-layer-confirm"
         onConfirm={() => setConfirmOpen(false)}
         onCancel={() => setConfirmOpen(false)}
       />

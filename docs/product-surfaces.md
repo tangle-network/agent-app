@@ -645,20 +645,9 @@ Motion with no message is deleted, not tuned.
 One trigger has one duration and one easing, both taken from the token scale; a component that writes its own timing has invented a second vocabulary nobody can learn.
 
 **Anatomy — the vocabulary.**
-The four durations and three easings below are the token names the motion scale actually ships, checked against the file rather than agreed in conversation: `agent-app-tokens src/theme/tokens.css:141-147` on branch `feat/design-tokens` defines `--duration-instant: 80ms`, `--duration-fast: 150ms`, `--duration-base: 250ms`, `--duration-slow: 300ms`, `--ease-standard`, `--ease-entrance`, `--ease-exit` (verified 2026-08-04; it lands on its own branch, so `src/theme/tokens.css` on *this* branch does not carry them yet).
-This table is the consumer of that scale and must not introduce an eighth name.
-A trigger with no row here does not animate until someone adds the row and says what it signals.
-
-| Trigger | Duration | Easing | What it signals |
-|---|---|---|---|
-| Press or hover on the control under the pointer | `--duration-instant` (80ms) | `--ease-standard` | "This control is live and took your input" |
-| Color, opacity, or focus-ring change | `--duration-fast` (150ms) | `--ease-standard` | "The state of the thing you are looking at changed" |
-| A value updates in place; a row is inserted | `--duration-fast` | `--ease-entrance` | "This is new — read it again" |
-| Disclosure opens or closes (provenance panel, expandable section) | `--duration-base` (250ms) | `--ease-standard` | "This belongs to that; nothing else moved" |
-| Drawer, sheet, or dialog entering | `--duration-slow` (300ms) | `--ease-entrance` | "A layer is on top; the page beneath is still there" |
-| Drawer, sheet, or dialog leaving | `--duration-slow` | `--ease-exit` | "The layer is gone; you are back where you were" |
-| Indeterminate wait | one continuous indicator, carrying a label that names what is being waited on | — | "We asked and have not heard back yet" |
-| Streaming text | none | — | The text arriving **is** the signal; per-token animation adds nothing and costs legibility |
+Brand owns the motion scale and its roles: `--motion-control`, `--motion-surface`, `--motion-dismiss`, `--motion-stream` and `--motion-arrive`, built from Brand's `--duration-*` and `--ease-*`.
+The [design bible's Motion character](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#motion-character) says which role each kind of change uses; this package declares no timing of its own.
+A trigger the bible does not cover does not animate until the bible says what it signals.
 
 **What we deliberately do not animate** — naming these is half the vocabulary:
 
@@ -669,7 +658,7 @@ A trigger with no row here does not animate until someone adds the row and says 
 - **Anything triggered by scroll** on a dense surface.
 - **Skeletons for waits under ~200ms** — a shimmer that outlives its wait invents a delay that did not happen.
 
-Reduced motion is a **token-layer** concern: all four durations collapse at `:root` under `prefers-reduced-motion` (`agent-app-tokens src/theme/tokens.css:206-213`), so no component carries a per-component opt-out to forget.
+Reduced motion is a **token-layer** concern: Brand's durations collapse under `prefers-reduced-motion`, and `src/theme/tokens.css` holds them at 1ms in every theme scope, so no component carries a per-component opt-out to forget.
 They collapse to 1ms rather than 0, because a zero-duration transition fires no `transitionend` and anything sequencing on it hangs.
 The corollary is the enforceable half: a component that hardcodes its own duration is invisible to that collapse, so **"it writes its own timing" and "it ignores reduced motion" are the same defect**, and one grep finds both.
 

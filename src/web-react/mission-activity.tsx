@@ -12,11 +12,12 @@
  *    `renderWaterfall` (which stays CLI) — proportional bars over a FlowTrace.
  *
  * Same styling contract as the rest of `/web-react`: Tailwind classes against
- * the shared design tokens, inline SVG glyphs, no icon library. The pure
+ * the shared design tokens; status marks and the copy button are Brand's. The pure
  * layout/merge/format helpers are exported for tests and reuse.
  */
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { CopyButton, StatusPill, type StatusTone } from '@tangle-network/ui/primitives'
 
 import type { StepAgentActivity } from '../missions/agent-activity'
 import { stepActivityFlowTrace } from '../trace/mission-flow'
@@ -103,64 +104,17 @@ function RefreshGlyph({ className }: { className?: string }) {
   )
 }
 
-function CopyGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="9" y="9" width="13" height="13" rx="2" />
-      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-    </svg>
-  )
-}
-
-/** Copy a trace id to the clipboard — the drill-in's actionable handle instead
- *  of a bare, dead-end string. Falls back silently when the Clipboard API is
- *  unavailable (insecure context / older browser). */
-function TraceIdCopy({ traceId }: { traceId: string }) {
-  const [copied, setCopied] = useState(false)
-  const copy = useCallback(() => {
-    void navigator.clipboard?.writeText(traceId).then(
-      () => {
-        setCopied(true)
-        setTimeout(() => setCopied(false), 1200)
-      },
-      () => {},
-    )
-  }, [traceId])
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      title="Copy trace id"
-      aria-label="Copy trace id"
-      className="inline-flex min-w-0 items-center gap-1.5 rounded text-left font-mono text-muted-foreground transition hover:text-foreground"
-    >
-      <span className="truncate">{traceId}</span>
-      <CopyGlyph className="h-3 w-3 shrink-0" />
-      {copied && <span className="shrink-0 not-italic text-success">copied</span>}
-    </button>
-  )
-}
+// Brand's status tones, whose glyphs differ in outline as well as colour: a live run is an open ring.
+const STATUS_TONE: Record<ActivityTone, StatusTone> = { live: 'running', ok: 'success', error: 'danger', neutral: 'neutral' }
 
 /**
- * The tone dot. A live run's dot no longer pulses: `animate-pulse` is the same
- * 2s fade a loading skeleton uses, so one animation was carrying two unrelated
- * meanings ("no data yet" and "work in progress") and a reader could not learn
- * either. The dot keeps the tone — hue plus the screen-reader word — and the
- * "in flight" signal moves to the one thing on the row that can say it in the
- * shipped vocabulary: the run's own label, sweeping (see {@link RunLabel}).
+ * The tone mark, Brand's `StatusPill` glyph with the tone word for screen
+ * readers. A live run's mark does not pulse: `animate-pulse` is the fade a
+ * loading skeleton uses, so the "in flight" signal is the run's own label,
+ * sweeping (see {@link RunLabel}).
  */
-function StatusDot({ tone }: { tone: ActivityTone }) {
-  return (
-    <span className="inline-flex items-center">
-      <span
-        aria-hidden
-        className={`h-2 w-2 shrink-0 rounded-full ${
-          tone === 'live' ? 'bg-warning' : tone === 'ok' ? 'bg-success' : tone === 'error' ? 'bg-destructive' : 'bg-muted-foreground/40'
-        }`}
-      />
-      <span className="sr-only">{tone}</span>
-    </span>
-  )
+function ToneMark({ tone }: { tone: ActivityTone }) {
+  return <StatusPill bare tone={STATUS_TONE[tone]}><span className="sr-only">{tone}</span></StatusPill>
 }
 
 /**
@@ -214,7 +168,7 @@ function LaneRow({ run, staggerIndex }: { run: StepAgentActivity; staggerIndex: 
   const duration = formatActivityDuration(run.durationMs)
   return (
     <div className="agent-arrive flex items-center gap-2 py-1 text-xs" style={arrival}>
-      <StatusDot tone={tone} />
+      <ToneMark tone={tone} />
       <RunLabel tool={run.tool} detail={run.detail} live={tone === 'live'} />
       {tone === 'live' && (run.iteration !== undefined || run.phase !== undefined) && (
         <span className="shrink-0 rounded-full bg-warning/10 px-1.5 py-0.5 font-mono text-xs text-warning">
@@ -305,7 +259,7 @@ function ActivityRow({
   return (
     <div className="agent-arrive rounded-lg border border-card-edge bg-card" style={arrival}>
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm">
-        <StatusDot tone={tone} />
+        <ToneMark tone={tone} />
         <RunLabel tool={record.tool} detail={record.detail} live={tone === 'live'} />
         {tone === 'live' && (record.iteration !== undefined || record.phase !== undefined) && (
           <span className="shrink-0 rounded-full bg-warning/10 px-2 py-0.5 font-mono text-xs text-warning">
@@ -314,19 +268,7 @@ function ActivityRow({
               .join(' · ')}
           </span>
         )}
-        <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
-            tone === 'ok'
-              ? 'bg-success/10 text-success'
-              : tone === 'error'
-                ? 'bg-destructive/10 text-destructive'
-                : tone === 'live'
-                  ? 'bg-warning/10 text-warning'
-                  : 'bg-secondary text-muted-foreground'
-          }`}
-        >
-          {record.status}
-        </span>
+        <StatusPill tone={STATUS_TONE[tone]} className="shrink-0">{record.status}</StatusPill>
         {cost && <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{cost}</span>}
         <ChevronGlyph className={`h-3 w-3 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -351,8 +293,9 @@ function ActivityRow({
             {record.traceId && (
               <>
                 <dt className="text-muted-foreground/60">trace</dt>
-                <dd className="min-w-0">
-                  <TraceIdCopy traceId={record.traceId} />
+                <dd className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate font-mono text-muted-foreground" title={record.traceId}>{record.traceId}</span>
+                  <CopyButton text={record.traceId} aria-label="Copy trace id" className="shrink-0" />
                 </dd>
               </>
             )}
