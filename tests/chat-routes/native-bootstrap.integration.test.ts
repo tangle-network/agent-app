@@ -17,6 +17,7 @@ const turnId = 'native-turn'
 const threadId = 'member-thread'
 const diskCause = 'MCP bootstrap failed: stderr: npm TAR_ENTRY_ERROR ENOSPC; token=fixture-private-value'
 const publicDiskCause = 'The Sandbox ran out of disk space before the execution finished.'
+const diskNotice = 'The agent did not answer because its Sandbox ran out of disk space. Retry sends your message again.'
 
 type Case = {
   name: string
@@ -39,6 +40,8 @@ type Case = {
   legacyTable?: boolean
   expected: 'failed' | 'running' | 'throw'
   publicCause?: string
+  /** The words a person reads on the failed turn's row. */
+  notice?: string
 }
 
 /**
@@ -215,7 +218,8 @@ async function boundary(test: Case) {
       } else expect(transcript[0]).toMatchObject({ harnessCostUsd: null })
       expect(transcript[0]!.content).toBe(test.assistant === 'one' ? 'Exact partial answer.' : '')
       expect(JSON.stringify(transcript)).not.toContain('fixture-private-value')
-      expect(JSON.stringify(transcript[0]!.parts)).toContain(test.publicCause ?? publicDiskCause)
+      expect(JSON.stringify(transcript[0]!.parts)).toContain(JSON.stringify(test.notice ?? diskNotice))
+      expect(JSON.stringify(transcript[0]!.parts)).not.toContain(test.publicCause ?? publicDiskCause)
     }
     if (test.expected !== 'failed') {
       expect(await turnStore.getStatus(turnId)).toBe('running')
@@ -239,22 +243,22 @@ describe('native terminal replay reaches the authorized public boundary', () => 
     { name: 'bootstrap failure with no assistant settles on its first observation', expected: 'failed' },
     { name: 'failed native turn keeps its harness cost while the ledger charged nothing', harnessCostUsd: 0.0123, expected: 'failed' },
     { name: 'a legacy message table without harness_cost_usd still writes and reads the failed turn', harnessCostUsd: 0.0123, legacyTable: true, expected: 'failed' },
-    { name: 'ordinary interrupted assistant keeps its exact partial answer', assistant: 'one', expected: 'failed' },
-    { name: 'cancelled native execution remains failed rather than completed', status: 'cancelled', error: 'Native execution was cancelled.', publicCause: 'Native Sandbox execution was cancelled.', expected: 'failed' },
-    { name: 'canonical user-stop result keeps user attribution at the public boundary', status: 'cancelled', error: 'Execution cancelled by user', publicCause: 'Execution cancelled by the user', userStop: true, expected: 'failed' },
-    { name: 'canonical user-stop metadata keeps attribution when replay has no error', status: 'cancelled', assistant: 'one', interruptReason: 'Execution cancelled by the user', omitReplayError: true, publicCause: 'Execution cancelled by the user', userStop: true, expected: 'failed' },
-    { name: 'canonical user-stop metadata keeps attribution without a long replay', status: 'cancelled', assistant: 'one', interruptReason: 'Execution cancelled by the user', eventCount: 40_000, publicCause: 'Execution cancelled by the user', userStop: true, expected: 'failed' },
-    { name: 'canonical user-stop text with failed ledger status cannot claim a user stop', error: 'Execution cancelled by the user', publicCause: 'Native Sandbox execution was cancelled.', expected: 'failed' },
-    { name: 'canonical user-stop suffix with private diagnostics stays generic', status: 'cancelled', error: 'Execution cancelled by user; stderr: /private/runtime/path token=fixture-private-value', publicCause: 'Native Sandbox execution was cancelled.', expected: 'failed' },
-    { name: 'canonical user-stop prefix and newline stay generic', status: 'cancelled', error: 'fixture-private-value\nExecution cancelled by the user', publicCause: 'Native Sandbox execution was cancelled.', expected: 'failed' },
+    { name: 'ordinary interrupted assistant keeps its exact partial answer', assistant: 'one', notice: 'The agent stopped before it finished answering because its Sandbox ran out of disk space. Retry sends your message again.', expected: 'failed' },
+    { name: 'cancelled native execution remains failed rather than completed', status: 'cancelled', error: 'Native execution was cancelled.', publicCause: 'Native Sandbox execution was cancelled.', notice: 'The agent did not answer because its run was cancelled. Retry sends your message again.', expected: 'failed' },
+    { name: 'canonical user-stop result keeps user attribution at the public boundary', status: 'cancelled', error: 'Execution cancelled by user', publicCause: 'Execution cancelled by the user', userStop: true, notice: 'You stopped the agent before it finished. Retry sends your message again.', expected: 'failed' },
+    { name: 'canonical user-stop metadata keeps attribution when replay has no error', status: 'cancelled', assistant: 'one', interruptReason: 'Execution cancelled by the user', omitReplayError: true, publicCause: 'Execution cancelled by the user', userStop: true, notice: 'You stopped the agent before it finished. Retry sends your message again.', expected: 'failed' },
+    { name: 'canonical user-stop metadata keeps attribution without a long replay', status: 'cancelled', assistant: 'one', interruptReason: 'Execution cancelled by the user', eventCount: 40_000, publicCause: 'Execution cancelled by the user', userStop: true, notice: 'You stopped the agent before it finished. Retry sends your message again.', expected: 'failed' },
+    { name: 'canonical user-stop text with failed ledger status cannot claim a user stop', error: 'Execution cancelled by the user', publicCause: 'Native Sandbox execution was cancelled.', notice: 'The agent did not answer because its run was cancelled. Retry sends your message again.', expected: 'failed' },
+    { name: 'canonical user-stop suffix with private diagnostics stays generic', status: 'cancelled', error: 'Execution cancelled by user; stderr: /private/runtime/path token=fixture-private-value', publicCause: 'Native Sandbox execution was cancelled.', notice: 'The agent did not answer because its run was cancelled. Retry sends your message again.', expected: 'failed' },
+    { name: 'canonical user-stop prefix and newline stay generic', status: 'cancelled', error: 'fixture-private-value\nExecution cancelled by the user', publicCause: 'Native Sandbox execution was cancelled.', notice: 'The agent did not answer because its run was cancelled. Retry sends your message again.', expected: 'failed' },
     { name: 'canonical user-stop result with mismatched execution stays unfinalized', status: 'cancelled', resultId: 'foreign-turn', error: 'Execution cancelled by the user', expected: 'running' },
-    { name: 'canonical user-stop metadata suffix without replay stays generic', status: 'cancelled', assistant: 'one', interruptReason: 'Execution cancelled by the user\n/private/runtime/path token=fixture-private-value', eventCount: 40_000, publicCause: 'Native Sandbox execution was cancelled.', expected: 'failed' },
-    { name: 'canonical user-stop in unbound global session failure stays generic', status: 'cancelled', assistant: 'one', omitInterruptReason: true, sessionFailureReason: 'Execution cancelled by the user', eventCount: 40_000, publicCause: 'Native Sandbox execution was cancelled.', expected: 'failed' },
-    { name: 'canonical user-stop in foreign partial replay stays generic', status: 'cancelled', assistant: 'one', resultId: 'foreign-turn', error: 'Execution cancelled by the user', publicCause: 'Native Sandbox execution was cancelled.', expected: 'failed' },
-    { name: 'canonical user-stop metadata remains authoritative over foreign replay', status: 'cancelled', assistant: 'one', interruptReason: 'Execution cancelled by the user', resultId: 'foreign-turn', error: 'Execution cancelled by the user', publicCause: 'Execution cancelled by the user', userStop: true, expected: 'failed' },
-    { name: 'unknown credentials and paths remain opaque without stderr', error: 'Refused /private/runtime/path; token=fixture-private-value', publicCause: 'Native Sandbox execution failed before producing an answer.', expected: 'failed' },
-    { name: 'unknown credentials and paths remain opaque with stderr', error: '/private/runtime/path token=fixture-private-value; stderr: secret diagnostics', publicCause: 'Native Sandbox execution failed before producing an answer.', expected: 'failed' },
-    { name: 'recognized bootstrap startup reports a fixed safe cause', error: 'MCP runtime bootstrap failed: /private/runtime/path token=fixture-private-value', publicCause: 'The Sandbox could not start the agent runtime.', expected: 'failed' },
+    { name: 'canonical user-stop metadata suffix without replay stays generic', status: 'cancelled', assistant: 'one', interruptReason: 'Execution cancelled by the user\n/private/runtime/path token=fixture-private-value', eventCount: 40_000, publicCause: 'Native Sandbox execution was cancelled.', notice: 'The agent stopped before it finished answering because its run was cancelled. Retry sends your message again.', expected: 'failed' },
+    { name: 'canonical user-stop in unbound global session failure stays generic', status: 'cancelled', assistant: 'one', omitInterruptReason: true, sessionFailureReason: 'Execution cancelled by the user', eventCount: 40_000, publicCause: 'Native Sandbox execution was cancelled.', notice: 'The agent stopped before it finished answering because its run was cancelled. Retry sends your message again.', expected: 'failed' },
+    { name: 'canonical user-stop in foreign partial replay stays generic', status: 'cancelled', assistant: 'one', resultId: 'foreign-turn', error: 'Execution cancelled by the user', publicCause: 'Native Sandbox execution was cancelled.', notice: 'The agent stopped before it finished answering because its run was cancelled. Retry sends your message again.', expected: 'failed' },
+    { name: 'canonical user-stop metadata remains authoritative over foreign replay', status: 'cancelled', assistant: 'one', interruptReason: 'Execution cancelled by the user', resultId: 'foreign-turn', error: 'Execution cancelled by the user', publicCause: 'Execution cancelled by the user', userStop: true, notice: 'You stopped the agent before it finished. Retry sends your message again.', expected: 'failed' },
+    { name: 'unknown credentials and paths remain opaque without stderr', error: 'Refused /private/runtime/path; token=fixture-private-value', publicCause: 'Native Sandbox execution failed before producing an answer.', notice: 'The agent did not answer. Retry sends your message again.', expected: 'failed' },
+    { name: 'unknown credentials and paths remain opaque with stderr', error: '/private/runtime/path token=fixture-private-value; stderr: secret diagnostics', publicCause: 'Native Sandbox execution failed before producing an answer.', notice: 'The agent did not answer. Retry sends your message again.', expected: 'failed' },
+    { name: 'recognized bootstrap startup reports a fixed safe cause', error: 'MCP runtime bootstrap failed: /private/runtime/path token=fixture-private-value', publicCause: 'The Sandbox could not start the agent runtime.', notice: 'The agent did not answer because its Sandbox could not start the agent. Retry sends your message again.', expected: 'failed' },
     { name: 'mismatched terminal execution id cannot settle this admission', resultId: 'foreign-turn', expected: 'running' },
     { name: 'foreign ledger session is rejected by the SDK without finalization', ledgerSessionId: 'foreign-session', expected: 'throw' },
     { name: 'malformed native ledger remains retryable', malformedLedger: true, expected: 'throw' },
@@ -262,6 +266,6 @@ describe('native terminal replay reaches the authorized public boundary', () => 
     { name: 'an unmarked assistant is not misclassified as pre-assistant bootstrap', assistant: 'unmarked', expected: 'running' },
     { name: 'event transport errors remain retryable and cannot publish a terminal', transportFailure: true, expected: 'throw' },
     { name: 'a large native replay stays bounded', eventCount: 2_001, expected: 'running' },
-    { name: 'long interrupted assistant keeps partial parts without replaying its event stream', assistant: 'one', eventCount: 40_000, publicCause: 'Native Sandbox execution failed before producing an answer.', expected: 'failed' },
+    { name: 'long interrupted assistant keeps partial parts without replaying its event stream', assistant: 'one', eventCount: 40_000, publicCause: 'Native Sandbox execution failed before producing an answer.', notice: 'The agent stopped before it finished answering. Retry sends your message again.', expected: 'failed' },
   ] satisfies Case[]) it(test.name, () => boundary(test), 30_000)
 })
