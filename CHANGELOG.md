@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.154
+
+- docs: dev preview for any agent app in a Tangle Sandbox (#1749)
+
 ## 4.0.153
 
 - Free the workspace when the Sandbox refuses a turn's dispatch (#1745)
