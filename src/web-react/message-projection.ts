@@ -17,12 +17,16 @@ export function toolCallFromPart(part: unknown): ChatToolCallInfo | null {
   if (!p || p.type !== 'tool' || typeof p.id !== 'string' || typeof p.tool !== 'string') return null
   const state = record(p.state) ?? {}
   const status = state.status
+  const time = record(state.time) ?? {}
+  const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
   return {
     id: typeof p.callID === 'string' ? p.callID : p.id,
     name: p.tool,
     status: status === 'completed' ? 'done' : status === 'error' || status === 'failed' ? 'error' : 'running',
     ...(record(state.input) ? { args: record(state.input)! } : {}),
-    ...(state.output !== undefined ? { result: state.output } : {}),
+    ...(state.output !== undefined ? { result: state.output } : state.error !== undefined ? { result: { ok: false, message: String(state.error) } } : {}),
+    ...(finite(time.start) ? { startedAt: time.start } : {}),
+    ...(finite(time.end) ? { endedAt: time.end } : {}),
   }
 }
 

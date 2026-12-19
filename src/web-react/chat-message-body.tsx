@@ -5,6 +5,8 @@ import { pendingApprovalOf, toolCallFailed, ToolCallCard } from './chat-tool-cal
 import { ReasoningRow } from './reasoning-row'
 import { ChevronDown } from './control-glyphs'
 import type { ChatToolCallInfo, ChatUiMessage, ChatMessageSegment, ChatNoticeTone, ProposalApprovalHandlers, ToolDetailRenderers } from './chat-message-types'
+import { ActivityTimeline } from './tool-renders/activity-timeline'
+import type { ToolRegistry } from './tool-renders/registry'
 
 /** The blinking insertion caret shown at the end of streaming answer text.
  *  Shared by the segmented and legacy branches so their streaming cue can't
@@ -78,6 +80,7 @@ export function SegmentedBody({
   approval,
   onToolCallClick,
   toolRenderers,
+  tools,
   messageClassName,
 }: {
   segments: ChatMessageSegment[]
@@ -88,6 +91,8 @@ export function SegmentedBody({
   approval?: ProposalApprovalHandlers
   onToolCallClick?: (call: ChatToolCallInfo, message: ChatUiMessage) => void
   toolRenderers?: ToolDetailRenderers
+  /** A tool renderer registry: the turn renders as one timeline of semantic rows. */
+  tools?: ToolRegistry
   messageClassName: string
 }) {
   const lastIndex = segments.length - 1
@@ -97,6 +102,36 @@ export function SegmentedBody({
   const leftoverToolCalls = (msg.toolCalls ?? []).filter(
     (tc) => !segmentToolIds.has(tc.id),
   )
+  if (tools) {
+    const all: ChatMessageSegment[] = leftoverToolCalls.length
+      ? [...segments, ...leftoverToolCalls.map((call): ChatMessageSegment => ({ kind: 'tool', call }))]
+      : segments
+    return (
+      <div className="flex flex-col gap-2">
+        <ActivityTimeline
+          segments={all}
+          streaming={streaming}
+          registry={tools}
+          renderText={(content, index, live) =>
+            !content.trim() && !(showCaret && live) ? null : (
+              <AnswerText
+                key={`text-${index}`}
+                content={content}
+                streaming={live}
+                showCaret={showCaret && live}
+                renderBody={renderBody}
+                messageClassName={live ? messageClassName : `${messageClassName} agent-stream-in`}
+              />
+            )}
+          renderNotice={(segment) => <SegmentNotice tone={segment.tone} content={segment.content} />}
+          renderCall={(call) =>
+            (call.status === 'done' && pendingApprovalOf(call)) || call.name === 'schedule_followup' ? (
+              <ToolCallCard call={call} message={msg} approval={approval} onOpenRun={onToolCallClick} renderers={toolRenderers} />
+            ) : null}
+        />
+      </div>
+    )
+  }
   // `index` is the row's position WITHIN its group, so a run of six steps
   // cascades once instead of every group in the turn sharing one clock. The
   // index is stable to take from the map because segments only ever APPEND: a

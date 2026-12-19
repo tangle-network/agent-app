@@ -17,10 +17,18 @@ describe('message projection from stored parts', () => {
       { kind: 'text', content: 'Looking it up.' },
       { kind: 'tool', call: { id: 'call_1', name: 'search', status: 'done', args: { q: 'risks' }, result: { hits: 3 } } },
       { kind: 'notice', tone: 'warning', content: 'Rate limited once.' },
-      { kind: 'tool', call: { id: 'p2', name: 'write', status: 'error' } },
+      // A stored error's reason reaches the row as a failed outcome, so the collapsed row can say why.
+      { kind: 'tool', call: { id: 'p2', name: 'write', status: 'error', result: { ok: false, message: 'denied' } } },
       { kind: 'text', content: 'Three risks.' },
     ])
     expect(toolCallsFromParts(parts).map((call) => call.name)).toEqual(['search', 'write'])
+  })
+
+  it('carries a stored call\'s start and end, so a reloaded row shows how long it took', () => {
+    const [call] = toolCallsFromParts([
+      { type: 'tool', id: 'p1', tool: 'bash', state: { status: 'completed', input: { command: 'ls' }, output: 'a', time: { start: 1_000, end: 3_500 } } },
+    ])
+    expect(call).toEqual({ id: 'p1', name: 'bash', status: 'done', args: { command: 'ls' }, result: 'a', startedAt: 1_000, endedAt: 3_500 })
   })
 
   it('returns no segments for a plain text message, so the body renders as prose', () => {

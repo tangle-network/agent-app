@@ -7,6 +7,7 @@ import type { DurableChatCardsProps } from './durable-chat-cards'
 import type { ChatAttachmentPart } from './chat-attachments'
 import type { WorkProductPersistedPart } from '../work-product/types'
 import type { ChatEmptyStateProps } from './chat-empty-state'
+import type { ToolRegistry } from './tool-renders/registry'
 
 /** Describe metrics related to a chat message including model, token counts, and duration */
 export interface ChatMessageMetrics {
@@ -27,6 +28,10 @@ export interface ChatToolCallInfo {
   /** The tool outcome (`{ok, result}` shape). When `result.status` is
    *  'queued_for_approval' the card renders the approval state. */
   result?: unknown
+  /** When the call started and settled (epoch ms), from a stored part's `state.time`. Without them a row times the
+   *  call from what the page observed. */
+  startedAt?: number
+  endedAt?: number
 }
 
 /** One ordered piece of an assistant turn: a run of answer text, or a tool
@@ -126,6 +131,10 @@ export interface ChatMessagesProps {
   onToolCallClick?: (call: ChatToolCallInfo, message: ChatUiMessage) => void
   /** Per-tool custom renderers for the row's optional presentation and expanded body. */
   toolRenderers?: ToolDetailRenderers
+  /** A tool renderer registry (`createToolRegistry`). When set, a turn's thinking and tool calls render as one
+   *  timeline of semantic rows (icon, sentence, object, state; a card and masked Details when opened) that folds into
+   *  "Worked for …" once the turn settles. `toolRenderers` then applies only to proposal cards. */
+  tools?: ToolRegistry
   /** Stream-error affordance: when the turn failed (a thrown transport error or
    *  a loop-level `onErrorEvent`), pass the message here to render an error row.
    *  A failed turn otherwise just stops with no UI signal. */
