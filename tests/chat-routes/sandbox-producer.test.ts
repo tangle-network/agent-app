@@ -406,6 +406,21 @@ describe('createSandboxChatProducer', () => {
     expect(parts.some((p) => (p.state as Record<string, unknown> | undefined)?.status === 'running')).toBe(false)
   })
 
+  it('marks each model step the agent begins, numbered by the steps it finished', async () => {
+    const producer = createSandboxChatProducer({
+      events: feed([
+        partUpdated({ type: 'step-start', id: 's0' }),
+        partUpdated({ type: 'text', id: 'x1', text: 'Reading.' }, 'Reading.'),
+        partUpdated({ type: 'step-finish', id: 'f0', tokens: { input: 3, output: 2 } }),
+        partUpdated({ type: 'step-start', id: 's1' }),
+        partUpdated({ type: 'text', id: 'x2', text: ' Done.' }, ' Done.'),
+      ]),
+    })
+    const events = (await drain(producer.stream)).filter((event) => event.type !== 'usage')
+    expect(events.map((event) => event.type)).toEqual(['session.run.step', 'text', 'session.run.step', 'text'])
+    expect(events.filter((event) => event.type === 'session.run.step').map((event) => event.data)).toEqual([{ step: 0 }, { step: 1 }])
+  })
+
   it('keeps the legacy result.data.usage override as a fallback', async () => {
     const producer = createSandboxChatProducer({
       events: feed([{ type: 'result', data: { usage: { inputTokens: 9, outputTokens: 4 } } }]),

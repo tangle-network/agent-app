@@ -115,21 +115,21 @@ export function buildChatApp(env: AppEnv, overrides: ChatAppOverrides = {}): Cha
    *  `userId`/`workspaceId`. */
   async function authorize(args: {
     request: Request
-    intent: 'turn' | 'replay' | 'running' | 'cancel'
+    intent: 'turn' | 'replay' | 'running' | 'cancel' | 'steer'
     body?: Record<string, unknown>
     threadId?: string
   }): Promise<ChatTurnAuthorization<void>> {
     const session = await requireUser(args.request)
     if (!session.ok) return session
     const { user } = session.value
-    // `turn` and thread-scoped `running` MUST verify ownership: both name
+    // `turn`, `steer` and thread-scoped `running` MUST verify ownership: each names
     // a thread the caller supplies (POST body for turn, `?threadId=` for running,
     // whose response enumerates that thread's live turn ids). Inaccessible reads
     // are indistinguishable from missing ones — a cross-workspace probe must not
     // learn the thread exists.
     // Page-open prewarm carries no thread yet. This single-user template may
     // warm only the authenticated member's own workspace lock in that case.
-    if (args.intent === 'turn' || (args.intent === 'running' && args.threadId)) {
+    if (args.intent === 'turn' || args.intent === 'steer' || (args.intent === 'running' && args.threadId)) {
       const threadId = args.intent === 'turn' ? String(args.body?.threadId ?? '') : args.threadId
       const thread = threadId ? await store.getThread(threadId) : null
       if (!thread || thread.workspaceId !== user.id) return { ok: false, response: notFound() }

@@ -135,3 +135,16 @@ describe('consumeChatStream — interaction', () => {
     expect(result.receivedContent).toBe(true)
   })
 })
+
+describe('dispatchChatStreamLine — model steps', () => {
+  it('reports each step the agent begins, and a step is not turn content', () => {
+    const steps: number[] = []
+    const result = dispatchChatStreamLine(JSON.stringify({ type: 'session.run.step', data: { step: 2 } }), {
+      onStep: ({ step }) => steps.push(step),
+    })
+    expect(steps).toEqual([2])
+    expect(result.receivedContent).toBe(false)
+    dispatchChatStreamLine(JSON.stringify({ type: 'session.run.step', data: {} }), { onStep: ({ step }) => steps.push(step) })
+    expect(steps).toEqual([2])
+  })
+})

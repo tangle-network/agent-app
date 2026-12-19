@@ -44,6 +44,7 @@ export * from './dispatch-parts'
 export * from './promote-file-part'
 export * from './intelligence'
 export * from './cancellation'
+export * from './steer'
 
 export * from './stored-attachments'
 

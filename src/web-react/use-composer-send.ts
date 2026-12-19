@@ -35,7 +35,7 @@ interface FailedSend {
   restored: boolean
 }
 
-type ComposerSendOptions = Pick<ChatComposerProps, 'onSend' | 'onSendParts' | 'onSendFailed' | 'clearOnSend' | 'attachmentsNotReadyMessage' | 'selectedSkillId'> & {
+type ComposerSendOptions = Pick<ChatComposerProps, 'onSend' | 'onSendParts' | 'onSendFailed' | 'clearOnSend' | 'attachmentsNotReadyMessage' | 'selectedSkillId' | 'onStopAndSend'> & {
   text: string
   textRef: { current: string }
   textareaRef: RefObject<HTMLTextAreaElement | null>
@@ -48,7 +48,7 @@ type ComposerSendOptions = Pick<ChatComposerProps, 'onSend' | 'onSendParts' | 'o
   canSubmitAttachmentsOnly: boolean
 }
 
-export function useComposerSend({ text, textRef, textareaRef, setText, pendingFiles, sendFailureMessage, sendBlockedByStream, disabled, sendDisabled, canSubmitAttachmentsOnly, onSend, onSendParts, onSendFailed, clearOnSend = true, attachmentsNotReadyMessage, selectedSkillId }: ComposerSendOptions) {
+export function useComposerSend({ text, textRef, textareaRef, setText, pendingFiles, sendFailureMessage, sendBlockedByStream, disabled, sendDisabled, canSubmitAttachmentsOnly, onSend, onSendParts, onSendFailed, clearOnSend = true, attachmentsNotReadyMessage, selectedSkillId, onStopAndSend }: ComposerSendOptions) {
   // A restored draft gets the caret back where the user left it — same
   // post-render rule as the seed above, but to the recorded offsets rather than
   // to the end, so a failed send returns the user to the word they were on.
@@ -98,10 +98,10 @@ export function useComposerSend({ text, textRef, textareaRef, setText, pendingFi
   // Hand the message to the host and watch the outcome. Send owns the clearing
   // policy; this retains the same rejected-draft recovery for either policy.
   const dispatchSend = useCallback(
-    (draft: string, trimmed: string, parts: ComposerFilePart[], caret: { start: number; end: number }) => {
+    (draft: string, trimmed: string, parts: ComposerFilePart[], caret: { start: number; end: number }, handler?: (text: string) => ComposerSendResult) => {
       let outcome: ComposerSendResult
       try {
-        outcome = onSendParts ? onSendParts(trimmed, parts) : onSend?.(trimmed)
+        outcome = handler ? handler(trimmed) : onSendParts ? onSendParts(trimmed, parts) : onSend?.(trimmed)
       } catch (error) {
         failSend(error, draft, trimmed, parts, caret)
         return
@@ -170,6 +170,21 @@ export function useComposerSend({ text, textRef, textareaRef, setText, pendingFi
     dispatchSend,
   ])
 
+  // "Stop and send": the draft's words go to the host's stop-and-send handler
+  // with the same clearing and rejected-draft recovery as a send. Text only.
+  const stopAndSend = useCallback(() => {
+    const trimmed = text.trim()
+    if (!onStopAndSend || !trimmed || disabled || sendDisabled) return
+    const el = textareaRef.current
+    const caret = { start: el?.selectionStart ?? text.length, end: el?.selectionEnd ?? text.length }
+    setFailedSend(null)
+    if (clearOnSend) {
+      setText('')
+      textRef.current = ''
+    }
+    dispatchSend(text, trimmed, [], caret, onStopAndSend)
+  }, [text, onStopAndSend, disabled, sendDisabled, clearOnSend, setText, dispatchSend])
+
   // Re-send the message the notice is holding. Reached only when the draft was
   // NOT restored (the restored path leaves the text in the box, where Send is
   // the affordance), so it never competes with the primary control.
@@ -181,5 +196,5 @@ export function useComposerSend({ text, textRef, textareaRef, setText, pendingFi
     dispatchSend(failure.text, failure.trimmed, failure.parts, caret)
   }, [failedSend, sendBlockedByStream, disabled, sendDisabled, dispatchSend])
 
-  return { failedSend, setFailedSend, send, retryFailedSend }
+  return { failedSend, setFailedSend, send, retryFailedSend, stopAndSend }
 }

@@ -73,6 +73,7 @@ import type {
   ChatTurnUsage,
 } from './turn-routes'
 import { addStepFinishUsage } from './sandbox-turn-usage'
+import { TURN_STEP_EVENT } from './turn-progress'
 import type { ProducerWireEvent } from './wire'
 
 /** Outcome of a `promoteFilePart` attempt. `key`, when given, becomes the
@@ -831,6 +832,8 @@ async function* projectSandboxMessagePart(
 
     if (partType === 'step-start') {
       recordPersistedPart(part, undefined, `step-start:#${projectionState.stepCounter}`)
+      // Each model request: a message sent to the running turn is read at the first one after its delivery.
+      yield { type: TURN_STEP_EVENT, data: { step: projectionState.stepCounter } }
       return
     }
 

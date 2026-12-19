@@ -22,6 +22,7 @@ import type { RouterTurnProducerOptions } from './router-producer'
 import type { HybridTurnProducerOptions } from './hybrid-producer'
 import type { SandboxChatProducerOptions } from './sandbox-producer'
 import type { ChatTurnCancelOptions, ChatTurnCancelRequest } from './cancellation'
+import type { ChatTurnSteerOptions, ChatTurnSteerRequest } from './steer'
 
 /** The route supplies request tracing, cancellation and the admission fence.
  * Domain callbacks supply model, credentials, policy, tools and prompt data. */
@@ -159,7 +160,7 @@ export type ChatTurnAuthorization<TContext> =
   | {
       ok: true
       /** Identity/access for this operation only; it cannot start a turn. */
-      intent: 'replay' | 'running' | 'cancel'
+      intent: 'replay' | 'running' | 'cancel' | 'steer'
       tenantId: string
       userId: string
     }
@@ -170,9 +171,10 @@ export interface ChatTurnAuthorizeArgs {
   request: Request
   /** This request's bound host continuation, when supplied to turn(request, ctx). */
   waitUntil?: ChatTurnRequestContext['waitUntil']
-  intent: 'turn' | 'replay' | 'running' | 'cancel'
-  /** Parsed, validated POST body for a turn or cancellation. */
-  body?: ChatTurnRequestPayload | ChatTurnCancelRequest
+  intent: 'turn' | 'replay' | 'running' | 'cancel' | 'steer'
+  /** Parsed, validated POST body for a turn, a cancellation or a mid-turn message. A steer names its thread in
+   *  `threadId` too: verify the caller may write to it. */
+  body?: ChatTurnRequestPayload | ChatTurnCancelRequest | ChatTurnSteerRequest
   /** The buffered turn id being replayed (replay intent only). */
   turnId?: string
   /** The thread whose running turns are being discovered. Prewarm also uses
@@ -601,6 +603,9 @@ export interface CreateChatTurnRoutesOptions<TContext = void, TResource = unknow
   /** Resolve the exact authenticated stop target. Without this capability,
    *  cancel returns 405 before parsing or authorization. */
   cancel?: ChatTurnCancelOptions<TContext>
+  /** Resolve the exact running execution a mid-turn message goes to (`./steer`). Without this capability, steer
+   *  returns 405 before parsing or authorization. */
+  steer?: ChatTurnSteerOptions<TContext>
   /** Read the turn's prompt inputs (profile, knowledge, catalogs) while `authorize` finishes: started when `authorize`
    *  calls `args.identified`, or once it allows the turn. Read only: no writes, nothing paid or external beyond what
    *  the verified identity allows. `produce` receives the result as `args.prefetched` only for an allowed turn of that
@@ -861,6 +866,9 @@ export interface ChatTurnRoutes {
   turn(request: Request, ctx?: ChatTurnRequestContext): Promise<Response>
   /** POST — stop the exact authorized execution; unavailable unless configured. */
   cancel(request: Request): Promise<Response>
+  /** POST `{threadId, turnId, content, steerId, interrupt?}` — hand a message to the running turn, read at its next
+   *  step (`./steer`); unavailable (405) unless `steer` is configured. */
+  steer(request: Request): Promise<Response>
   /** GET — replay a buffered turn from `?fromSeq=` (0 = everything), then
    *  follow it live until it completes. */
   replay(request: Request, params: { turnId: string }): Promise<Response>

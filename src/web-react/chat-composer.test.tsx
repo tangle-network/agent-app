@@ -1322,3 +1322,48 @@ describe('ChatComposer input sizing and trailing slot', () => {
     expect(screen.queryByTestId('composer-trailing')).toBeNull()
   })
 })
+
+describe('ChatComposer messages to a running turn', () => {
+  it('keeps Send beside Stop while streaming and sends the draft to the running turn', () => {
+    const onSend = vi.fn()
+    const onCancel = vi.fn()
+    render(<ChatComposer onSend={onSend} onCancel={onCancel} isStreaming sendWhileStreaming sendVariant="icon" />)
+    const input = screen.getByLabelText('Message input') as HTMLTextAreaElement
+    const send = screen.getByLabelText('Send') as HTMLButtonElement
+    expect(screen.getByLabelText('Stop response')).toBeTruthy()
+    // An empty draft has nothing to tell the agent.
+    expect(send.disabled).toBe(true)
+    type(input, '  use the 2025 data instead  ')
+    expect(send.disabled).toBe(false)
+    fireEvent.click(send)
+    expect(onSend).toHaveBeenCalledExactlyOnceWith('use the 2025 data instead')
+    expect(input.value).toBe('')
+    type(input, 'and cite it')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onSend).toHaveBeenLastCalledWith('and cite it')
+    expect(onCancel).not.toHaveBeenCalled()
+  })
+
+  it('offers Stop and send for a draft, and restores the draft when it is refused', async () => {
+    const onStopAndSend = vi.fn().mockResolvedValueOnce({ ok: false, error: 'The turn already ended.' })
+    render(<ChatComposer onSend={vi.fn()} onCancel={vi.fn()} isStreaming sendWhileStreaming onStopAndSend={onStopAndSend} />)
+    const input = screen.getByLabelText('Message input') as HTMLTextAreaElement
+    const stopAndSend = screen.getByLabelText('Stop and send') as HTMLButtonElement
+    expect(stopAndSend.disabled).toBe(true)
+    type(input, 'stop, answer only the first question')
+    await act(async () => { fireEvent.click(stopAndSend) })
+    expect(onStopAndSend).toHaveBeenCalledExactlyOnceWith('stop, answer only the first question')
+    expect(input.value).toBe('stop, answer only the first question')
+    expect(screen.getByText('The turn already ended.')).toBeTruthy()
+  })
+
+  it('shows Stop alone without the flag, and Send alone once the turn ends', () => {
+    const { rerender } = render(<ChatComposer onSend={vi.fn()} onCancel={vi.fn()} isStreaming onStopAndSend={vi.fn()} />)
+    expect(screen.queryByLabelText('Send')).toBeNull()
+    expect(screen.queryByLabelText('Stop and send')).toBeNull()
+    rerender(<ChatComposer onSend={vi.fn()} onCancel={vi.fn()} sendWhileStreaming onStopAndSend={vi.fn()} />)
+    expect(screen.queryByLabelText('Stop response')).toBeNull()
+    expect(screen.queryByLabelText('Stop and send')).toBeNull()
+    expect(screen.getByLabelText('Send')).toBeTruthy()
+  })
+})
