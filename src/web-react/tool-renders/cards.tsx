@@ -114,7 +114,7 @@ export function ScoreBars({ dims, verdict, verdictTone = 'neutral', total, note,
                 <span className="truncate text-[13px] text-foreground">{d.name}</span>
                 <span className="relative h-1.5 rounded-full bg-muted" role="img" aria-label={`${d.name} ${d.score} of ${d.max}${d.floor !== undefined ? `, floor ${d.floor}` : ''}`}>
                   <span
-                    className={`absolute inset-y-0 left-0 rounded-full ${below ? 'bg-[var(--surface-warning-text)]' : 'bg-[var(--accent-solid)]'}`}
+                    className={`absolute inset-y-0 left-0 rounded-full ${below ? 'bg-[var(--surface-warning-text)]' : 'bg-[var(--accent-solid,var(--brand-primary))]'}`}
                     style={{ width: `${pct * 100}%` }}
                   />
                   {d.floor !== undefined && d.max > 0 && (
@@ -140,7 +140,7 @@ export function ScoreBars({ dims, verdict, verdictTone = 'neutral', total, note,
 /** A measured amount against its limit: time used of the cap, spend of the budget. */
 export function Gauge({ label, value, max, text, tone = 'accent' }: { label: string; value: number; max: number; text: string; tone?: 'accent' | 'warning' | 'danger' }) {
   const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0
-  const fill = tone === 'danger' ? 'bg-[var(--surface-danger-text)]' : tone === 'warning' ? 'bg-[var(--surface-warning-text)]' : 'bg-[var(--accent-solid)]'
+  const fill = tone === 'danger' ? 'bg-[var(--surface-danger-text)]' : tone === 'warning' ? 'bg-[var(--surface-warning-text)]' : 'bg-[var(--accent-solid,var(--brand-primary))]'
   return (
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-2 text-xs">
@@ -182,7 +182,7 @@ export function TeamChips({ members }: { members: Array<{ name: string; role?: s
       {members.map((member, i) => (
         <li key={i} title={member.role ? `${m(member.name)} · ${member.role}` : m(member.name)}
           className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-background py-0.5 pl-0.5 pr-2.5 text-xs text-foreground">
-          <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[9px] font-semibold text-[var(--accent-text)]">
+          <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft,var(--accent-surface-strong))] text-[9px] font-semibold text-[var(--accent-text)]">
             {initials(member.role ?? member.name)}
           </span>
           <span className="truncate">{m(member.name)}</span>
@@ -239,16 +239,16 @@ export function TerminalCard({ command, output, exitCode, running, labels = DEFA
   const failed = exitCode !== undefined && exitCode !== 0
   const lines = (output ?? '').replace(/\s+$/, '')
   return (
-    <div className="m-3 overflow-hidden rounded-[var(--radius-sm)] border border-[var(--code-edge)] bg-[var(--code-surface)]">
+    <div className="m-3 overflow-hidden rounded-[var(--radius-sm)] border border-[var(--code-edge,hsl(var(--border)))] bg-[var(--code-surface,hsl(var(--muted)))]">
       <div className="flex items-start gap-2 px-3 pt-2">
-        <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[var(--code-text)]">
-          <span className="select-none text-[var(--code-prompt)]">$ </span>
+        <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[var(--code-text,hsl(var(--foreground)))]">
+          <span className="select-none text-[var(--code-prompt,var(--accent-text))]">$ </span>
           <MaskedCode masked={maskSecrets(command)} language="shell" labels={labels} />
         </pre>
         {running ? <Pill tone="accent">running</Pill> : exitCode !== undefined ? <Pill tone={failed ? 'danger' : 'success'}>exit {exitCode}</Pill> : null}
       </div>
-      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words px-3 pb-2 pt-1 font-mono text-xs leading-relaxed text-[var(--code-output)]">
-        {lines ? <MaskedCode masked={maskSecrets(lines)} language="text" labels={labels} /> : <span className="italic text-[var(--code-dim)]">{running ? 'Waiting for output…' : 'No output'}</span>}
+      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words px-3 pb-2 pt-1 font-mono text-xs leading-relaxed text-[var(--code-output,hsl(var(--muted-foreground)))]">
+        {lines ? <MaskedCode masked={maskSecrets(lines)} language="text" labels={labels} /> : <span className="italic text-[var(--code-dim,hsl(var(--muted-foreground)))]">{running ? 'Waiting for output…' : 'No output'}</span>}
       </pre>
     </div>
   )
@@ -258,7 +258,7 @@ export function TerminalCard({ command, output, exitCode, running, labels = DEFA
 function FileHeader({ path, note }: { path: string; note?: ReactNode }) {
   const dir = path.includes('/') ? path.slice(0, path.length - baseName(path).length) : ''
   return (
-    <div className="flex min-w-0 items-center gap-2 border-b border-[var(--code-edge)] px-3 py-1.5 text-xs">
+    <div className="flex min-w-0 items-center gap-2 border-b border-[var(--code-edge,hsl(var(--border)))] px-3 py-1.5 text-xs">
       <FileTextGlyph className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 truncate font-mono" title={path}>
         <span className="text-muted-foreground">{dir}</span><span className="text-foreground">{baseName(path)}</span>
@@ -273,13 +273,13 @@ export function FilePreviewCard({ path, lines, note, labels = DEFAULT_MASK_LABEL
   path: string; lines: Array<{ n: number; text: string }>; note?: ReactNode; labels?: MaskLabels
 }) {
   return (
-    <div className="m-3 overflow-hidden rounded-[var(--radius-sm)] border border-[var(--code-edge)] bg-[var(--code-surface)]">
+    <div className="m-3 overflow-hidden rounded-[var(--radius-sm)] border border-[var(--code-edge,hsl(var(--border)))] bg-[var(--code-surface,hsl(var(--muted)))]">
       <FileHeader path={path} note={note} />
       <div className="max-h-72 overflow-auto py-1.5 font-mono text-xs leading-relaxed">
         {lines.map((l) => (
           <div key={l.n} className="flex min-w-0">
-            <span className="w-10 shrink-0 select-none pr-3 text-right tabular-nums text-[var(--code-dim)]">{l.n}</span>
-            <span className="min-w-0 flex-1 whitespace-pre-wrap break-words pr-3 text-[var(--code-text)]">
+            <span className="w-10 shrink-0 select-none pr-3 text-right tabular-nums text-[var(--code-dim,hsl(var(--muted-foreground)))]">{l.n}</span>
+            <span className="min-w-0 flex-1 whitespace-pre-wrap break-words pr-3 text-[var(--code-text,hsl(var(--foreground)))]">
               <MaskedCode masked={maskSecrets(l.text)} language="text" labels={labels} />
             </span>
           </div>
@@ -296,13 +296,13 @@ export function DiffCard({ path, removed, added, note, labels = DEFAULT_MASK_LAB
   const line = (text: string, sign: '-' | '+', i: number) => (
     <div key={`${sign}${i}`} className={`flex min-w-0 ${sign === '-' ? 'bg-[var(--surface-danger-bg)]' : 'bg-[var(--surface-success-bg)]'}`}>
       <span className={`w-6 shrink-0 select-none text-center ${sign === '-' ? 'text-[var(--surface-danger-text)]' : 'text-[var(--surface-success-text)]'}`}>{sign}</span>
-      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words pr-3 text-[var(--code-text)]">
+      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words pr-3 text-[var(--code-text,hsl(var(--foreground)))]">
         <MaskedCode masked={maskSecrets(text)} language="text" labels={labels} />
       </span>
     </div>
   )
   return (
-    <div className="m-3 overflow-hidden rounded-[var(--radius-sm)] border border-[var(--code-edge)] bg-[var(--code-surface)]">
+    <div className="m-3 overflow-hidden rounded-[var(--radius-sm)] border border-[var(--code-edge,hsl(var(--border)))] bg-[var(--code-surface,hsl(var(--muted)))]">
       <FileHeader path={path} note={note ?? <><span className="text-[var(--surface-success-text)]">+{added.length}</span>{removed.length > 0 && <span className="ml-1.5 text-[var(--surface-danger-text)]">−{removed.length}</span>}</>} />
       <div className="max-h-72 overflow-auto py-1 font-mono text-xs leading-relaxed">
         {removed.map((t, i) => line(t, '-', i))}
@@ -350,10 +350,10 @@ export function ChecklistCard({ items }: { items: Array<{ text: string; status: 
         {items.map((item, i) => (
           <li key={i} className="flex min-w-0 items-start gap-2.5">
             <span aria-hidden className={`mt-[3px] inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border ${
-              item.status === 'completed' ? 'border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-foreground)]'
-                : item.status === 'in_progress' ? 'border-[var(--accent-solid)]' : 'border-border'}`}>
+              item.status === 'completed' ? 'border-[var(--accent-solid,var(--brand-primary))] bg-[var(--accent-solid,var(--brand-primary))] text-[var(--btn-primary-text)]'
+                : item.status === 'in_progress' ? 'border-[var(--accent-solid,var(--brand-primary))]' : 'border-border'}`}>
               {item.status === 'completed' && <svg viewBox="0 0 24 24" className="size-2.5" fill="none" stroke="currentColor" strokeWidth={3}><path d="M20 6 9 17l-5-5" /></svg>}
-              {item.status === 'in_progress' && <span className="size-1.5 rounded-full bg-[var(--accent-solid)]" />}
+              {item.status === 'in_progress' && <span className="size-1.5 rounded-full bg-[var(--accent-solid,var(--brand-primary))]" />}
             </span>
             <span className={`min-w-0 break-words text-[13px] ${item.status === 'completed' || item.status === 'cancelled' ? 'text-muted-foreground' : 'text-foreground'} ${item.status === 'cancelled' ? 'line-through' : ''}`}>
               {m(item.text)}

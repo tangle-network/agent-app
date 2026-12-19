@@ -93,7 +93,7 @@ export function Sentence({ summary, running, labels = DEFAULT_MASK_LABELS }: { s
 export function LiveHairline() {
   return (
     <span aria-hidden className={`pointer-events-none absolute bottom-0 ${ROW_INDENT} right-2 left-0 h-0.5 overflow-hidden rounded-full bg-border`}>
-      <span className="agent-progress absolute inset-y-0 w-1/3 rounded-full bg-[var(--accent-solid)]" />
+      <span className="agent-progress absolute inset-y-0 w-1/3 rounded-full bg-[var(--accent-solid,var(--brand-primary))]" />
     </span>
   )
 }
@@ -165,7 +165,7 @@ export function ThinkingRow({ text, startedAt, endedAt, live, renderText }: {
         >
           <p className="whitespace-pre-wrap break-words">
             {text.length > 900 ? text.slice(-900) : text}
-            <span aria-hidden data-motion="essential" className="ml-0.5 inline-block h-[1em] w-[3px] translate-y-[2px] animate-[agent-caret_1s_step-end_infinite] rounded-sm bg-[var(--accent-solid)]" />
+            <span aria-hidden data-motion="essential" className="ml-0.5 inline-block h-[1em] w-[3px] translate-y-[2px] animate-[agent-caret_1s_step-end_infinite] rounded-sm bg-[var(--accent-solid,var(--brand-primary))]" />
           </p>
         </div>
       </div>

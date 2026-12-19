@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import type { ChatMessageSegment, ChatToolCallInfo } from '../chat-message-types'
@@ -186,5 +188,23 @@ describe('ActivityTimeline', () => {
     const visible = [...settled.container.querySelectorAll('[data-activity-row]')].map((r) => r.getAttribute('data-activity-row'))
     expect(visible).toEqual(['disco_save_plays'])
     expect(settled.container.textContent).toContain('Saved.')
+  })
+})
+
+describe('tool render tokens', () => {
+  // A custom property an app never defines paints nothing: score bars without a fill, a running row without its
+  // progress bar, a code pane with a white border. Every var() read without a fallback must be defined by this
+  // package's tokens or by Brand's tokens.css, which is what Sandbox UI loads (not Brand's system.css).
+  it('reads only defined tokens, or gives a fallback', () => {
+    const defined = (file: string) => new Set([...readFileSync(file, 'utf8').matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]))
+    const tokens = new Set([
+      ...defined(join(__dirname, '../../theme/tokens.css')),
+      ...defined(join(__dirname, '../../../node_modules/@tangle-network/brand/src/styles/tokens.css')),
+    ])
+    const undefinedReads = readdirSync(__dirname).filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.')).flatMap((file) =>
+      [...readFileSync(join(__dirname, file), 'utf8').matchAll(/var\((--[a-z0-9-]+)\)/g)]
+        .map((m) => m[1]!).filter((name) => !tokens.has(name)).map((name) => `${file}: ${name}`))
+    expect(tokens.size).toBeGreaterThan(100)
+    expect(undefinedReads).toEqual([])
   })
 })
