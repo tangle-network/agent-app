@@ -82,6 +82,12 @@ describe('AgentProfileEditor model and runtime', () => {
     await waitFor(() => expect(current().model).toBeUndefined())
   })
 
+  it('hides the small model for a host that does not run one', () => {
+    render(<Harness initial={{ model: { default: 'openai/gpt-6.1-sol' } }} config={config({ smallModel: false })} />)
+    expect(screen.getByRole('button', { name: 'Default model' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Small model' })).toBeNull()
+  })
+
   it('keeps plain fields without a catalog and never labels fields with schema paths', () => {
     render(<Harness initial={{ prompt: { systemPrompt: 'Be brief.' } }} />)
     expect(screen.getByRole('textbox', { name: 'Default model' }).getAttribute('data-1p-ignore')).toBe('true')
