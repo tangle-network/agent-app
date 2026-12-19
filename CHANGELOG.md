@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.153
+
+- Free the workspace when the Sandbox refuses a turn's dispatch (#1745)
+
 ## 4.0.152
 
 - Refuse an oversize isolated dispatch before any box call, and keep the settings menu open on its first click (#1744)
