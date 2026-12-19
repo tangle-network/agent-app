@@ -407,9 +407,9 @@ describe('ModelPicker groups and footer', () => {
 
     const order = ['Disco', 'Claude subscription', 'OpenAI key', 'Add a model or key']
       .map((text) => screen.getByText(text))
-    for (let i = 1; i < order.length; i++) {
-      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    }
+    order.slice(1).forEach((later, i) => {
+      expect(order[i]!.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
     // Grouped models are not repeated under Recommended or "Browse all models".
     expect(screen.queryByText('Recommended')).toBeNull()
     expect(screen.getAllByText('Claude Sonnet')).toHaveLength(1)
