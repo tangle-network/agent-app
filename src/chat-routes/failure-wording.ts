@@ -1,5 +1,6 @@
 /**
- * What a person reads when a sandbox turn fails: only sentences written here. Harness, provider and Router text is read
+ * What a person reads when a sandbox turn fails: only sentences written here and in `web/turn-failure-retry`, which the
+ * browser shares to tell which failures offer Try again. Harness, provider and Router text is read
  * only to classify the failure, by its code, its HTTP status or a recognized phrase, and the person reads that class's
  * fixed sentence. No part of the reason is shown; the only values in a sentence are times parsed and formatted here.
  * The server keeps the reason, in its log and under a Symbol key the route's own failure hooks read. `personFacing`
@@ -10,6 +11,7 @@ import { ModelFailoverExhaustedError } from '../model-resolution/failover'
 import { SandboxRunError } from '../sandbox/sandbox-run-error'
 import { asRecord, asString, type JsonRecord } from '../stream/index'
 import { getChatFundingRecovery } from '../web/turn-funding-recovery'
+import { FAILURE_SENTENCES, MODEL_KEY_REFUSED_CODE, PROVIDER_WAIT_OPENING, REFUSAL_CLASS_BY_CODE } from '../web/turn-failure-retry'
 import { ModelFailoverTimeoutError } from './model-failover-stream'
 import { WITHHELD_FAILURE } from './turn-event-stream'
 import { TURN_USAGE_KEYS } from './sandbox-turn-usage'
@@ -19,18 +21,9 @@ type Log = (message: string, meta?: Record<string, unknown>) => void
 const utcTime = (at: Date) => `${at.toISOString().slice(11, 19)} UTC`
 
 export const FAILED_TURN_TEXT = 'That answer stopped before it finished. Please send your question again.'
-const SENTENCES = {
-  settlement: 'The answer above is complete.',
-  model_key_refused: "The assistant's model refused its access key, so this message was not answered. "
-    + 'If the assistant has just started, send it again in a minute; if this repeats, tell the team.',
-  budget_exhausted: "This assistant's spending budget is used up. Raise its cap or wait for it to reset, then send again.",
-  balance_low: 'Insufficient credits to cover this request. Add funds, then send again.',
-  model_policy: "That model isn't available here. Choose another model and send again.",
-  grant_model_unsupported: "This assistant's model can't run here. Ask the team to choose a supported model.",
-  grant_activation_missing: "This assistant couldn't connect to its model. Tell the team; sending again won't help.",
-  profile_unsupported: "This assistant's setup can't run here. Ask the team to update it.",
-  provider_retry: 'The model provider is busy, so the request is being retried.',
-}
+/** A failed answer of which nothing visible arrived, for a failure that is ours rather than the person's. */
+export const ANSWER_NOT_ARRIVED_TEXT = 'The answer did not arrive.'
+const SENTENCES = FAILURE_SENTENCES
 
 /** A harness's provider retry wait (OpenCode's raw `retry` status) as one sentence with its next attempt's time. */
 export function providerRetryNotice(event: { type: string; data?: unknown }): string | undefined {
@@ -43,11 +36,11 @@ export function providerRetryNotice(event: { type: string; data?: unknown }): st
 export function providerResetSentence(message: string): string | undefined {
   const at = new Date(message.match(/reset at (\d{4}-\d{2}-\d{2}T[\d:.]+Z)/)?.[1] ?? NaN)
   if (Number.isNaN(at.getTime())) return undefined
-  return `The model provider asked us to wait. Try again after ${utcTime(at)} on ${at.toISOString().slice(0, 10)}.`
+  return `${PROVIDER_WAIT_OPENING} Try again after ${utcTime(at)} on ${at.toISOString().slice(0, 10)}.`
 }
 
 /** The typed code for a harness whose model refused its key, so a product can tell it from other stream failures. */
-export const MODEL_KEY_REFUSED_CODE = 'model.key_refused'
+export { MODEL_KEY_REFUSED_CODE }
 
 /** A harness whose model provider refused its key ("Invalid API key", OpenCode's `OPENCODE_ERROR`) as plain words, true
  *  both for a newly started box whose harness called the model before its minted key was in place (it recovers within
@@ -67,13 +60,6 @@ export interface FailureView {
   class: string
   shown: string
 }
-
-/** Refusals by code, each as its fixed sentence: they fail the same way again, so none asks the person to resend. */
-const REFUSALS = new Map<string, keyof typeof SENTENCES>([
-  ['MODEL_REFUSED', 'model_policy'], ['model_policy_denied', 'model_policy'], ['budget_exceeded', 'budget_exhausted'],
-  ['grant_model_unsupported', 'grant_model_unsupported'], ['grant_activation_missing', 'grant_activation_missing'],
-  ['profile_unsupported', 'profile_unsupported'], [MODEL_KEY_REFUSED_CODE, 'model_key_refused'],
-])
 
 /** Classes a person reads after a lead line, so a client that recognizes the stored failure prefix still finds them. */
 const LED_CLASSES: ReadonlySet<string> = new Set(['funding', 'balance_low', 'model_policy', 'grant_model_unsupported',
@@ -104,7 +90,8 @@ function lastAttempt(reason: string): string {
 
 /** The class of a failure and its sentence, or `undefined` for the default, withheld class. Linear in the reason. */
 function classify(reason: string, code: string | undefined, status: unknown): FailureView | undefined {
-  const refusal = REFUSALS.get(code ?? '')
+  // A refusal by code reads its fixed sentence: it fails the same way again, so none asks the person to resend.
+  const refusal = REFUSAL_CLASS_BY_CODE.get(code ?? '')
   if (refusal) return { class: refusal, shown: SENTENCES[refusal] }
   const funding = getChatFundingRecovery({ code: code === 'PAYMENT_REQUIRED' ? 'insufficient_credits' : code })
   const last = lastAttempt(reason)
@@ -122,6 +109,12 @@ function classify(reason: string, code: string | undefined, status: unknown): Fa
   // The recovery UI's own words, so a client that reads the sentence still opens billing.
   const paidAccess = recovery.reason === 'paid_access_required' ? 'Inference requires verified paid access. ' : ''
   return { class: 'funding', shown: `${recovery.title}. ${paidAccess}${recovery.message}` }
+}
+
+/** How a failure reads to the person, without a log: its class and sentence, or the default `runtime_failure` class
+ *  with {@link FAILED_TURN_TEXT} when nothing names it. */
+export function classifyFailure(reason: string, code?: string, status?: unknown): FailureView {
+  return classify(reason, code, status) ?? { class: 'runtime_failure', shown: FAILED_TURN_TEXT }
 }
 
 /** The turn, thread, session and execution ids a record carries, for the server log. */
@@ -286,7 +279,7 @@ export function sandboxStreamFailureDiagnostic(error: unknown): { failureNote: s
   } else if (error instanceof ModelFailoverExhaustedError) {
     code = last?.errorCode ?? (last && error.attempts.every((attempt) => attempt.reason?.includes(' is not admitted by policy: '))
       ? 'model_policy_denied' : code)
-  } else if (ownCode && (REFUSALS.has(ownCode) || getChatFundingRecovery({ code: ownCode })
+  } else if (ownCode && (REFUSAL_CLASS_BY_CODE.has(ownCode) || getChatFundingRecovery({ code: ownCode })
     || ownCode === 'PAYMENT_REQUIRED' || ownCode.startsWith('settlement_'))) {
     code = ownCode
   }
