@@ -42,7 +42,7 @@ export interface ModelPickerProps {
   }
   /** Labeled sections shown when the picker opens, in order, after `priorityGroup` and before Recommended: a
    *  product's own grouping of its models, such as one section per connected account. A model shows in the first
-   *  group it matches and nowhere below it. */
+   *  group it matches and nowhere below it. A group lists its models in the order `models` gives them. */
   groups?: ReadonlyArray<{ key: string; label: string; match: (model: CatalogModel) => boolean }>
   /** The panel's last rows, below the list: the product's own actions and notices, such as "Add a model or key".
    *  Interactive elements here join the picker's arrow-key navigation when they are buttons. */
@@ -265,7 +265,8 @@ export function ModelPicker({
     const priority = priorityGroup ? sortedModels.filter(isPriority) : []
     const grouped = new Set(priority.map((model) => model.id))
     const named = (groups ?? []).map((group) => {
-      const items = sortedModels.filter((model) => !grouped.has(model.id) && group.match(model))
+      // A named group keeps the host's order: the host knows which of its models comes first (its default).
+      const items = models.filter((model) => !grouped.has(model.id) && group.match(model))
       for (const model of items) grouped.add(model.id)
       return { key: group.key, label: group.label, items }
     }).filter((group) => group.items.length > 0)
@@ -281,7 +282,7 @@ export function ModelPicker({
       else byProvider.push({ provider: model.provider, items: [model] })
     }
     return { priority, named, recommended, currentSelection, byProvider }
-  }, [sortedModels, priorityGroup, groups, value])
+  }, [models, sortedModels, priorityGroup, groups, value])
 
   const select = (modelId: string) => {
     if (disabled || (modelId && (loading || unavailable))) return

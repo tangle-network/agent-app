@@ -387,6 +387,7 @@ describe('ModelPicker groups and footer', () => {
   it('shows each connection as its own section on open, once each, with the footer last', () => {
     const models = [
       model({ id: 'disco/glm', name: 'GLM 5.3', provider: 'zai', featured: true }),
+      model({ id: 'disco/balance', name: 'Balance Sonnet', provider: 'anthropic', featured: true }),
       model({ id: 'plan-a/sonnet', name: 'Claude Sonnet', provider: 'anthropic', featured: true }),
       model({ id: 'plan-b/gpt', name: 'GPT 5', provider: 'openai', featured: true }),
     ]
@@ -405,8 +406,10 @@ describe('ModelPicker groups and footer', () => {
     )
     fireEvent.click(screen.getByRole('button'))
 
-    const order = ['Disco', 'Claude subscription', 'OpenAI key', 'Add a model or key']
-      .map((text) => screen.getByText(text))
+    // Groups in their given order, and the host's order inside a group (GLM before Balance, not alphabetical).
+    const order = ['Disco', 'GLM 5.3', 'Balance Sonnet', 'Claude subscription', 'OpenAI key', 'Add a model or key']
+      // The last match is the panel's row: the chip also names the selected model.
+      .map((text) => screen.getAllByText(text).at(-1)!)
     order.slice(1).forEach((later, i) => {
       expect(order[i]!.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
