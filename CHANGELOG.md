@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.157
+
+- Release workflow returns the native recovery outcome and names it in the safety-net issue (#1751)
+
 ## 4.0.156
 
 - Render each tool call as a semantic row through a renderer registry (#1747)
