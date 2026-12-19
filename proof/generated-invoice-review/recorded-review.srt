@@ -1,0 +1,23 @@
+1
+00:00:00,000 --> 00:00:10,680
+Local Worker with recorded model events. Purchasing checks the original invoice.
+
+2
+00:00:10,680 --> 00:00:25,760
+Purchasing returns with a second order and shares an edited copy
+
+3
+00:00:25,760 --> 00:00:32,560
+The reviewer requests the approval date
+
+4
+00:00:32,560 --> 00:00:38,440
+Purchasing adds the date to the saved copy
+
+5
+00:00:38,440 --> 00:00:42,160
+The reviewer approves version two
+
+6
+00:00:42,160 --> 00:00:46,200
+Purchasing opens and downloads the approved version on a phone
