@@ -12,7 +12,7 @@ const server = createServer(async (req, res) => {
   catch { res.writeHead(404).end() }
 }).listen(6007)
 const browser = await chromium.launch()
-for (const [story, label] of [['accountsungrouped', 'before'], ['accountgroups', 'after']]) {
+for (const [story, label] of [['accounts-ungrouped', 'before'], ['account-groups', 'after']]) {
   for (const width of [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } })
     await page.goto(`http://localhost:6007/iframe.html?id=chatcontrols-modelpicker--${story}&viewMode=story`)
