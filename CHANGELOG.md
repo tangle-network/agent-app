@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.158
+
+- Agent apps draw confirmations, fields, status marks, row menus and copy buttons with Brand components (#1754)
+
 ## 4.0.157
 
 - Release workflow returns the native recovery outcome and names it in the safety-net issue (#1751)
