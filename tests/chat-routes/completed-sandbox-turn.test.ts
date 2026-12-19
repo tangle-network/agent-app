@@ -93,4 +93,40 @@ describe('readCompletedSandboxTurn', () => {
       usage: { inputTokens: 9, outputTokens: 2 },
     })
   })
+
+  it('keeps the reasoning and tool parts of a sidecar message named after the turn (disco-agent#623)', async () => {
+    // The sidecar's run history names the message after the execution id and stamps no turn id.
+    const turn = source({
+      messages: [{
+        id: 'turn-1',
+        role: 'assistant',
+        timestamp: '2026-12-19T00:00:01.000Z',
+        metadata: { status: 'completed', completed: true },
+        parts: [
+          { type: 'reasoning', id: 'reasoning-1', text: 'Check the capital first.' },
+          { type: 'tool', id: 'tool-1', callID: 'call-1', tool: 'bash', state: { status: 'completed', input: { command: 'echo Lisbon' }, output: 'Lisbon' } },
+          { type: 'text', id: 'text-1', text: 'Lisbon.' },
+        ],
+      }],
+      result: { response: 'Lisbon.' },
+    })
+
+    const reply = await readCompletedSandboxTurn(turn, { turnId: 'turn-1', sessionId: 'session-1' })
+    expect(reply?.text).toBe('Lisbon.')
+    const types = (reply?.parts ?? []).map((part) => (part as { type?: string }).type)
+    expect(types).toContain('reasoning')
+    expect(types.some((type) => type === 'tool' || type?.startsWith('tool-'))).toBe(true)
+  })
+
+  it('still refuses a sidecar message whose stamped turn id names another turn', async () => {
+    const turn = source({
+      messages: [{
+        id: 'turn-1',
+        role: 'assistant',
+        metadata: { turnId: 'turn-2', status: 'completed', completed: true },
+        parts: [{ type: 'text', id: 'text-1', text: 'other' }],
+      }],
+    })
+    await expect(readCompletedSandboxTurn(turn, { turnId: 'turn-1', sessionId: 'session-1' })).resolves.toBeNull()
+  })
 })
