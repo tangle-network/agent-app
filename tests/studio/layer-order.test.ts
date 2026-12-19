@@ -44,5 +44,10 @@ describe('studio layer ladder', () => {
     expect(viewer, 'viewer must stay below PopoverSurface').toBeLessThan(popover)
     expect(popover, 'PopoverSurface must stay below delete confirms').toBeLessThan(confirm)
     expect(confirm, 'delete confirms must stay below toasts').toBeLessThan(toasts)
+
+    // Brand's AlertDialog draws its backdrop beside the panel, at z-50 under the viewer;
+    // the backdrop just before a Studio confirm rides on the confirm's layer.
+    const backdrop = /:has\(\+ \.studio-layer-confirm\)\s*\{[^}]*\bz-index:\s*(\d+)\s*;/.exec(css)
+    expect(Number(backdrop?.[1]), 'a confirm backdrop must cover the viewer').toBe(confirm)
   })
 })
