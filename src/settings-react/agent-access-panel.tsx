@@ -12,6 +12,7 @@ import {
   Button, CodeField, CopyButton, IconTile, Input, SettingsList, SettingsListItem, SettingsSection,
   Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle,
 } from '@tangle-network/ui/primitives'
+import { copyText } from '@tangle-network/ui/utils'
 import type { AgentAccessRole } from '../agent-access/roles'
 import { RoleSelect } from '../teams-react/components/RoleSelect'
 import { confirmWrite } from '../web-react/async'
@@ -152,8 +153,8 @@ export function AgentAccessPanel(props: AgentAccessPanelProps) {
   }
 
   async function copyPrompt() {
-    await navigator.clipboard?.writeText(`Connect to my ${productName} account. Read ${setupUrl} and follow step 1.`)
-    notify('Copied. Paste it into your agent.')
+    const copied = await copyText(`Connect to my ${productName} account. Read ${setupUrl} and follow step 1.`)
+    notify(copied ? 'Copied. Paste it into your agent.' : `Couldn’t copy. Tell your agent to read ${setupUrl} and follow step 1.`)
   }
 
   const open = connections?.find(connection => connection.id === openId) ?? null

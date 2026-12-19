@@ -67,7 +67,10 @@ describe('ChatMessages quiet chrome', () => {
     const { rerender } = render(<ChatMessages messages={messages} chrome="quiet" renderAssistantActions={actions} />)
     const controls = screen.getAllByRole('button', { name: 'View sources' })
     expect(controls).toHaveLength(2)
-    expect(controls[1]?.previousElementSibling?.getAttribute('aria-label')).toBe('Copy message')
+    // Copy (Brand's button with its screen-reader status line) comes first, then the reply's actions.
+    const lane = controls[1]!.parentElement!
+    const laneButtons = [...lane.querySelectorAll('button')]
+    expect(laneButtons.map((button) => button.getAttribute('aria-label'))).toEqual(['Copy message', 'View sources'])
     fireEvent.click(controls[1]!)
     expect(open).toHaveBeenCalledExactlyOnceWith('a2')
     rerender(<ChatMessages messages={messages} renderAssistantActions={actions} />)

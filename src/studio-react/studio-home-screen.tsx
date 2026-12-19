@@ -11,7 +11,7 @@ import type { StudioMediaActions, VaultSaveResult } from '../studio/ports'
 import { MediaTile } from './media-tile'
 import { MediaViewerModal } from './media-viewer'
 import { StudioComposer, type StudioComposerProps } from './studio-composer'
-import { ConfirmDialog } from '../vault/ConfirmDialog'
+import { StudioConfirmDialog } from './studio-confirm'
 import { useStudioPlayback } from './studio-playback'
 import { useStudioToast } from './studio-toasts'
 import { useBatchNavigation } from './use-batch-navigation'
@@ -141,13 +141,9 @@ export function StudioHomeScreen({
         onRequestDelete={requestDelete}
         onSaved={onSaved}
       />
-      <ConfirmDialog
+      <StudioConfirmDialog
         open={confirmTargets !== null}
-        title={`Delete ${confirmTargets?.length ?? 0} item${confirmTargets?.length === 1 ? '' : 's'}?`}
-        description="This cannot be undone."
-        confirmLabel="Delete"
-        destructive
-        className="studio-layer-confirm"
+        count={confirmTargets?.length ?? 0}
         onConfirm={confirmDelete}
         onCancel={() => setConfirmTargets(null)}
       />

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Generation, StudioMediaActions } from '../studio'
 import { MediaViewerModal, type MediaViewerModalProps } from './media-viewer'
 import { ConfirmDialog } from '../vault/ConfirmDialog'
+import { StudioConfirmDialog } from './studio-confirm'
 import {
   type StudioAudioElementLike,
   StudioPlaybackProvider,
@@ -176,6 +177,37 @@ describe('MediaViewerModal', () => {
     expect(onClose).not.toHaveBeenCalled()
     // The open confirm hides the page beneath it from assistive tech; the viewer is still there.
     expect(screen.getByRole('dialog', { name: 'Media detail', hidden: true })).toBeTruthy()
+  })
+
+  it('returns focus to the viewer\'s Delete button when the delete confirmation is cancelled', () => {
+    function ViewerWithDelete() {
+      const [target, setTarget] = useState<Generation | null>(null)
+      return (
+        <StudioPlaybackProvider createAudioElement={() => new FakeAudio()}>
+          <MediaViewerModal generation={generation()} onClose={() => {}} onRequestDelete={setTarget} />
+          <StudioConfirmDialog open={target !== null} count={1} onConfirm={() => setTarget(null)} onCancel={() => setTarget(null)} />
+        </StudioPlaybackProvider>
+      )
+    }
+    render(<ViewerWithDelete />)
+    const deleteButton = within(screen.getByRole('dialog', { name: 'Media detail' })).getByRole('button', { name: 'Delete' })
+    deleteButton.focus()
+    fireEvent.click(deleteButton)
+
+    const confirm = screen.getByRole('alertdialog', { name: 'Delete 1 item?' })
+    expect(document.activeElement).toBe(within(confirm).getByRole('button', { name: 'Cancel' }))
+    // studio.css dims and blurs the viewer through the element just before the panel
+    // (`:has(+ .studio-layer-confirm)`); that element must be Brand's backdrop.
+    expect(confirm.classList.contains('studio-layer-confirm')).toBe(true)
+    const backdrop = confirm.previousElementSibling
+    expect(backdrop?.getAttribute('data-state')).toBe('open')
+    expect(backdrop?.className).toMatch(/\bfixed\b/)
+    expect(backdrop?.className).toMatch(/\binset-0\b/)
+    expect(backdrop?.querySelector('*')).toBeNull()
+
+    fireEvent.keyDown(within(confirm).getByRole('button', { name: 'Cancel' }), { key: 'Escape', code: 'Escape' })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(document.activeElement).toBe(deleteButton)
   })
 
   it('renders a failed generation error without a skeleton or speech transport', () => {

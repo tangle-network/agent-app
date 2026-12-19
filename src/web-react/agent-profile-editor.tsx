@@ -558,7 +558,7 @@ function AgentProfileEditorView({ className, error, jsonDirty, unsupportedResour
               <div className="min-w-0">
                 <p className={`break-words [overflow-wrap:anywhere] ${formText.label}`}>{mount.path}</p>
                 <p className={`break-words ${formText.muted}`}>{sourceLine(mount.resource)}{mount.executable ? ' · Executable' : ''}</p>
-                {issue && <p className={formText.error}>{issue}</p>}
+                {issue && <StatusLine tone="error">{issue}</StatusLine>}
               </div>
               {rowActions(mount.path, 'files', index, mount.resource)}
             </div>
@@ -778,7 +778,7 @@ function createProfileResourceEditors({ config, skills, toolFiles, skillIssue,
             <p className={`break-words ${formText.label}`}>{title}</p>
             {summary && <p className={`line-clamp-2 ${formText.muted}`}>{summary}</p>}
             {(ref.kind === 'github' || !summary) && <p className={`break-words ${formText.muted}`}>{sourceLine(ref)}</p>}
-            {issue && <p className={formText.error}>{issue}</p>}
+            {issue && <StatusLine tone="error">{issue}</StatusLine>}
           </div>
           {rowActions(title, section, index, ref)}
         </div>

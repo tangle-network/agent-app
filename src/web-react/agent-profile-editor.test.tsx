@@ -206,6 +206,17 @@ describe('AgentProfileEditor instructions', () => {
     expect(current().resources?.files).toEqual(files)
   })
 
+  it('draws a row\'s problem as an error line with Brand\'s warning icon', () => {
+    const initial: AgentProfile = { name: 'Creative', resources: {
+      skills: [{ kind: 'inline', name: 'Bad Name', content: skill }],
+    } }
+    render(<Harness initial={initial} requireUniqueSkillNames />)
+    const line = screen.getByText(/Use a lowercase name of up to 64 letters/).closest('p')
+    expect(line?.getAttribute('role')).toBe('alert')
+    expect(line?.querySelector('svg[aria-hidden="true"]')).toBeTruthy()
+    expect(line?.className).toContain('text-[var(--surface-danger-text)]')
+  })
+
   it('hides prompt controls whose product host cannot save or execute them', () => {
     render(<Harness initial={{ prompt: { systemPrompt: 'Built-in', instructions: ['Project rule'] } }}
       config={{ sections: ['identity', 'prompts'], prompts: { appendSystemPrompt: false } }} />)
