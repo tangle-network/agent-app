@@ -35,7 +35,7 @@ export interface RoleSelectOption {
 
 export interface RoleSelectProps<R extends string = WorkspaceRole> {
   /** A workspace role, or with `roles` one of their ids; a value none of them has shows `customLabel`. */
-  value: R | string
+  value: R
   onChange(role: R): void
   /** The roles to offer instead of the workspace roles. */
   roles?: readonly RoleSelectOption[]
