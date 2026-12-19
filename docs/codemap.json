@@ -25044,6 +25044,18 @@
           "doc": null
         },
         {
+          "name": "StudioConfirmDialog",
+          "kind": "function",
+          "signature": "({ open, count, onConfirm, onCancel }: StudioConfirmDialogProps) => Element",
+          "doc": "Studio's \"Delete N items?\" confirmation: the shared `ConfirmDialog` (Brand's alert dialog) on Studio's confirm layer, above the media viewer."
+        },
+        {
+          "name": "StudioConfirmDialogProps",
+          "kind": "interface",
+          "signature": "interface StudioConfirmDialogProps",
+          "doc": null
+        },
+        {
           "name": "StudioGenerationScreen",
           "kind": "function",
           "signature": "({ generations, batchKey, onGenerated, onOpenGeneration, workspaceId, pickReferenceImage, sendTone, actions, className,…",
