@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.146
+
+- Describe outside access and enforcement without private tooling (#1735)
+
 ## 4.0.145
 
 - API access panel, product roles in RoleSelect, and the pair signup (#1734)
