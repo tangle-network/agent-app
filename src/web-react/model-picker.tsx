@@ -176,8 +176,10 @@ function ModelRow({
           )}
           {showNoTools && <span>no tools</span>}
         </span>}
+        {/* The capability line wraps like the name: a phone has no hover to show a cut-off line in a tooltip
+            (Disco's 390 px release check cut "Runs on OpenCode, Claude Code, Codex" short). */}
         {capability && (
-          <span className={`mt-0.5 block truncate ${PICKER_OPTION_DETAIL}`} data-model-capability>{capability}</span>
+          <span className={`mt-0.5 block break-words [overflow-wrap:anywhere] ${PICKER_OPTION_DETAIL}`} data-model-capability>{capability}</span>
         )}
       </span>
       {(price || ctx) && (
