@@ -6,7 +6,7 @@ import type { CompletedReply } from '../chat-routes/completed-sandbox-turn'
 import type { ChatTurnMessageStore } from '../chat-routes/turn-route-contracts'
 import type { ValueRedactor } from '../chat-routes/redact-values'
 import { createTurnTrace, type TurnTrace, type TurnTraceSink, type TurnSpan, type TurnTraceSnapshot } from '../turn-trace/index'
-import { createD1TurnEventStore } from '../stream/turn-buffer'
+import { createD1TurnEventStore, DEFAULT_RUNNING_TURN_RENEW_INTERVAL_MS } from '../stream/turn-buffer'
 import { releaseDurableTurnLock, type TurnStreamNamespaceLike, type TurnStreamAuth } from '../turn-stream/adapters'
 import { ensureCloudflareWorkflowInstance, type CloudflareWorkflowBindingLike } from './workflow-instance'
 import { createD1NativeCompletionStore, type NativeCompletionPayload, type NativeCompletionCheckpoint } from './native-completion-store'
@@ -127,6 +127,14 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
     await createD1TurnEventStore(options.database).setStatus(payload.turnStreamId,
       receipt.state === 'completed' ? 'complete' : 'error', payload.threadId)
   }
+  // The owner holds the turn's running row from registration to its terminal status: a turn handed off before its
+  // first event never has one from its tap (which detaches first), and without it a reloaded or second tab finds no
+  // running turn to replay (`listRunning`) and shows nothing until the stored answer. Renewal writes only a row
+  // that is still running, so it never revives a turn that has ended.
+  const holdRunning = async (payload: TPayload, renew = false) => {
+    await createD1TurnEventStore(options.database).setStatus(payload.turnStreamId, 'running', payload.threadId,
+      renew ? { onlyIfRunningBefore: Date.now() - DEFAULT_RUNNING_TURN_RENEW_INTERVAL_MS } : undefined)
+  }
   const releaseLock = async (payload: TPayload) => { await releaseDurableTurnLock(options.lock.namespace, payload.lock, options.lock.auth) }
   const observe = (payload: TPayload, source: TSource | null, readonly = false) => observeNativeCompletion({
     source, admissionStore: readonly ? { ...store.admissionStore, renew: id => store.admissionStore.read(id) } : store.admissionStore,
@@ -160,7 +168,12 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
         event, step,
         observe: async () => {
           const { payload } = await required()
-          return input.observe ? input.observe(payload) : observe(payload, await input.source(payload))
+          const observation = await (input.observe ? input.observe(payload) : observe(payload, await input.source(payload)))
+          if (observation.state === 'running') {
+            await holdRunning(payload, true).catch((error: unknown) =>
+              console.warn('native completion running row renewal failed', error instanceof Error ? error.message : String(error)))
+          }
+          return observation
         },
         readReceipt: async () => {
           const row = await required()
@@ -210,6 +223,8 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
       const snapshot = () => nativeCompletionCheckpoint(input.trace, input.timing, input.turnStartedAt)
       let retained = snapshot()
       await store.register(input.payload, retained)
+      // Before the workflow exists, so no terminal status can precede it.
+      await holdRunning(input.payload)
       await ensureCloudflareWorkflowInstance(options.workflow.binding, {
         id: await nativeCompletionWorkflowId(input.payload.executionId, options.workflow.prefix), params: input.payload,
       })
