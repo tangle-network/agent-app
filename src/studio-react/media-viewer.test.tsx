@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { type ReactNode, useState } from 'react'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Generation, StudioMediaActions } from '../studio'
@@ -179,7 +179,7 @@ describe('MediaViewerModal', () => {
     expect(screen.getByRole('dialog', { name: 'Media detail', hidden: true })).toBeTruthy()
   })
 
-  it('returns focus to the viewer\'s Delete button when the delete confirmation is cancelled', () => {
+  it('returns focus to the viewer\'s Delete button when the delete confirmation is cancelled', async () => {
     function ViewerWithDelete() {
       const [target, setTarget] = useState<Generation | null>(null)
       return (
@@ -207,7 +207,8 @@ describe('MediaViewerModal', () => {
 
     fireEvent.keyDown(within(confirm).getByRole('button', { name: 'Cancel' }), { key: 'Escape', code: 'Escape' })
     expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect(document.activeElement).toBe(deleteButton)
+    // Radix hands focus back on the next task after the panel unmounts.
+    await waitFor(() => expect(document.activeElement).toBe(deleteButton))
   })
 
   it('renders a failed generation error without a skeleton or speech transport', () => {
