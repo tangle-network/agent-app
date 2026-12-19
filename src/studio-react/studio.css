@@ -62,6 +62,10 @@
    Pinned by tests/studio/layer-order.test.ts. */
 .studio-layer-viewer  { z-index: 900; }
 .studio-layer-confirm { z-index: 1100; }
+/* Brand's AlertDialog portals its backdrop as the sibling just before its panel.
+   A Studio confirm lifts that backdrop with it, above the viewer, and blurs what
+   is behind like the viewer's own backdrop. */
+:has(+ .studio-layer-confirm) { z-index: 1100; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .studio-layer-toasts  { z-index: 1200; }
 
 /* ── Grids ── 3px gaps, square corners, no tile border: at a 3px gap a 1px
