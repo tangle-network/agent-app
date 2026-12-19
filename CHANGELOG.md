@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.149
+
+- Native completion owner holds a handed-off turn's running row (#1740)
+
 ## 4.0.148
 
 - Show the reviewer inbox and full mobile composer (#1720)
