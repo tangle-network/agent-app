@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.148
+
+- Show the reviewer inbox and full mobile composer (#1720)
+
 ## 4.0.147
 
 - Run runtimeTools turns with secrets in a prepared isolated session (#1737)
