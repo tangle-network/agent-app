@@ -24,6 +24,7 @@ import { dropTrustedBox } from './runtime-cache'
 import { SandboxRunError } from './sandbox-run-error'
 import { SandboxModelResolutionError } from './model'
 import { assertIsolatedDispatchWithinCap } from './payload-limits'
+import { prepareSecretTurn } from './secret-session'
 
 /** Fire an activity tap without letting it affect the turn it reports on. */
 export function emitSandboxActivity(spend: SandboxSpendHooks | undefined, box: SandboxInstance): void {
@@ -95,6 +96,13 @@ export async function* streamSandboxPrompt(
   try {
     options?.signal?.throwIfAborted()
     backend = await resolveSandboxPromptBackend(shell, options ?? {}, 'streamSandboxPrompt')
+    // A secret turn the caller did not prepare is prepared here, from the backend this call sends. A resumed
+    // cursor sends no backend and keeps its original admission.
+    if (options?.secretProfileIsolation && !options.lastEventId && !options.expectedSecretProfileReceipt) {
+      const sessionId = options.sessionId?.trim()
+      if (!sessionId) throw new Error('A secret-isolated turn needs its session id')
+      options = { ...options, ...await prepareSecretTurn(box, { sessionId, importFrom: options.importFromSessionId, backend }) }
+    }
     assertIsolatedDispatchWithinCap({ prompt, backend, expectedSecretProfileReceipt: options?.expectedSecretProfileReceipt })
     options?.signal?.throwIfAborted()
   } catch (error) {

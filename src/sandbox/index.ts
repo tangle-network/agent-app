@@ -16,6 +16,7 @@ export type { Outcome } from './outcome'
 export * from './binary-read'
 
 export * from './transient-failure'
+export { secretSessionId, prepareSecretTurn } from './secret-session'
 
 export {
   resolveModel,

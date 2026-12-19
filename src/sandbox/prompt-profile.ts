@@ -6,7 +6,7 @@ import { type Harness, DEFAULT_HARNESS, isHarness, assertHarnessModelCompatible 
 import type { SandboxRuntimeConfig } from './configuration'
 import type { StreamSandboxPromptOptions } from './prompt-options'
 import { trimOrNull } from '../runtime/model'
-import { requireTransportableModel, resolveModelSelection, backendModelFields } from './model'
+import { requireTransportableModel, resolveModelSelection, backendModelFields, type ResolvedModel } from './model'
 import { splitDeferredProfileFiles } from './profile-files'
 import { assertProfilePromptWithinBudget } from '../profile/budget'
 import { SHELL_PROMPT_BUDGET_HINT } from './payload-limits'
@@ -172,6 +172,23 @@ export type SandboxPromptConfig = Pick<SandboxRuntimeConfig, 'provider' | 'defer
  * Supply a server-owned profile, or a shell composer for the default profile.
  * Reuse the returned backend for preflight and dispatch so they inspect identical configuration.
  */
+/** The box env var holding its create-time model key (agent-container sidecar `resolveOpencodeModelApiKey`). */
+const BOX_MODEL_KEY_ENV = 'OPENCODE_MODEL_API_KEY'
+
+/** A secret-isolated session keeps no caller credential and rebuilds its profile on every turn, so a turn that
+ * names no key fails from its second turn on (SESSION_CREDENTIAL_NOT_RETAINED). A keyless OpenCode turn names the
+ * box's own create-time key by reference; the box's egress proxy supplies the value. */
+function isolatedModelKey(model: ResolvedModel, harness: string): ResolvedModel {
+  if (harness !== 'opencode' || model.apiKey || model.apiKeyEnv || model.mode === 'cli') return model
+  return { ...model, apiKeyEnv: BOX_MODEL_KEY_ENV }
+}
+
+/** The Sandbox API's isolationPrincipal format (runtime-contracts `isolationPrincipalSchema`). */
+function isolationPrincipal(value: string): string {
+  if (!/^[A-Za-z0-9_.:@-]{1,256}$/.test(value)) throw new Error('The isolation principal is not a valid member id')
+  return value
+}
+
 export async function resolveSandboxPromptBackend(
   shell: SandboxPromptConfig,
   options: StreamSandboxPromptOptions,
@@ -255,10 +272,13 @@ export async function resolveSandboxPromptBackend(
     // such as `forge` instead of letting the platform reject them remotely.
     type: parseBackendType(harness),
     profile,
-    ...(model ? backendModelFields(model) : {}),
+    ...(model ? backendModelFields(options.secretProfileIsolation ? isolatedModelKey(model, harness) : model) : {}),
     ...(options.runtimeAttachments ? { runtimeAttachments: options.runtimeAttachments } : {}),
     ...(options.runtimeSecrets ? { runtimeSecrets: options.runtimeSecrets } : {}),
-    ...(options.secretProfileIsolation ? { metadata: { profileSecretIsolation: true as const } } : {}),
+    ...(options.secretProfileIsolation ? { metadata: {
+      profileSecretIsolation: true as const,
+      ...(options.isolationPrincipal ? { isolationPrincipal: isolationPrincipal(options.isolationPrincipal) } : {}),
+    } } : {}),
     ...(options.interactions ? { interactions: options.interactions } : {}),
   }
 }
