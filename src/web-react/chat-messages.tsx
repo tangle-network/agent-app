@@ -12,10 +12,11 @@ import type { WorkProductPersistedPart } from '../work-product/types'
 import type { TurnPhaseData } from '../chat-routes/turn-progress'
 import { TurnProgress } from './turn-progress'
 import { ReasoningRow } from './reasoning-row'
+import { ThinkingRow as TimelineThinkingRow } from './tool-renders/activity-row'
 import { useChatScroll, useMessageFollow } from './chat-scroll'
 
 import type { CatalogModel } from '../runtime/model-catalog'
-import type { ChatToolCallInfo, ChatUiMessage, ProposalApprovalHandlers, ToolDetailRenderers } from './chat-message-types'
+import type { ChatMessageSegment, ChatToolCallInfo, ChatUiMessage, ProposalApprovalHandlers, ToolDetailRenderers } from './chat-message-types'
 import type { ChatMessagesProps } from './chat-message-types'
 import { ChatEmptyState } from './chat-empty-state'
 import { chatReasoningFromParts } from './chat-stream'
@@ -138,6 +139,7 @@ function AssistantMessageImpl({
   approval,
   onToolCallClick,
   toolRenderers,
+  tools,
   renderExtras,
   renderAssistantActions,
   durableCards,
@@ -154,6 +156,7 @@ function AssistantMessageImpl({
   approval?: ProposalApprovalHandlers
   onToolCallClick?: (call: ChatToolCallInfo, message: ChatUiMessage) => void
   toolRenderers?: ToolDetailRenderers
+  tools?: ChatMessagesProps['tools']
   renderExtras?: (message: ChatUiMessage) => ReactNode
   renderAssistantActions?: ChatMessagesProps['renderAssistantActions']
   durableCards?: Omit<DurableChatCardsProps, 'parts' | 'renderMarkdown'>
@@ -162,7 +165,11 @@ function AssistantMessageImpl({
   messageClassName: string
   chrome: 'labeled' | 'quiet'
 }) {
-  const segments = msg.segments
+  // With a registry, a producer that only sets `toolCalls` still renders its calls as timeline rows.
+  const segments = msg.segments?.length || !tools || !msg.toolCalls?.length ? msg.segments : [
+    ...msg.toolCalls.map((call): ChatMessageSegment => ({ kind: 'tool', call })),
+    ...(msg.content ? [{ kind: 'text', content: msg.content } as ChatMessageSegment] : []),
+  ]
   // "Has the answer started?" — true once any answer text exists, whether the
   // producer puts it in `content` (legacy) or in a text `segment`. Ends the
   // reasoning row's thinking state for a producer that sends no end time, so a
@@ -197,14 +204,26 @@ function AssistantMessageImpl({
       )}
       <div ref={msg.speaker ? answerScroll.viewportRef : undefined} className={msg.speaker ? 'agent-speaker-answer' : undefined} tabIndex={msg.speaker ? 0 : undefined} role={msg.speaker ? 'region' : undefined} aria-label={msg.speaker ? `Answer from ${msg.speaker.name}` : undefined}>
       <div ref={msg.speaker ? answerScroll.contentRef : undefined}>
-      <ReasoningRow
-        className="mb-2"
-        // Segments that carry the thinking in order draw it in place, so it is never shown twice.
-        text={inlineReasoning ? '' : msg.reasoning ?? ''}
-        startedAt={msg.reasoningStartedAt}
-        endedAt={msg.reasoningEndedAt}
-        thinking={streaming && !hasAnswerText && msg.reasoningEndedAt === undefined}
-      />
+      {tools && !inlineReasoning && msg.reasoning?.trim() ? (
+        // With a registry, the thinking above a plain answer is the same row the timeline draws.
+        <div className="mb-2">
+          <TimelineThinkingRow
+            text={msg.reasoning}
+            startedAt={msg.reasoningStartedAt}
+            endedAt={msg.reasoningEndedAt}
+            live={streaming && !hasAnswerText && msg.reasoningEndedAt === undefined}
+          />
+        </div>
+      ) : (
+        <ReasoningRow
+          className="mb-2"
+          // Segments that carry the thinking in order draw it in place, so it is never shown twice.
+          text={inlineReasoning ? '' : msg.reasoning ?? ''}
+          startedAt={msg.reasoningStartedAt}
+          endedAt={msg.reasoningEndedAt}
+          thinking={streaming && !hasAnswerText && msg.reasoningEndedAt === undefined}
+        />
+      )}
       {segments && segments.length > 0 ? (
         <SegmentedBody
           segments={segments}
@@ -215,6 +234,7 @@ function AssistantMessageImpl({
           approval={approval}
           onToolCallClick={onToolCallClick}
           toolRenderers={toolRenderers}
+          tools={tools}
           messageClassName={messageClassName}
         />
       ) : (
@@ -429,6 +449,7 @@ export function ChatMessages({
   approval,
   onToolCallClick,
   toolRenderers,
+  tools,
   error,
   onRetry,
   renderEmpty,
@@ -523,6 +544,7 @@ export function ChatMessages({
             approval={approval}
             onToolCallClick={onToolCallClick}
             toolRenderers={toolRenderers}
+            tools={tools}
             renderExtras={renderExtras}
             renderAssistantActions={renderAssistantActions}
             durableCards={durableCards}
