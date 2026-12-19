@@ -47,6 +47,7 @@ on:
       deployed: {value: '${{ jobs.release.outputs.deployed }}'}
       qualified-served-sha: {value: '${{ jobs.release.outputs.qualified-served-sha }}'}
       release-result: {value: '${{ jobs.release.outputs.result }}'}
+      recovery: {value: '${{ jobs.release.outputs.recovery }}'}
 permissions:
   contents: read
 jobs:
@@ -326,6 +327,8 @@ jobs:
           SUITES_RESULT: ${{ needs.suites.result }}
           DEPLOYED: ${{ needs.release.outputs.deployed }}
           QUALIFIED_SERVED: ${{ needs.release.outputs.qualified-served-sha }}
+          RECOVERY: ${{ needs.release.outputs.recovery }}
+          PUSHED_BY: ${{ github.actor }}
         with:
           script: |
             const title = 'Post-merge safety net is red on ' + context.payload.repository.default_branch
@@ -334,6 +337,7 @@ jobs:
               `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
               `Release: ${process.env.RELEASE_RESULT}; suites: ${process.env.SUITES_RESULT}.`,
               `Deployed: ${process.env.DEPLOYED || 'unknown'}; qualified served: ${process.env.QUALIFIED_SERVED || 'unknown'}.`,
+              process.env.RECOVERY ? `Production was put back by the release itself: ${process.env.RECOVERY}. The release is red and its commit is not serving; @${process.env.PUSHED_BY} pushed it.` : 'The release did not report a recovery.',
               'Fix forward. A suite failure does not revert source or roll back a healthy release.',
               'Native canary recovery preserves additive migrations and restores only compatible deployed artifacts.',
             ].join('\n')

@@ -65,7 +65,7 @@ The existing release command writes explicit fields to `GITHUB_OUTPUT`:
 | `deployed` | `true` when a physical deployment occurred; `false` only for a native verified safe no-op such as an already-served release. Missing means unknown and cannot pass qualification. This may remain `true` when a later canary fails or recovery runs. |
 | `qualified-served-sha` | The full candidate SHA, emitted only after the native served-revision and required smoke/canary checks pass. Do not echo the checkout SHA after an unknown result or no-op. |
 | `served-at` | Optional authoritative timestamp from the native served observation. Missing stays unknown. |
-| `recovery` | Optional native recovery outcome. Missing stays unknown; do not infer successful rollback from a failed release command. |
+| `recovery` | Optional native recovery outcome, for example `restored <version> <sha>` after the app put its last answered version back. The workflow returns it as the `recovery` output, records it in the receipt and names it, with the pusher, in the safety-net issue. Missing stays unknown; do not infer successful rollback from a failed release command. |
 
 The shared workflow validates `qualified-served-sha` against the immutable candidate only after `release-command` exits successfully and reports a physical deployment. A nonzero native exit cannot qualify the candidate even if a physical deployment output was already written. A safe no-op is not counted as a new served release.
 
