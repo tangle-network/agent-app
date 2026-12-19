@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.156
+
+- Render each tool call as a semantic row through a renderer registry (#1747)
+
 ## 4.0.155
 
 - Let a saved Router key serve its provider's whole catalog (#1750)
