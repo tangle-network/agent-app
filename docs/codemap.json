@@ -4095,6 +4095,18 @@
           "doc": "One exact turn receipt before an admission's ordered aggregate."
         },
         {
+          "name": "nativeFailureView",
+          "kind": "function",
+          "signature": "(error: string | undefined, partialAnswer?: string) => NativeFailureView",
+          "doc": "A native failure's receipt `error` (or a notice stored before this view, read as its text) as the person reads it, after `partialAnswer`, the text the turn did show: a failure of ours that follows vi…"
+        },
+        {
+          "name": "NativeFailureView",
+          "kind": "interface",
+          "signature": "interface NativeFailureView",
+          "doc": "How a failed native turn reads to the person."
+        },
+        {
           "name": "NativeTurnTimingFacts",
           "kind": "interface",
           "signature": "interface NativeTurnTimingFacts",
@@ -10576,7 +10588,7 @@
         {
           "name": "noticePart",
           "kind": "function",
-          "signature": "(noticeKind: NoticeKind, id: string, text: string, code?: string | undefined, detail?: string | undefined) => NoticePer…",
+          "signature": "(noticeKind: NoticeKind, id: string, text: string, code?: string | undefined, detail?: string | undefined, retryable?:…",
           "doc": "Builds the persisted/streamed `notice` part — a one-line transcript notice explaining an out-of-band event (warning, auto-declined interaction, turn error)."
         },
         {
@@ -11384,7 +11396,8 @@
       "source": "src/launch-invariants/index.ts",
       "dependsOn": [
         "signoff",
-        "turn-health"
+        "turn-health",
+        "web"
       ],
       "error": null,
       "exports": [
@@ -11785,7 +11798,8 @@
       "source": "src/launch-invariants/cli.ts",
       "dependsOn": [
         "signoff",
-        "turn-health"
+        "turn-health",
+        "web"
       ],
       "error": null,
       "exports": [
@@ -11802,7 +11816,8 @@
       "source": "src/launch-invariants/testing.ts",
       "dependsOn": [
         "signoff",
-        "turn-health"
+        "turn-health",
+        "web"
       ],
       "error": null,
       "exports": [
@@ -29997,6 +30012,12 @@
           "doc": "Adapt a chat tool call to the canonical `@tangle-network/ui` `ToolPart`, so the row renders through ui's `InlineToolItem` — one run-row grammar shared with every other Tangle run view (the same adapt…"
         },
         {
+          "name": "ChatTryAgainInput",
+          "kind": "interface",
+          "signature": "interface ChatTryAgainInput",
+          "doc": "A failed answer and the viewer's question that began it, for {@link ChatMessagesProps.onTryAgain}."
+        },
+        {
           "name": "ChatTurnFilePartInput",
           "kind": "interface",
           "signature": "interface ChatTurnFilePartInput",
@@ -31467,9 +31488,15 @@
           "doc": "Kinds of transcript notice."
         },
         {
+          "name": "noticeOffersTryAgain",
+          "kind": "function",
+          "signature": "(notice: { noticeKind?: unknown; code?: unknown; retryable?: unknown; text?: unknown; }) => boolean",
+          "doc": "Whether a transcript notice offers Try again."
+        },
+        {
           "name": "noticePart",
           "kind": "function",
-          "signature": "(noticeKind: NoticeKind, id: string, text: string, code?: string | undefined, detail?: string | undefined) => NoticePer…",
+          "signature": "(noticeKind: NoticeKind, id: string, text: string, code?: string | undefined, detail?: string | undefined, retryable?:…",
           "doc": "Builds the persisted/streamed `notice` part — a one-line transcript notice explaining an out-of-band event (warning, auto-declined interaction, turn error)."
         },
         {

@@ -4,7 +4,7 @@
 
 Source: `src/chat-routes/index.ts`
 
-358 exports.
+360 exports.
 
 ### `AbortAttachmentWriteFn`
 
@@ -1756,6 +1756,22 @@ type NativeCompletionSessionSource
 
 ```ts
 interface NativeCompletionTurnReceipt
+```
+
+### `nativeFailureView`
+
+`function` — A native failure's receipt `error` (or a notice stored before this view, read as its text) as the person reads it, after `partialAnswer`, the text the turn did show: a failure of ours that follows vi…
+
+```ts
+(error: string | undefined, partialAnswer?: string) => NativeFailureView
+```
+
+### `NativeFailureView`
+
+`interface` — How a failed native turn reads to the person.
+
+```ts
+interface NativeFailureView
 ```
 
 ### `NativeTurnTimingFacts`
