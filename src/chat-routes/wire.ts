@@ -128,6 +128,8 @@ export type ProducerPassthroughEventType =
   | 'session.run.started'
   | 'session.run.completed'
   | 'session.run.failed'
+  /** The agent began another model step (`./turn-progress` TURN_STEP_EVENT). */
+  | 'session.run.step'
   | 'turn_status'
 
 /** Define an event carrying passthrough data with flexible properties for producer communication */

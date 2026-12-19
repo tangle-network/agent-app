@@ -3063,6 +3063,12 @@
           "doc": "Existing product Stop, composed with the same authorization and storage owner as chat."
         },
         {
+          "name": "CHAT_STEER_MAX_CHARS",
+          "kind": "const",
+          "signature": "8000",
+          "doc": "The words a steered message may carry: the runtime's bounded event content, with room for the frame."
+        },
+        {
           "name": "ChatAttachmentInput",
           "kind": "interface",
           "signature": "interface ChatAttachmentInput",
@@ -3109,6 +3115,24 @@
           "kind": "type",
           "signature": "type ChatRouteEvent",
           "doc": "One event as it crosses the route: the producer's own vocabulary, or an injected keepalive."
+        },
+        {
+          "name": "ChatSteerMarker",
+          "kind": "interface",
+          "signature": "interface ChatSteerMarker",
+          "doc": "What the shell keeps on the recorded message's text part, so a transcript can say where the message stands."
+        },
+        {
+          "name": "ChatSteerRow",
+          "kind": "interface",
+          "signature": "interface ChatSteerRow",
+          "doc": "The message row the route records for a delivered message."
+        },
+        {
+          "name": "ChatSteerSandboxSession",
+          "kind": "interface",
+          "signature": "interface ChatSteerSandboxSession",
+          "doc": "The public Sandbox session surface the delivery needs (SDK `SandboxSession`), structurally."
         },
         {
           "name": "ChatTurnAfterAuthorizeArgs",
@@ -3417,6 +3441,36 @@
           "doc": "The workspace and model authorized for this execution."
         },
         {
+          "name": "ChatTurnSteerArgs",
+          "kind": "interface",
+          "signature": "interface ChatTurnSteerArgs",
+          "doc": "Identity and access have been checked before `target` is called."
+        },
+        {
+          "name": "ChatTurnSteerOptions",
+          "kind": "interface",
+          "signature": "interface ChatTurnSteerOptions",
+          "doc": null
+        },
+        {
+          "name": "ChatTurnSteerRequest",
+          "kind": "interface",
+          "signature": "interface ChatTurnSteerRequest",
+          "doc": "POST body of the steer route."
+        },
+        {
+          "name": "ChatTurnSteerStatus",
+          "kind": "type",
+          "signature": "type ChatTurnSteerStatus",
+          "doc": "The runtime's acknowledgement status (agent-interface `AgentRunSteerAcknowledgement`)."
+        },
+        {
+          "name": "ChatTurnSteerTarget",
+          "kind": "interface",
+          "signature": "interface ChatTurnSteerTarget",
+          "doc": "The exact running execution, as the product's own turn record names it."
+        },
+        {
           "name": "ChatTurnStoreBindings",
           "kind": "interface",
           "signature": "interface ChatTurnStoreBindings",
@@ -3619,6 +3673,12 @@
           "kind": "const",
           "signature": "number",
           "doc": "Minimum age a lock must reach before a TERMINAL session verdict may release it."
+        },
+        {
+          "name": "defaultSteerFrame",
+          "kind": "function",
+          "signature": "(content: string) => string",
+          "doc": "The default frame: the agent reads the person's words as theirs, written while it worked."
         },
         {
           "name": "defaultValidateAttachmentPath",
@@ -3865,6 +3925,12 @@
           "kind": "function",
           "signature": "(event: unknown) => event is TurnPhaseEvent",
           "doc": "True for a {@link TURN_PHASE_EVENT} with a usable `phase` and `message`."
+        },
+        {
+          "name": "isTurnStepEvent",
+          "kind": "function",
+          "signature": "(event: unknown) => event is TurnStepEvent",
+          "doc": "True for a {@link TURN_STEP_EVENT} with a numeric step."
         },
         {
           "name": "MACRO_ENABLED_OOXML_SNIFFED_MIMES",
@@ -4557,6 +4623,18 @@
           "doc": "Start the box at admission when the request asks for execution, so its resume overlaps the turn lock and the profile pin instead of following them."
         },
         {
+          "name": "steerChatTurn",
+          "kind": "function",
+          "signature": "<TContext>(request: Request, options: { authorize: (args: ChatTurnAuthorizeArgs) => Promise<ChatTurnAuthorization<TCont…",
+          "doc": "Deliver a message to the exact running turn and record it."
+        },
+        {
+          "name": "steerSandboxExecution",
+          "kind": "function",
+          "signature": "(session: ChatSteerSandboxSession, input: { executionId: string; message: string; interrupt: boolean; operationId: stri…",
+          "doc": "Deliver to one exact Sandbox execution: the session's own run reference for that execution, never another run's."
+        },
+        {
           "name": "StoredChatAttachments",
           "kind": "interface",
           "signature": "interface StoredChatAttachments",
@@ -4683,6 +4761,12 @@
           "doc": "Default text for the route's own stages."
         },
         {
+          "name": "TURN_STEP_EVENT",
+          "kind": "const",
+          "signature": "\"session.run.step\"",
+          "doc": "Stream event marking that the agent began another model step: each new model request in the turn."
+        },
+        {
           "name": "TURN_STREAM_LOST_CODE",
           "kind": "const",
           "signature": "\"turn_stream_lost\"",
@@ -4753,6 +4837,18 @@
           "kind": "type",
           "signature": "type TurnRoutePhase",
           "doc": "Stages the shared route emits before the producer runs."
+        },
+        {
+          "name": "TurnStepData",
+          "kind": "type",
+          "signature": "type TurnStepData",
+          "doc": "The data of a {@link TURN_STEP_EVENT}."
+        },
+        {
+          "name": "TurnStepEvent",
+          "kind": "type",
+          "signature": "type TurnStepEvent",
+          "doc": "A {@link TURN_STEP_EVENT} as it crosses the wire."
         },
         {
           "name": "unwrapSessionEventPayload",
@@ -17037,7 +17133,7 @@
         {
           "name": "toFoldable",
           "kind": "function",
-          "signature": "(row: { id: string; createdAt: number; path: string; seq: number; dimension: string; period: number; conflict: boolean;…",
+          "signature": "(row: { id: string; createdAt: number; path: string; conflict: boolean; seq: number; dimension: string; period: number;…",
           "doc": "Project a stored row onto the slice the pure fold reads."
         },
         {
@@ -19015,6 +19111,12 @@
           "doc": "App-owned release contents used only when provisioning a new workspace."
         },
         {
+          "name": "prepareSecretTurn",
+          "kind": "function",
+          "signature": "(box: SandboxInstance, input: { sessionId: string; importFrom?: string | undefined; backend: TurnBackendConfig; }) => P…",
+          "doc": "Create the turn's isolated session if needed and prepare the exact backend it will send."
+        },
+        {
           "name": "PREWARM_CLAIM_TABLE_DDL",
           "kind": "const",
           "signature": "\"CREATE TABLE IF NOT EXISTS sandbox_prewarm_claims (\\n key TEXT PRIMARY KEY,\\n expires_at INTEGER NOT NULL\\n)\"",
@@ -19198,7 +19300,7 @@
           "name": "resolveSandboxPromptBackend",
           "kind": "function",
           "signature": "(shell: SandboxPromptConfig, options: StreamSandboxPromptOptions, operation?: string) => Promise<{ interactions?: { que…",
-          "doc": "Prepare one effective backend for SDK dispatch or product-specific transport."
+          "doc": null
         },
         {
           "name": "retrySandboxTransient",
@@ -19667,6 +19769,12 @@
           "kind": "interface",
           "signature": "interface ScopedTokenResult",
           "doc": "Represent a token with its expiration date and associated scope"
+        },
+        {
+          "name": "secretSessionId",
+          "kind": "function",
+          "signature": "(sessionId: string) => string",
+          "doc": "The secret-isolated session a chat's secret turns run in."
         },
         {
           "name": "SecretStore",
@@ -28522,7 +28630,7 @@
         {
           "name": "vaultHeadSequence",
           "kind": "function",
-          "signature": "(state: Pick<VaultHeadState, \"metadata\" | \"sequence\" | \"revision\">) => number",
+          "signature": "(state: Pick<VaultHeadState, \"metadata\" | \"revision\" | \"sequence\">) => number",
           "doc": "The per-path write count: 0 for a path never written, and deletes count."
         },
         {
@@ -29566,6 +29674,12 @@
           "kind": "function",
           "signature": "(draft: string, transcript: string) => string",
           "doc": null
+        },
+        {
+          "name": "appendReasoningSegment",
+          "kind": "function",
+          "signature": "(segments: readonly ChatMessageSegment[], delta: string, at?: number) => ChatMessageSegment[]",
+          "doc": "A live reasoning delta on a turn's ordered segments: it extends a trailing reasoning run, or opens a new run, timed from `at` (epoch ms), after a tool call, text or notice."
         },
         {
           "name": "ATTACHMENT_ACCEPT",
@@ -30924,6 +31038,12 @@
           "doc": "True for a {@link TURN_PHASE_EVENT} with a usable `phase` and `message`."
         },
         {
+          "name": "isTurnStepEvent",
+          "kind": "function",
+          "signature": "(event: unknown) => event is TurnStepEvent",
+          "doc": "True for a {@link TURN_STEP_EVENT} with a numeric step."
+        },
+        {
           "name": "lateAnswerMessage",
           "kind": "function",
           "signature": "(interaction: ChatInteraction, data: InteractionData) => string",
@@ -31904,8 +32024,14 @@
         {
           "name": "segmentsFromParts",
           "kind": "function",
-          "signature": "(parts: readonly unknown[] | null | undefined) => ChatMessageSegment[]",
+          "signature": "(parts: readonly unknown[] | null | undefined, options?: SegmentsFromPartsOptions) => ChatMessageSegment[]",
           "doc": "The ordered text, tool and notice runs of a message, as the transcript interleaves them."
+        },
+        {
+          "name": "SegmentsFromPartsOptions",
+          "kind": "interface",
+          "signature": "interface SegmentsFromPartsOptions",
+          "doc": "Options for {@link segmentsFromParts}."
         },
         {
           "name": "SessionActionLabels",
@@ -31960,6 +32086,12 @@
           "kind": "function",
           "signature": "(run: () => Promise<InteractionSubmitResult>, timeoutMs?: number) => Promise<InteractionSubmitResult>",
           "doc": "Runs a host-supplied submitter under the CARD's own deadline, and always resolves."
+        },
+        {
+          "name": "settleReasoningSegment",
+          "kind": "function",
+          "signature": "(segments: readonly ChatMessageSegment[], at?: number) => ChatMessageSegment[]",
+          "doc": "End a trailing live reasoning run at `at` (epoch ms): the model called a tool, began its answer, or the turn ended."
         },
         {
           "name": "settleTurnResponse",
@@ -32202,6 +32334,12 @@
           "doc": "Default text for the route's own stages."
         },
         {
+          "name": "TURN_STEP_EVENT",
+          "kind": "const",
+          "signature": "\"session.run.step\"",
+          "doc": "Stream event marking that the agent began another model step: each new model request in the turn."
+        },
+        {
           "name": "TURN_STREAM_LOST_CODE",
           "kind": "const",
           "signature": "\"turn_stream_lost\"",
@@ -32266,6 +32404,18 @@
           "kind": "type",
           "signature": "type TurnRoutePhase",
           "doc": "Stages the shared route emits before the producer runs."
+        },
+        {
+          "name": "TurnStepData",
+          "kind": "type",
+          "signature": "type TurnStepData",
+          "doc": "The data of a {@link TURN_STEP_EVENT}."
+        },
+        {
+          "name": "TurnStepEvent",
+          "kind": "type",
+          "signature": "type TurnStepEvent",
+          "doc": "A {@link TURN_STEP_EVENT} as it crosses the wire."
         },
         {
           "name": "TurnTraceButton",

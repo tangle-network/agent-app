@@ -153,6 +153,31 @@ export function isTurnIntentEvent(event: unknown): event is TurnIntentEvent {
     && candidate.data.text.trim().length > 0
 }
 
+/**
+ * Stream event marking that the agent began another model step: each new
+ * model request in the turn. A message sent to the running turn (the steer
+ * route, `./steer`) is read at the first step that begins after its delivery,
+ * so a client marks it read on this event.
+ * Non-terminal and never turn content.
+ */
+export const TURN_STEP_EVENT = 'session.run.step'
+
+/** The data of a {@link TURN_STEP_EVENT}. */
+export type TurnStepData = {
+  /** The step's ordinal in this turn, from 0. */
+  step: number
+}
+
+/** A {@link TURN_STEP_EVENT} as it crosses the wire. */
+export type TurnStepEvent = { type: typeof TURN_STEP_EVENT; data: TurnStepData }
+
+/** True for a {@link TURN_STEP_EVENT} with a numeric step. */
+export function isTurnStepEvent(event: unknown): event is TurnStepEvent {
+  if (!event || typeof event !== 'object') return false
+  const candidate = event as { type?: unknown; data?: { step?: unknown } }
+  return candidate.type === TURN_STEP_EVENT && typeof candidate.data?.step === 'number'
+}
+
 /** Terminal event of a progress-first stream that ended without a turn: the response the route returned instead. */
 export const TURN_RESPONSE_EVENT = 'turn.response'
 

@@ -114,6 +114,8 @@ function useChatComposerViewState({
   canSubmitAttachmentsOnly = false,
   attachmentsNotReadyMessage,
   canSubmitWhileBusy = false,
+  sendWhileStreaming = false,
+  onStopAndSend,
   autoFocus,
   minRows = 2,
   maxHeight = DEFAULT_MAX_HEIGHT,
@@ -287,11 +289,14 @@ function useChatComposerViewState({
   // Streaming blocks a send unless the host queues turns. The button still
   // shows Stop while streaming, so `canSubmitWhileBusy` opens Enter, not a
   // second visible control.
-  const sendBlockedByStream = isStreaming && !canSubmitWhileBusy
+  // `sendWhileStreaming` keeps Send beside Stop: a message to the running turn needs words.
+  const steering = isStreaming && sendWhileStreaming
+  const sendBlockedByStream = isStreaming && !canSubmitWhileBusy && !sendWhileStreaming
   const effectiveSendDisabled = sendDisabled || dictationBusy
-  const canSend = hasSendable && !sendBlockedByStream && !disabled && !effectiveSendDisabled
+  const canSend = (steering ? text.trim().length > 0 : hasSendable) && !sendBlockedByStream && !disabled && !effectiveSendDisabled
+  const canStopAndSend = steering && Boolean(onStopAndSend) && text.trim().length > 0 && !disabled && !effectiveSendDisabled
 
-  const { failedSend, setFailedSend, send, retryFailedSend } = useComposerSend({ text, textRef, textareaRef, setText, pendingFiles, sendFailureMessage, sendBlockedByStream, disabled, sendDisabled: effectiveSendDisabled, canSubmitAttachmentsOnly, onSend, onSendParts, onSendFailed, clearOnSend, attachmentsNotReadyMessage, selectedSkillId })
+  const { failedSend, setFailedSend, send, retryFailedSend, stopAndSend } = useComposerSend({ text, textRef, textareaRef, setText, pendingFiles, sendFailureMessage, sendBlockedByStream, disabled, sendDisabled: effectiveSendDisabled || (steering && !text.trim()), canSubmitAttachmentsOnly, onSend, onSendParts, onSendFailed, clearOnSend, attachmentsNotReadyMessage, selectedSkillId, onStopAndSend })
 
   // Keep the keyboard action without reserving a permanent row for it.
   // Depends on mention PRESENCE, not identity: hosts build the prop object
@@ -393,7 +398,8 @@ function useChatComposerViewState({
     slashActiveIndex, ingestPastedFiles, filePicker, onAttachFolder,
     folderInputRef, handleFolderChange, showInline, trailing, onDictate, dictation, isStreaming,
     sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
-    hasSkills, setSlashActive, pickSlash }
+    hasSkills, setSlashActive, pickSlash, steering, stopAndSend, canStopAndSend,
+    showStopAndSend: steering && Boolean(onStopAndSend) }
 }
 
 type ChatComposerViewState = ReturnType<typeof useChatComposerViewState>
@@ -413,7 +419,8 @@ function ChatComposerView({ className, focusWithin, onAttach, handleDragEnter, h
   slashFiltered, slashActiveIndex, ingestPastedFiles, filePicker,
   onAttachFolder, folderInputRef, handleFolderChange, showInline, trailing, onDictate, dictation,
   isStreaming, sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef,
-  skillQuery, hasSkills, setSlashActive, pickSlash }: ChatComposerViewState) {
+  skillQuery, hasSkills, setSlashActive, pickSlash, steering, stopAndSend, canStopAndSend,
+  showStopAndSend }: ChatComposerViewState) {
   return ((
     <div
       className={`relative ${className ?? ''}`}
@@ -567,7 +574,8 @@ function ChatComposerView({ className, focusWithin, onAttach, handleDragEnter, h
         onAttachFolder={onAttachFolder} folderInputRef={folderInputRef}
         handleFolderChange={handleFolderChange} showInline={showInline} controls={controls}
         trailing={trailing} onDictate={onDictate} dictation={dictation} isStreaming={isStreaming}
-        sendVariant={sendVariant} onCancel={onCancel} canSend={canSend} sendLabel={sendLabel} sendTone={sendTone} />
+        sendVariant={sendVariant} onCancel={onCancel} canSend={canSend} sendLabel={sendLabel} sendTone={sendTone}
+        steering={steering} stopAndSend={stopAndSend} canStopAndSend={canStopAndSend} showStopAndSend={showStopAndSend} />
 
       {/* The slash menu ports through PopoverSurface like every canonical
           popover: the composer docks inside horizontally scrolling rails, and
@@ -677,7 +685,7 @@ function ComposerInputCard({ cardRef, floating, mention, textareaInput, MentionE
   slashActiveIndex, onAttach, ingestPastedFiles, filePicker,
   onAttachFolder, folderInputRef, handleFolderChange, showInline, controls, trailing, onDictate,
   dictation, isStreaming, sendVariant, onCancel, canSend, sendLabel,
-  sendTone }: Pick<ChatComposerViewState, "cardRef" | "floating" | "mention" | "textareaInput" | "MentionEditor" | "text" | "setText" | "send" | "placeholder" | "disabled" | "autoFocus" | "inputMinHeight" | "maxHeight" | "registerRichFocus" | "handleSlashKeyDown" | "setMentionSuggestionOpen" | "slashOpen" | "slashListId" | "slashFiltered" | "slashActiveIndex" | "onAttach" | "ingestPastedFiles" | "filePicker" | "onAttachFolder" | "folderInputRef" | "handleFolderChange" | "showInline" | "controls" | "trailing" | "onDictate" | "dictation" | "isStreaming" | "sendVariant" | "onCancel" | "canSend" | "sendLabel" | "sendTone">) {
+  sendTone, steering, stopAndSend, canStopAndSend, showStopAndSend }: Pick<ChatComposerViewState, "cardRef" | "floating" | "mention" | "textareaInput" | "MentionEditor" | "text" | "setText" | "send" | "placeholder" | "disabled" | "autoFocus" | "inputMinHeight" | "maxHeight" | "registerRichFocus" | "handleSlashKeyDown" | "setMentionSuggestionOpen" | "slashOpen" | "slashListId" | "slashFiltered" | "slashActiveIndex" | "onAttach" | "ingestPastedFiles" | "filePicker" | "onAttachFolder" | "folderInputRef" | "handleFolderChange" | "showInline" | "controls" | "trailing" | "onDictate" | "dictation" | "isStreaming" | "sendVariant" | "onCancel" | "canSend" | "sendLabel" | "sendTone" | "steering" | "stopAndSend" | "canStopAndSend" | "showStopAndSend">) {
   return (<div
         ref={cardRef}
         data-testid="composer-card"
@@ -871,7 +879,20 @@ function ComposerInputCard({ cardRef, floating, mention, textareaInput, MentionE
                   <span>Stop</span>
                 </button>
               )
-            ) : sendVariant === 'icon' ? (
+            ) : null}
+            {showStopAndSend ? (
+              <button
+                type="button"
+                onClick={stopAndSend}
+                disabled={!canStopAndSend}
+                aria-label="Stop and send"
+                title="Stop the current step and send this message instead"
+                className="inline-flex h-[var(--control-height-sm,2rem)] shrink-0 items-center rounded-full border border-border px-3 text-sm font-medium text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Stop and send
+              </button>
+            ) : null}
+            {!isStreaming || steering ? (sendVariant === 'icon' ? (
               <button
                 type="button"
                 onClick={send}
@@ -894,7 +915,7 @@ function ComposerInputCard({ cardRef, floating, mention, textareaInput, MentionE
                 <SendGlyph className="h-3.5 w-3.5" />
                 <span>{sendLabel}</span>
               </button>
-            )}
+            )) : null}
           </div>
         </div>
       </div>)

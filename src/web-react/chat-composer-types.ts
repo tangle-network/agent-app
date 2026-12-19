@@ -267,6 +267,21 @@ export interface ChatComposerProps {
    */
   canSubmitWhileBusy?: boolean
 
+  /**
+   * Messages to a running turn. While `isStreaming`, Send stays beside Stop and
+   * Enter sends: the host's `onSendParts`/`onSend` receives the draft and
+   * delivers it to the running agent (the chat-routes steer route), which reads
+   * it at its next step. A text draft is required; files wait for the next
+   * turn. Default false: Send turns into Stop while a turn streams.
+   */
+  sendWhileStreaming?: boolean
+  /**
+   * "Stop and send", shown beside Stop while `isStreaming` with a draft: cut the
+   * agent's current step and hand it this message instead. Same result and
+   * draft recovery as a send.
+   */
+  onStopAndSend?: (text: string) => ComposerSendResult
+
   /** Focus the input on mount — for a surface whose whole job is the input
    *  (an entry/hero composer), never for one docked under a transcript. */
   autoFocus?: boolean

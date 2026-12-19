@@ -90,6 +90,7 @@ import { resolveTurnStorage, turnStorageBindings, type ResolvedChatTurnRoutesOpt
 import { createDefaultChatBackend, type ChatTurnDefaultBackend } from './default-backend'
 import { createChatPrewarm } from './route-prewarm'
 import { cancelChatTurn } from './cancellation'
+import { steerChatTurn } from './steer'
 import { forwardTurnToHost, type TurnHost } from '../turn-stream/adapters'
 import type { TurnHostControlNamespace } from '../turn-stream/cancellation'
 import { createTurnView, turnControlResponse } from './turn-event-stream'
@@ -426,6 +427,7 @@ export function createChatTurnRoutes<TContext = void, TResource = unknown>(
       && (request.headers.has('cookie') || request.headers.has('authorization'))
       ? hostTurn(turnHost, request, ctx) : withD1QueryCount(() => turn(request, ctx)),
     cancel: request => cancelChatTurn(request, { authorize: options.authorize, cancel: options.cancel, log }),
+    steer: request => steerChatTurn(request, { authorize: options.authorize, store: options.store, steer: options.steer, log }),
     replay,
     trace: createTurnTraceRoute({ projectId: options.projectId, authorize: options.authorize, reader: traceReader, log }),
     running,

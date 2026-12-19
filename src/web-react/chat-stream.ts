@@ -28,11 +28,14 @@ import {
 import {
   isTurnIntentEvent,
   isTurnPhaseEvent,
+  isTurnStepEvent,
   settleTurnResponse,
   TURN_INTENT_EVENT,
   TURN_PHASE_EVENT,
+  TURN_STEP_EVENT,
   type TurnIntentData,
   type TurnPhaseData,
+  type TurnStepData,
   type TurnHostControlTarget,
 } from '../chat-routes/turn-progress'
 
@@ -72,9 +75,11 @@ export {
   buildTurnPhaseEvent,
   isTurnIntentEvent,
   isTurnPhaseEvent,
+  isTurnStepEvent,
   settleTurnResponse,
   TURN_INTENT_EVENT,
   TURN_PHASE_EVENT,
+  TURN_STEP_EVENT,
   TURN_PROGRESS_FIRST,
   TURN_PROGRESS_HEADER,
   TURN_RESPONSE_EVENT,
@@ -88,6 +93,8 @@ export {
   type TurnHostControlEvent,
   type TurnIntentData,
   type TurnIntentEvent,
+  type TurnStepData,
+  type TurnStepEvent,
   type TurnPhaseData,
   type TurnPhaseEvent,
   type TurnResponseData,
@@ -123,6 +130,9 @@ export interface ChatStreamCallbacks {
   onPhase?: (phase: TurnPhaseData) => void
   /** The turn's intent line (`session.run.intent`): show it as a labeled status line until the first `onText`. */
   onIntent?: (intent: TurnIntentData) => void
+  /** The agent began another model step (`session.run.step`). A message sent to the running turn is read at the
+   *  first step after its delivery: mark it read here. */
+  onStep?: (step: TurnStepData) => void
   onText?: (delta: string) => void
   /** A responder of a turn addressed to several agents, announced before any
    *  output; every responder is announced up front, in mention order. Open one
@@ -340,6 +350,9 @@ export function dispatchChatStreamLine(line: string, cb: ChatStreamCallbacks): {
       break
     case TURN_INTENT_EVENT:
       if (isTurnIntentEvent(evt)) cb.onIntent?.(evt.data)
+      break
+    case TURN_STEP_EVENT:
+      if (isTurnStepEvent(evt)) cb.onStep?.(evt.data)
       break
     case 'text':
       if (typeof evt.text === 'string') {

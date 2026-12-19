@@ -4,7 +4,7 @@
 
 Source: `src/chat-routes/index.ts`
 
-340 exports.
+356 exports.
 
 ### `AbortAttachmentWriteFn`
 
@@ -382,6 +382,14 @@ interface BuildDispatchPartsInput
 <TContext>(request: Request, options: { authorize: (args: ChatTurnAuthorizeArgs) => Promise<ChatTurnAuthorization<TCont…
 ```
 
+### `CHAT_STEER_MAX_CHARS`
+
+`const` — The words a steered message may carry: the runtime's bounded event content, with room for the frame.
+
+```ts
+8000
+```
+
 ### `ChatAttachmentInput`
 
 `interface` — `POST` turn-body entry describing a file already uploaded to the product's store (vault/object-store) — distinct from an inline {@link * ChatTurnFilePartInput} (which carries bytes) and from a {@link…
@@ -444,6 +452,30 @@ type ChatRouteDurableProjectionLogger
 
 ```ts
 type ChatRouteEvent
+```
+
+### `ChatSteerMarker`
+
+`interface` — What the shell keeps on the recorded message's text part, so a transcript can say where the message stands.
+
+```ts
+interface ChatSteerMarker
+```
+
+### `ChatSteerRow`
+
+`interface` — The message row the route records for a delivered message.
+
+```ts
+interface ChatSteerRow
+```
+
+### `ChatSteerSandboxSession`
+
+`interface` — The public Sandbox session surface the delivery needs (SDK `SandboxSession`), structurally.
+
+```ts
+interface ChatSteerSandboxSession
 ```
 
 ### `ChatTurnAfterAuthorizeArgs`
@@ -854,6 +886,46 @@ type ChatTurnSandboxBackend
 interface ChatTurnSandboxBinding
 ```
 
+### `ChatTurnSteerArgs`
+
+`interface` — Identity and access have been checked before `target` is called.
+
+```ts
+interface ChatTurnSteerArgs
+```
+
+### `ChatTurnSteerOptions`
+
+`interface`
+
+```ts
+interface ChatTurnSteerOptions
+```
+
+### `ChatTurnSteerRequest`
+
+`interface` — POST body of the steer route.
+
+```ts
+interface ChatTurnSteerRequest
+```
+
+### `ChatTurnSteerStatus`
+
+`type` — The runtime's acknowledgement status (agent-interface `AgentRunSteerAcknowledgement`).
+
+```ts
+type ChatTurnSteerStatus
+```
+
+### `ChatTurnSteerTarget`
+
+`interface` — The exact running execution, as the product's own turn record names it.
+
+```ts
+interface ChatTurnSteerTarget
+```
+
 ### `ChatTurnStoreBindings`
 
 `interface` — One application binding descriptor, shared by chat admission and workspace prewarm.
@@ -1124,6 +1196,14 @@ number
 
 ```ts
 number
+```
+
+### `defaultSteerFrame`
+
+`function` — The default frame: the agent reads the person's words as theirs, written while it worked.
+
+```ts
+(content: string) => string
 ```
 
 ### `defaultValidateAttachmentPath`
@@ -1452,6 +1532,14 @@ interface HybridTurnProducerOptions
 
 ```ts
 (event: unknown) => event is TurnPhaseEvent
+```
+
+### `isTurnStepEvent`
+
+`function` — True for a {@link TURN_STEP_EVENT} with a numeric step.
+
+```ts
+(event: unknown) => event is TurnStepEvent
 ```
 
 ### `MACRO_ENABLED_OOXML_SNIFFED_MIMES`
@@ -2374,6 +2462,22 @@ type StaleTurnLockSessionProbeResult
 (body: Pick<ChatTurnRequestPayload, "content" | "parts">, acquire: () => Promise<SandboxInstance>) => Promise<SandboxIn…
 ```
 
+### `steerChatTurn`
+
+`function` — Deliver a message to the exact running turn and record it.
+
+```ts
+<TContext>(request: Request, options: { authorize: (args: ChatTurnAuthorizeArgs) => Promise<ChatTurnAuthorization<TCont…
+```
+
+### `steerSandboxExecution`
+
+`function` — Deliver to one exact Sandbox execution: the session's own run reference for that execution, never another run's.
+
+```ts
+(session: ChatSteerSandboxSession, input: { executionId: string; message: string; interrupt: boolean; operationId: stri…
+```
+
 ### `StoredChatAttachments`
 
 `interface` — Scoped stored bytes behind the existing chat attachment reader and writer ports.
@@ -2542,6 +2646,14 @@ interface StreamingSniffer
 Record<TurnRoutePhase, string>
 ```
 
+### `TURN_STEP_EVENT`
+
+`const` — Stream event marking that the agent began another model step: each new model request in the turn.
+
+```ts
+"session.run.step"
+```
+
 ### `TURN_STREAM_LOST_CODE`
 
 `const` — Error code {@link settleTurnResponse} reports when a progress-first stream closes before the turn started.
@@ -2636,6 +2748,22 @@ type TurnResponseData
 
 ```ts
 type TurnRoutePhase
+```
+
+### `TurnStepData`
+
+`type` — The data of a {@link TURN_STEP_EVENT}.
+
+```ts
+type TurnStepData
+```
+
+### `TurnStepEvent`
+
+`type` — A {@link TURN_STEP_EVENT} as it crosses the wire.
+
+```ts
+type TurnStepEvent
 ```
 
 ### `unwrapSessionEventPayload`

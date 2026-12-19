@@ -163,7 +163,7 @@ interface ReviewRecordEntryInput
 `function` — Project a stored row onto the slice the pure fold reads.
 
 ```ts
-(row: { id: string; createdAt: number; path: string; seq: number; dimension: string; period: number; conflict: boolean;…
+(row: { id: string; createdAt: number; path: string; conflict: boolean; seq: number; dimension: string; period: number;…
 ```
 
 ### `WriteRecordEntryInput`
