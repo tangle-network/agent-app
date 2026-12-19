@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.145
+
+- API access panel, product roles in RoleSelect, and the pair signup (#1734)
+
 ## 4.0.144
 
 - agent-access: connect an agent with a short code and a role (#1732)
