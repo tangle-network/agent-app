@@ -44,7 +44,7 @@ import {
 } from '../harness'
 import type { CatalogModel } from '../runtime/model-catalog'
 import { ModelPicker, EffortPicker, CheckGlyph, fieldPickerTriggerClass, OVERLAY_SHADOW, pickerRootClass, PopoverSurface, quietPickerTriggerClass, usePopover } from './controls'
-import type { EffortLevel, PickerVariant } from './controls'
+import type { EffortLevel, ModelPickerProps, PickerVariant } from './controls'
 import { PickerTrigger, PICKER_OPTION_LABEL, PICKER_OPTION_DETAIL } from './picker-presentation'
 import { HarnessGlyph } from './harness-glyphs'
 import { HARNESS_BRAND } from '@tangle-network/sandbox-ui/dashboard'
@@ -406,6 +406,12 @@ export interface AgentSessionControlsProps {
    */
   variant?: PickerVariant
   renderProviderBadge?: (provider: string) => ReactNode
+  /** Named sections of the model list, such as one per connection; forwarded to {@link ModelPicker}. */
+  modelGroups?: ModelPickerProps['groups']
+  /** Below the model list, such as "Add a model or key"; forwarded to {@link ModelPicker}. */
+  modelFooter?: ReactNode
+  /** Called when the model list opens or closes, so a host can load its catalog on first open. */
+  onModelPickerOpenChange?: (open: boolean) => void
   className?: string
 }
 
@@ -458,6 +464,9 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
     className,
     profileControl,
     settingsSummary,
+    modelGroups,
+    modelFooter,
+    onModelPickerOpenChange,
   } = props
   const { onModel, onHarness } = useCoherentHandlers(props)
   const [open, setOpen] = useState(false)
@@ -481,6 +490,9 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
       loading={modelsLoading}
       renderProviderBadge={renderProviderBadge}
       variant={variant}
+      groups={modelGroups}
+      footer={modelFooter}
+      onOpenChange={onModelPickerOpenChange}
     />
   )
 

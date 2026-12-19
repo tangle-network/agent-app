@@ -80,3 +80,29 @@ export const Disabled: Story = {
     </div>
   </div>,
 }
+
+/** A chat that offers several connected accounts: the app's included model, a balance-paid one, a subscription and a
+ *  key. One section per account shows on open, and the product's own action closes the panel. */
+const account = (id: string, name: string, provider: string, capability?: string) =>
+  ({ id, name, provider, supportsTools: true, supportsReasoning: true, featured: true, ...(capability ? { capability } : {}) })
+const accountModels = [
+  account('disco/glm-5.3', 'GLM 5.3', 'zai', 'Included with Disco'),
+  account('balance/claude-sonnet-5-5', 'Claude Sonnet 5.5', 'anthropic', 'Tangle balance · up to $0.50 for one reply'),
+  account('plan-claude/claude-opus-5-5', 'Claude Opus 5.5', 'anthropic', 'Usual model'),
+  account('plan-claude/claude-sonnet-5-5', 'Claude Sonnet 5.5', 'anthropic'),
+  account('plan-openai/gpt-5.5', 'GPT 5.5', 'openai', 'Usual model'),
+]
+
+export const AccountsUngrouped: Story = {
+  render: () => <AutoClick><ModelPicker value="disco/glm-5.3" onChange={() => {}} models={accountModels} /></AutoClick>,
+}
+
+export const AccountGroups: Story = {
+  render: () => <AutoClick><ModelPicker value="disco/glm-5.3" onChange={() => {}} models={accountModels}
+    groups={[
+      { key: 'app', label: 'Disco', match: (m) => m.id.startsWith('disco/') || m.id.startsWith('balance/') },
+      { key: 'claude', label: 'Claude subscription', match: (m) => m.id.startsWith('plan-claude/') },
+      { key: 'openai', label: 'OpenAI key', match: (m) => m.id.startsWith('plan-openai/') },
+    ]}
+    footer={<a href="#settings" className="flex min-h-10 items-center rounded-md px-3 text-sm hover:bg-accent">Add a model or key</a>} /></AutoClick>,
+}
