@@ -33,12 +33,7 @@ export interface RoleSelectOption {
   line: string
 }
 
-export interface RoleSelectProps<R extends string = WorkspaceRole> {
-  /** A workspace role, or with `roles` one of their ids; a value none of them has shows `customLabel`. */
-  value: R
-  onChange(role: R): void
-  /** The roles to offer instead of the workspace roles. */
-  roles?: readonly RoleSelectOption[]
+interface RoleSelectCommon {
   /** Shown when `value` matches no offered role (default "Custom access"). */
   customLabel?: string
   /** Accessible name (no visible label — the panels label the row). */
@@ -47,16 +42,25 @@ export interface RoleSelectProps<R extends string = WorkspaceRole> {
   disabled?: boolean
 }
 
+/** The workspace roles, or with `roles` a product's own; a value none of them has shows `customLabel`. */
+export type RoleSelectProps = RoleSelectCommon & (
+  | { roles?: undefined; value: WorkspaceRole; onChange(role: WorkspaceRole): void }
+  | { roles: readonly RoleSelectOption[]; value: string; onChange(role: string): void }
+)
+
 const WORKSPACE_OPTIONS: readonly RoleSelectOption[] = ASSIGNABLE_WORKSPACE_ROLES.map((role) => ({
   id: role, label: ROLE_CAPABILITY[role], line: ROLE_DESCRIPTION[role],
 }))
 
-export function RoleSelect<R extends string = WorkspaceRole>({ value, onChange, roles, customLabel = 'Custom access', ariaLabel, id, disabled }: RoleSelectProps<R>) {
+export function RoleSelect(props: RoleSelectProps) {
+  const { value, roles, customLabel = 'Custom access', ariaLabel, id, disabled } = props
   const options = roles ?? WORKSPACE_OPTIONS
   const shown = options.find((role) => role.id === value)?.label
     ?? (roles ? customLabel : ROLE_CAPABILITY[value as WorkspaceRole] ?? customLabel)
+  // Radix offers only the listed ids, so the chosen one is always of the caller's kind.
+  const choose = props.onChange as (role: string) => void
   return (
-    <Select value={value} onValueChange={(role) => onChange(role as R)} disabled={disabled}>
+    <Select value={value} onValueChange={choose} disabled={disabled}>
       <SelectTrigger id={id} aria-label={ariaLabel}>
         <SelectValue>{shown}</SelectValue>
       </SelectTrigger>
