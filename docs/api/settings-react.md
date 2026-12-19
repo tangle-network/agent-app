@@ -4,7 +4,31 @@
 
 Source: `src/settings-react/index.ts`
 
-45 exports.
+48 exports.
+
+### `AgentAccessConnection`
+
+`interface` — One connected agent as `GET /api/agent-access` lists it.
+
+```ts
+interface AgentAccessConnection
+```
+
+### `AgentAccessPanel`
+
+`function`
+
+```ts
+(props: AgentAccessPanelProps) => Element
+```
+
+### `AgentAccessPanelProps`
+
+`interface`
+
+```ts
+interface AgentAccessPanelProps
+```
 
 ### `ConfirmAction`
 

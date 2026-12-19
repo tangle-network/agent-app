@@ -4,7 +4,7 @@
 
 Source: `src/session-shell/index.ts`
 
-59 exports.
+61 exports.
 
 ### `activeSessionIdFromPath`
 
@@ -51,7 +51,7 @@ interface BuildCommandPaletteItemsOptions
 `function` — The rail's session entry: one expandable nav row whose sub-items are the recent sessions.
 
 ```ts
-<TIcon = unknown>({ id, label, icon, href, activeSessionId, emptyLabel, defaultOpen, ...subItemOptions }: BuildSessionN…
+<TIcon = unknown>({ id, label, icon, href, activeSessionId, emptyLabel, defaultOpen, presentation, ...subItemOptions }:…
 ```
 
 ### `BuildSessionNavItemOptions`
@@ -67,7 +67,7 @@ interface BuildSessionNavItemOptions
 `function` — Session rows for the rail's expandable history item.
 
 ```ts
-<TIcon = unknown>({ sessions, hrefForSession, respondingSessionIds, actions, untitledLabel, prefetch, overflow, }: Buil…
+<TIcon = unknown>({ sessions, hrefForSession, respondingSessionIds, actions, untitledLabel, prefetch, overflow, dateDet…
 ```
 
 ### `BuildSessionSubItemsOptions`
@@ -422,6 +422,14 @@ interface SessionRailAction
 interface SessionRailNavItem
 ```
 
+### `SessionRailPresentation`
+
+`type`
+
+```ts
+type SessionRailPresentation
+```
+
 ### `SessionRailSubItem`
 
 `interface`
@@ -444,6 +452,14 @@ interface SessionRowActions
 
 ```ts
 (sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>
+```
+
+### `SessionRowStatus`
+
+`type`
+
+```ts
+type SessionRowStatus
 ```
 
 ### `SessionSort`

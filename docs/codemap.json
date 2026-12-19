@@ -2,8 +2,124 @@
   "generator": "agent-docs",
   "title": "@tangle-network/agent-app",
   "source": "tsup.config `entry`",
-  "slug": null,
+  "slug": "tangle-network/agent-app",
   "entries": [
+    {
+      "id": "./agent-access",
+      "source": "src/agent-access/index.ts",
+      "dependsOn": [],
+      "error": null,
+      "exports": [
+        {
+          "name": "AGENT_CODE_ALPHABET",
+          "kind": "const",
+          "signature": "\"ABCDEFGHJKLMNPQRSTUVWXYZ23456789\"",
+          "doc": "The short code an agent shows its owner."
+        },
+        {
+          "name": "AGENT_CODE_LENGTH",
+          "kind": "const",
+          "signature": "8",
+          "doc": null
+        },
+        {
+          "name": "AgentAccessDatabase",
+          "kind": "interface",
+          "signature": "interface AgentAccessDatabase",
+          "doc": null
+        },
+        {
+          "name": "AgentAccessEvent",
+          "kind": "type",
+          "signature": "type AgentAccessEvent",
+          "doc": null
+        },
+        {
+          "name": "AgentAccessKey",
+          "kind": "interface",
+          "signature": "interface AgentAccessKey",
+          "doc": "The agent gateway key fields this module reads (`SqlApiKeyStore` from 1.0.1 satisfies the store)."
+        },
+        {
+          "name": "AgentAccessKeyStore",
+          "kind": "interface",
+          "signature": "interface AgentAccessKeyStore",
+          "doc": null
+        },
+        {
+          "name": "AgentAccessOptions",
+          "kind": "interface",
+          "signature": "interface AgentAccessOptions",
+          "doc": null
+        },
+        {
+          "name": "AgentAccessRole",
+          "kind": "interface",
+          "signature": "interface AgentAccessRole",
+          "doc": "What a connected agent may do."
+        },
+        {
+          "name": "agentAccessSchemaStatements",
+          "kind": "function",
+          "signature": "(options?: { keyTable?: string | undefined; userTable?: string | undefined; }) => string[]",
+          "doc": "Tables for connecting agents with a short code."
+        },
+        {
+          "name": "AgentAccessStatement",
+          "kind": "interface",
+          "signature": "interface AgentAccessStatement",
+          "doc": "The D1 surface this module uses; Cloudflare `D1Database` satisfies it."
+        },
+        {
+          "name": "AgentConnection",
+          "kind": "interface",
+          "signature": "interface AgentConnection",
+          "doc": null
+        },
+        {
+          "name": "createAgentAccess",
+          "kind": "function",
+          "signature": "(options: AgentAccessOptions) => { handle: (request: Request) => Promise<Response | null>; connectionKeys: <K extends {…",
+          "doc": null
+        },
+        {
+          "name": "formatAgentCode",
+          "kind": "function",
+          "signature": "(code: string) => string",
+          "doc": "WDJBMJHT → WDJB-MJHT."
+        },
+        {
+          "name": "generateAgentCode",
+          "kind": "function",
+          "signature": "() => string",
+          "doc": "8 random bytes, each reduced to the alphabet by its low 5 bits: 256 = 8 × 32, so every symbol is equally likely."
+        },
+        {
+          "name": "ipBucket",
+          "kind": "function",
+          "signature": "(request: Request) => string",
+          "doc": "IPv4 address, or the IPv6 /64, of the caller as Cloudflare reports it."
+        },
+        {
+          "name": "normalizeAgentCode",
+          "kind": "function",
+          "signature": "(input: unknown) => string | null",
+          "doc": "Strips everything but letters and digits and uppercases; null unless exactly 8 alphabet symbols remain."
+        },
+        {
+          "name": "roleOf",
+          "kind": "function",
+          "signature": "<R extends AgentAccessRole>(roles: readonly R[], scopes: readonly string[]) => R | null",
+          "doc": null
+        },
+        {
+          "name": "roleRank",
+          "kind": "function",
+          "signature": "(roles: readonly AgentAccessRole[], id: string | null | undefined) => number",
+          "doc": "The position of a role in its cumulative list; -1 for Custom."
+        }
+      ]
+    },
     {
       "id": "./agent-enrollment",
       "source": "src/agent-enrollment/index.ts",
@@ -591,6 +707,12 @@
           "doc": "Manifest schema this module emits."
         },
         {
+          "name": "agentConnectScript",
+          "kind": "function",
+          "signature": "(config: { id: string; name: string; origin: string; }, signup: PairSignup) => string",
+          "doc": "The connect script an agent saves and runs: `start` and `wait`."
+        },
+        {
           "name": "AgentSignup",
           "kind": "type",
           "signature": "type AgentSignup",
@@ -655,6 +777,36 @@
           "kind": "function",
           "signature": "(config: AgentSurfaceConfig, options?: { markdownPages?: Record<string, string> | undefined; }) => AgentSurfaceHandler",
           "doc": "Request handler over {@link agentSurfaceFiles}."
+        },
+        {
+          "name": "pairManifest",
+          "kind": "function",
+          "signature": "(config: { id: string; origin: string; }, signup: PairSignup) => { kind: string; start: string; poll: string; verificat…",
+          "doc": "The manifest's `signup` entry for a `pair` product."
+        },
+        {
+          "name": "pairPaths",
+          "kind": "function",
+          "signature": "(origin: string, signup: PairSignup, id: string) => { start: string; poll: string; verification: string; script: string…",
+          "doc": null
+        },
+        {
+          "name": "PairSignup",
+          "kind": "interface",
+          "signature": "interface PairSignup",
+          "doc": null
+        },
+        {
+          "name": "PairSignupRole",
+          "kind": "interface",
+          "signature": "interface PairSignupRole",
+          "doc": "The `pair` signup: an agent connects to its owner's account with a short code the owner types in the product (`createAgentAccess` serves it)."
+        },
+        {
+          "name": "pairSignupSection",
+          "kind": "function",
+          "signature": "(config: { id: string; name: string; origin: string; apiKeyEnv: string; }, signup: PairSignup) => string[]",
+          "doc": "Step 1 of the setup guide for a `pair` product."
         },
         {
           "name": "prefersMarkdown",
@@ -21504,7 +21656,7 @@
         {
           "name": "buildSessionNavItem",
           "kind": "function",
-          "signature": "<TIcon = unknown>({ id, label, icon, href, activeSessionId, emptyLabel, defaultOpen, ...subItemOptions }: BuildSessionN…",
+          "signature": "<TIcon = unknown>({ id, label, icon, href, activeSessionId, emptyLabel, defaultOpen, presentation, ...subItemOptions }:…",
           "doc": "The rail's session entry: one expandable nav row whose sub-items are the recent sessions."
         },
         {
@@ -21516,7 +21668,7 @@
         {
           "name": "buildSessionSubItems",
           "kind": "function",
-          "signature": "<TIcon = unknown>({ sessions, hrefForSession, respondingSessionIds, actions, untitledLabel, prefetch, overflow, }: Buil…",
+          "signature": "<TIcon = unknown>({ sessions, hrefForSession, respondingSessionIds, actions, untitledLabel, prefetch, overflow, dateDet…",
           "doc": "Session rows for the rail's expandable history item."
         },
         {
@@ -21784,6 +21936,12 @@
           "doc": null
         },
         {
+          "name": "SessionRailPresentation",
+          "kind": "type",
+          "signature": "type SessionRailPresentation",
+          "doc": null
+        },
+        {
           "name": "SessionRailSubItem",
           "kind": "interface",
           "signature": "interface SessionRailSubItem",
@@ -21800,6 +21958,12 @@
           "kind": "function",
           "signature": "(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>",
           "doc": "Distinguish sessions whose titles look alike in a narrow list."
+        },
+        {
+          "name": "SessionRowStatus",
+          "kind": "type",
+          "signature": "type SessionRowStatus",
+          "doc": null
         },
         {
           "name": "SessionSort",
@@ -21831,6 +21995,7 @@
       "id": "./settings-react",
       "source": "src/settings-react/index.ts",
       "dependsOn": [
+        "agent-access",
         "teams",
         "teams-react",
         "web-react",
@@ -21838,6 +22003,24 @@
       ],
       "error": null,
       "exports": [
+        {
+          "name": "AgentAccessConnection",
+          "kind": "interface",
+          "signature": "interface AgentAccessConnection",
+          "doc": "One connected agent as `GET /api/agent-access` lists it."
+        },
+        {
+          "name": "AgentAccessPanel",
+          "kind": "function",
+          "signature": "(props: AgentAccessPanelProps) => Element",
+          "doc": null
+        },
+        {
+          "name": "AgentAccessPanelProps",
+          "kind": "interface",
+          "signature": "interface AgentAccessPanelProps",
+          "doc": null
+        },
         {
           "name": "ConfirmAction",
           "kind": "function",
@@ -25404,8 +25587,8 @@
         {
           "name": "InviteAcceptPage",
           "kind": "function",
-          "signature": "({ details, onAccept, onNavigate, onResendVerification }: InviteAcceptPageProps) => Element",
-          "doc": null
+          "signature": "(props: InviteAcceptPageProps) => Element",
+          "doc": "Show an invitation and retry workspace navigation independently."
         },
         {
           "name": "InviteAcceptPageProps",
@@ -25422,8 +25605,8 @@
         {
           "name": "InviteTokenPage",
           "kind": "function",
-          "signature": "({ details, token, navigate, acceptUrl, signInPath, signUpPath, signOutUrl, appPath, }: InviteTokenPageProps) => Element",
-          "doc": null
+          "signature": "(props: InviteTokenPageProps) => Element",
+          "doc": "Accept a route invitation through the members API and open the confirmed workspace."
         },
         {
           "name": "InviteTokenPageProps",

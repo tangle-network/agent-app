@@ -2,17 +2,18 @@
 
 # @tangle-network/agent-app code map
 
-_158 entries — tsup.config `entry`. Regenerate with `agent-docs`._
+_159 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 
 | Entry | Exports | Depends on |
 |---|---|---|
+| [`./agent-access`](api/agent-access.md) | 18 | — |
 | [`./agent-enrollment`](api/agent-enrollment.md) | 15 | `hosted-agent` |
 | [`./agent-enrollment/drizzle`](api/agent-enrollment-drizzle.md) | 5 | `hosted-agent` |
 | [`./agent-profiles`](api/agent-profiles.md) | 54 | `runtime`, `tools` |
 | [`./agent-profiles/d1`](api/agent-profiles-d1.md) | 8 | `runtime`, `tools` |
 | [`./agent-profiles/drizzle`](api/agent-profiles-drizzle.md) | 1 | `runtime`, `tools` |
 | [`./agent-profiles/switch`](api/agent-profiles-switch.md) | 2 | `runtime`, `tools` |
-| [`./agent-surfaces`](api/agent-surfaces.md) | 21 | — |
+| [`./agent-surfaces`](api/agent-surfaces.md) | 27 | — |
 | [`./agent-surfaces/cli`](api/agent-surfaces-cli.md) | 0 | — |
 | [`./alerting`](api/alerting.md) | 8 | — |
 | [`./app-auth`](api/app-auth.md) | 13 | `email`, `platform` |
@@ -108,8 +109,8 @@ _158 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./sequences`](api/sequences.md) | 113 | `tools`, `web` |
 | [`./sequences-react`](api/sequences-react.md) | 106 | `sequences`, `web-react` |
 | [`./sequences/drizzle`](api/sequences-drizzle.md) | 13 | `tools`, `web` |
-| [`./session-shell`](api/session-shell.md) | 59 | — |
-| [`./settings-react`](api/settings-react.md) | 45 | `teams`, `teams-react`, `web-react`, `workspace-export` |
+| [`./session-shell`](api/session-shell.md) | 61 | — |
+| [`./settings-react`](api/settings-react.md) | 48 | `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export` |
 | [`./signoff`](api/signoff.md) | 89 | `launch-invariants` |
 | [`./signoff/cli`](api/signoff-cli.md) | 1 | `launch-invariants` |
 | [`./signoff/proof`](api/signoff-proof.md) | 22 | `launch-invariants` |
@@ -166,6 +167,14 @@ _158 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./workspace-store/d1`](api/workspace-store-d1.md) | 6 | — |
 
 ---
+
+## `./agent-access`
+
+Source: `src/agent-access/index.ts` · 18 exports
+
+`AGENT_CODE_ALPHABET`, `AGENT_CODE_LENGTH`, `AgentAccessDatabase`, `AgentAccessEvent`, `AgentAccessKey`, `AgentAccessKeyStore`, `AgentAccessOptions`, `AgentAccessRole`, `agentAccessSchemaStatements`, `AgentAccessStatement`, `AgentConnection`, `createAgentAccess`, `formatAgentCode`, `generateAgentCode`, `ipBucket`, `normalizeAgentCode`, `roleOf`, `roleRank`
+
+[Full API →](api/agent-access.md)
 
 ## `./agent-enrollment`
 
@@ -229,9 +238,9 @@ Depends on: `runtime`, `tools`
 
 ## `./agent-surfaces`
 
-Source: `src/agent-surfaces/index.ts` · 21 exports
+Source: `src/agent-surfaces/index.ts` · 27 exports
 
-`AGENT_MANIFEST_SCHEMA_VERSION`, `AgentSignup`, `agentSignupScript`, `AgentSurfaceConfig`, `AgentSurfaceEndpoint`, `AgentSurfaceError`, `AgentSurfaceFile`, `agentSurfaceFiles`, `AgentSurfaceHandler`, `AgentSurfaceLink`, `AgentSurfaceStep`, `createAgentSurfaceHandler`, `prefersMarkdown`, `renderAgentManifest`, `renderAgentSetupSkill`, `renderHomeMarkdown`, `renderLlmsFullTxt`, `renderLlmsTxt`, `TANGLE_HUB_LLMS_URL`, `TANGLE_PLATFORM_ORIGIN`, `withVaryAccept`
+`AGENT_MANIFEST_SCHEMA_VERSION`, `agentConnectScript`, `AgentSignup`, `agentSignupScript`, `AgentSurfaceConfig`, `AgentSurfaceEndpoint`, `AgentSurfaceError`, `AgentSurfaceFile`, `agentSurfaceFiles`, `AgentSurfaceHandler`, `AgentSurfaceLink`, `AgentSurfaceStep`, `createAgentSurfaceHandler`, `pairManifest`, `pairPaths`, `PairSignup`, `PairSignupRole`, `pairSignupSection`, `prefersMarkdown`, `renderAgentManifest`, `renderAgentSetupSkill`, `renderHomeMarkdown`, `renderLlmsFullTxt`, `renderLlmsTxt`, `TANGLE_HUB_LLMS_URL`, `TANGLE_PLATFORM_ORIGIN`, `withVaryAccept`
 
 [Full API →](api/agent-surfaces.md)
 
@@ -1115,19 +1124,19 @@ Depends on: `tools`, `web`
 
 ## `./session-shell`
 
-Source: `src/session-shell/index.ts` · 59 exports
+Source: `src/session-shell/index.ts` · 61 exports
 
-`activeSessionIdFromPath`, `ActiveSessionIdOptions`, `assertNavHrefsRegistered`, `buildCommandPaletteItems`, `BuildCommandPaletteItemsOptions`, `buildSessionNavItem`, `BuildSessionNavItemOptions`, `buildSessionSubItems`, `BuildSessionSubItemsOptions`, `checkNavHrefs`, `COMMAND_PALETTE_ACTIONS_GROUP`, `COMMAND_PALETTE_SESSIONS_GROUP`, `CommandPaletteAction`, `CommandPaletteGroup`, `CommandPaletteItem`, `ComposedSidebarSessions`, `composeSidebarSessions`, `ComposeSidebarSessionsOptions`, `DEFAULT_RAIL_COOKIE_NAME`, `filterCommandPaletteItems`, `flattenRouteTable`, `groupCommandPaletteItems`, `mergeSessionPages`, `NavDestination`, `NavHrefCheckOptions`, `NavHrefItem`, `NavHrefProblem`, `NavHrefProblemReason`, `NavHrefReport`, `NavRouteDef`, `NavRouteTable`, `NavScope`, `NavScopeBases`, `railCollapsedCookie`, `RailCookieOptions`, `RailPrefetch`, `readRailCollapsedCookie`, `RegisteredRoute`, `resolveActiveNavId`, `ResolveActiveNavIdOptions`, `ResolvedNavDestination`, `resolveNavDestinations`, `resolveNavHref`, `resolveScopedActiveNavId`, `ResolveScopedActiveNavIdOptions`, `resolveSessionUnread`, `ResolveSessionUnreadOptions`, `scoreCommandPaletteItem`, `sessionLabel`, `SessionPage`, `SessionRailAction`, `SessionRailNavItem`, `SessionRailSubItem`, `SessionRowActions`, `sessionRowDetails`, `SessionSort`, `SessionSummary`, `UNTITLED_SESSION_LABEL`, `writeRailCollapsedCookie`
+`activeSessionIdFromPath`, `ActiveSessionIdOptions`, `assertNavHrefsRegistered`, `buildCommandPaletteItems`, `BuildCommandPaletteItemsOptions`, `buildSessionNavItem`, `BuildSessionNavItemOptions`, `buildSessionSubItems`, `BuildSessionSubItemsOptions`, `checkNavHrefs`, `COMMAND_PALETTE_ACTIONS_GROUP`, `COMMAND_PALETTE_SESSIONS_GROUP`, `CommandPaletteAction`, `CommandPaletteGroup`, `CommandPaletteItem`, `ComposedSidebarSessions`, `composeSidebarSessions`, `ComposeSidebarSessionsOptions`, `DEFAULT_RAIL_COOKIE_NAME`, `filterCommandPaletteItems`, `flattenRouteTable`, `groupCommandPaletteItems`, `mergeSessionPages`, `NavDestination`, `NavHrefCheckOptions`, `NavHrefItem`, `NavHrefProblem`, `NavHrefProblemReason`, `NavHrefReport`, `NavRouteDef`, `NavRouteTable`, `NavScope`, `NavScopeBases`, `railCollapsedCookie`, `RailCookieOptions`, `RailPrefetch`, `readRailCollapsedCookie`, `RegisteredRoute`, `resolveActiveNavId`, `ResolveActiveNavIdOptions`, `ResolvedNavDestination`, `resolveNavDestinations`, `resolveNavHref`, `resolveScopedActiveNavId`, `ResolveScopedActiveNavIdOptions`, `resolveSessionUnread`, `ResolveSessionUnreadOptions`, `scoreCommandPaletteItem`, `sessionLabel`, `SessionPage`, `SessionRailAction`, `SessionRailNavItem`, `SessionRailPresentation`, `SessionRailSubItem`, `SessionRowActions`, `sessionRowDetails`, `SessionRowStatus`, `SessionSort`, `SessionSummary`, `UNTITLED_SESSION_LABEL`, `writeRailCollapsedCookie`
 
 [Full API →](api/session-shell.md)
 
 ## `./settings-react`
 
-Source: `src/settings-react/index.ts` · 45 exports
+Source: `src/settings-react/index.ts` · 48 exports
 
-Depends on: `teams`, `teams-react`, `web-react`, `workspace-export`
+Depends on: `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export`
 
-`ConfirmAction`, `ConfirmActionProps`, `ConfirmChange`, `confirmSettingResponse`, `ConnectionEditor`, `ConnectionSecret`, `ConnectionSource`, `DeleteCount`, `DeleteWorkspaceSection`, `DeleteWorkspaceSectionProps`, `ExportSection`, `ExportSectionProps`, `InferenceConnectionOption`, `InferenceConnectionPicker`, `InferenceSelection`, `InvitationsSection`, `InvitationsSectionProps`, `MembersSection`, `MembersSectionProps`, `ModelPlan`, `ModelPlanPicker`, `ModelPlansDocument`, `ModelPlansSection`, `providerSource`, `settingFailure`, `SettingFailure`, `SettingFailureCode`, `SettingField`, `SettingFieldRowProps`, `SettingFieldState`, `SettingsIcon`, `SettingsLayout`, `SettingsLayoutProps`, `SettingsLinkComponent`, `SettingsLinkProps`, `SettingsNav`, `SettingsNavProps`, `SettingsNavSection`, `SettingsSaveBar`, `SettingsSaveBarProps`, `TimezonePicker`, `TimezonePickerProps`, `useModelPlans`, `useSettingField`, `UseSettingFieldOptions`
+`AgentAccessConnection`, `AgentAccessPanel`, `AgentAccessPanelProps`, `ConfirmAction`, `ConfirmActionProps`, `ConfirmChange`, `confirmSettingResponse`, `ConnectionEditor`, `ConnectionSecret`, `ConnectionSource`, `DeleteCount`, `DeleteWorkspaceSection`, `DeleteWorkspaceSectionProps`, `ExportSection`, `ExportSectionProps`, `InferenceConnectionOption`, `InferenceConnectionPicker`, `InferenceSelection`, `InvitationsSection`, `InvitationsSectionProps`, `MembersSection`, `MembersSectionProps`, `ModelPlan`, `ModelPlanPicker`, `ModelPlansDocument`, `ModelPlansSection`, `providerSource`, `settingFailure`, `SettingFailure`, `SettingFailureCode`, `SettingField`, `SettingFieldRowProps`, `SettingFieldState`, `SettingsIcon`, `SettingsLayout`, `SettingsLayoutProps`, `SettingsLinkComponent`, `SettingsLinkProps`, `SettingsNav`, `SettingsNavProps`, `SettingsNavSection`, `SettingsSaveBar`, `SettingsSaveBarProps`, `TimezonePicker`, `TimezonePickerProps`, `useModelPlans`, `useSettingField`, `UseSettingFieldOptions`
 
 [Full API →](api/settings-react.md)
 
