@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.160
+
+- Studio dims and blurs the viewer behind a delete confirmation again (#1755)
+
 ## 4.0.159
 
 - Wrap the model row's capability line instead of cutting it off (#1752)
