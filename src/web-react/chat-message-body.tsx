@@ -2,6 +2,8 @@
 import { useMemo, type ReactNode } from 'react'
 import { useSmoothText } from './smooth-text'
 import { pendingApprovalOf, toolCallFailed, ToolCallCard } from './chat-tool-call'
+import { ReasoningRow } from './reasoning-row'
+import { ChevronDown } from './control-glyphs'
 import type { ChatToolCallInfo, ChatUiMessage, ChatMessageSegment, ChatNoticeTone, ProposalApprovalHandlers, ToolDetailRenderers } from './chat-message-types'
 
 /** The blinking insertion caret shown at the end of streaming answer text.
@@ -119,12 +121,15 @@ export function SegmentedBody({
     | { kind: 'text'; index: number; content: string }
     | { kind: 'tools'; index: number; calls: ChatToolCallInfo[] }
     | { kind: 'notice'; index: number; tone: ChatNoticeTone; content: string }
+    | { kind: 'reasoning'; index: number; content: string; startedAt?: number; endedAt?: number }
   > = []
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i]
     if (!seg) continue
     if (seg.kind === 'text') {
       groups.push({ kind: 'text', index: i, content: seg.content })
+    } else if (seg.kind === 'reasoning') {
+      groups.push({ ...seg, index: i })
     } else if (seg.kind === 'notice') {
       groups.push({ kind: 'notice', index: i, tone: seg.tone, content: seg.content })
     } else {
@@ -146,6 +151,20 @@ export function SegmentedBody({
   // layout is byte-for-byte what it was.
   const children: ReactNode[] = []
   for (const g of groups) {
+    if (g.kind === 'reasoning') {
+      // Thinking reads where it happened. Only the trailing run of a live turn is still thinking; one the model moved
+      // on from (a tool call, text) is settled even when its producer sent no end time.
+      children.push(
+        <ReasoningRow
+          key={`reasoning-${g.index}`}
+          text={g.content}
+          startedAt={g.startedAt}
+          endedAt={g.endedAt}
+          thinking={streaming && g.index === lastIndex && g.endedAt === undefined}
+        />,
+      )
+      continue
+    }
     if (g.kind === 'notice') {
       children.push(<SegmentNotice key={`notice-${g.index}`} tone={g.tone} content={g.content} />)
       continue
@@ -194,10 +213,11 @@ export function SegmentedBody({
       // Keep the disclosure identity as calls append or settle. Its native
       // open state belongs to the reader, not to each streaming update.
       children.push(
-        <details key={`tools-fold-${g.index}`}>
+        <details key={`tools-fold-${g.index}`} className="group/fold">
           {/* No horizontal padding: the fold line hangs on the same left edge
               as the rows it reveals, so opening it does not shift the column. */}
-          <summary className="cursor-pointer select-none rounded-md py-0.5 text-xs font-medium text-muted-foreground [transition:color_var(--motion-control)] hover:text-foreground">
+          <summary className="flex w-fit cursor-pointer list-none select-none items-center gap-1 rounded-md py-0.5 text-xs font-medium text-muted-foreground [transition:color_var(--motion-control)] hover:text-foreground [&::-webkit-details-marker]:hidden">
+            <ChevronDown className="size-3.5 -rotate-90 [transition:transform_var(--motion-control)] group-open/fold:rotate-0" />
             <span aria-live="polite">{summary}</span>
           </summary>
           <div className="mt-1.5 flex flex-col gap-1.5">

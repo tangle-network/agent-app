@@ -172,6 +172,7 @@ function AssistantMessageImpl({
     (s) => (s.kind === 'text' || s.kind === 'notice') && s.content.trim(),
   ))
 
+  const inlineReasoning = Boolean(segments?.some((s) => s.kind === 'reasoning'))
   const answerScroll = useChatScroll()
   const quiet = chrome === 'quiet'
   const actions = quiet ? renderAssistantActions?.(msg) : null
@@ -198,7 +199,8 @@ function AssistantMessageImpl({
       <div ref={msg.speaker ? answerScroll.contentRef : undefined}>
       <ReasoningRow
         className="mb-2"
-        text={msg.reasoning ?? ''}
+        // Segments that carry the thinking in order draw it in place, so it is never shown twice.
+        text={inlineReasoning ? '' : msg.reasoning ?? ''}
         startedAt={msg.reasoningStartedAt}
         endedAt={msg.reasoningEndedAt}
         thinking={streaming && !hasAnswerText && msg.reasoningEndedAt === undefined}
@@ -269,7 +271,8 @@ function AssistantMessageImpl({
         </div>
       )}
       </div></div>
-      {quiet && (
+      {/* Copy and the reply's actions belong to a finished reply, not to a running turn. */}
+      {quiet && !streaming && (
         <div
           data-testid="message-meta-lane"
           className={actions ? REPLY_ACTIONS_CLASS : QUIET_META_LANE_CLASS}
