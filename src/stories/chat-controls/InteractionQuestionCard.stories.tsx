@@ -14,7 +14,7 @@ import {
 } from './fixtures'
 
 /**
- * The agent-ask card. The pending stories submit through the fake answer route
+ * The card for a question the agent asks. The pending stories submit through the fake answer route
  * and flip to "Answered" on success; the expired one late-answers as a new
  * chat message.
  */

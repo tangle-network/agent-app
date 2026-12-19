@@ -121,7 +121,7 @@ Use hospitality-agent #48's `scripts/export-majo-agent.mjs`. Its input is an ope
 }
 ```
 
-The phone numbers and replacement strings above are deliberately synthetic placeholders, not Drew's enrollment. Set them from the attested handoff and live Hub records. Use explicit least-privilege capabilities instead of `*` where the connected application's action roster is known. Never assign the owner's email/calendar connections to a staff/vendor backend. Set an explicit registered Router model to override the strong general default when the deployment's catalog requires it.
+The phone numbers and replacement strings above are deliberately synthetic placeholders, not a real person's enrollment. Set them from the attested handoff and live Hub records. Use explicit least-privilege capabilities instead of `*` where the connected application's action roster is known. Never assign the owner's email/calendar connections to a staff/vendor backend. Set an explicit registered Router model to override the strong general default when the deployment's catalog requires it.
 
 In a trusted GTR checkout with the released SDK cohort installed:
 
