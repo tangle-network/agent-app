@@ -27,7 +27,7 @@ const ROLE_DESCRIPTION: Record<AssignableWorkspaceRole, string> = {
 }
 
 /** A product's own role, such as a connected agent's access: its label and the line under it in the open list. */
-export interface RoleSelectOption {
+interface RoleSelectOption {
   id: string
   label: string
   line: string

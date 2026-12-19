@@ -96,6 +96,9 @@ export async function* streamSandboxPrompt(
   try {
     options?.signal?.throwIfAborted()
     backend = await resolveSandboxPromptBackend(shell, options ?? {}, 'streamSandboxPrompt')
+    // Before any box call: preparation sends the same inline profile, so a dispatch that cannot fit is refused
+    // before it creates a session or a revision for a run that can never be sent.
+    assertIsolatedDispatchWithinCap({ prompt, backend, expectedSecretProfileReceipt: options?.expectedSecretProfileReceipt })
     // A secret turn the caller did not prepare is prepared here, from the backend this call sends. A resumed
     // cursor sends no backend and keeps its original admission.
     if (options?.secretProfileIsolation && !options.lastEventId && !options.expectedSecretProfileReceipt) {
@@ -103,7 +106,6 @@ export async function* streamSandboxPrompt(
       if (!sessionId) throw new Error('A secret-isolated turn needs its session id')
       options = { ...options, ...await prepareSecretTurn(box, { sessionId, importFrom: options.importFromSessionId, backend }) }
     }
-    assertIsolatedDispatchWithinCap({ prompt, backend, expectedSecretProfileReceipt: options?.expectedSecretProfileReceipt })
     options?.signal?.throwIfAborted()
   } catch (error) {
     // A known local refusal before dispatch differs from losing observation of

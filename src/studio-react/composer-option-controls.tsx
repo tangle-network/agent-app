@@ -441,13 +441,17 @@ export function GenerationSettings({
   const panelId = useId()
   useCloseWhenScrolledOut(open, setOpen, triggerRef, bandRef)
 
-  useEffect(() => {
+  // A new lane or model closes the menu in the render that shows it. An effect would also run on mount, and a
+  // click that lands before the new pill's effects flush would open the menu and have the reset close it again.
+  const [shownKey, setShownKey] = useState(resetKey)
+  if (shownKey !== resetKey) {
+    setShownKey(resetKey)
     setOpen(false)
     setMore(false)
     setActive(null)
     setCustomOpen(false)
     setFocusAfterSelect(null)
-  }, [resetKey])
+  }
 
   useEffect(() => {
     if (open) panelRef.current?.querySelector<HTMLButtonElement>('[data-setting-key]')?.focus()

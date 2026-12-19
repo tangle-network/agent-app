@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.151
+
+- Send a message to a running turn, read at its next step (#1742)
+
 ## 4.0.150
 
 - Draw a turn's thinking where it happened, and keep reply actions off a running turn (#1741)

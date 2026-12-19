@@ -67,6 +67,8 @@ export interface AgentProfileEditorConfig {
   harnesses?: readonly Harness[]
   /** Thinking levels for a harness and model. Defaults to the levels that harness applies, plus Auto. */
   thinkingLevels?: (input: { harness?: Harness; model?: CatalogModel }) => readonly EffortLevel[]
+  /** False when the host does not persist or run a small model, so the field is hidden. Defaults to true. */
+  smallModel?: boolean
   /** GitHub sources through the product's checks. Without it, GitHub sources are typed by hand. */
   github?: {
     port: ProfileEditorGitHubPort
@@ -478,7 +480,7 @@ function AgentProfileEditorView({ className, error, jsonDirty, unsupportedResour
               disabled={editingDisabled}
               onChange={level => model({ ...value.model, reasoningEffort: level === 'auto' ? undefined : level as NonNullable<AgentProfile['model']>['reasoningEffort'] })} />
           </Field>
-          {modelField('Small model', 'small', 'A faster model for short tasks such as titles and summaries.')}
+          {config?.smallModel !== false && modelField('Small model', 'small', 'A faster model for short tasks such as titles and summaries.')}
         </div>
         {modelNotice && <StatusLine tone="neutral">{modelNotice}</StatusLine>}
       </Section>}

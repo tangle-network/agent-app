@@ -7,8 +7,14 @@
  * second one), the interaction registry, and a real directory as the box's file
  * tree. `execution.started` announces `dispatchGuard`, and a guarded POST is
  * refused before admission with 409 TURN_COMPLETED or SESSION_BUSY, as the
- * sidecar does. The test decides what each new run does (`onRun`).
+ * sidecar does. A created session (`POST /agents/sessions`) reads as `queued`
+ * until its first run; a secret-isolated one prepares its backend on
+ * `POST /agents/sessions/{id}/public-profile-revisions/prepare`, and an isolated
+ * run is refused with 400 unless it names that session and a receipt prepared
+ * there for its request digest (agent-container `agents-stream-admission.ts`).
+ * The test decides what each new run does (`onRun`).
  */
+import { createHmac } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -32,6 +38,10 @@ export interface RuntimeRun {
 
 export interface SidecarRuntimePeer {
   runs: Map<string, RuntimeRun>
+  /** Sessions created by `POST /agents/sessions`, with the backend each declared. */
+  sessions: Map<string, { backend?: Record<string, unknown>; importFromSessionId?: string }>
+  /** Secret revisions this runtime prepared, by session id, in order: the request digest each receipt pins. */
+  prepared: Map<string, Array<{ digest: string; receipt: string }>>
   /** Every admission request, by execution id, including repeats of a run that already exists; never a guard refusal. */
   sends: string[]
   unknown: string[]
@@ -54,6 +64,8 @@ export function createSidecarRuntimePeer(options: {
   onRun(run: RuntimeRun, peer: SidecarRuntimePeer): void
 }): SidecarRuntimePeer {
   const runs = new Map<string, RuntimeRun>()
+  const sessions: SidecarRuntimePeer['sessions'] = new Map()
+  const prepared: SidecarRuntimePeer['prepared'] = new Map()
   const sends: string[] = []
   const unknown: string[] = []
   const push = (run: RuntimeRun, event: RuntimeEvent) => {
@@ -63,7 +75,7 @@ export function createSidecarRuntimePeer(options: {
   }
   const ids = (run: RuntimeRun) => ({ executionId: run.executionId, sessionId: run.sessionId })
   const peer: SidecarRuntimePeer = {
-    runs, sends, unknown, push,
+    runs, sessions, prepared, sends, unknown, push,
     finish(run, answer) {
       push(run, { type: 'text', data: { text: answer, ...ids(run) } })
       push(run, { type: 'result', data: { finalText: answer, response: answer, success: true, ...ids(run) } })
@@ -85,10 +97,30 @@ export function createSidecarRuntimePeer(options: {
       const inSession = (sessionId: string) => [...runs.values()].filter(run => run.sessionId === sessionId)
       const completedTurn = (sessionId: unknown, turnId: unknown) =>
         [...runs.values()].find(run => run.turnId === turnId && run.sessionId === sessionId && run.terminal === 'completed')
+      const isolated = (sessionId: string) =>
+        (sessions.get(sessionId)?.backend?.metadata as { profileSecretIsolation?: unknown } | undefined)?.profileSecretIsolation === true
+      if (path === '/agents/sessions' && request.method === 'POST') {
+        const input = JSON.parse(body) as { sessionId?: string; backend?: Record<string, unknown>; importFromSessionId?: string }
+        const id = input.sessionId ?? crypto.randomUUID()
+        sessions.set(id, { backend: input.backend, importFromSessionId: input.importFromSessionId })
+        return json({ id, status: 'queued' })
+      }
+      const preparation = path.match(/^\/agents\/sessions\/([^/]+)\/public-profile-revisions\/prepare$/)
+      if (preparation && request.method === 'POST') {
+        const sessionId = decodeURIComponent(preparation[1]!)
+        if (!sessions.has(sessionId)) return json({ success: false, error: { code: 'SESSION_NOT_FOUND', message: 'Session not found' } }, 404)
+        const input = JSON.parse(body) as { expectedPublicProfileRequestDigest: string; secret?: boolean }
+        if (input.secret && !isolated(sessionId)) return json({ success: false, error: { message: 'Secret profile preparation requires an isolated session' } }, 400)
+        const hex = (value: string) => createHmac('sha256', 'sidecar-runtime-peer').update(value).digest('hex')
+        const receipt = `hmac-sha256:${hex(`${sessionId}:${input.expectedPublicProfileRequestDigest}`)}`
+        prepared.set(sessionId, [...prepared.get(sessionId) ?? [], { digest: input.expectedPublicProfileRequestDigest, receipt }])
+        return json({ workspacePlanDigest: `sha256:${hex(input.expectedPublicProfileRequestDigest)}`, executorReceipt: receipt, conflicts: [] })
+      }
       const session = path.match(/^\/agents\/sessions\/([^/]+)(\/runs|\/interactions)?$/)
       if (session && request.method === 'GET' && !session[2]) {
-        const latest = inSession(decodeURIComponent(session[1]!)).at(-1)
-        if (!latest) return json({ error: 'Session not found' }, 404)
+        const sessionId = decodeURIComponent(session[1]!)
+        const latest = inSession(sessionId).at(-1)
+        if (!latest) return sessions.has(sessionId) ? json({ id: sessionId, status: 'queued' }) : json({ error: 'Session not found' }, 404)
         return json({ id: latest.sessionId, status: latest.terminal ?? 'running', latestExecutionId: latest.executionId,
           ...(latest.terminal ? {} : { activeExecutionId: latest.executionId }) })
       }
@@ -116,7 +148,13 @@ export function createSidecarRuntimePeer(options: {
       if (path === '/messages') return json([])
       if (path === '/agents/run/stream' && request.method === 'POST') {
         const input = JSON.parse(body) as { sessionId: string; turnId?: string; runControlRef?: unknown; detach?: boolean
-          dispatchGuard?: boolean; parts?: Array<{ type: string; text?: string }>; backend: Record<string, unknown> }
+          dispatchGuard?: boolean; parts?: Array<{ type: string; text?: string }>; backend: Record<string, unknown>
+          expectedPublicProfileRequestDigest?: string; expectedSecretProfileReceipt?: string }
+        const secret = (input.backend?.metadata as { profileSecretIsolation?: unknown } | undefined)?.profileSecretIsolation === true
+          || input.backend?.runtimeSecrets !== undefined || input.expectedSecretProfileReceipt !== undefined
+        if (secret && !(isolated(input.sessionId) && prepared.get(input.sessionId)?.some(revision =>
+          revision.receipt === input.expectedSecretProfileReceipt && revision.digest === input.expectedPublicProfileRequestDigest)))
+          return json({ success: false, error: { message: 'Secret profile run requires an isolated session and prelaunch receipt' } }, 400)
         const active = input.dispatchGuard && input.sessionId ? inSession(input.sessionId).at(-1) : undefined
         if (input.dispatchGuard && input.turnId && completedTurn(input.sessionId, input.turnId))
           return json({ success: false, error: { code: 'TURN_COMPLETED', message: `Turn ${input.turnId} already completed` } }, 409)
