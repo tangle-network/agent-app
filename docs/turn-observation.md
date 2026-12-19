@@ -116,6 +116,7 @@ await runNativeCompletionWorkflow({
 Products own their storage, authorization, continuation policy, billing ownership, and file reconciliation.
 Reserve each continuation atomically before dispatch and prevent new admissions after closure.
 An expired owner lease may close only under the observer's terminal or absent-dispatch checks.
+A dispatch that created no execution, because it failed before its send witness or the Sandbox answered the run with a 4xx (`isSandboxRunDispatchRefusal`), sets the admission's `dispatchRefusal`; the observer then settles it as failed on its first pass instead of waiting out the absent-dispatch deadline with the workspace held. An outcome the dispatch cannot prove, such as a 5xx or a lost connection, keeps that deadline.
 Use one product finalizer for live and recovered output, including successful files from failed executions.
 Promote files before deciding whether an answer contains visible output.
 

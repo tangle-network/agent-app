@@ -7,6 +7,7 @@ import { runForegroundSandboxSingleFlight } from '../sandbox/foreground-single-f
 import { ensureWorkspaceSandbox, peekWorkspaceSandbox, streamSandboxPrompt } from '../sandbox/index'
 import type { SandboxRuntimeConfig } from '../sandbox/configuration'
 import { secretSessionId } from '../sandbox/secret-session'
+import { isSandboxRunDispatchRefusal } from '../sandbox/transient-failure'
 import type { ProviderResolutionConfig } from '../sandbox/model'
 import { sandboxPromptExecutionOptions, type StreamSandboxPromptOptions } from '../sandbox/prompt-options'
 import type { ChatTurnStoreBindings } from './route-storage'
@@ -41,6 +42,13 @@ export interface ChatTurnSandboxBinding {
   model: string
 }
 
+/** A registered durable owner, as `completionOwner` returns it (preset-cloudflare `createNativeCompletionOwner().register()`). */
+export interface ChatTurnCompletionRegistration {
+  /** The dispatch created no execution: it failed before its send, or the Sandbox refused the run with a 4xx
+   *  (`isSandboxRunDispatchRefusal`). The owner settles the turn as failed and releases its lock. */
+  refused?(error: unknown): Promise<void>
+}
+
 /** Domain data for the default lane, instead of constructing producers or admission hooks. */
 export interface ChatTurnDefaultBackend<TContext = unknown, TResource = unknown> {
   model?: string
@@ -65,8 +73,11 @@ export interface ChatTurnDefaultBackend<TContext = unknown, TResource = unknown>
   /** A durable owner for a sandbox turn, so its answer outlives the request (a closed tab, a lost connection): called
    *  after the box is resolved and the turn lock is held, before the prompt is dispatched, with the session and execution the dispatch uses.
    *  It registers the owner (preset-cloudflare `createNativeCompletionOwner`, as creative-agent does) and then calls
-   *  `args.handoffCompletion()`. A throw fails the turn before any native work starts. */
-  completionOwner?(input: { args: ChatTurnProduceArgs<TContext, TResource>; box: SandboxInstance; sessionId: string; executionId: string }): Promise<void>
+   *  `args.handoffCompletion()`. A throw fails the turn before any native work starts. Return the owner's registration
+   *  (`register()`'s result): a dispatch that creates no execution then settles the turn and frees the workspace at once.
+   *  Without it, the owner holds the turn lock until its absent-dispatch deadline (10 minutes). */
+  completionOwner?(input: { args: ChatTurnProduceArgs<TContext, TResource>; box: SandboxInstance; sessionId: string; executionId: string }):
+    Promise<void | ChatTurnCompletionRegistration>
   /** The product's own MCP tools for this sandbox turn, mounted outside the authored profile, and the secret values their
    *  headers reference (`runtimeAttachments` and `runtimeSecrets` on the prompt). A secret reaches neither the profile nor
    *  the box environment, so an agent holds no credential to call the product outside its tools. A turn with secrets
@@ -86,6 +97,19 @@ export interface ChatTurnDefaultBackend<TContext = unknown, TResource = unknown>
   computer?: {
     files?(args: ChatTurnProduceArgs<TContext, TResource>): ComputerVault | undefined
     allowedModels?(args: ChatTurnProduceArgs<TContext, TResource>, signal: AbortSignal): Promise<Outcome<readonly string[] | null>>
+  }
+}
+
+async function refuseCompletion(owner: void | ChatTurnCompletionRegistration, error: unknown, executionId: string): Promise<void> {
+  if (!owner?.refused) {
+    console.warn('[chat-routes] a dispatch that created no execution stays with its durable owner until its deadline: completionOwner returned no registration', { executionId })
+    return
+  }
+  try {
+    await owner.refused(error)
+  } catch (failure) {
+    console.warn('[chat-routes] durable owner did not record a refused dispatch', { executionId,
+      error: failure instanceof Error ? failure.message : String(failure) })
   }
 }
 
@@ -182,14 +206,25 @@ export function createDefaultChatBackend<TContext, TResource>(projectId: string,
         isolationPrincipal: args.identity.userId, importFromSessionId: args.identity.sessionId } : {}
       const box = await acquire(args, binding)
       const completionOwner = config.completionOwner
-      const dispatch = (signal: AbortSignal) => streamSandboxPrompt(provider ? { ...binding.shell, provider } : binding.shell, box,
-        normalizeChatPromptForSandbox(args.prompt), { ...promptOptions(args), ...tools, ...isolation, model, harness: binding.harness, signal })
+      const dispatch = (signal: AbortSignal, onDispatch?: () => void) => streamSandboxPrompt(provider ? { ...binding.shell, provider } : binding.shell, box,
+        normalizeChatPromptForSandbox(args.prompt), { ...promptOptions(args), ...tools, ...isolation, model, harness: binding.harness, signal, onDispatch })
       return { model, modelPolicy, modelFailover: false as const, errorNotice: true,
         // The route pulls openEvents only after the turn lock, so the durable owner registers holding it.
         openEvents: ({ signal }: { model: string; signal: AbortSignal }) => completionOwner
           ? (async function* () {
-            await completionOwner({ args, box, sessionId, executionId: args.executionId })
-            yield* dispatch(signal)
+            const owner = await completionOwner({ args, box, sessionId, executionId: args.executionId })
+            let sent = false, delivered = false
+            try {
+              for await (const event of dispatch(signal, () => { sent = true })) {
+                delivered = true
+                yield event
+              }
+            } catch (error) {
+              // No execution exists, so nothing will ever settle the owner's admission: it would hold the workspace
+              // until its absent-dispatch deadline. The person still reads the refusal from this stream.
+              if (!sent || (!delivered && isSandboxRunDispatchRefusal(error))) await refuseCompletion(owner, error, args.executionId)
+              throw error
+            }
           })()
           : dispatch(signal),
       }

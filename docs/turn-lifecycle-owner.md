@@ -38,6 +38,8 @@ Why this rather than reconciling the five: each extra place is another writer of
 
 `createNativeCompletionOwner` in `/preset-cloudflare` binds an existing admission table, chat message store, Workflow binding and fenced turn lock to the maintained `runNativeCompletionWorkflow` algorithm. A product supplies its authorized Sandbox resolver, reconciliation and settlement effects; the shared owner owns D1 leases, bounded trace checkpoints, deterministic transcript rows, terminal buffers and lock release. The table is supplied by the product, so adoption keeps existing admissions and Workflow payloads readable without copying their storage implementation.
 
+A dispatch that created no execution calls the registration's `refused(error)`: it records the refusal on the admission, writes the turn's failed row and `error` status and releases the lock in the request, and the Workflow settles it on its first observation. The default backend does this when `completionOwner` returns `register()`'s result.
+
 The attached projection may release its thread early only after the exact native ledger reports success, reconciliation completes, and the same deterministic assistant row and terminal buffer have been persisted. Settlement remains with the durable Workflow. An incomplete reconciliation, stopped stream or failure leaves release to that owner. Trace delivery runs after lock release with the original root and span identities; retries cannot keep a completed thread locked. Product settlement callbacks run outside an enclosing shared Workflow step, so products can retain their own named idempotent steps.
 
 ## Tests: today's failures

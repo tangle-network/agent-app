@@ -49,4 +49,4 @@ export * from './steer'
 export * from './stored-attachments'
 
 export type { ChatTurnStoreBindings } from './route-storage'
-export type { ChatTurnEnvironment, ChatTurnDefaultBackend, ChatTurnSandboxBinding } from './default-backend'
+export type { ChatTurnEnvironment, ChatTurnDefaultBackend, ChatTurnSandboxBinding, ChatTurnCompletionRegistration } from './default-backend'

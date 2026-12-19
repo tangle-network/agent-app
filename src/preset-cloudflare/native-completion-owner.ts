@@ -186,7 +186,9 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
           return observation.state === 'running' ? null : observation.receipt
         },
         prepare: async (_initial, receipt) => {
-          if ((await required()).vaultReconciledAt) return receipt
+          // A refused dispatch ran nothing on the box, so it has no files to reconcile.
+          const admitted = await required()
+          if (admitted.vaultReconciledAt || admitted.checkpoint.dispatchRefusal) return receipt
           for (let pass = 0; ; pass++) {
             const complete = await step.do(`${name}:vault-reconciliation:${pass}`, async () => {
               const { payload } = await required(), source = await input.source(payload)
@@ -248,6 +250,27 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
           } catch (error) {
             // The durable owner still writes the row and releases the lock.
             console.warn('native completion early release skipped', error instanceof Error ? error.message : String(error))
+          }
+        },
+        /** The dispatch created no execution: nothing reached the box, or the Sandbox refused the run with a 4xx
+         *  (`isSandboxRunDispatchRefusal`). Records the refusal on the admission, so the Workflow's next observation
+         *  settles it, then writes the failed turn's row and terminal buffer and releases the lock here, so the
+         *  workspace's next message is admitted at once rather than after the absent-dispatch deadline. */
+        async refused(error: unknown) {
+          const { executionId, nativeExecutionId } = input.payload
+          const reason = (error instanceof Error ? error.message : String(error)).slice(0, 2_000)
+          if (!await store.refuse(executionId, nativeExecutionId, reason)) return
+          try {
+            const row = await store.read(executionId)
+            if (!row) return
+            const observation = await observe(row.payload, input.source, true)
+            if (observation.state !== 'failed') return
+            await persistTranscript(row.payload, observation.receipt)
+            await finalizeBuffer(row.payload, observation.receipt)
+            await releaseLock(row.payload)
+          } catch (failure) {
+            // The durable owner still settles the recorded refusal.
+            console.warn('native completion refusal release skipped', failure instanceof Error ? failure.message : String(failure))
           }
         },
         async capture(eventType?: string) {

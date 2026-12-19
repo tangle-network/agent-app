@@ -49,6 +49,7 @@ import type { ModelFailoverAttempt } from '../model-resolution/failover'
 import type { ModelPolicy } from '../policy-filters/index'
 import { isTerminalPromptEvent } from '../sandbox/prompt-events'
 import { SandboxRunError } from '../sandbox/sandbox-run-error'
+import { isSandboxRunDispatchRefusal } from '../sandbox/transient-failure'
 import {
   failureIds,
   failureCode,
@@ -556,8 +557,9 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
     } catch (streamErr) {
       // A later fallback refusal cannot clear an earlier unobserved execution.
       // Count opens at their owner: failover may buffer the first native events.
+      // A run the Sandbox refused with a 4xx was never admitted, like one refused before its send.
       preflightRefused = !observedSourceEvent && openAttempts() === 1
-        && streamErr instanceof SandboxRunError && streamErr.code === 'sandbox_unavailable'
+        && ((streamErr instanceof SandboxRunError && streamErr.code === 'sandbox_unavailable') || isSandboxRunDispatchRefusal(streamErr))
       const diagnostic = sandboxStreamFailureDiagnostic(streamErr)
       // `person` logs the reason once, with its class and failure note.
       const statusCode = asRecord(streamErr)?.statusCode ?? asRecord(streamErr)?.status
