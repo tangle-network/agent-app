@@ -4,7 +4,7 @@
 
 Source: `src/agent-surfaces/index.ts`
 
-21 exports.
+27 exports.
 
 ### `AGENT_MANIFEST_SCHEMA_VERSION`
 
@@ -12,6 +12,14 @@ Source: `src/agent-surfaces/index.ts`
 
 ```ts
 "2026-10-09"
+```
+
+### `agentConnectScript`
+
+`function` — The connect script an agent saves and runs: `start` and `wait`.
+
+```ts
+(config: { id: string; name: string; origin: string; }, signup: PairSignup) => string
 ```
 
 ### `AgentSignup`
@@ -100,6 +108,46 @@ interface AgentSurfaceStep
 
 ```ts
 (config: AgentSurfaceConfig, options?: { markdownPages?: Record<string, string> | undefined; }) => AgentSurfaceHandler
+```
+
+### `pairManifest`
+
+`function` — The manifest's `signup` entry for a `pair` product.
+
+```ts
+(config: { id: string; origin: string; }, signup: PairSignup) => { kind: string; start: string; poll: string; verificat…
+```
+
+### `pairPaths`
+
+`function`
+
+```ts
+(origin: string, signup: PairSignup, id: string) => { start: string; poll: string; verification: string; script: string…
+```
+
+### `PairSignup`
+
+`interface`
+
+```ts
+interface PairSignup
+```
+
+### `PairSignupRole`
+
+`interface` — The `pair` signup: an agent connects to its owner's account with a short code the owner types in the product (`createAgentAccess` serves it).
+
+```ts
+interface PairSignupRole
+```
+
+### `pairSignupSection`
+
+`function` — Step 1 of the setup guide for a `pair` product.
+
+```ts
+(config: { id: string; name: string; origin: string; apiKeyEnv: string; }, signup: PairSignup) => string[]
 ```
 
 ### `prefersMarkdown`

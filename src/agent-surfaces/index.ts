@@ -21,6 +21,8 @@
  * Web-standard `Request`/`Response` only: safe in Workers, Node and browsers.
  */
 
+import { pairManifest, pairSignupSection, type PairSignup } from './pair'
+
 /** Manifest schema this module emits. Additive over the 2026-06-16 shape. */
 export const AGENT_MANIFEST_SCHEMA_VERSION = '2026-10-09'
 
@@ -87,6 +89,7 @@ export type AgentSignup =
       /** Numbered steps the owner performs; each one is a human input. */
       steps: string[]
     }
+  | PairSignup
 
 export interface AgentSurfaceConfig {
   /** Short id used in the skill name: `tangle-<id>-setup`. */
@@ -287,6 +290,7 @@ function signupCli(signup: AgentSignup) {
 
 function signupSection(config: AgentSurfaceConfig, afterIndex: boolean): string[] {
   const env = config.apiKeyEnv
+  if (config.signup.kind === 'pair') return pairSignupSection(config, config.signup)
   if (config.signup.kind === 'manual') {
     return [
       '## 1. Get a key',
@@ -378,7 +382,8 @@ export function renderAgentSetupSkill(config: AgentSurfaceConfig): string {
 function setupSkill(config: AgentSurfaceConfig, afterIndex: boolean): string {
   const origin = trimOrigin(config.origin)
   const install = config.install.length > 0 ? ', install the client' : ''
-  const access = config.signup.kind === 'device' ? 'get a scoped key with one owner approval' : 'use an owner-provided API key'
+  const access = config.signup.kind === 'device' ? 'get a scoped key with one owner approval'
+    : config.signup.kind === 'pair' ? 'connect with a code your owner types' : 'use an owner-provided API key'
   const description = `Set up ${config.name} for this agent. Learn how to ${access}${install}, make a call and verify the result.`
   // Signup is step 1; the sections a product has are numbered on from there,
   // so a product with nothing to install reads 1, 2, 3.
@@ -607,7 +612,7 @@ export function renderAgentManifest(config: AgentSurfaceConfig): Record<string, 
           payment: 'Prepaid credit on the owner account. A paid call the account cannot fund is refused, and its error names how to continue.',
           add_credits: `${TANGLE_PLATFORM_ORIGIN}/app/billing`,
         }
-      : { kind: 'manual', steps: config.signup.steps }
+      : config.signup.kind === 'pair' ? pairManifest(config, config.signup) : { kind: 'manual', steps: config.signup.steps }
   return {
     ...config.manifest,
     schema_version: AGENT_MANIFEST_SCHEMA_VERSION,
@@ -739,3 +744,5 @@ export function createAgentSurfaceHandler(
     },
   }
 }
+
+export { agentConnectScript, pairManifest, pairPaths, pairSignupSection, type PairSignup, type PairSignupRole } from './pair'

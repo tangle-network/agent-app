@@ -185,13 +185,25 @@ function stylesheet() {
     ['./compat.generated.css', { text: compat, layer: 'theme' }],
     ['@tangle-network/charts/react/flow-waterfall.css', { text: readFileSync(require.resolve('@tangle-network/charts/react/flow-waterfall.css'), 'utf8'), layer: null }],
     ...['@tangle-network/brand/styles/presentation.css', '@tangle-network/ui/styles/presentation.css']
-      .map(id => [id, { text: readFileSync(require.resolve(id), 'utf8'), layer: null }]),
+      .map(id => [id, { text: readFileSync(require.resolve(id), 'utf8'), layer: null, from: require.resolve(id) }]),
   ])
+  // A reviewed stylesheet's own relative imports are inlined too, so the package ships no runtime @import.
+  // ui 11.51.102's presentation.css starts with @import "./work-reader.css".
+  const nested = new Set(['work-reader.css'])
+  const inline = (text, from) => {
+    const root = postcss.parse(text)
+    root.walkAtRules('import', (rule) => {
+      const file = /^['"]\.\/([\w.-]+\.css)['"]$/.exec(rule.params)?.[1]
+      if (!from || !file || !nested.has(file)) throw new Error(`Unreviewed nested theme import: ${rule.params}`)
+      rule.replaceWith(...postcss.parse(readFileSync(join(dirname(from), file), 'utf8')).nodes)
+    })
+    return root.nodes
+  }
   css.walkAtRules('import', (rule) => {
     const match = /^['"]([^'"]+)['"](?:\s+layer\((theme)\))?$/.exec(rule.params)
     const entry = match && imports.get(match[1])
     if (!entry || (match[2] ?? null) !== entry.layer) throw new Error(`Unreviewed theme import: ${rule.params}`)
-    const nodes = postcss.parse(entry.text).nodes
+    const nodes = inline(entry.text, entry.from)
     if (entry.layer) rule.replaceWith(postcss.atRule({ name: 'layer', params: entry.layer, nodes }))
     else rule.replaceWith(...nodes)
   })
