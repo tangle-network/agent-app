@@ -21,7 +21,7 @@
  * Web-standard `Request`/`Response` only: safe in Workers, Node and browsers.
  */
 
-import { pairManifest, pairSignupSection, type PairSignup } from './pair.js'
+import { pairManifest, pairSignupSection, type PairSignup } from './pair'
 
 /** Manifest schema this module emits. Additive over the 2026-06-16 shape. */
 export const AGENT_MANIFEST_SCHEMA_VERSION = '2026-10-09'
@@ -745,4 +745,4 @@ export function createAgentSurfaceHandler(
   }
 }
 
-export { agentConnectScript, pairManifest, pairPaths, pairSignupSection, type PairSignup, type PairSignupRole } from './pair.js'
+export { agentConnectScript, pairManifest, pairPaths, pairSignupSection, type PairSignup, type PairSignupRole } from './pair'
