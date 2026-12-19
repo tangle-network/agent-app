@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.155
+
+- Let a saved Router key serve its provider's whole catalog (#1750)
+
 ## 4.0.154
 
 - docs: dev preview for any agent app in a Tangle Sandbox (#1749)
