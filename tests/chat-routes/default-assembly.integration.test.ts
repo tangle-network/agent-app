@@ -27,6 +27,8 @@ async function boundary() {
   const nativeRequests: string[] = []
   // Each computer request's wire size and the profile files it carried inline.
   const computerRequests: Array<{ sessionId: string; bytes: number; files: Array<{ path: string; bytes: number }> }> = []
+  // Every request no route here serves, such as an isolated session's create or preparation on the box.
+  const unrouted: string[] = []
   const channels: string[] = []
   const pending: Promise<unknown>[] = []
   const held: Array<() => void> = []
@@ -81,6 +83,7 @@ async function boundary() {
         return
       }
       if (request.method !== 'POST' || !['/chat/completions', '/v1/chat/completions'].includes(request.url ?? '')) {
+        unrouted.push(`${request.method} ${path}`)
         response.writeHead(404, { 'content-type': 'application/json' })
         response.end(JSON.stringify({ error: 'Unknown local protocol path.' }))
         return
@@ -150,7 +153,7 @@ async function boundary() {
   const turn = (threadId: string, content = 'Hello.') => post('/api/chat', { threadId, turnId: crypto.randomUUID(), content })
   const ctx = { waitUntil(work: Promise<unknown>) { pending.push(work) } }
   const flush = async () => { for (let at = 0; at < pending.length; at++) await pending[at] }
-  return { db, store, requests, nativeRequests, computerRequests, channels, routes, post, turn, ctx, pending, flush, origin,
+  return { db, store, requests, nativeRequests, computerRequests, unrouted, channels, routes, post, turn, ctx, pending, flush, origin,
     holdStarted: () => heldModelStarted ? Promise.resolve() : new Promise<void>(resolve => modelStarted.push(resolve)),
     release: () => { for (const send of held.splice(0)) send() },
     close: async () => {
@@ -588,6 +591,8 @@ it('refuses an isolated computer dispatch over the request cap before sending it
     const { result, notice } = await computerTurn(peer, 'isolated-over-cap', { model: 'native/model', sessionId: 'confirmed-isolated',
       secretProfileIsolation: true, profile: tools(files), onDispatch: () => { witnessed++ } })
     expect(peer.computerRequests).toEqual([])
+    // Refused before any box call: no isolated session was looked up, created or prepared for a run that cannot be sent.
+    expect(peer.unrouted.filter(request => request.includes('/runtime/'))).toEqual([])
     expect(witnessed).toBe(0)
     expect(result).toContain('sandbox_unavailable')
     expect(notice).toMatchObject({ type: 'notice', noticeKind: 'warning', code: 'sandbox_unavailable' })

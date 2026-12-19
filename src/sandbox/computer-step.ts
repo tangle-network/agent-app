@@ -48,7 +48,8 @@ import type { SandboxRunToolOptions, SandboxTaskOptions } from './sandbox-run-to
 /** The box session one computer step runs in. */
 export interface ComputerStepSession {
   id: string
-  /** A secret-isolated native session the product prepared before the send. */
+  /** A secret-isolated native session. The `shell` path creates it when missing and prepares the backend it sends
+   *  (`streamSandboxPrompt`); a product `run` prepares its own. */
   isolated?: boolean
 }
 

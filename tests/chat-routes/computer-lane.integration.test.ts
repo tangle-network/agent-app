@@ -249,6 +249,9 @@ it('derives isolation and the send witness from one session value', async () => 
       parentExecutionId: 'turn-execution' })
     await isolated.runTask(peer.box, 'Read the workspace.', taskOptions('isolated-call'))
     expect(peer.agentRequests[0]).toMatchObject({ sessionId: 'isolated-session', backend: { metadata: { profileSecretIsolation: true } } })
+    // The shell path creates the isolated session and prepares the exact backend it sends; the runtime admits only that.
+    expect(peer.runtime.sessions.get('isolated-session')?.backend).toMatchObject({ metadata: { profileSecretIsolation: true } })
+    expect(peer.runtime.prepared.get('isolated-session')).toHaveLength(1)
 
     // A session the product cannot prepare is never sent, so the turn may use the computer again.
     const unprepared = createComputerStep({ ...peer.computer({ files: undefined,
