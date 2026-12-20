@@ -22,6 +22,7 @@ const ORIGIN = 'https://app.example'
 
 function setup(options: {
   turnStatus?: ChatOperatorAdapterOptions<Identity>['turnStatus']
+  turnApprovals?: ChatOperatorAdapterOptions<Identity>['turnApprovals']
   admissions?: ChatOperatorAdmissionStore<Identity>
   threads?: Map<string, ChatOperatorThread>
   messages?: Map<string, ChatOperatorMessage[]>
@@ -53,6 +54,7 @@ function setup(options: {
     origin: ORIGIN,
     ...(options.admissions ? { admissions: options.admissions } : {}),
     ...(options.turnStatus ? { turnStatus: options.turnStatus } : {}),
+    ...(options.turnApprovals ? { turnApprovals: options.turnApprovals } : {}),
     workspaces: {
       authorize: async (_ctx, workspaceId) => (workspaceId === 'ws-a' ? { id: 'ws-a', name: 'Firm', role: 'owner' } : null),
       list: async () => [{ id: 'ws-a', name: 'Firm', role: 'owner' }],
@@ -109,6 +111,26 @@ describe('chat operator adapter', () => {
 
     const thread = await client.getThread('ws-a', started.value.threadId)
     expect(thread).toMatchObject({ succeeded: true, value: { latestTurn: { turnId: '1f0c5a3e-9b7d-4c21-8e6f-0a1b2c3d4e5f', state: 'succeeded' } } })
+  })
+
+  it('keeps an open decision on its own settled turn until the app resolves it', async () => {
+    const turnId = crypto.randomUUID()
+    const review = { id: 'plan-1', kind: 'plan', title: 'Review the plan', decidedBy: 'owner' } as const
+    let open = true
+    const { client, runTurn } = setup({
+      turnApprovals: async (_ctx, _workspace, _thread, user) => open && user.id === `u-${turnId}` ? [review] : [],
+    })
+    const started = await client.startTurn('ws-a', { content: 'Draft a plan', turnId })
+    expect(started).toMatchObject({ succeeded: true, value: { state: 'succeeded', approvals: [review] } })
+    if (!started.succeeded) return
+    const { threadId } = started.value
+    await client.startTurn('ws-a', { threadId, content: 'Explain it', turnId: crypto.randomUUID() })
+    expect(await client.getThread('ws-a', threadId)).toMatchObject({ value: { latestTurn: { approvals: [] } } })
+    const read = () => client.getTurn('ws-a', threadId, turnId)
+    expect(await read()).toMatchObject({ value: { approvals: [review] } })
+    open = false
+    expect(await read()).toMatchObject({ value: { state: 'succeeded', approvals: [] } })
+    expect(runTurn).toHaveBeenCalledTimes(2)
   })
 
   it('reports a tool call the harness refused even when the turn recovered and answered', async () => {

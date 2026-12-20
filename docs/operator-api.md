@@ -116,6 +116,9 @@ Errors are `{ error, code, retryable? }`.
    The server holds the read until the turn settles, waits on a decision, or the hold ends.
 3. `succeeded` and `failed` are settled and carry `reply` or `failure`, plus referenced `assets`, changed `files`, and open `approvals`.
    `input-required`, or a nonempty `approvals` list, waits on someone in `approvals[].decidedBy`.
+   An app can supply `turnApprovals` on the chat adapter to look up open decisions by the stored user message on every read.
+   This keeps a draft attached to the turn that proposed it until someone decides. The workspace list still uses `approvals`.
+   Apps with only `approvals` continue to list conversation decisions on unsettled turns.
    `unknown` means the app cannot establish the state; it is never evidence of success.
    A turn with a reply may carry `model`, `costUsd`, and `usage` with the token counts the app stored on it: `inputTokens` (prompt not served from cache), `cachedInputTokens` (prompt served from the provider's cache), and `outputTokens`.
    The whole prompt is `inputTokens + cachedInputTokens`; a count the app did not record is absent, never zero.
