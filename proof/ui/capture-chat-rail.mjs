@@ -20,19 +20,27 @@ try {
       const nav = page.locator('nav:visible').first()
       const section = nav.getByRole('link', { name: 'Recents' })
       const titles = ['Field survey', 'Weekly digest', 'Review the brief', 'Observation notes']
-      const leftEdge = async label => {
-        const text = nav.getByText(label, { exact: true })
-        await text.waitFor()
-        return text.evaluate(el => {
-          const range = document.createRange()
-          range.selectNodeContents(el)
-          return range.getBoundingClientRect().left
-        })
-      }
       await section.waitFor()
       await page.evaluate(() => document.fonts.ready)
-      const edge = await leftEdge('Recents')
-      for (const label of titles) assert.ok(Math.abs(await leftEdge(label) - edge) <= 1, label + ' shares the section edge')
+      if (width === 390) await page.locator('#sidebar-mobile-nav').evaluate(async drawer => {
+        await Promise.allSettled(drawer.getAnimations().map(animation => animation.finished))
+      })
+      // Measure the heading and every text run in one frame, including on a
+      // drawer that slides in from the left.
+      const edges = await nav.evaluate((el, labels) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        const result = {}
+        while (walker.nextNode()) {
+          const node = walker.currentNode
+          if (!labels.includes(node.textContent)) continue
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          result[node.textContent] = range.getBoundingClientRect().left
+        }
+        return result
+      }, ['Recents', ...titles])
+      for (const label of titles) assert.ok(Math.abs(edges[label] - edges.Recents) <= 1,
+        label + ' at ' + edges[label] + ', Recents at ' + edges.Recents)
       await page.screenshot({ path: out + '/' + theme + '-' + width + '.png' })
       const toggle = nav.getByRole('button', { name: 'Collapse Recents' })
       await toggle.focus()

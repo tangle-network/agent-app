@@ -364,3 +364,10 @@
 
 /* Flyouts render beside the compact rail in a portal. */
 body:has(.agent-workspace-sidebar) [role="menu"].agent-pop-in > p { padding-inline-start: 10px; }
+
+body:has(.agent-workspace-sidebar) #sidebar-mobile-nav > nav :is(a.w-full, [data-open] a, .group\/exp) {
+  min-height: 44px;
+}
+[role="menu"]:has([data-workspace-account-menu]) :is([role="menuitemcheckbox"], [role="menuitemradio"]) > span.absolute {
+  inset-inline: auto 12px;
+}
