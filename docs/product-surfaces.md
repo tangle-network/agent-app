@@ -41,7 +41,9 @@ Compare meaningful alternatives with the same data. Record where the first usefu
 Pair a labeled `Field` with `AddressInput` from
 `@tangle-network/agent-app/web-react`. Let the form save the person's own text.
 Arrow keys and Enter choose a result. Enter alone submits the typed address.
-Escape dismisses the list before the enclosing dialog.
+Escape dismisses the list before the enclosing dialog. While the same edit
+keeps focus, an arrow key reopens its results without another lookup. Changing
+the text, choosing an address or leaving the field clears those results.
 
 Supply `lookup(query, signal)` from the product's authorized directory. Forward
 the signal to cancel superseded requests. The field searches after a pause of

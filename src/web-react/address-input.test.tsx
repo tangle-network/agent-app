@@ -60,6 +60,39 @@ it('keeps free text on Enter unless a suggestion was navigated, including inside
   expect(requests).toEqual(['17 Orchard', '17 Orchard T'])
 })
 
+it('reopens dismissed matches immediately by arrow without submitting a partial address', async () => {
+  const requests: string[] = []
+  const { input, user, submitted } = form(async query => { requests.push(query); return places })
+  await user.click(input)
+  edit(input, '17 Orchard')
+  await screen.findByRole('option', { name: '17 Orchard Terrace Unit 4' })
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(input.value).toBe('17 Orchard')
+  expect(document.activeElement).toBe(input)
+  await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+  expect(submitted).toEqual([])
+  expect(input.value).toBe('17 Orchard Terrace, Unit 4')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  await user.keyboard('{ArrowUp}')
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(requests).toEqual(['17 Orchard'])
+})
+
+it('forgets dismissed choices on blur, so a returning user can submit free text', async () => {
+  const { input, user, submitted } = form(async () => places)
+  await user.click(input)
+  edit(input, '17 Orchard')
+  await screen.findByRole('listbox')
+  await user.keyboard('{ArrowUp}{Escape}')
+  expect(input.getAttribute('aria-activedescendant')).toBeNull()
+  await user.tab()
+  await user.click(input)
+  await user.keyboard('{ArrowDown}{Enter}')
+  expect(submitted).toEqual(['17 Orchard'])
+  expect(screen.queryByRole('listbox')).toBeNull()
+})
+
 afterEach(() => { vi.useRealTimers() })
 
 function edit(input: HTMLInputElement, value: string) {
