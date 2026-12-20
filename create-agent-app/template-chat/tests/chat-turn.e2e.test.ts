@@ -20,6 +20,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'node:http'
+import { checkDeployedApp } from '@tangle-network/agent-app/conformance'
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { describe, expect, it, vi } from 'vitest'
@@ -141,7 +142,7 @@ async function createHarness(
   operatorStorage: Pick<GatewayAppOptions, 'files' | 'assets'> = {},
   sidecarConnection?: ChatAppOverrides['sidecarConnection'],
 ): Promise<Harness> {
-  const localEnv: AppEnv = { ...env, BETTER_AUTH_URL: origin, TURN_STREAM: createMemoryTurnStreamHarness((state, secret) => new TurnStreamDO(state, { TURN_STREAM_AUTH_SECRET: secret })).namespace, TURN_STREAM_AUTH_SECRET: MEMORY_TURN_STREAM_AUTH_SECRET }
+  const localEnv: AppEnv = { ...env, CF_VERSION_METADATA: { id: 'abc123456789' }, BETTER_AUTH_URL: origin, TURN_STREAM: createMemoryTurnStreamHarness((state, secret) => new TurnStreamDO(state, { TURN_STREAM_AUTH_SECRET: secret })).namespace, TURN_STREAM_AUTH_SECRET: MEMORY_TURN_STREAM_AUTH_SECRET }
   const database = openMigratedDb()
   const pending: Promise<unknown>[] = []
   let gatewayBuildCount = 0
@@ -964,6 +965,23 @@ describe('external-agent HTTP customer journey', () => {
         expect(response.status).toBe(201)
         return await response.json() as { key: string; id: string }
       }
+      // A deployed access check runs before the payer has enabled execution.
+      // Exercise the published runner over the socket with real key issuance and revocation.
+      const access = {
+        app: 'chat', origin, expectRevision: 'abc1234',
+        member: { mode: 'password', email: 'external-client@example.test', password: 'fixture-only-password' },
+      } as const
+      const results = await checkDeployedApp(access)
+      expect(results.map(row => [row.check, row.status])).toEqual([
+        ['sign-in', 'pass'], ['revision', 'pass'], ['operator-access', 'pass'], ['key-revoke', 'pass'],
+      ])
+      expect(results[2]?.detail).toContain('operator:read')
+      const missing = await checkDeployedApp({ ...access, checks: 'access', workspace: 'an absent workspace' })
+      expect(missing.map(row => [row.check, row.status])).toEqual([
+        ['sign-in', 'pass'], ['revision', 'pass'], ['operator-access', 'fail'], ['key-revoke', 'pass'],
+      ])
+      expect(executions).toBe(0)
+
       const read = await issue(['operator:read'])
       const deniedIssue = await call('/api/keys', { method: 'POST', headers: { cookie: ownerCookie, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'No payer authority', scopes: ['operator:read', 'operator:run'], expiresAt: new Date(Date.now() + 60_000).toISOString() }) })
       expect(deniedIssue.status).toBe(403)
