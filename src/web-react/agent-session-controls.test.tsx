@@ -38,6 +38,26 @@ const MODELS: CatalogModel[] = [
 const LOCK_REASON = 'This thread already has messages — start a new chat to switch backend.'
 
 describe('AgentSessionControls harness offer', () => {
+  it('counts offscreen choices and explains an unavailable agent when found', () => {
+    const change = vi.fn()
+    render(<AgentSessionControls models={MODELS} model="openai/gpt-5.2" onModelChange={vi.fn()}
+      harness="opencode" onHarnessChange={change} effort="auto" onEffortChange={vi.fn()}
+      harnessOffer={{ 'claude-code': {}, codex: {}, opencode: {}, 'kimi-code': {}, pi: {}, prime: {},
+        exo: { unavailableReason: 'Unavailable on this connection' } }} />)
+    fireEvent.click(screen.getByTitle('Harness'))
+    const search = screen.getByRole('textbox', { name: 'Search Harness', description: '6 of 7 available' })
+    fireEvent.change(search, { target: { value: 'Exo' } })
+    expect(screen.queryByText('6 of 7 available')).toBeNull()
+    expect((screen.getByRole('menuitemradio', { name: /Exo.*Unavailable on this connection/ }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(change).not.toHaveBeenCalled()
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect(screen.getByText('6 of 7 available')).toBeTruthy()
+    fireEvent.change(search, { target: { value: 'Prime' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(change).toHaveBeenCalledWith('prime')
+  })
+
   it('shows the reason for a disabled harness and keeps an opaque model key on a supported switch', () => {
     const model = 'account:plan:openai/gpt-5.2'
     const onHarnessChange = vi.fn(), onModelChange = vi.fn()
