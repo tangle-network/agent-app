@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.184
+
+- Check the signed-in account by name on desktop and mobile (#1783)
+
 ## 4.0.183
 
 - Show how many agents the selected model can use in a searchable menu (#1782)
