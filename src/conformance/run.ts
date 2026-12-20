@@ -1,6 +1,6 @@
 import { readRevision } from './revision.js'
 import { Failure, signIn, type MemberSession, type SignInMode } from './session.js'
-import { computerTurn, mintKey, openOperatorAccess, plainTurn, revokeKey, type ComputerProof, type OperatorAccess } from './turns.js'
+import { mintKey, openOperatorAccess, revokeKey, type ComputerProof } from './operator-access.js'
 
 export type CheckName = 'sign-in' | 'revision' | 'operator-access' | 'plain-turn' | 'computer-turn' | 'key-revoke'
 
@@ -18,41 +18,36 @@ export interface CheckResult {
   ms: number
   /** Why a failed or blocked check is not a pass. */
   cause?: string
-  /** What a passing check observed: the revision read, the thread a turn ran in. */
+  /** What the check observed, such as the revision or workspace. */
   detail?: string
 }
 
 export interface ConformanceOptions {
+  /** The deployed command checks only access. Passing this explicitly also rejects old CLI versions. */
+  checks?: 'access'
   /** A label for the result lines, e.g. `gtm`. */
   app: string
   /** The deployed origin, e.g. `https://gtm.tangle.tools`. */
   origin: string
+  /** Only for a disposable HTTP fixture bound to 127.0.0.1. The CLI requires HTTPS. */
+  allowHttpLoopback?: boolean
   /** The member that signs in. Required: sign-in is the first thing a customer does. */
   member?: { mode: SignInMode; email: string; password: string }
-  /** A key that already has `operator:read` and `operator:run`; without one, the signed-in member mints a one-hour key. */
+  /** An operator key. Without one, the member mints a one-hour key for the requested scopes. */
   operatorKey?: string
-  /** Id or exact name of the workspace the turns run in: the app's canary or smoke workspace, never a customer's. */
+  /** ID or exact name of the member's designated workspace. */
   workspace?: string
-  /** `digest` hashes a fresh nonce on the workspace computer; `file` has the computer save a file the app serves back;
-   *  `none` runs the plain turn only, for a check that asks exactly once (a post-serve first ask). */
+  /** @deprecated Deployed turn checks have been retired. Use synthetic Worker signoff. */
   computer?: ComputerProof | 'none'
-  /** The computer turn's model. The plain turn keeps the app's own model, so the served model is still checked once. */
+  /** @deprecated Deployed turn checks have been retired. */
   computerModel?: string
-  /** Where the `file` proof is saved, relative to the workspace root. */
+  /** @deprecated Deployed turn checks have been retired. */
   fileDir?: string
-  /**
-   * The box directory that holds the workspace's files (Legal's is `/home/agent/entities`). With it the `file` proof
-   * asks for one exact `write` tool call on the box instead of a sentence. A canary or smoke payer's box key allows only
-   * the Router's $0 synthetic model (`tangle/canary-echo`), which performs a scripted tool call and nothing else; a real
-   * model performs the same call. Without it the proof stays a sentence, which only a real box model can follow.
-   */
+  /** @deprecated Deployed turn checks have been retired. */
   computerRoot?: string
-  /**
-   * The box agent's shell tool (opencode's is `bash`). With it the `digest` proof asks for one exact call of that tool
-   * instead of a sentence, so the Router's $0 synthetic model, all a canary payer's policy allows, can run it.
-   */
+  /** @deprecated Deployed turn checks have been retired. */
   computerShell?: string
-  /** The budget of each turn, a cold box included. */
+  /** @deprecated Deployed turn checks have been retired. */
   turnMs?: number
   /** Fail unless the served revision starts with, or is a prefix of, this. */
   expectRevision?: string
@@ -60,11 +55,6 @@ export interface ConformanceOptions {
   onResult?(result: CheckResult): void
 }
 
-const DEFAULT_TURN_MS = 300_000
-// Company spend rule: checks run on the flat-rate plan; per-token models are for product serving with real users.
-const DEFAULT_COMPUTER_MODEL = 'glm-5.3'
-
-/** Why an unexpected error is not a pass, in a line. */
 function describe(error: unknown): string {
   if (error instanceof Failure) return error.message
   if (error instanceof Error) {
@@ -76,8 +66,18 @@ function describe(error: unknown): string {
 
 /** Runs the checks against one deployed app and returns every result, in the order they ran. */
 export async function checkDeployedApp(options: ConformanceOptions): Promise<CheckResult[]> {
+  if ((options.checks !== undefined && options.checks !== 'access')
+    || [options.computer, options.computerModel, options.fileDir, options.computerRoot, options.computerShell, options.turnMs]
+      .some(value => value !== undefined)) {
+    throw new Error('Only --checks access is supported. Exercise turns with the synthetic Worker fixture.')
+  }
   const origin = options.origin.replace(/\/+$/, '')
-  const turnMs = options.turnMs ?? DEFAULT_TURN_MS
+  const url = new URL(origin)
+  const allowHttpLoopback = options.allowHttpLoopback === true && /^http:\/\/127\.0\.0\.1:[1-9]\d*$/.test(origin)
+  if (url.username || url.password || url.pathname !== '/' || url.search || url.hash
+    || (url.protocol !== 'https:' && !allowHttpLoopback)) {
+    throw new Error('Conformance requires an HTTPS origin or an explicit loopback fixture')
+  }
   const secrets = [options.member?.password, options.operatorKey].filter((value): value is string => Boolean(value && value.length >= 6))
   const redact = (text: string) => secrets.reduce((out, secret) => out.split(secret).join('[redacted]'), text)
   const results: CheckResult[] = []
@@ -122,11 +122,10 @@ export async function checkDeployedApp(options: ConformanceOptions): Promise<Che
   })
 
   let minted: { id: string } | null = null
-  let access: OperatorAccess | undefined
   if (!options.operatorKey && !session) {
     blocked('operator-access', 'blocked by sign-in: no operator key is configured, and the member did not sign in to mint one')
   } else {
-    access = await check('operator-access', async () => {
+    await check('operator-access', async () => {
       let secret = options.operatorKey
       if (!secret) {
         const created = await mintKey(session!)
@@ -134,7 +133,10 @@ export async function checkDeployedApp(options: ConformanceOptions): Promise<Che
         secret = created.key
         minted = { id: created.id }
       }
-      const opened = await openOperatorAccess({ origin, key: secret, workspace: options.workspace, requestMs: turnMs + 60_000 })
+      const opened = await openOperatorAccess({ origin, key: secret, workspace: options.workspace, allowHttpLoopback })
+      if (minted && opened.scopes.some(scope => scope !== 'operator:read')) {
+        throw new Failure('the app granted more than the requested read-only scope')
+      }
       return {
         value: opened,
         detail: `${minted ? 'a minted one-hour key' : 'the configured operator key'} reaches "${opened.workspace.name}" with ${opened.scopes.join(', ')}`,
@@ -142,21 +144,7 @@ export async function checkDeployedApp(options: ConformanceOptions): Promise<Che
     })
   }
 
-  if (access) {
-    const open = access
-    await check('plain-turn', async () => ({ value: true, detail: await plainTurn(open, turnMs) }))
-    const proof = options.computer ?? 'digest'
-    if (proof !== 'none') {
-      await check('computer-turn', async () => ({
-        value: true, detail: await computerTurn(open, turnMs, proof, options.fileDir ?? 'proof', options.computerModel ?? DEFAULT_COMPUTER_MODEL, options.computerRoot, options.computerShell),
-      }))
-    }
-  } else {
-    blocked('plain-turn', 'blocked by operator-access')
-    if (options.computer !== 'none') blocked('computer-turn', 'blocked by operator-access')
-  }
-
-  // A key this run minted is revoked whether or not the turns ran: it names the member and would outlive the run.
+  // Revoke even when a workspace was missing or the app granted excess scope.
   const mintedKey = minted as { id: string } | null
   if (mintedKey && session) {
     const member = session

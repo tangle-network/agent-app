@@ -12,7 +12,6 @@ import {
 } from '../src/operator'
 import type { RequestApiKey } from '../src/platform/api-key-auth'
 import type { ChatMessageRow } from '../src/chat-store'
-import { plainTurn } from '../src/conformance/turns'
 
 // Chat-store rows are accepted as they are, typed parts included.
 const _chatStoreRowsFit: (rows: ChatMessageRow[]) => ChatOperatorMessage[] = (rows) => rows
@@ -23,6 +22,7 @@ const ORIGIN = 'https://app.example'
 
 function setup(options: {
   turnStatus?: ChatOperatorAdapterOptions<Identity>['turnStatus']
+  turnApprovals?: ChatOperatorAdapterOptions<Identity>['turnApprovals']
   admissions?: ChatOperatorAdmissionStore<Identity>
   threads?: Map<string, ChatOperatorThread>
   messages?: Map<string, ChatOperatorMessage[]>
@@ -54,6 +54,7 @@ function setup(options: {
     origin: ORIGIN,
     ...(options.admissions ? { admissions: options.admissions } : {}),
     ...(options.turnStatus ? { turnStatus: options.turnStatus } : {}),
+    ...(options.turnApprovals ? { turnApprovals: options.turnApprovals } : {}),
     workspaces: {
       authorize: async (_ctx, workspaceId) => (workspaceId === 'ws-a' ? { id: 'ws-a', name: 'Firm', role: 'owner' } : null),
       list: async () => [{ id: 'ws-a', name: 'Firm', role: 'owner' }],
@@ -110,6 +111,26 @@ describe('chat operator adapter', () => {
 
     const thread = await client.getThread('ws-a', started.value.threadId)
     expect(thread).toMatchObject({ succeeded: true, value: { latestTurn: { turnId: '1f0c5a3e-9b7d-4c21-8e6f-0a1b2c3d4e5f', state: 'succeeded' } } })
+  })
+
+  it('keeps an open decision on its own settled turn until the app resolves it', async () => {
+    const turnId = crypto.randomUUID()
+    const review = { id: 'plan-1', kind: 'plan', title: 'Review the plan', decidedBy: 'owner' } as const
+    let open = true
+    const { client, runTurn } = setup({
+      turnApprovals: async (_ctx, _workspace, _thread, user) => open && user.id === `u-${turnId}` ? [review] : [],
+    })
+    const started = await client.startTurn('ws-a', { content: 'Draft a plan', turnId })
+    expect(started).toMatchObject({ succeeded: true, value: { state: 'succeeded', approvals: [review] } })
+    if (!started.succeeded) return
+    const { threadId } = started.value
+    await client.startTurn('ws-a', { threadId, content: 'Explain it', turnId: crypto.randomUUID() })
+    expect(await client.getThread('ws-a', threadId)).toMatchObject({ value: { latestTurn: { approvals: [] } } })
+    const read = () => client.getTurn('ws-a', threadId, turnId)
+    expect(await read()).toMatchObject({ value: { approvals: [review] } })
+    open = false
+    expect(await read()).toMatchObject({ value: { state: 'succeeded', approvals: [] } })
+    expect(runTurn).toHaveBeenCalledTimes(2)
   })
 
   it('reports a tool call the harness refused even when the turn recovered and answered', async () => {
@@ -178,7 +199,7 @@ describe('chat operator adapter', () => {
     expect(started).toMatchObject({ succeeded: true, value: { state: 'failed', reply: null, failure: { code: 'sandbox_unavailable', message: 'The sandbox did not start' } } })
   })
 
-  it('carries bounded provider detail through the operator API to the synthetic canary', async () => {
+  it('carries bounded provider detail through the operator API on readback', async () => {
     const { client } = setup({ reply: () => ({ content: '', parts: [{
       type: 'notice', noticeKind: 'error', code: 'model_http_400', text: 'The model service did not answer.',
       detail: 'Unknown model: requested/default. Check the serving catalog and provider route.',
@@ -188,10 +209,11 @@ describe('chat operator adapter', () => {
       code: 'model_http_400', detail: 'Unknown model: requested/default. Check the serving catalog and provider route.',
     } } })
 
-    const failure = await plainTurn({ client, workspace: { id: 'ws-a', name: 'Canary' }, scopes: ['operator:run'] }, 1_000)
-      .catch((error: unknown) => error)
-    expect(failure).toBeInstanceOf(Error)
-    expect((failure as Error).message).toContain('Unknown model: requested/default. Check the serving catalog and provider route.')
+    if (!started.succeeded) throw new Error('turn failed to start')
+    const result = await client.waitForTurn('ws-a', started.value.threadId, started.value.turnId, { timeoutMs: 1_000 })
+    expect(result).toMatchObject({ succeeded: true, value: { state: 'failed', failure: {
+      code: 'model_http_400', detail: 'Unknown model: requested/default. Check the serving catalog and provider route.',
+    } } })
   })
 
   it('reports an error notice from the sandbox producer as a failed turn with its typed reason', async () => {
@@ -224,7 +246,7 @@ describe('chat operator adapter', () => {
     expect(started).toMatchObject({ succeeded: true, value: { state: 'failed', failure: { code: 'sandbox.stream_failed', message: 'socket hung up' } } })
   })
 
-  it('keeps an allowlisted terminal code and correlates a no-reply conformance failure by turn id', async () => {
+  it('keeps an allowlisted terminal code and correlates a no-reply failure by turn id on readback', async () => {
     const h = setup({
       noAssistantReply: true,
       turnStatus: async () => ({ status: 'error', failureCode: 'usage_budget_exceeded' }),
@@ -236,16 +258,11 @@ describe('chat operator adapter', () => {
       failure: { code: 'usage_budget_exceeded', message: 'The turn ended without a reply' },
     } })
 
-    const failure = await plainTurn({ client: h.client, workspace: { id: 'ws-a', name: 'Canary' }, scopes: ['operator:run'] }, 1_000)
-      .catch((error: unknown) => error)
-    const conformanceTurnId = h.runTurn.mock.calls[1]?.[1].turnId
-    const conformanceThreadId = h.runTurn.mock.calls[1]?.[1].threadId
-    expect(conformanceTurnId).toBeTypeOf('string')
-    expect(conformanceThreadId).toBeTypeOf('string')
-    expect(failure).toBeInstanceOf(Error)
-    expect((failure as Error).message).toContain('usage_budget_exceeded')
-    expect((failure as Error).message).toContain(conformanceTurnId)
-    expect((failure as Error).message).toContain(conformanceThreadId)
+    if (!started.succeeded) throw new Error('turn failed to start')
+    const result = await h.client.waitForTurn('ws-a', started.value.threadId, started.value.turnId, { timeoutMs: 1_000 })
+    expect(result).toMatchObject({ succeeded: true, value: {
+      threadId: started.value.threadId, turnId, state: 'failed', failure: { code: 'usage_budget_exceeded' },
+    } })
   })
 
   it('fails closed to a generic no-reply error for an unknown terminal code or raw provider error', async () => {
@@ -263,12 +280,11 @@ describe('chat operator adapter', () => {
     expect(JSON.stringify(started)).not.toContain('private diagnosis')
     expect(JSON.stringify(started)).not.toContain('sk-live-credential')
 
-    const failure = await plainTurn({ client: h.client, workspace: { id: 'ws-a', name: 'Canary' }, scopes: ['operator:run'] }, 1_000)
-      .catch((error: unknown) => error)
-    expect(failure).toBeInstanceOf(Error)
-    expect((failure as Error).message).toContain('turn.error')
-    expect((failure as Error).message).not.toContain('private diagnosis')
-    expect((failure as Error).message).not.toContain('sk-live-credential')
+    if (!started.succeeded) throw new Error('turn failed to start')
+    const result = await h.client.waitForTurn('ws-a', started.value.threadId, started.value.turnId, { timeoutMs: 1_000 })
+    expect(result).toMatchObject({ succeeded: true, value: { state: 'failed', failure: { code: 'turn.error' } } })
+    expect(JSON.stringify(result)).not.toContain('private diagnosis')
+    expect(JSON.stringify(result)).not.toContain('sk-live-credential')
   })
 
   it('keeps a warning notice beside an answer as a succeeded turn', async () => {

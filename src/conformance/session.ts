@@ -121,7 +121,10 @@ async function sessionAccepted(session: MemberSession): Promise<string> {
     if (typeof body?.user?.id === 'string' && body.user.id) return 'GET /api/auth/get-session returned the user'
   }
   const workspaces = await session.fetch('/api/workspaces')
-  if (workspaces.status === 200) return 'GET /api/workspaces answered 200 as the member'
+  if (workspaces.status === 200) {
+    const listing = await workspaces.json().catch(() => null) as { workspaces?: unknown } | null
+    if (Array.isArray(listing) || Array.isArray(listing?.workspaces)) return 'GET /api/workspaces returned the workspace list'
+  }
   throw new Failure(`signed in, but the app does not accept the session: GET /api/auth/get-session answered ${who.status}, GET /api/workspaces ${workspaces.status}`)
 }
 
