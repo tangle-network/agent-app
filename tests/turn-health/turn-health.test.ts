@@ -1,5 +1,5 @@
-import { readFile } from 'node:fs/promises'
 import { describe, expect, it, vi } from 'vitest'
+import { classifyFailure, failureText } from '../../src/chat-routes/failure-wording.js'
 import { classifyTurnOutcome } from '../../src/turn-health/classify.js'
 import { createTurnHealthLifecycle } from '../../src/turn-health/lifecycle.js'
 import {
@@ -346,18 +346,23 @@ describe('createD1TurnHealthSource — an error row is not an answer', () => {
     }
   }
 
-  it('pins the shell error openers to the strings the producer actually writes', async () => {
+  it('recognizes the actual sandbox failure messages as unanswered turns', () => {
     expect(SHELL_ERROR_REPLY_PREFIXES).toContain("This assistant's spending budget is used up.")
     expect(SHELL_ERROR_REPLY_PREFIXES).toContain('The model provider asked us to wait.')
-    // These are agent-app's OWN words, not product domain — the sandbox
-    // producer composes them. If someone rewords the producer without
-    // updating the list, dead threads start looking answered, so this fails
-    // CI instead. The producer and its failure wording module compose them.
-    const producer = (await Promise.all(['sandbox-producer.ts', 'failure-wording.ts'].map((file) =>
-      readFile(new URL(`../../src/chat-routes/${file}`, import.meta.url), 'utf8')))).join('\n')
-    for (const prefix of SHELL_ERROR_REPLY_PREFIXES) {
-      expect(producer).toContain(prefix)
-    }
+    // Use the same formatter as the producer. A matching sentence in a comment
+    // or an unused module cannot keep a failed turn out of the answered count.
+    const denied = classifyFailure('', 'model_policy_denied')
+    const replies = [
+      failureText(denied, 'Partial answer'),
+      failureText(denied, ''),
+      failureText(classifyFailure('Invalid API key'), ''),
+      failureText(classifyFailure('Unexpected failure'), ''),
+      failureText(classifyFailure('', 'budget_exceeded'), ''),
+      failureText(classifyFailure('reset at 2030-01-02T03:04:05Z'), ''),
+    ]
+    const openers = replies.map(reply => SHELL_ERROR_REPLY_PREFIXES.find(prefix => reply.startsWith(prefix)))
+    expect(openers).toHaveLength(SHELL_ERROR_REPLY_PREFIXES.length)
+    expect(openers).toEqual(expect.arrayContaining([...SHELL_ERROR_REPLY_PREFIXES]))
   })
 
   it('uses the shell openers by default, and honours an explicit empty list', async () => {
