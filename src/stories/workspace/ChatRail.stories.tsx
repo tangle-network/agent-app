@@ -11,7 +11,7 @@ function ChatWorkspace() {
     product={{ name: 'Observatory', mark: <Orbit aria-hidden />, href: '#' }}
     navItems={[{ id: 'new', label: 'New chat', href: '#new', icon: SquarePen },
       { id: 'projects', label: 'Projects', icon: Layers, href: '#projects' }]}
-    user={{ name: 'Alex Rivera', tier: 'pro' }}
+    user={{ name: 'Alex Rivera', email: 'alex@example.test', tier: 'pro' }}
     appearance={{ value: theme, onChange: next => {
       setTheme(next)
       const dark = next === 'dark' || (next === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
