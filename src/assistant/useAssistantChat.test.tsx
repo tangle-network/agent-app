@@ -255,10 +255,10 @@ describe("useAssistantChat", () => {
       result.current.send("second", { deliveryMode: "queue" });
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(result.current.state.messages.map((m) => m.text)).toEqual([
+    await waitFor(() => expect(result.current.state.messages.map((m) => m.text)).toEqual([
       "first",
       "active",
-    ]);
+    ]));
 
     await act(async () => {
       active.push(DONE);
@@ -274,12 +274,12 @@ describe("useAssistantChat", () => {
         "second",
       ),
     );
-    expect(result.current.state.messages.map((m) => m.text)).toEqual([
+    await waitFor(() => expect(result.current.state.messages.map((m) => m.text)).toEqual([
       "first",
       "active",
       "second",
       "queued",
-    ]);
+    ]));
 
     await act(async () => {
       queued.push('event: done\ndata: {"turnId":"R2","status":"completed"}\n\n');
@@ -771,6 +771,8 @@ describe("useAssistantChat", () => {
     });
     await waitFor(() => expect(result.current.state.status).toBe("streaming"));
 
+    await waitFor(() => expect(result.current.state.threadId).toBe("thread-live"));
+
     // Switching mid-stream would abandon the live turn — it must be refused.
     act(() => {
       result.current.switchThread("T_other");
@@ -893,4 +895,36 @@ describe("useAssistantChat", () => {
     // The rejected model is cleared so the next send falls back to the default.
     await waitFor(() => expect(result.current.selectedModel).toBeNull());
   });
+});
+
+it("keeps both thought rows through an SSE turn and a history reload", async () => {
+  const stream = controllableSse();
+  const fetchMock = vi.fn().mockResolvedValueOnce(stream.response);
+  vi.stubGlobal("fetch", fetchMock);
+  const mounted = renderHook(() => useAssistantChat("userA"), { wrapper });
+  act(() => mounted.result.current.send("Count the beds."));
+  const emit = async (type: string, data: object) => {
+    await act(async () => stream.push(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`));
+  };
+  await emit("thread", { threadId: "rooms", turnId: "turn" });
+  const rows = () => mounted.result.current.state.messages.filter(m => m.role === "reasoning").map(m => m.text);
+  for (const [partId, text, expected] of [
+    ["one", "Check", ["Check"]],
+    ["one", " rooms.", ["Check rooms."]],
+    ["two", "Count", ["Check rooms.", "Count"]],
+    ["two", " beds.", ["Check rooms.", "Count beds."]],
+  ] as const) {
+    await emit("reasoning", { partId, text });
+    await waitFor(() => expect(rows()).toEqual(expected));
+  }
+  await emit("delta", { text: "Four beds." });
+  await act(async () => { stream.push(DONE); stream.close(); });
+  await waitFor(() => expect(mounted.result.current.state.status).toBe("idle"));
+  const messages = mounted.result.current.state.messages;
+  expect(messages.map(m => m.role)).toEqual(["user", "reasoning", "reasoning", "assistant"]);
+  mounted.unmount();
+  fetchMock.mockResolvedValueOnce(jsonResponse({ messages: JSON.parse(JSON.stringify(messages)) }));
+  const restored = renderHook(() => useAssistantChat("userA"), { wrapper });
+  await waitFor(() => expect(restored.result.current.state.messages.map(m => m.text)).toEqual(messages.map(m => m.text)));
+  expect(restored.result.current.state.messages.map(m => m.role)).toEqual(messages.map(m => m.role));
 });

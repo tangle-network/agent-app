@@ -4,7 +4,7 @@
 
 Source: `src/web-react/index.tsx`
 
-666 exports.
+668 exports.
 
 ### `acceptRejectionReason`
 
@@ -403,7 +403,15 @@ interface ApiAccessWorkspace
 `function` — A live reasoning delta on a turn's ordered segments: it extends a trailing reasoning run, or opens a new run, timed from `at` (epoch ms), after a tool call, text or notice.
 
 ```ts
-(segments: readonly ChatMessageSegment[], delta: string, at?: number) => ChatMessageSegment[]
+(segments: readonly ChatMessageSegment[], delta: string, at?: number, partId?: string | undefined) => ChatMessageSegmen…
+```
+
+### `assistantRowIdForTurn`
+
+`function` — The deterministic assistant-row id for a turn: readable on purpose (an operator grepping a transcript row id finds the run), and stable across re-entries because every input already is.
+
+```ts
+(turnKey: string) => string
 ```
 
 ### `ATTACHMENT_ACCEPT`
@@ -736,7 +744,7 @@ type ChatNoticeTone
 
 ### `chatReasoningFromParts`
 
-`function` — A saved message's reasoning, settled, from its persisted parts: every `{ type: 'reasoning', text, time }` part joined in order, from the first part's start to the last part's end.
+`function` — Read the saved thought rows in order.
 
 ```ts
 (parts: readonly unknown[] | null | undefined) => ChatReasoningState | undefined
@@ -2502,6 +2510,14 @@ type LinkLikeComponent
 interface LinkLikeProps
 ```
 
+### `liveChatMessage`
+
+`function` — Project one attached or replayed turn.
+
+```ts
+(id: string, publish: (message: ChatUiMessage) => void) => { callbacks: ChatStreamCallbacks; reset: () => void; }
+```
+
 ### `LiveHairline`
 
 `function` — The 2px bar under a running row.
@@ -3411,7 +3427,7 @@ interface QuestionOptionListProps
 `function` — Live reasoning retains its geometry; saved reasoning starts collapsed.
 
 ```ts
-({ text, startedAt, endedAt, thinking: thinkingProp, defaultOpen, renderText, className, }: ReasoningRowProps) => Eleme…
+({ blocks, ...props }: ReasoningRowProps) => Element
 ```
 
 ### `ReasoningRowProps`
@@ -5088,10 +5104,10 @@ interface UseSessionHistoryOptions
 
 ### `useSmoothText`
 
-`function` — Animate `target` text into view.
+`function` — Show the newest cumulative text on the next frame.
 
 ```ts
-(target: string, enabled: boolean, opts?: SmoothRevealOptions | undefined) => string
+(target: string, enabled: boolean, _opts?: SmoothRevealOptions | undefined) => string
 ```
 
 ### `useThinkingSeconds`

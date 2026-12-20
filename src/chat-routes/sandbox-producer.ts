@@ -770,12 +770,12 @@ async function* projectSandboxMessagePart(
     if (partType === 'text' || partType === 'reasoning') {
       const key = getPartKey(part)
       const delta = textDelta(tracker, key, part, rawDelta)
-      recordPersistedPart(part, delta || undefined)
+      recordPersistedPart(part, delta || undefined, key)
       if (delta) {
         if (partType === 'reasoning') reasoningClock.reasoning(key)
         else reasoningClock.settle()
         if (partType === 'text') Object.assign(projectionState, { fullText: projectionState.fullText + delta, answered: true })
-        yield { type: partType, text: delta }
+        yield partType === 'reasoning' ? { type: 'reasoning', text: delta, partId: key } : { type: 'text', text: delta }
       }
       return
     }
@@ -783,6 +783,7 @@ async function* projectSandboxMessagePart(
     if (partType === 'tool') {
       reasoningClock.settle()
       // The stored part, and the tool_call and tool_result read from it, never carry the list of every tool.
+      const previousOutput = asRecord(partMap.get(getPartKey(part))?.state)?.output
       recordPersistedPart(withoutToolList(part), undefined)
       const persisted = partMap.get(getPartKey(part))
       const state = asRecord(persisted?.state)
@@ -803,6 +804,9 @@ async function* projectSandboxMessagePart(
         }
       }
       const status = String(state?.status ?? '')
+      if (toolId && status === 'running' && typeof state?.output === 'string' && state.output !== previousOutput) {
+        yield { type: 'tool.event', data: { toolCallId: toolId, toolName, kind: 'output', data: state.output } }
+      }
       if (toolId && (status === 'completed' || status === 'error') && !settledTools.has(toolId)) {
         settledTools.add(toolId)
         yield {

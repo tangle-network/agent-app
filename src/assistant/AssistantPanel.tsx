@@ -401,7 +401,7 @@ function useAssistantPanelViewState({
       // Thread history is external data; guard so a malformed message can't
       // throw and blank the panel.
       sig += `|${m.text?.length ?? 0}`;
-      if (m.tool) sig += `:${m.tool.status}`;
+      if (m.tool) sig += `:${m.tool.status}:${m.tool.output?.length ?? 0}`;
     }
     for (const p of state.pendingProposals) sig += `|p:${p.callId}`;
     return sig;
