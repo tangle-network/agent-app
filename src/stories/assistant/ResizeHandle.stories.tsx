@@ -68,3 +68,40 @@ export const Interactive: Story = {
   name: 'Interactive',
   render: () => <ResizeHarness />,
 }
+
+function StackedReader() {
+  const [height, setHeight] = useState(50)
+  return (
+    <main
+      className="relative grid h-dvh overflow-hidden bg-background text-foreground"
+      style={{ gridTemplateRows: height + '% minmax(0, 1fr)' }}
+    >
+      <section className="overflow-auto border-border border-b p-5">
+        <h2 className="font-medium">Delivery plan</h2>
+        <p className="mt-3 text-muted-foreground text-sm">
+          The shortest route found so far covers 180.88 km with 32 stops.
+        </p>
+      </section>
+      <ResizeHandle
+        label="Resize report"
+        percent={height}
+        minPercent={30}
+        maxPercent={70}
+        onResize={setHeight}
+        onReset={() => setHeight(50)}
+      />
+      <section className="overflow-auto bg-secondary p-5">
+        <h2 className="font-medium">Conversation</h2>
+        <p className="mt-3 text-sm">Which part of the route changed?</p>
+        <p className="mt-3 text-muted-foreground text-sm">
+          The order of the stops between the library and the market reversed.
+        </p>
+      </section>
+    </main>
+  )
+}
+
+/** Move the split with a finger or the up and down arrows. Double-click to reset. */
+export const Stacked: Story = {
+  render: () => <StackedReader />,
+}

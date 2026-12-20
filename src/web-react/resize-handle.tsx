@@ -19,74 +19,103 @@ export interface ResizeHandleProps {
   className?: string;
 }
 
-/**
- * Drag-to-resize grip on a pane's edge, an ARIA window splitter. Pointer
- * capture keeps the drag alive while the cursor moves anywhere on screen; arrow
- * keys resize in 24 px steps. The parent positions it (the grip is absolute).
- */
-export function ResizeHandle({ width, minWidth, maxWidth, edge = "left", label, onPreview, onCommit, onNudge, onReset, className = "" }: ResizeHandleProps) {
-  const dragRef = useRef<{ startX: number; startWidth: number; lastWidth: number } | null>(null);
-  // Moving the pointer toward the pane's free side widens it.
-  const sign = edge === "left" ? -1 : 1;
+/** Split the first row of a positioned two-row grid. The parent owns its
+ * grid-template-rows and keeps the percentage across viewport changes. */
+export interface ResizeRowProps {
+  percent: number;
+  minPercent: number;
+  maxPercent: number;
+  label: string;
+  onResize: (percent: number) => void;
+  onReset?: () => void;
+  className?: string;
+}
+
+/** An ARIA window splitter. Columns use 24 px steps, rows use 5% steps. */
+export function ResizeHandle(props: ResizeHandleProps | ResizeRowProps) {
+  const rows = "percent" in props;
+  const value = rows ? props.percent : props.width;
+  const min = rows ? props.minPercent : props.minWidth;
+  const max = rows ? props.maxPercent : props.maxWidth;
+  const left = !rows && props.edge !== "right";
+  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n)));
+  const dragRef = useRef<{ id: number; origin: number; scale: number; start: number; last: number } | null>(null);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return; // primary button / touch / pen only
+    if (e.button !== 0 || dragRef.current) return;
+    const height = rows ? e.currentTarget.parentElement?.clientHeight : 1;
+    if (!height) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { startX: e.clientX, startWidth: width, lastWidth: width };
+    dragRef.current = {
+      id: e.pointerId,
+      origin: rows ? e.clientY : e.clientX,
+      scale: rows ? 100 / height : left ? -1 : 1,
+      start: value,
+      last: value,
+    };
   };
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    if (!drag) return;
-    // Update the in-memory width every tick (smooth), but don't persist — that
-    // would hit storage on every pointermove.
-    const next = drag.startWidth + sign * (e.clientX - drag.startX);
-    // Skip sub-pixel jitter so a touch drag doesn't re-render the pane subtree
-    // on every noise event.
-    if (Math.abs(next - drag.lastWidth) < 1) return;
-    drag.lastWidth = next;
-    onPreview(next);
+    if (!drag || drag.id !== e.pointerId) return;
+    const raw = drag.start + ((rows ? e.clientY : e.clientX) - drag.origin) * drag.scale;
+    const next = rows ? clamp(raw) : raw;
+    if (Math.abs(next - drag.last) < 1) return;
+    drag.last = next;
+    if (rows) props.onResize(next);
+    else props.onPreview(next);
   };
 
   const endDrag = (e: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag || drag.id !== e.pointerId) return;
     dragRef.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
-    if (drag.lastWidth !== drag.startWidth) onCommit(drag.lastWidth);
+    if (!rows && drag.last !== drag.start) props.onCommit(drag.last);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const STEP = 24;
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    e.preventDefault();
-    onNudge((e.key === "ArrowRight" ? STEP : -STEP) * sign);
+    if (rows) {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      props.onResize(clamp(value + (e.key === "ArrowUp" ? -5 : 5)));
+    } else {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      props.onNudge((e.key === "ArrowRight" ? 24 : -24) * (left ? -1 : 1));
+    }
   };
 
+  const position = rows
+    ? "inset-x-0 bottom-0 h-5 translate-y-1/2 cursor-ns-resize [grid-area:1/1/2/2]"
+    : `inset-y-0 w-2 cursor-ew-resize ${left ? "left-0 -translate-x-1/2" : "right-0 translate-x-1/2"}`;
+
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a focusable drag handle is an ARIA window-splitter (role=separator); no native HTML element provides this.
+    // biome-ignore lint/a11y/useSemanticElements: an ARIA window splitter has no native HTML equivalent.
     <div
       role="separator"
-      aria-orientation="vertical"
-      aria-label={label}
-      aria-valuemin={minWidth}
-      aria-valuemax={maxWidth}
-      aria-valuenow={width}
+      aria-orientation={rows ? "horizontal" : "vertical"}
+      aria-label={props.label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      aria-valuetext={rows ? value + "%" : undefined}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
       onKeyDown={onKeyDown}
-      onDoubleClick={onReset}
-      className={`group absolute inset-y-0 z-10 flex w-2 cursor-ew-resize touch-none items-center justify-center ${edge === "left" ? "left-0 -translate-x-1/2" : "right-0 translate-x-1/2"} ${className}`}
+      onDoubleClick={props.onReset}
+      className={`group absolute z-10 flex touch-none items-center justify-center ${position} ${props.className ?? ""}`}
     >
       <span
         aria-hidden="true"
-        className="h-10 w-1 rounded-full bg-border transition-colors group-hover:bg-primary group-focus:bg-primary"
+        className={`rounded-full bg-border transition-colors group-hover:bg-primary group-focus:bg-primary ${rows ? "h-1 w-12" : "h-10 w-1"}`}
       />
     </div>
   );
