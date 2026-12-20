@@ -1,24 +1,8 @@
 /** Inline action glyphs for the message composer. */
-export function SendGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z" />
-    </svg>
-  )
-}
-
 export function StopGlyph({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
       <rect x="3" y="3" width="18" height="18" rx="2.5" />
-    </svg>
-  )
-}
-
-export function ArrowUpGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 19V5M5 12l7-7 7 7" />
     </svg>
   )
 }

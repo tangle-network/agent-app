@@ -79,7 +79,7 @@ function mountWith(
   return { posted, onGenerated, ...view }
 }
 
-const modelPill = () => screen.getByRole('button', { name: /^Model:/ })
+const modelPill = () => screen.getByRole('button', { name: /^Model / })
 function openSettings(): HTMLElement {
   const existing = screen.queryByRole('dialog', { name: 'Generation settings' })
   if (existing) return existing
@@ -111,14 +111,14 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 
 /** The shared ModelPicker's panel and its model rows (pressed = chosen). */
 async function openModelPicker() {
-  fireEvent.click(modelPill())
-  return screen.findByRole('dialog', { name: 'Choose a model' })
+  fireEvent.keyDown(modelPill(), { key: 'Enter' })
+  return screen.findByRole('menu')
 }
-const modelRows = (picker: HTMLElement) => within(picker).getAllByRole('button').filter((row) => row.hasAttribute('aria-pressed'))
+const modelRows = (picker: HTMLElement) => within(picker).getAllByRole('menuitemradio')
 
 async function chooseModel(name: string) {
   const picker = await openModelPicker()
-  fireEvent.click(within(picker).getByRole('button', { name: new RegExp(`^${escapeRegExp(name)}`) }))
+  fireEvent.click(within(picker).getByRole('menuitemradio', { name: new RegExp(`^${escapeRegExp(name)}`) }))
 }
 
 async function submit(prompt: string) {
@@ -143,35 +143,11 @@ afterEach(() => {
 })
 
 describe('StudioComposer — send tone', () => {
-  it('keeps contrast as the byte-identical default and changes only tone classes for primary', () => {
+  it('passes the chosen action color to the shared composer', () => {
     const { onGenerated, rerender } = mountWith(catalog({}))
-    const defaultClasses = screen.getByRole('button', { name: 'Generate' }).className
-    expect(defaultClasses).toContain('bg-foreground')
-    expect(defaultClasses).toContain('text-background')
-    expect(defaultClasses).toContain('hover:opacity-90')
-
-    rerender(<StudioComposer workspaceId="ws-1" onGenerated={onGenerated} sendTone="contrast" />)
-    expect(screen.getByRole('button', { name: 'Generate' }).className).toBe(defaultClasses)
-
+    expect(screen.getByRole('button', { name: 'Generate' }).dataset.sendTone).toBe('contrast')
     rerender(<StudioComposer workspaceId="ws-1" onGenerated={onGenerated} sendTone="primary" />)
-    const primaryClasses = screen.getByRole('button', { name: 'Generate' }).className
-    expect(primaryClasses).toContain('bg-primary')
-    expect(primaryClasses).toContain('text-primary-foreground')
-    expect(primaryClasses).toContain('hover:bg-primary/90')
-    expect(primaryClasses).not.toContain('bg-foreground')
-    expect(primaryClasses).not.toContain('text-background')
-    expect(primaryClasses).not.toContain('hover:opacity-90')
-
-    const toneClasses = new Set([
-      'bg-foreground',
-      'text-background',
-      'hover:opacity-90',
-      'bg-primary',
-      'text-primary-foreground',
-      'hover:bg-primary/90',
-    ])
-    const stableClasses = (className: string) => className.split(' ').filter((name) => !toneClasses.has(name))
-    expect(stableClasses(primaryClasses)).toEqual(stableClasses(defaultClasses))
+    expect(screen.getByRole('button', { name: 'Generate' }).dataset.sendTone).toBe('primary')
   })
 })
 
@@ -185,7 +161,7 @@ describe('StudioComposer — persisted selections', () => {
 
   it('restores the lane, model, size, and count after a same-workspace remount', async () => {
     const first = mountWith(persistenceCatalog)
-    await screen.findByRole('button', { name: `Model: ${imageDefault}` })
+    await screen.findByRole('button', { name: `Model ${imageDefault}` })
     await chooseModel(imageAlternate)
 
     fireEvent.click(within(await openSetting('Size')).getByRole('radio', { name: '1536×1024' }))
@@ -200,11 +176,11 @@ describe('StudioComposer — persisted selections', () => {
     first.unmount()
 
     mountWith(persistenceCatalog)
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
     expect(screen.getByRole('button', { name: 'Video' }).getAttribute('aria-pressed')).toBe('true')
 
     fireEvent.click(screen.getByRole('button', { name: 'Image' }))
-    await screen.findByRole('button', { name: `Model: ${imageAlternate}` })
+    await screen.findByRole('button', { name: `Model ${imageAlternate}` })
     expect(setting('Size')?.getAttribute('aria-label')).toBe('Size: 1536×1024')
     expect(setting('Count')?.getAttribute('aria-label')).toBe('Count: ×4')
   })
@@ -218,7 +194,7 @@ describe('StudioComposer — persisted selections', () => {
     }))
 
     mountWith(persistenceCatalog, { workspaceId: 'ws-2' })
-    await screen.findByRole('button', { name: `Model: ${imageDefault}` })
+    await screen.findByRole('button', { name: `Model ${imageDefault}` })
     expect(screen.getByRole('button', { name: 'Image' }).getAttribute('aria-pressed')).toBe('true')
     expect(setting('Size')?.getAttribute('aria-label')).toBe('Size: Auto')
     expect(setting('Count')?.getAttribute('aria-label')).toBe('Count: ×1')
@@ -244,7 +220,7 @@ describe('StudioComposer — persisted selections', () => {
     }))
 
     mountWith(currentCatalog)
-    await screen.findByRole('button', { name: `Model: ${imageDefault}` })
+    await screen.findByRole('button', { name: `Model ${imageDefault}` })
     expect(setting('Size')?.getAttribute('aria-label')).toBe('Size: 1024×1024')
     expect(setting('Count')?.getAttribute('aria-label')).toBe('Count: ×1')
     await waitFor(() => {
@@ -255,7 +231,7 @@ describe('StudioComposer — persisted selections', () => {
 
   it('clears the prompt on submit and never restores it with selections', async () => {
     const first = mountWith(persistenceCatalog)
-    await screen.findByRole('button', { name: `Model: ${imageDefault}` })
+    await screen.findByRole('button', { name: `Model ${imageDefault}` })
     await chooseModel(imageAlternate)
     await submit('do not persist this prompt')
     await waitFor(() => expect(first.posted).toHaveLength(1))
@@ -263,7 +239,7 @@ describe('StudioComposer — persisted selections', () => {
     first.unmount()
 
     mountWith(persistenceCatalog)
-    await screen.findByRole('button', { name: `Model: ${imageAlternate}` })
+    await screen.findByRole('button', { name: `Model ${imageAlternate}` })
     expect((screen.getByLabelText('Prompt') as HTMLTextAreaElement).value).toBe('')
   })
 
@@ -271,7 +247,7 @@ describe('StudioComposer — persisted selections', () => {
     window.localStorage.setItem('studio-composer:ws-1', '{not-json')
     mountWith(persistenceCatalog)
 
-    await screen.findByRole('button', { name: `Model: ${imageDefault}` })
+    await screen.findByRole('button', { name: `Model ${imageDefault}` })
     expect(screen.getByRole('button', { name: 'Image' }).getAttribute('aria-pressed')).toBe('true')
     expect(setting('Size')?.getAttribute('aria-label')).toBe('Size: Auto')
   })
@@ -281,7 +257,7 @@ describe('StudioComposer — settings are the model’s own parameters', () => {
   it('keeps common video defaults visible, puts extra controls behind More, and returns focus on Escape', async () => {
     mountWith(catalog({ video: [model(SEEDANCE, 'video')] }, { video: SEEDANCE }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
 
     const trigger = screen.getByRole('button', { name: /^Generation settings:/ })
     expect(trigger.textContent).toContain('Auto · Auto · Audio on')
@@ -308,22 +284,14 @@ describe('StudioComposer — settings are the model’s own parameters', () => {
       video: [model(SEEDANCE, 'video')],
     }, { video: SEEDANCE }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
 
     const trigger = screen.getByRole('button', { name: /^Generation settings:/ })
     expect(trigger.textContent).toContain('Settings')
     expect(trigger.textContent).toContain('Auto')
     expect(screen.getAllByRole('button', { name: /^Generation settings:/ })).toHaveLength(1)
 
-    // The model label is the one pill label that truncates, and text-box trim
-    // ends the box at the alphabetic baseline — under truncate's
-    // overflow:hidden that clips descender ink ("gpt-image-2" loses its g/p
-    // tails; measured 18.75px → 9.09px, see #467/#468). So it must carry a
-    // normal line box instead of PILL_LABEL.
-    const modelLabel = within(modelPill()).getByText(SEEDANCE).className
-    expect(modelLabel).not.toContain('[text-box:trim-both_cap_alphabetic]')
-    expect(modelLabel).toContain('truncate')
-    expect(modelLabel).toContain('leading-normal')
+    expect(within(modelPill()).getByText(SEEDANCE)).toBeTruthy()
   })
 
   it('shows only published parameters and no settings for an unknown model', async () => {
@@ -331,7 +299,7 @@ describe('StudioComposer — settings are the model’s own parameters', () => {
       video: [model(SEEDANCE, 'video'), model('kling/kling-v2-master', 'video'), model('ltx-video', 'video')],
     }, { video: SEEDANCE }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
 
     expect(setting('Duration')).not.toBeNull()
     expect(setting('Resolution')).not.toBeNull()
@@ -351,7 +319,7 @@ describe('StudioComposer — settings are the model’s own parameters', () => {
 
     // ltx-video publishes nothing at all: the model pill and no other control.
     await chooseModel('ltx-video')
-    expect(screen.getByRole('button', { name: 'Model: ltx-video' })).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Model ltx-video' })).not.toBeNull()
     expect(screen.queryByRole('button', { name: /^Generation settings:/ })).toBeNull()
   })
 
@@ -369,7 +337,7 @@ describe('StudioComposer — settings are the model’s own parameters', () => {
       })],
     }, { video: SEEDANCE }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
 
     expect(setting('Duration')).not.toBeNull()
     expect(setting('Resolution')).toBeNull()
@@ -380,7 +348,7 @@ describe('StudioComposer — settings are the model’s own parameters', () => {
       video: [model(SEEDANCE, 'video'), model('fal-ai/veo3.1', 'video')],
     }, { video: SEEDANCE }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
     expect(setting('Duration')?.getAttribute('aria-label')).toBe('Duration: Auto')
 
     // 'auto' is not a veo duration, so it resets to veo's own default — never
@@ -397,7 +365,7 @@ describe('StudioComposer — the reference image swaps the model', () => {
       video: [model(SEEDANCE, 'video'), model(SEEDANCE_I2V, 'video')],
     }, { video: SEEDANCE }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
 
     // The i2v sibling is never offered in the menu — it is reached by attaching.
     const picker = await openModelPicker()
@@ -407,7 +375,7 @@ describe('StudioComposer — the reference image swaps the model', () => {
 
     await attachReference()
 
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE_I2V}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE_I2V}` })
     await submit('a slow orbit')
     await waitFor(() => expect(posted).toHaveLength(1))
     expect(posted[0]).toMatchObject({
@@ -416,7 +384,7 @@ describe('StudioComposer — the reference image swaps the model', () => {
     })
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove reference image' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
     await submit('a slow orbit without a reference')
     await waitFor(() => expect(posted).toHaveLength(2))
     expect(posted[1]).toMatchObject({ model: SEEDANCE })
@@ -428,12 +396,12 @@ describe('StudioComposer — the reference image swaps the model', () => {
       video: [model(SEEDANCE, 'video'), model(SEEDANCE_I2V, 'video')],
     }, { video: SEEDANCE }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
     await attachReference()
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE_I2V}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE_I2V}` })
 
     await chooseModel(SEEDANCE)
-    expect(screen.getByRole('button', { name: `Model: ${SEEDANCE_I2V}` })).not.toBeNull()
+    expect(screen.getByRole('button', { name: `Model ${SEEDANCE_I2V}` })).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Remove reference image' })).not.toBeNull()
 
     await submit('an attached orbit')
@@ -450,7 +418,7 @@ describe('StudioComposer — the reference image swaps the model', () => {
       video: [model(SEEDANCE, 'video'), model(SEEDANCE_I2V, 'video'), model(kling, 'video')],
     }, { video: SEEDANCE }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
     await attachReference()
 
     await chooseModel(kling)
@@ -477,12 +445,12 @@ describe('StudioComposer — retained model selection', () => {
     }, { video: SEEDANCE })
     const { posted, onGenerated, rerender } = mountWith((workspaceId) => workspaceId === 'ws-2' ? second : first)
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
     await attachReference()
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE_I2V}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE_I2V}` })
 
     rerender(<StudioComposer workspaceId="ws-2" onGenerated={onGenerated} />)
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE_I2V} (unavailable)` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE_I2V}` })
     expect(screen.getByRole('button', { name: 'Remove reference image' })).not.toBeNull()
 
     const textarea = screen.getByLabelText('Prompt')
@@ -498,12 +466,12 @@ describe('StudioComposer — retained model selection', () => {
     const second = catalog({ video: [model(SEEDANCE, 'video')] }, { video: SEEDANCE })
     const { posted, onGenerated, rerender } = mountWith((workspaceId) => workspaceId === 'ws-2' ? second : first)
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
     await chooseModel(alternate)
-    await screen.findByRole('button', { name: `Model: ${alternate}` })
+    await screen.findByRole('button', { name: `Model ${alternate}` })
 
     rerender(<StudioComposer workspaceId="ws-2" onGenerated={onGenerated} />)
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
     fireEvent.change(screen.getByLabelText('Prompt'), { target: { value: 'new workspace default' } })
     expect(screen.getByRole('button', { name: 'Generate' }).hasAttribute('disabled')).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
@@ -519,11 +487,11 @@ describe('StudioComposer — retained model selection', () => {
     }, { video: SEEDANCE })
     const { posted, onGenerated, rerender } = mountWith((workspaceId) => workspaceId === 'ws-2' ? second : first)
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
     await chooseModel(alternate)
 
     rerender(<StudioComposer workspaceId="ws-2" onGenerated={onGenerated} />)
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
     fireEvent.change(screen.getByLabelText('Prompt'), { target: { value: 'available fallback' } })
     expect(screen.getByRole('button', { name: 'Generate' }).hasAttribute('disabled')).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
@@ -543,11 +511,11 @@ describe('StudioComposer — model availability', () => {
       { image: deadImage.id, video: deadVideo.id },
     ))
 
-    await screen.findByRole('button', { name: `Model: ${liveImage.id}` })
+    await screen.findByRole('button', { name: `Model ${liveImage.id}` })
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${liveVideo.id}` })
+    await screen.findByRole('button', { name: `Model ${liveVideo.id}` })
     fireEvent.click(screen.getByRole('button', { name: 'Image' }))
-    await screen.findByRole('button', { name: `Model: ${liveImage.id}` })
+    await screen.findByRole('button', { name: `Model ${liveImage.id}` })
   })
 
   it('keeps a deliberate unavailable pick in the pill without an availability status line', async () => {
@@ -557,12 +525,12 @@ describe('StudioComposer — model availability', () => {
       video: [model('live-video', 'video'), unavailable],
     }, { video: 'live-video' }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: 'Model: live-video' })
+    await screen.findByRole('button', { name: 'Model live-video' })
     fireEvent.change(screen.getByLabelText('Prompt'), { target: { value: 'a disabled request' } })
 
     await chooseModel(unavailable.id)
 
-    expect(screen.getByRole('button', { name: `Model: ${unavailable.id} (unavailable)` })).not.toBeNull()
+    expect(screen.getByRole('button', { name: `Model ${unavailable.id}` })).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Generate' }).hasAttribute('disabled')).toBe(true)
     expect(screen.queryByText(reason)).toBeNull()
     expect(screen.queryByText('This model is not configured.')).toBeNull()
@@ -576,14 +544,14 @@ describe('StudioComposer — model availability', () => {
       video: [model('live-video', 'video'), unavailable],
     }, { image: availableImage, video: 'live-video' }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: 'Model: live-video' })
+    await screen.findByRole('button', { name: 'Model live-video' })
     await chooseModel(unavailable.id)
-    await screen.findByRole('button', { name: `Model: ${unavailable.id} (unavailable)` })
+    await screen.findByRole('button', { name: `Model ${unavailable.id}` })
 
     fireEvent.click(screen.getByRole('button', { name: 'Image' }))
-    await screen.findByRole('button', { name: `Model: ${availableImage}` })
+    await screen.findByRole('button', { name: `Model ${availableImage}` })
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: 'Model: live-video' })
+    await screen.findByRole('button', { name: 'Model live-video' })
   })
 
   it('keeps unavailable and limited menu rows selectable with distinct status treatments', async () => {
@@ -593,15 +561,15 @@ describe('StudioComposer — model availability', () => {
       video: [model('live-video', 'video'), unavailable, limited],
     }, { video: 'live-video' }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: 'Model: live-video' })
+    await screen.findByRole('button', { name: 'Model live-video' })
     const picker = await openModelPicker()
-    const unavailableRow = within(picker).getByRole('button', { name: /^dead-videoUnavailable/ })
-    const limitedRow = within(picker).getByRole('button', { name: /^limited-videoLimited/ })
+    const unavailableRow = within(picker).getByRole('menuitemradio', { name: /^dead-video.*Unavailable/ })
+    const limitedRow = within(picker).getByRole('menuitemradio', { name: /^limited-video.*Limited/ })
 
     expect(unavailableRow.textContent).toContain('Unavailable')
-    expect((unavailableRow as HTMLButtonElement).disabled).toBe(false)
+    expect(unavailableRow.hasAttribute('data-disabled')).toBe(false)
     expect(limitedRow.textContent).toContain('Limited')
-    expect((limitedRow as HTMLButtonElement).disabled).toBe(false)
+    expect(limitedRow.hasAttribute('data-disabled')).toBe(false)
   })
 
   it('shows each media model in the shared picker with its logo, published price and preview', async () => {
@@ -618,16 +586,16 @@ describe('StudioComposer — model availability', () => {
       ],
     }, { video: SEEDANCE }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
 
     const picker = await openModelPicker()
-    const seedance = within(picker).getByRole('button', { name: new RegExp(`^${escapeRegExp(SEEDANCE)}`) })
-    expect(seedance.getAttribute('aria-pressed')).toBe('true')
-    expect(seedance.querySelector('[data-model-price]')?.textContent).toBe('$0.303/sec')
-    expect(seedance.querySelector('[data-model-preview]')?.getAttribute('src')).toBe('https://example.com/seedance.webp')
-    expect(seedance.querySelector('[data-model-capability]')?.textContent).toBe('Text to video with audio')
-    const veo = within(picker).getByRole('button', { name: /^fal-ai\/veo3\.1/ })
-    expect(veo.querySelector('[data-model-price]')).toBeNull()
+    const seedance = within(picker).getByRole('menuitemradio', { name: new RegExp(`^${escapeRegExp(SEEDANCE)}`) })
+    expect(seedance.getAttribute('aria-checked')).toBe('true')
+    expect(seedance.querySelector('.tc-price')?.textContent).toBe('$0.303/sec')
+    expect(seedance.querySelector('img')?.getAttribute('src')).toBe('https://example.com/seedance.webp')
+    expect(seedance.querySelector('small')?.textContent).toBe('Text to video with audio')
+    const veo = within(picker).getByRole('menuitemradio', { name: /^fal-ai\/veo3\.1/ })
+    expect(veo.querySelector('.tc-price')?.textContent).toBe('')
     expect(veo.querySelector('[data-model-preview]')).toBeNull()
   })
 
@@ -640,16 +608,16 @@ describe('StudioComposer — model availability', () => {
       ],
     }, { video: SEEDANCE }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    const trigger = await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
+    const trigger = await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
     // The closed trigger draws the selected model's maker, not its host. The
     // mark is the shared product logo, labelled the way the brand writes its name.
     expect(trigger.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe('ByteDance')
 
     const picker = await openModelPicker()
-    const veo = within(picker).getByRole('button', { name: /^fal-ai\/veo3\.1/ })
+    const veo = within(picker).getByRole('menuitemradio', { name: /^fal-ai\/veo3\.1/ })
     expect(veo.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe('Google')
     // Without a maker the host's mark stays.
-    const other = within(picker).getByRole('button', { name: /^fal-ai\/other/ })
+    const other = within(picker).getByRole('menuitemradio', { name: /^fal-ai\/other/ })
     expect(other.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe('fal')
   })
 
@@ -663,7 +631,7 @@ describe('StudioComposer — model availability', () => {
       speech: [model('live-speech', 'speech')],
     }, { image: 'gpt-image-2', speech: 'live-speech' })
     const { posted, onGenerated, rerender } = mountWith((workspaceId) => workspaceId === 'ws-2' ? second : first)
-    await screen.findByRole('button', { name: 'Model: gpt-image-2' })
+    await screen.findByRole('button', { name: 'Model gpt-image-2' })
     fireEvent.click(screen.getByRole('button', { name: 'Audio' }))
 
     const laneWarning = await screen.findByText('Audio models are unavailable')
@@ -677,7 +645,7 @@ describe('StudioComposer — model availability', () => {
     expect(screen.getByRole('button', { name: 'Generate' }).hasAttribute('disabled')).toBe(true)
 
     rerender(<StudioComposer workspaceId="ws-2" onGenerated={onGenerated} />)
-    await screen.findByRole('button', { name: 'Model: live-speech' })
+    await screen.findByRole('button', { name: 'Model live-speech' })
     expect(screen.queryByText('Audio models are unavailable')).toBeNull()
     expect(screen.getByLabelText('Prompt')).not.toBeNull()
   })
@@ -687,7 +655,7 @@ describe('StudioComposer — model availability', () => {
       image: [model('gpt-image-2', 'image')],
       speech: [],
     }, { image: 'gpt-image-2' }))
-    await screen.findByRole('button', { name: 'Model: gpt-image-2' })
+    await screen.findByRole('button', { name: 'Model gpt-image-2' })
     fireEvent.click(screen.getByRole('button', { name: 'Audio' }))
 
     await screen.findByText('No audio models are available')
@@ -702,7 +670,7 @@ describe('StudioComposer — image lane', () => {
     mountWith(catalog({
       image: [model('gpt-image-2', 'image'), model('imagen-4', 'image')],
     }, { image: 'gpt-image-2' }))
-    await screen.findByRole('button', { name: 'Model: gpt-image-2' })
+    await screen.findByRole('button', { name: 'Model gpt-image-2' })
 
     const picker = await openModelPicker()
     expect(modelRows(picker).map((row) => row.textContent?.replace(/^\?/, ''))).toEqual(['gpt-image-2'])
@@ -728,7 +696,7 @@ describe('StudioComposer — audio lane', () => {
       speech: [model('tts-1', 'speech'), model('gemini-2.5-flash-preview-tts', 'speech'), model('voxtral-mini', 'speech')],
     }, { speech: 'tts-1' }))
     fireEvent.click(screen.getByRole('button', { name: 'Audio' }))
-    await screen.findByRole('button', { name: 'Model: tts-1' })
+    await screen.findByRole('button', { name: 'Model tts-1' })
 
     expect(within(await openSetting('Voice')).getAllByRole('radio')).toHaveLength(9)
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -758,7 +726,7 @@ describe('StudioComposer — submitting', () => {
       ],
     }, { video: 'kling/kling-v1-6' }))
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
-    await screen.findByRole('button', { name: 'Model: kling/kling-v1-6' })
+    await screen.findByRole('button', { name: 'Model kling/kling-v1-6' })
 
     expect(screen.getByRole('button', { name: 'Generate' }).hasAttribute('disabled')).toBe(true)
 
@@ -792,7 +760,7 @@ describe('StudioComposer — submitting', () => {
   it('offers no negative prompt and no free-text voice field', async () => {
     mountWith(catalog({ speech: [model('tts-1', 'speech')] }, { speech: 'tts-1' }))
     fireEvent.click(screen.getByRole('button', { name: 'Audio' }))
-    await screen.findByRole('button', { name: 'Model: tts-1' })
+    await screen.findByRole('button', { name: 'Model tts-1' })
 
     expect(screen.queryByLabelText(/negative/i)).toBeNull()
     // The prompt is the only free-text field on the card: a voice is picked
@@ -844,7 +812,7 @@ describe('StudioComposer — submitting', () => {
       ['Audio', speech.id],
     ] as const) {
       if (lane !== 'Image') fireEvent.click(screen.getByRole('button', { name: lane }))
-      await screen.findByRole('button', { name: `Model: ${modelId}` })
+      await screen.findByRole('button', { name: `Model ${modelId}` })
 
       const panel = openSettings()
       const more = within(panel).queryByRole('button', { name: /^More settings/ })
@@ -876,14 +844,14 @@ describe('StudioComposer — catalog states', () => {
     const onGenerated = vi.fn()
     render(<StudioComposer workspaceId="ws-1" onGenerated={onGenerated} />)
     expect(screen.getByText('Loading media models…')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Model:/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Model / })).toBeNull()
     expect(screen.queryByText('No models are available for this media type.')).toBeNull()
     fireEvent.change(screen.getByLabelText('Prompt'), { target: { value: 'Draft during loading' } })
     fireEvent.keyDown(screen.getByLabelText('Prompt'), { key: 'Enter' })
     expect(fetchMock).toHaveBeenCalledOnce()
     expect(onGenerated).not.toHaveBeenCalled()
     await act(async () => { resolve?.(new Response(JSON.stringify(catalog({ image: [model('gpt-image-2', 'image')] })))) })
-    expect(await screen.findByRole('button', { name: 'Model: gpt-image-2' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Model gpt-image-2' })).toBeTruthy()
   })
 
   it('retries a failed catalog once, keeps the draft, and recovers a usable model', async () => {
@@ -894,7 +862,7 @@ describe('StudioComposer — catalog states', () => {
     render(<StudioComposer workspaceId="ws-1" onGenerated={vi.fn()} />)
     const retry = await screen.findByRole('button', { name: 'Retry models' })
     expect(screen.getAllByText('Could not load media models')).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: /^Model:/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Model / })).toBeNull()
     const prompt = screen.getByLabelText('Prompt')
     fireEvent.change(prompt, { target: { value: 'Keep this draft' } })
     act(() => { fireEvent.click(retry); fireEvent.click(retry) })
@@ -902,7 +870,7 @@ describe('StudioComposer — catalog states', () => {
     fireEvent.keyDown(prompt, { key: 'Enter' })
     expect(fetchMock).toHaveBeenCalledTimes(2)
     await act(async () => { resolve?.(new Response(JSON.stringify(catalog({ image: [model('gpt-image-2', 'image')] })))) })
-    expect(await screen.findByRole('button', { name: 'Model: gpt-image-2' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Model gpt-image-2' })).toBeTruthy()
     expect((prompt as HTMLTextAreaElement).value).toBe('Keep this draft')
     expect(screen.queryByText('Could not load media models')).toBeNull()
     expect(screen.getByRole('button', { name: 'Generate' }).hasAttribute('disabled')).toBe(false)
@@ -911,7 +879,7 @@ describe('StudioComposer — catalog states', () => {
   it('offers refresh for a successful empty lane and never posts a generation', async () => {
     const { posted } = mountWith(catalog({}))
     await screen.findByText('No image models are available')
-    expect(screen.queryByRole('button', { name: /^Model:/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Model / })).toBeNull()
     fireEvent.change(screen.getByLabelText('Prompt'), { target: { value: 'Empty catalog draft' } })
     fireEvent.keyDown(screen.getByLabelText('Prompt'), { key: 'Enter' })
     fireEvent.click(screen.getByRole('button', { name: 'Refresh models' }))
@@ -931,10 +899,10 @@ describe('StudioComposer — catalog states', () => {
     if (!first || !second) throw new Error('Both workspace catalog requests must start')
     expect(first.signal?.aborted).toBe(true)
     await act(async () => { second.resolve(new Response(JSON.stringify(catalog({ image: [model('openai/gpt-image-2', 'image')] })))) })
-    await screen.findByRole('button', { name: 'Model: openai/gpt-image-2' })
+    await screen.findByRole('button', { name: 'Model openai/gpt-image-2' })
     await act(async () => { first.resolve(new Response(JSON.stringify(catalog({ image: [model('gpt-image-2', 'image')] })))) })
-    expect(screen.getByRole('button', { name: 'Model: openai/gpt-image-2' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Model: gpt-image-2' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Model openai/gpt-image-2' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Model gpt-image-2' })).toBeNull()
   })
 
   it.each([
@@ -949,7 +917,7 @@ describe('StudioComposer — catalog states', () => {
     vi.stubGlobal('fetch', fetchMock)
     render(<StudioComposer workspaceId="ws-1" onGenerated={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Retry models' }))
-    expect(await screen.findByRole('button', { name: 'Model: gpt-image-2' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Model gpt-image-2' })).toBeTruthy()
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })

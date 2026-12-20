@@ -1,10 +1,17 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
-const workerBudget = Number(process.env.VITEST_MAX_WORKERS ?? 8)
+const memoryLimit = process.constrainedMemory()
+// Leave room for Vitest, esbuild and the workerd peers used by integration tests.
+const defaultWorkers = memoryLimit ? Math.max(1, Math.min(8, Math.floor((memoryLimit - 1024 ** 3) / (1024 ** 3)))) : 8
+const workerBudget = Number(process.env.VITEST_MAX_WORKERS ?? defaultWorkers)
 if (!Number.isSafeInteger(workerBudget) || workerBudget < 1) throw new Error('VITEST_MAX_WORKERS must be a positive integer')
 
-const lockPrewarmProof = 'tests/lock-prewarm-workers.integration.test.ts'
+const timingProofs = [
+  'tests/lock-prewarm-workers.integration.test.ts',
+  'tests/computer-step-durability.integration.test.ts',
+  'tests/chat-routes/router-reasoning-release.test.ts',
+]
 const excluded = ['**/node_modules/**', '**/dist/**', 'create-agent-app/template/**', 'create-agent-app/template-chat/**']
 
 export default defineConfig({
@@ -23,12 +30,11 @@ export default defineConfig({
     projects: [
       { extends: true, test: {
         name: 'main', include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
-        exclude: [...excluded, lockPrewarmProof], sequence: { groupOrder: 1 },
+        exclude: [...excluded, ...timingProofs], sequence: { groupOrder: 1 },
       } },
-      // A wall-clock latency proof must run without concurrent test files. Keep
-      // its <100ms assertion and real workerd path; do not relax the target.
+      // Run wall-clock checks serially after the main suite.
       { extends: true, test: {
-        name: 'lock-prewarm', include: [lockPrewarmProof], exclude: excluded,
+        name: 'lock-prewarm', include: timingProofs, exclude: excluded,
         fileParallelism: false, sequence: { groupOrder: 2 },
       } },
     ],

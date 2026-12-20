@@ -11,6 +11,8 @@
  * closing.
  */
 
+import { ComposerModelPicker } from "@tangle-network/ui/chat";
+import { composerModelOptions } from "../web-react/model-picker";
 import { focusRing } from "@tangle-network/ui/utils";
 import {
   AlertCircle,
@@ -34,7 +36,6 @@ import type { CatalogModel } from "../runtime/model-catalog";
 import {
   ChatComposer,
   type ComposerFile,
-  ModelPicker,
   type ToolDetailRenderers,
 } from "../web-react";
 import { AssistantHistory } from "./AssistantHistory";
@@ -630,15 +631,14 @@ function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, form
           pendingFiles={composerAttachments?.pendingFiles}
           onRemoveFile={composerAttachments?.onRemoveFile}
           accept={composerAttachments?.accept}
-          controls={
+          trailing={
             pickerModels.length > 0 ? (
-              <ModelPicker
-                variant="quiet"
+              <ComposerModelPicker
+                {...composerModelOptions(pickerModels, pickerValue)}
                 value={pickerValue}
                 onChange={(id) =>
                   chat.setModel(nextModelSelection(id, models.default))
                 }
-                models={pickerModels}
               />
             ) : (
               <span className="px-1 text-muted-foreground text-xs">

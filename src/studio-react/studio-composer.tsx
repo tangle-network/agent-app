@@ -14,10 +14,9 @@
  */
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { focusFieldWithin } from '@tangle-network/ui/utils'
+import { ChatComposer, ComposerModelPicker } from '@tangle-network/ui/chat'
 import {
   AudioLines,
-  ArrowUp,
   Clock,
   Copy,
   Gauge,
@@ -67,7 +66,7 @@ import {
   type OptionChoice,
   optionValueLabel,
 } from './composer-option-controls'
-import { ModelPicker } from '../web-react/controls'
+import { formatModelPrice } from '../web-react/model-picker'
 import { ProviderLogo } from '../web-react/provider-logo'
 import type { CatalogModel } from '../runtime/model-catalog'
 import {
@@ -508,28 +507,13 @@ function StudioComposerView({ variant, className, prompt, setPrompt, generate, m
   showModelMenu, laneDown, modelId, chooseModel, pickerModels, laneLabel, modelDisplayName,
   modelUnavailable, triggerBrand, settings, referenceSupported, referenceImageUrl, attachReference,
   removeReference, pickReferenceImage, canSubmit, sendTone, notice }: StudioComposerViewState) {
-  return ((
-    <section
-      data-variant={variant}
-      className={`studio-composer-card @container/studio-composer rounded-2xl border bg-[var(--well,var(--color-card))] p-2.5 shadow-raised transition ${focusFieldWithin} ${className ?? ''}`}
-    >
-      {/* The textarea draws no outline of its own: the section is the field, and
-          its focusFieldWithin (focus-within: border and ring) is the indicator. */}
-      <textarea
-        value={prompt}
-        onChange={(event) => setPrompt(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' || event.shiftKey) return
-          event.preventDefault()
-          void generate()
-        }}
-        rows={3}
-        aria-label="Prompt"
-        aria-describedby={modelStatus ? laneWarningId : undefined}
-        placeholder={type === 'speech' ? 'Write the words to speak…' : `Describe the ${type} you want to create…`}
-        className="block min-h-[66px] w-full resize-none border-0 bg-transparent px-1.5 pb-1 pt-1.5 text-[14.5px] leading-relaxed outline-none placeholder:text-muted-foreground"
-      />
-      {modelStatus && (
+  return (
+    <ChatComposer value={prompt} onValueChange={setPrompt} onSend={() => void generate()} canSend={canSubmit}
+      actionLabel="Generate" actionTone={sendTone} error={notice || undefined}
+      rootProps={{ className: `studio-composer-card @container/studio-composer ${className ?? ''}`, 'data-studio-variant': variant } as React.HTMLAttributes<HTMLDivElement>}
+      placeholder={type === 'speech' ? 'Write the words to speak…' : `Describe the ${type} you want to create…`}
+      inputProps={{ rows: 3, 'aria-label': 'Prompt', 'aria-describedby': modelStatus ? laneWarningId : undefined }}
+      context={modelStatus && (
         <div id={laneWarningId} role="status" className="flex flex-wrap items-center gap-2 px-1.5 pb-3 pt-1.5 text-[14px] text-muted-foreground">
           <span className="flex min-w-0 max-w-full items-start gap-2">
             {!loadingModels && <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warning" strokeWidth={2} />}
@@ -543,34 +527,22 @@ function StudioComposerView({ variant, className, prompt, setPrompt, generate, m
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 @[640px]/studio-composer:flex-nowrap">
+      controls={<div className="mr-auto flex min-w-0 flex-wrap items-center gap-2 @[640px]/studio-composer:flex-nowrap">
         <MediaTypeSegments value={type} segments={SEGMENTS} onChange={setType} />
 
         <ComposerBand bandRef={bandRef} resetKey={type}>
           {showModelMenu && (
             <div className="flex-none">
-              <ModelPicker
-                // A dead lane has no sendable model, so nothing in the menu is
-                // marked chosen. An attached reference runs the unlisted
-                // image-to-video sibling; its listed parent is the row shown
-                // as chosen, and picking it again keeps the pairing.
-                value={laneDown ? '' : textToVideoSibling(modelId) ?? modelId}
-                onChange={chooseModel}
-                models={pickerModels}
-                // Every row of a lane is shown at once: a lane carries a
-                // handful of models, never the hundreds the chat catalog does.
-                priorityGroup={{ label: `${laneLabel} models`, match: () => true }}
-                aria-label={`Model: ${modelDisplayName}${modelUnavailable ? ' (unavailable)' : ''}`}
-                triggerContent={(
-                  <span className="contents">
-                    {modelUnavailable && <TriangleAlert aria-hidden className="h-3.5 w-3.5 shrink-0 text-warning" strokeWidth={2} />}
-                    {!laneDown && triggerBrand && (
-                      <span className="shrink-0" aria-hidden><ProviderLogo provider={triggerBrand} size={16} /></span>
-                    )}
-                    <span className="max-w-[160px] truncate leading-normal">{modelDisplayName}</span>
-                  </span>
-                )}
-              />
+              <ComposerModelPicker value={laneDown ? '' : modelId} onChange={chooseModel}
+                options={[
+                  ...(laneDown || !pickerModels.some(row => row.id === modelId)
+                    ? [{ value: laneDown ? '' : modelId, label: modelDisplayName, provider: triggerBrand, disabled: true }] : []),
+                  ...pickerModels.map(row => ({ value: row.id, label: row.name,
+                    provider: row.maker ?? row.provider, makerLabel: row.provider, price: formatModelPrice(row),
+                    description: row.capability, icon: <>
+                      {row.previewUrl && <img src={row.previewUrl} alt="" data-model-preview className="size-6 rounded object-cover" />}
+                      <ProviderLogo provider={row.maker ?? row.provider} size={18} /></> })),
+                ]} />
             </div>
           )}
 
@@ -593,25 +565,9 @@ function StudioComposerView({ variant, className, prompt, setPrompt, generate, m
           )}
         </ComposerBand>
 
-        <button
-          type="button"
-          aria-label="Generate"
-          title="Generate"
-          disabled={!canSubmit}
-          onClick={() => void generate()}
-          className={`ml-auto inline-flex h-8 w-8 flex-none items-center justify-center rounded-full ${sendTone === 'primary' ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background'} transition ${sendTone === 'primary' ? 'hover:bg-primary/90' : 'hover:opacity-90'} disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card`}
-        >
-          <ArrowUp className="h-4 w-4" strokeWidth={2} />
-        </button>
-      </div>
-
-      {notice && (
-        <p className="px-1.5 pt-1.5 text-[14px] text-destructive">
-          {notice}
-        </p>
-      )}
-    </section>
-  ))
+      </div>}
+    />
+  )
 }
 
 

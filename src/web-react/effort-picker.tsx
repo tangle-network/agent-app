@@ -1,8 +1,5 @@
-/** Reasoning-level selection and effort-meter presentation. */
-import { useId, useState } from 'react'
-import { BrainGlyph, CheckGlyph } from './control-glyphs'
-import { usePopover, PopoverSurface } from './popover-surface'
-import { PickerTrigger, PICKER_OPTION_LABEL, OVERLAY_SHADOW, POPOVER_OPTION_FOCUS, pickerRootClass, fieldPickerTriggerClass, quietPickerTriggerClass, type PickerVariant } from './picker-presentation'
+import { Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@tangle-network/ui/primitives'
+import type { PickerVariant } from './picker-presentation'
 
 /** One reasoning-budget level: the engine `id` is unchanged (the value the
  *  product sends to the loop); only the user-facing `label` is renamed to the
@@ -101,12 +98,6 @@ export function reconcileEffortLevels(
  *  across levels (and across the trigger and its menu rows). */
 export const EFFORT_METER_SEGMENTS = 4
 
-/** Filled-segment opacity ladder: translucent on the left, heavy on the
- *  right — the ramp carries strength even at a glance, the count carries it
- *  exactly. Unfilled segments sit at a fixed ghost opacity. */
-const EFFORT_METER_FILL_OPACITY = [0.25, 0.5, 0.75, 1] as const
-const EFFORT_METER_GHOST_OPACITY = 0.15
-
 /** Level ids that mean "no reasoning" — the meter renders all-ghost. */
 const OFF_LEVEL_IDS: ReadonlySet<string> = new Set(['off', 'none'])
 
@@ -139,24 +130,9 @@ export function effortMeterFill(
   return Math.max(1, Math.floor(((index + 1) * EFFORT_METER_SEGMENTS) / active.length))
 }
 
-/**
- * The thinking-strength meter: four 12px bars, filled count = level, filled
- * opacity ramping 25→100% left to right (unfilled at a faint ghost). Purely
- * decorative — the level name is always rendered as text beside it, so the
- * meter is `aria-hidden` and adds no second accessible name.
- */
+/** @deprecated The shared composer displays thinking strength. Kept for standalone forms until 5.0.0. */
 export function EffortMeter({ fill, className }: { fill: number; className?: string }) {
-  return (
-    <span aria-hidden className={`inline-flex items-center gap-[2px] ${className ?? ''}`}>
-      {Array.from({ length: EFFORT_METER_SEGMENTS }, (_, i) => (
-        <span
-          key={i}
-          className="h-3 w-[3px] rounded-full bg-current"
-          style={{ opacity: i < fill ? EFFORT_METER_FILL_OPACITY[i] : EFFORT_METER_GHOST_OPACITY }}
-        />
-      ))}
-    </span>
-  )
+  return <Progress aria-hidden="true" value={fill} max={EFFORT_METER_SEGMENTS} className={className ?? 'h-1 w-5'} />
 }
 
 export interface EffortPickerProps {
@@ -187,101 +163,15 @@ export interface EffortPickerProps {
   'aria-describedby'?: string
 }
 
-/** Reasoning-effort selector pill, styled to match {@link ModelPicker}. Show
- *  it only when the selected model `supportsReasoning`. "Reasoning effort" is
- *  the plain-English name for what was internally called "effort".
- *
- *  The CANONICAL ecosystem effort picker — sandbox-ui's reasoning menu (inside
- *  its `chat/AgentSessionControls`) is legacy and frozen. */
-export function EffortPicker({ value, onChange, levels = DEFAULT_EFFORT_LEVELS, label = 'Reasoning effort', fullWidth = false, variant = 'chip',
-  disabled = false, id, 'aria-describedby': ariaDescribedBy }: EffortPickerProps) {
-  const [requestedOpen, setOpen] = useState(false)
-  const open = requestedOpen && !disabled
-  const { containerRef, triggerRef, panelRef, triggerProps } = usePopover(open, setOpen)
-  const field = variant === 'field'
-  const panelId = useId()
-  const rendered = reconcileEffortLevels(value, levels)
-  // The strength ladder is computed over the DECLARED levels only, so admitting
-  // the selected value cannot shift where the declared ones sit on the meter.
-  // A level the declaration does not carry has no position on that ladder, so
-  // it renders with NO meter — an all-ghost meter is what `off` looks like, and
-  // "we cannot place this" is not "no thinking".
-  const isDeclared = (id: string) => levels.some((l) => l.id === id) && !UNPLACEABLE_LEVEL_IDS.has(id)
-  const selected = rendered.find((l) => l.id === value)
-
-  return (
-    <div ref={containerRef} className={pickerRootClass(fullWidth || field)} data-session-picker={label ? 'labeled-effort' : undefined}>
-      <PickerTrigger variant={variant} icon={<BrainGlyph className="h-3.5 w-3.5 shrink-0" />}
-        {...triggerProps}
-        id={id}
-        disabled={disabled}
-        aria-describedby={ariaDescribedBy}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen(!open)}
-        aria-label={`${label || 'Reasoning effort'}: ${selected?.label ?? value}`}
-        title={`${label || 'Reasoning effort'}: ${selected?.label ?? value}`}
-        data-state={open ? 'open' : 'closed'}
-        className={`${
-          field
-            ? fieldPickerTriggerClass({ interactive: !disabled })
-            : variant === 'quiet'
-            ? quietPickerTriggerClass()
-            : ''
-        } ${fullWidth ? 'w-full' : ''}`}
-      >
-        {variant !== 'chip' && <BrainGlyph className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
-        {/* Full width gives the label the slack, so the meter and chevron park
-            on the trailing edge and the glyph stays against the text. */}
-        <span className={`min-w-0 truncate ${fullWidth || field ? 'flex-1 text-left' : ''}`}>
-          {label ? <span className="effort-prefix text-muted-foreground">{label}: </span> : null}
-          {selected ? selected.label : '—'}
-        </span>
-        {/* Quiet inherits the trigger's tone, so the meter is muted at rest
-            and lifts with the label on hover instead of staying at full foreground. */}
-        {selected && isDeclared(selected.id) && (
-          <EffortMeter
-            fill={effortMeterFill(selected.id, levels)}
-            className={`effort-meter shrink-0 ${variant === 'quiet' ? '' : 'text-foreground'}`}
-          />
-        )}
-      </PickerTrigger>
-      <PopoverSurface
-        open={open}
-        id={panelId}
-        role="menu"
-        triggerRef={triggerRef}
-        panelRef={panelRef}
-        // A portaled panel has no `w-full` to inherit, so a full-width trigger
-        // hands its measured width to the panel instead.
-        matchTriggerWidth={fullWidth || field}
-        side={field ? 'below' : undefined}
-        className={`w-44 overflow-y-auto rounded-xl border border-card-edge bg-popover p-1 ${OVERLAY_SHADOW}`}
-      >
-          {rendered.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={l.id === value}
-              onClick={() => {
-                onChange(l.id)
-                setOpen(false)
-              }}
-              className={`flex min-h-[40px] w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition ${POPOVER_OPTION_FOCUS} ${
-                l.id === value ? 'bg-primary/10' : 'hover:bg-accent'
-              }`}
-            >
-              <BrainGlyph className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <span className={`truncate ${PICKER_OPTION_LABEL}`}>{l.label}</span>
-              {isDeclared(l.id) && (
-                <EffortMeter fill={effortMeterFill(l.id, levels)} className="ml-auto text-foreground" />
-              )}
-              {l.id === value && (
-                <CheckGlyph className={`${isDeclared(l.id) ? '' : 'ml-auto '}h-3.5 w-3.5 shrink-0 text-primary`} />
-              )}
-            </button>
-          ))}
-      </PopoverSurface>
-    </div>
-  )
+/** @deprecated Chat uses ComposerControls.thinking. This adapter serves standalone fields. */
+export function EffortPicker({ value, onChange, levels, label = 'Reasoning effort', id, disabled, fullWidth, variant,
+  'aria-describedby': describedBy }: EffortPickerProps) {
+  return <Select value={value} onValueChange={onChange} disabled={disabled}>
+    <SelectTrigger id={id} aria-label={id ? undefined : label || 'Thinking'} aria-describedby={describedBy}
+      size="sm" className={fullWidth || variant === 'field' ? 'w-full' : 'w-auto'}>
+      <SelectValue placeholder="Choose a level" />
+    </SelectTrigger>
+    <SelectContent>{reconcileEffortLevels(value, levels).filter(level => level.id).map(level =>
+      <SelectItem value={level.id} key={level.id}>{level.label}</SelectItem>)}</SelectContent>
+  </Select>
 }

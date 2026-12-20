@@ -89,7 +89,7 @@ function Workspace({ session }: { session: Session }) {
       totalCount: threads.length, activeSessionId: activeId }}
     activeId={showInbox ? 'reviews' : showApiAccess ? 'api-access' : showHistory ? 'history' : activeId ? undefined : 'new'}
     user={session.user} settingsHref={null} onLogout={() => void logout()}
-    contentClassName="flex h-dvh min-h-0 flex-col overflow-hidden" defaultRailCollapsed={false}
+    contentClassName="flex h-full min-h-0 flex-col overflow-hidden" defaultRailCollapsed={false}
     prewarm={{ url: '/api/chat/prewarm' }}>
     {error && <div role="alert" className="p-4 text-sm text-destructive">{error} <button className="underline" onClick={() => location.reload()}>Reload</button></div>}
     {access.status === 'error' && <p role="alert" className="p-3 text-sm">Couldn’t check review access. <button className="underline" onClick={access.retry}>Retry</button></p>}

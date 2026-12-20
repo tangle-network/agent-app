@@ -312,10 +312,10 @@ interface AgentSessionControlsProps
 
 ### `AgentSettingsPopover`
 
-`function` — One settings surface for entry, docked and embedded composers.
+`function`
 
 ```ts
-({ label, summary, children, open: controlledOpen, onOpenChange, disabled, className, panelClassName, }: AgentSettingsP…
+({ label, summary, children, open: controlled, onOpenChange, disabled, className, panelClassName, }: AgentSettingsPopov…
 ```
 
 ### `AgentSettingsPopoverProps`
@@ -1024,10 +1024,10 @@ interface ComposerPlanModeSelection
 
 ### `ComposerProfilePill`
 
-`function` — The thread's agent profile as a composer control.
+`function`
 
 ```ts
-({ selection, locked, lockReason, onNewChat, capabilities, onCreate, onUpdate, onDelete, onEdit, onNew, side, placement…
+({ selection, placement, className, ...props }: ComposerProfilePillProps) => Element
 ```
 
 ### `ComposerProfilePillProps`
@@ -1552,7 +1552,7 @@ interface EffortLevel
 
 ### `EffortMeter`
 
-`function` — The thinking-strength meter: four 12px bars, filled count = level, filled opacity ramping 25→100% left to right (unfilled at a faint ghost).
+`function`
 
 ```ts
 ({ fill, className }: { fill: number; className?: string | undefined; }) => Element
@@ -1568,10 +1568,10 @@ interface EffortLevel
 
 ### `EffortPicker`
 
-`function` — Reasoning-effort selector pill, styled to match {@link ModelPicker }.
+`function`
 
 ```ts
-({ value, onChange, levels, label, fullWidth, variant, disabled, id, "aria-describedby": ariaDescribedBy }: EffortPicke…
+({ value, onChange, levels, label, id, disabled, fullWidth, variant, "aria-describedby": describedBy }: EffortPickerPro…
 ```
 
 ### `EffortPickerProps`
@@ -1936,10 +1936,10 @@ interface HarnessGlyphProps
 
 ### `HarnessPicker`
 
-`function` — {@link ChoicePicker} over the harness set, each row its brand mark (from `./harness-glyphs`), name and qualifier.
+`function`
 
 ```ts
-({ value, onChange, available, optionsOverride, defaultOption, variant, ...rest }: HarnessPickerProps) => Element
+({ value, onChange, available, optionsOverride, defaultOption, variant, ...field }: HarnessPickerProps) => Element
 ```
 
 ### `HarnessPickerProps`
@@ -2736,10 +2736,10 @@ interface MissionActivityLaneProps
 
 ### `ModelPicker`
 
-`function` — Canonical picker (docs/ui-picker-canon.md).
+`function`
 
 ```ts
-({ value, onChange, models, loading, error, onRetry, disabled, id, "aria-label": ariaLabel, "aria-labelledby": ariaLabe…
+(props: ModelPickerProps) => Element
 ```
 
 ### `ModelPickerProps`

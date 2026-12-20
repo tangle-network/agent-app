@@ -219,7 +219,7 @@ describe('ChatComposer layout', () => {
     expect(card().contains(screen.getByLabelText('Send'))).toBe(true)
   })
 
-  it('keeps controls outside the card when placement is "above"', () => {
+  it('keeps legacy placement inside the card', () => {
     render(
       <ChatComposer
         onSend={() => {}}
@@ -227,7 +227,7 @@ describe('ChatComposer layout', () => {
         controlsPlacement="above"
       />,
     )
-    expect(card().contains(screen.getByText('Model'))).toBe(false)
+    expect(card().contains(screen.getByText('Model'))).toBe(true)
     // Send stays on the action row either way — only `controls` moves.
     expect(card().contains(screen.getByLabelText('Send'))).toBe(true)
   })
@@ -314,7 +314,6 @@ describe('ChatComposer layout', () => {
 
     expect(slot.contains(send)).toBe(false)
     expect(screen.getByTestId('composer-actions').contains(send)).toBe(true)
-    expect(send.className).toContain('shrink-0')
     expect(slot.className).toContain('flex-wrap')
     expect(slot.className).toContain('flex-1')
     expect(slot.className).toContain('min-w-min')
@@ -345,130 +344,11 @@ describe('ChatComposer controls strip', () => {
 
     // The popover lifecycle works inside the strip: closed → open → closed.
     expect(strip.matches(':has([aria-expanded="true"])')).toBe(false)
-    fireEvent.click(screen.getByRole('button', { name: /Claude Sonnet/ }))
-    expect(screen.getByPlaceholderText('Search models...')).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('button', { name: /Claude Sonnet/ }), { key: 'Enter' })
+    expect(screen.getByPlaceholderText('Find a model')).toBeTruthy()
     expect(strip.matches(':has([aria-expanded="true"])')).toBe(true)
-    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     expect(strip.matches(':has([aria-expanded="true"])')).toBe(false)
-  })
-})
-
-describe('ModelPicker priorityGroup', () => {
-  it('pins a labeled section above Recommended and does not duplicate the model below', () => {
-    const models = [
-      model({ id: 'tuner/ft-1', name: 'My Fine-Tune', provider: 'tuner' }),
-      model({ id: 'anthropic/opus', name: 'Claude Opus', provider: 'anthropic', featured: true }),
-    ]
-    render(
-      <ModelPicker
-        value="anthropic/opus"
-        onChange={vi.fn()}
-        models={models}
-        priorityGroup={{ label: 'Your Fine-Tuned Models', match: (m) => m.provider === 'tuner' }}
-      />,
-    )
-    // Open the popover.
-    fireEvent.click(screen.getByRole('button'))
-
-    expect(screen.getByText('Your Fine-Tuned Models')).toBeTruthy()
-    expect(screen.getByText('Recommended')).toBeTruthy()
-    // The fine-tuned model appears exactly once (in the priority section, not
-    // also under a "tuner" provider group).
-    expect(screen.getAllByText('My Fine-Tune')).toHaveLength(1)
-  })
-})
-
-describe('ModelPicker groups and footer', () => {
-  it('shows each connection as its own section on open, once each, with the footer last', () => {
-    const models = [
-      model({ id: 'disco/glm', name: 'GLM 5.3', provider: 'zai', featured: true }),
-      model({ id: 'disco/balance', name: 'Balance Sonnet', provider: 'anthropic', featured: true }),
-      model({ id: 'plan-a/sonnet', name: 'Claude Sonnet', provider: 'anthropic', featured: true }),
-      model({ id: 'plan-b/gpt', name: 'GPT 5', provider: 'openai', featured: true }),
-    ]
-    render(
-      <ModelPicker
-        value="disco/glm"
-        onChange={vi.fn()}
-        models={models}
-        groups={[
-          { key: 'disco', label: 'Disco', match: (m) => m.id.startsWith('disco/') },
-          { key: 'a', label: 'Claude subscription', match: (m) => m.id.startsWith('plan-a/') },
-          { key: 'b', label: 'OpenAI key', match: (m) => m.id.startsWith('plan-b/') },
-        ]}
-        footer={<a href="/settings">Add a model or key</a>}
-      />,
-    )
-    fireEvent.click(screen.getByRole('button'))
-
-    // Groups in their given order, and the host's order inside a group (GLM before Balance, not alphabetical).
-    const order = ['Disco', 'GLM 5.3', 'Balance Sonnet', 'Claude subscription', 'OpenAI key', 'Add a model or key']
-      // The last match is the panel's row: the chip also names the selected model.
-      .map((text) => screen.getAllByText(text).at(-1)!)
-    order.slice(1).forEach((later, i) => {
-      expect(order[i]!.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    })
-    // Grouped models are not repeated under Recommended or "Browse all models".
-    expect(screen.queryByText('Recommended')).toBeNull()
-    expect(screen.getAllByText('Claude Sonnet')).toHaveLength(1)
-    expect(screen.getAllByText('GPT 5')).toHaveLength(1)
-  })
-})
-
-describe('ModelPicker popover viewport clamp', () => {
-  const models = [model({ id: 'anthropic/sonnet', name: 'Claude Sonnet', provider: 'anthropic' })]
-  const PANEL_WIDTH = 420
-  // jsdom's window is 1024 wide and the surface keeps a 16px margin, so the
-  // rightmost the 420px panel may start is 1024 - 420 - 16.
-  const RIGHT_BOUND = 1024 - PANEL_WIDTH - 16
-
-  function openPicker() {
-    const utils = render(<ModelPicker value="anthropic/sonnet" onChange={() => {}} models={models} />)
-    fireEvent.click(screen.getByRole('button', { name: /Claude Sonnet/ }))
-    const popover = screen
-      .getByPlaceholderText('Search models...')
-      .closest('[data-agent-app-popover]') as HTMLElement
-    return { popover, unmount: utils.unmount }
-  }
-
-  it('clamps the panel into the viewport when the trigger sits near the right edge', () => {
-    // The panel is anchored to the trigger in VIEWPORT coordinates now, so the
-    // clamp is the resolved `left` rather than a corrective transform on a
-    // left-anchored box. jsdom lays nothing out, so the trigger's rect and the
-    // panel's own width both have to be supplied.
-    const anchor = (left: number) =>
-      ({
-        left,
-        right: left + 210,
-        top: 500,
-        bottom: 534,
-        width: 210,
-        height: 34,
-        x: left,
-        y: 500,
-        toJSON: () => ({}),
-      }) as DOMRect
-    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-    const widthSpy = vi
-      .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
-      .mockReturnValue(PANEL_WIDTH)
-
-    // Narrow dock: a trigger at x=900 would put the panel's right edge past the
-    // window, so it stops at the bound instead of running off-screen.
-    rectSpy.mockReturnValue(anchor(900))
-    const first = openPicker()
-    expect(first.popover.style.position).toBe('fixed')
-    expect(first.popover.style.left).toBe(`${RIGHT_BOUND}px`)
-    first.unmount()
-
-    // Roomy: the panel fits, so it keeps the trigger's own left edge.
-    rectSpy.mockReturnValue(anchor(100))
-    const second = openPicker()
-    expect(second.popover.style.left).toBe('100px')
-    second.unmount()
-
-    rectSpy.mockRestore()
-    widthSpy.mockRestore()
   })
 })
 
@@ -1190,6 +1070,7 @@ describe('ChatComposer input sizing and trailing slot', () => {
   it('defaults to one row and the 168px ceiling', () => {
     render(<ChatComposer onSend={() => {}} />)
     const input = screen.getByLabelText('Message input') as HTMLTextAreaElement
+    expect(input.parentElement).toBe(screen.getByTestId('composer-card'))
     expect(input.style.minHeight).toBe('36px')
     expect(input.style.maxHeight).toBe('168px')
   })
@@ -1263,7 +1144,7 @@ describe('ChatComposer input sizing and trailing slot', () => {
     )
     const slot = screen.getByTestId('composer-controls')
     expect(slot.className).toContain('min-w-min')
-    expect(slot.className).not.toContain('min-w-0')
+    expect(slot.classList.contains('min-w-0')).toBe(false)
     expect(slot.parentElement!.classList.contains('tc-toolbar')).toBe(true)
     // Inside the actions group, Send wraps below a trailing picker it cannot
     // share a line with rather than being drawn over it.

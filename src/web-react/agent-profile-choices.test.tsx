@@ -9,7 +9,7 @@ describe('inline profile choices', () => {
   it('uses the host catalog and changes only after explicit selection', () => {
     const onChange = vi.fn()
     render(<AgentProfileChoices profiles={profiles} value="general" onChange={onChange} />)
-    expect((screen.getByRole('radio', { name: /General/ }) as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByRole('radio', { name: /General/ }).getAttribute('aria-checked')).toBe('true')
     expect(onChange).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('radio', { name: /Reviewer/ }))
     expect(onChange).toHaveBeenCalledExactlyOnceWith('review')
@@ -17,7 +17,7 @@ describe('inline profile choices', () => {
   it('a missing selected ID never chooses another profile', () => {
     const onChange = vi.fn()
     render(<AgentProfileChoices profiles={profiles} value="missing" onChange={onChange} />)
-    expect(screen.getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true)
+    expect(screen.getAllByRole('radio').every((radio) => radio.getAttribute('aria-checked') === 'false')).toBe(true)
     expect(onChange).not.toHaveBeenCalled()
   })
   it('shows pinned identity and only offers the host new-chat action', () => {
@@ -34,16 +34,10 @@ describe('inline profile choices', () => {
   it('disabled choices and locked controls do not grant an action', () => {
     const onChange = vi.fn()
     const { rerender } = render(<AgentProfileChoices profiles={profiles} value="general" onChange={onChange} disabled />)
-    expect(screen.getAllByRole('radio').every((radio) => (radio as HTMLInputElement).disabled)).toBe(true)
+    expect(screen.getAllByRole('radio').every((radio) => radio.matches(':disabled'))).toBe(true)
     rerender(<AgentProfileChoices profiles={profiles} value="general" onChange={onChange} disabled locked onNewChat={vi.fn()} />)
     expect(screen.queryByRole('button')).toBeNull()
     expect(onChange).not.toHaveBeenCalled()
-  })
-  it('separate mounted settings do not share a native radio group', () => {
-    render(<><AgentProfileChoices profiles={profiles} value="general" onChange={vi.fn()} /><AgentProfileChoices profiles={profiles} value="review" onChange={vi.fn()} /></>)
-    const groups = screen.getAllByRole('group', { name: 'Agent profile' })
-    const names = groups.map((group) => group.querySelector('input')?.name)
-    expect(new Set(names).size).toBe(2)
   })
   it('renders an explicit empty state without inventing a profile', () => {
     render(<AgentProfileChoices profiles={[]} value="" onChange={vi.fn()} />)
