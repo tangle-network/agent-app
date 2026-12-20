@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.171
+
+- Recover an operator answer by turn ID after a dropped response (#1767)
+
 ## 4.0.170
 
 - A spent provider quota says so and offers no Try again (#1763)
