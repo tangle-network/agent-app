@@ -4,7 +4,7 @@
 
 Source: `src/journeys/index.ts`
 
-87 exports.
+94 exports.
 
 ### `assertNoSecrets`
 
@@ -20,6 +20,14 @@ Source: `src/journeys/index.ts`
 
 ```ts
 interface AuthPaths
+```
+
+### `buildJourneyChapters`
+
+`function` — Follow the supplied recording order.
+
+```ts
+(root: string, recordings: readonly JourneyClip[], checkLink?: CheckLink | undefined) => Promise<JourneyChapters>
 ```
 
 ### `Chapter`
@@ -254,12 +262,52 @@ interface IndexInput
 class Journey
 ```
 
+### `JourneyChapter`
+
+`interface` — Times are integer milliseconds on this retained clip, after any edits.
+
+```ts
+interface JourneyChapter
+```
+
+### `journeyChapterAt`
+
+`function` — Half-open intervals never attribute a gap or a new clip to the previous record.
+
+```ts
+(manifest: JourneyChapters, elapsedMs: number) => (JourneyChapter & Interval & { clipIndex: number; sourceSha256: strin…
+```
+
+### `JourneyChapters`
+
+`interface`
+
+```ts
+interface JourneyChapters
+```
+
+### `journeyChapterVtt`
+
+`function` — A WebVTT chapters track for the whole timeline, or one clip on its own clock.
+
+```ts
+(manifest: JourneyChapters, clipIndex?: number | undefined) => string
+```
+
 ### `JourneyCheckpoint`
 
 `interface` — Store off the public artifacts path.
 
 ```ts
 interface JourneyCheckpoint
+```
+
+### `JourneyClip`
+
+`interface`
+
+```ts
+interface JourneyClip
 ```
 
 ### `JourneyFiles`
@@ -700,4 +748,12 @@ interface TurnRecord
 
 ```ts
 interface TurnVerdict
+```
+
+### `verifyJourneyChapters`
+
+`function` — Recheck distributed clips and linked evidence.
+
+```ts
+(root: string, manifest: JourneyChapters, originals?: ReadonlyMap<string, string> | undefined, checkLink?: CheckLink |…
 ```

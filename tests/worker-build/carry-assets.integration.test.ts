@@ -29,6 +29,10 @@ function carry(previous: string, current: string) {
   return spawnSync(process.execPath, [pkg.bin['agent-app-carry-assets'], '--previous', previous, '--current', current], { encoding: 'utf8' })
 }
 
+function stage(prior: string, next: string, ...extra: string[]) {
+  return spawnSync(process.execPath, [pkg.bin['agent-app-carry-assets'], '--stage-into', prior, '--next', next, ...extra], { encoding: 'utf8' })
+}
+
 async function app(revision: string) {
   const out = output()
   const source = join(out.root, 'project')
@@ -78,6 +82,54 @@ function pair() {
   writeFileSync(join(b.assets, 'new-bCdE1234.js'), 'after')
   return { a, b }
 }
+
+it('serves new imports from the previous deployment without replacing either document or extending retention', async () => {
+  const a = await app('first')
+  const b = await app('second')
+  const c = await app('third')
+  const aHtml = readFileSync(join(a.client, 'index.html'))
+  const bHtml = readFileSync(join(b.client, 'index.html'))
+  const previous = readdirSync(a.assets)
+  const next = readdirSync(b.assets).filter(file => !file.endsWith('.map'))
+  const additions = next.filter(file => !previous.includes(file))
+  expect(additions).toEqual(expect.arrayContaining([
+    expect.stringMatching(/^index-.*\.js$/), expect.stringMatching(/^Viewer-.*\.js$/),
+    expect.stringMatching(/\.css$/), expect.stringMatching(/\.woff2$/),
+  ]))
+  expect(carry(a.root, b.root).status).toBe(0)
+  const inventory = readFileSync(join(b.root, 'agent-app-carry.json'))
+  const result = stage(a.root, b.root)
+  expect(result.status, result.stderr).toBe(0)
+  expect(readdirSync(a.assets)).toEqual([...previous, ...additions].sort())
+  for (const file of next) expect(readFileSync(join(a.assets, file))).toEqual(readFileSync(join(b.assets, file)))
+  expect(readFileSync(join(a.client, 'index.html'))).toEqual(aHtml)
+  expect(readFileSync(join(b.client, 'index.html'))).toEqual(bHtml)
+  expect(readFileSync(join(b.root, 'agent-app-carry.json'))).toEqual(inventory)
+  expect(JSON.parse(readFileSync(join(a.root, 'agent-app-stage.json'), 'utf8'))).toEqual({ version: 1, carried: additions })
+  expect(stage(a.root, b.root).status).toBe(1)
+  expect(carry(a.root, c.root).status).toBe(1)
+  expect(carry(b.root, c.root).status).toBe(0)
+  expect(readdirSync(c.assets)).not.toContain(previous.find(file => file.startsWith('Viewer-') && file.endsWith('.js')))
+})
+
+it.each(['collision', 'other Worker', 'no carry', 'wrong prior', 'missing chunk', 'mixed modes'])(
+  'rejects a mismatched stage before changing the prior release (%s)',
+  reason => {
+    const { a, b } = pair()
+    if (reason !== 'no carry') expect(carry(a.root, b.root).status).toBe(0)
+    if (reason === 'collision') writeFileSync(join(b.assets, 'old-aBcD0123.js'), 'different')
+    if (reason === 'other Worker') writeFileSync(join(b.worker, 'worker.config.json'), JSON.stringify({ name: 'other', assets: {} }))
+    if (reason === 'wrong prior') writeFileSync(join(a.root, 'agent-app-carry.json'), '{"version":1,"carried":["old-aBcD0123.js"]}')
+    if (reason === 'missing chunk') writeFileSync(join(a.assets, 'extra-d1KTuUG5.js'), 'missing')
+    const files = readdirSync(a.assets)
+    const extra = reason === 'mixed modes' ? ['--previous', a.root, '--current', b.root] : []
+    const result = stage(a.root, b.root, ...extra)
+    expect(result.status).toBe(1)
+    if (reason === 'no carry') expect(result.stderr).toContain('Missing inventory on --next')
+    expect(readdirSync(a.assets)).toEqual(files)
+    expect(existsSync(join(a.root, 'agent-app-stage.json'))).toBe(false)
+  },
+)
 
 it('copies only hashed client dependencies and retains an identical native chunk for the next release', () => {
   const { a, b } = pair()

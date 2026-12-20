@@ -10723,6 +10723,12 @@
           "doc": null
         },
         {
+          "name": "buildJourneyChapters",
+          "kind": "function",
+          "signature": "(root: string, recordings: readonly JourneyClip[], checkLink?: CheckLink | undefined) => Promise<JourneyChapters>",
+          "doc": "Follow the supplied recording order."
+        },
+        {
           "name": "Chapter",
           "kind": "interface",
           "signature": "interface Chapter",
@@ -10897,10 +10903,40 @@
           "doc": null
         },
         {
+          "name": "JourneyChapter",
+          "kind": "interface",
+          "signature": "interface JourneyChapter",
+          "doc": "Times are integer milliseconds on this retained clip, after any edits."
+        },
+        {
+          "name": "journeyChapterAt",
+          "kind": "function",
+          "signature": "(manifest: JourneyChapters, elapsedMs: number) => (JourneyChapter & Interval & { clipIndex: number; sourceSha256: strin…",
+          "doc": "Half-open intervals never attribute a gap or a new clip to the previous record."
+        },
+        {
+          "name": "JourneyChapters",
+          "kind": "interface",
+          "signature": "interface JourneyChapters",
+          "doc": null
+        },
+        {
+          "name": "journeyChapterVtt",
+          "kind": "function",
+          "signature": "(manifest: JourneyChapters, clipIndex?: number | undefined) => string",
+          "doc": "A WebVTT chapters track for the whole timeline, or one clip on its own clock."
+        },
+        {
           "name": "JourneyCheckpoint",
           "kind": "interface",
           "signature": "interface JourneyCheckpoint",
           "doc": "Store off the public artifacts path."
+        },
+        {
+          "name": "JourneyClip",
+          "kind": "interface",
+          "signature": "interface JourneyClip",
+          "doc": null
         },
         {
           "name": "JourneyFiles",
@@ -11231,6 +11267,12 @@
           "kind": "interface",
           "signature": "interface TurnVerdict",
           "doc": null
+        },
+        {
+          "name": "verifyJourneyChapters",
+          "kind": "function",
+          "signature": "(root: string, manifest: JourneyChapters, originals?: ReadonlyMap<string, string> | undefined, checkLink?: CheckLink |…",
+          "doc": "Recheck distributed clips and linked evidence."
         }
       ]
     },

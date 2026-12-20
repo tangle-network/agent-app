@@ -63,7 +63,7 @@ _159 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./integrations`](api/integrations.md) | 10 | — |
 | [`./integrations-react`](api/integrations-react.md) | 26 | `platform`, `web-react` |
 | [`./interactions`](api/interactions.md) | 64 | `web` |
-| [`./journeys`](api/journeys.md) | 87 | `signoff`, `workspace-export` |
+| [`./journeys`](api/journeys.md) | 94 | `signoff`, `workspace-export` |
 | [`./journeys/cli`](api/journeys-cli.md) | 1 | `signoff`, `workspace-export` |
 | [`./knowledge`](api/knowledge.md) | 6 | — |
 | [`./knowledge-loop`](api/knowledge-loop.md) | 11 | `config` |
@@ -686,11 +686,11 @@ Depends on: `web`
 
 ## `./journeys`
 
-Source: `src/journeys/index.ts` · 87 exports
+Source: `src/journeys/index.ts` · 94 exports
 
 Depends on: `signoff`, `workspace-export`
 
-`assertNoSecrets`, `AuthPaths`, `Chapter`, `chapterCues`, `CHAT_MESSAGE_SELECTORS`, `ChatContract`, `checkConversation`, `clickUntilSubmitted`, `collectJourneyFiles`, `CONFIG_FILE_NAMES`, `ConversationSurface`, `ConversationTurn`, `ConversationView`, `ConversationVisit`, `createSubmissionTracker`, `credentialNames`, `CriticResult`, `Cue`, `DEFAULT_AUTH_PATHS`, `DEFAULT_CHAT_CONTRACT`, `DEFAULT_FAILURE_TEXT`, `DEFAULT_STOPPED_TEXT`, `defineJourneys`, `DESKTOP`, `extractFrames`, `FailurePatterns`, `followSavedResult`, `highlightPlan`, `HighlightSegment`, `IndexInput`, `Journey`, `JourneyCheckpoint`, `JourneyFiles`, `JourneyIdentity`, `JourneyLeg`, `JourneyReceipt`, `JourneysConfig`, `JourneySessions`, `JourneySummary`, `JourneySummaryEntry`, `JourneyVisit`, `LEGACY_SCOREBOARD_APP`, `loadJourneysConfig`, `MAX_HIGHLIGHTS_S`, `oneLine`, `PHONE`, `postProcessVideo`, `readConversation`, `rebuildVideo`, `renderIndex`, `ResolvedJourneysConfig`, `resolveJourneysConfig`, `routeSubmitPaths`, `runConversationVisit`, `runJourneySessions`, `SCOREBOARD_STATUSES`, `scoreboardDocId`, `scoreboardMetaId`, `ScoreboardOptions`, `ScoreboardResult`, `scoreboardRows`, `ScoreboardStatus`, `ScoreboardWrite`, `scoreTurn`, `scrubTrace`, `secretNeedles`, `SendDriveOps`, `SendOptions`, `sessionUser`, `SessionUser`, `settleText`, `SignInMethod`, `startJourney`, `STATUS_STALE_MS`, `StepRecord`, `storageStateFor`, `SubmissionTracker`, `tallyTurns`, `ThreadRoute`, `threadRouteIn`, `TranscriptSnapshot`, `TurnEvidence`, `TurnFacts`, `turnLooksActive`, `TurnOutcome`, `TurnRecord`, `TurnVerdict`
+`assertNoSecrets`, `AuthPaths`, `buildJourneyChapters`, `Chapter`, `chapterCues`, `CHAT_MESSAGE_SELECTORS`, `ChatContract`, `checkConversation`, `clickUntilSubmitted`, `collectJourneyFiles`, `CONFIG_FILE_NAMES`, `ConversationSurface`, `ConversationTurn`, `ConversationView`, `ConversationVisit`, `createSubmissionTracker`, `credentialNames`, `CriticResult`, `Cue`, `DEFAULT_AUTH_PATHS`, `DEFAULT_CHAT_CONTRACT`, `DEFAULT_FAILURE_TEXT`, `DEFAULT_STOPPED_TEXT`, `defineJourneys`, `DESKTOP`, `extractFrames`, `FailurePatterns`, `followSavedResult`, `highlightPlan`, `HighlightSegment`, `IndexInput`, `Journey`, `JourneyChapter`, `journeyChapterAt`, `JourneyChapters`, `journeyChapterVtt`, `JourneyCheckpoint`, `JourneyClip`, `JourneyFiles`, `JourneyIdentity`, `JourneyLeg`, `JourneyReceipt`, `JourneysConfig`, `JourneySessions`, `JourneySummary`, `JourneySummaryEntry`, `JourneyVisit`, `LEGACY_SCOREBOARD_APP`, `loadJourneysConfig`, `MAX_HIGHLIGHTS_S`, `oneLine`, `PHONE`, `postProcessVideo`, `readConversation`, `rebuildVideo`, `renderIndex`, `ResolvedJourneysConfig`, `resolveJourneysConfig`, `routeSubmitPaths`, `runConversationVisit`, `runJourneySessions`, `SCOREBOARD_STATUSES`, `scoreboardDocId`, `scoreboardMetaId`, `ScoreboardOptions`, `ScoreboardResult`, `scoreboardRows`, `ScoreboardStatus`, `ScoreboardWrite`, `scoreTurn`, `scrubTrace`, `secretNeedles`, `SendDriveOps`, `SendOptions`, `sessionUser`, `SessionUser`, `settleText`, `SignInMethod`, `startJourney`, `STATUS_STALE_MS`, `StepRecord`, `storageStateFor`, `SubmissionTracker`, `tallyTurns`, `ThreadRoute`, `threadRouteIn`, `TranscriptSnapshot`, `TurnEvidence`, `TurnFacts`, `turnLooksActive`, `TurnOutcome`, `TurnRecord`, `TurnVerdict`, `verifyJourneyChapters`
 
 [Full API →](api/journeys.md)
 
