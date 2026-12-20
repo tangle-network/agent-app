@@ -1,12 +1,13 @@
 import { SidebarLayout, type SidebarLayoutNavItem, type SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
+import type { ChatAccountMenuProps } from '@tangle-network/ui/chat'
 import { Clock3, Circle, MessageCircleMore } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { useWorkspacePrewarm, WorkspacePrewarmContext, type UseWorkspacePrewarmOptions } from '../web-react/workspace-prewarm'
 
 import type { WorkspaceAppRecord } from '../workspace-apps'
-import { WorkspaceAccountMenu } from './account-menu'
-import { AgentRailIdentity, type AgentProductIdentity, type AgentWorkspaceIdentity } from './rail-identity'
+import { useMediaQuery } from '../web-react/media-query'
+import { AgentRailIdentity, WorkspaceAccount, WorkspacePhoneHeader, type AgentProductIdentity, type AgentWorkspaceIdentity } from './rail-identity'
 
 import {
   buildSessionNavItem,
@@ -162,6 +163,8 @@ export interface AgentWorkspaceLayoutProps
   product?: AgentProductIdentity
   /** The open workspace and where else this person can go. Omit on the listing. */
   workspace?: AgentWorkspaceIdentity | null
+  /** Formatted account balance from the product's billing data. */
+  accountBalance?: ChatAccountMenuProps['balance']
   /** Product-owned destinations. Shared Apps and History rows follow them. */
   navItems: SidebarLayoutNavItem[]
   /** Omit for a workflow-only shell with no conversational session rail. */
@@ -209,6 +212,7 @@ export function AgentWorkspaceLayout({
   product,
   workspace,
   prewarm,
+  accountBalance,
   ...sidebarProps
 }: AgentWorkspaceLayoutProps) {
   const prewarmHandle = useWorkspacePrewarm(prewarm ?? { url: null })
@@ -372,12 +376,28 @@ export function AgentWorkspaceLayout({
     ...sidebarProps,
   }
 
+  const desktop = useMediaQuery(hideBelow === 'md' ? '(min-width: 48rem)' : '(min-width: 64rem)')
+  const hasAccount = !sidebarProps.isLoading && (sidebarProps.user !== undefined ||
+    sidebarProps.onLogout !== undefined || sidebarProps.onSettingsClick !== undefined)
+  const account = { ...sidebarProps, accountBalance }
+  const accountSlots = hasAccount ? {
+    user: undefined,
+    onLogout: undefined,
+    onSettingsClick: undefined,
+    railFooter: <>{sidebarProps.railFooter}<WorkspaceAccount account={account}
+      compact={desktop && !layoutProps.railLabels} followRail={desktop} /></>,
+    ...(!desktop && {
+      railHeaderContent: <WorkspacePhoneHeader header={layoutProps.railHeaderContent}
+        logo={layoutProps.logo} href={layoutProps.logoHref} LinkComponent={layoutProps.LinkComponent} account={account} />,
+    }),
+  } : {}
+
   return (
     <WorkspacePrewarmContext.Provider value={prewarm ? prewarmHandle : null}>
       <SidebarLayout
         {...layoutProps}
-        appearance={undefined}
-        profileMenuItems={<WorkspaceAccountMenu appearance={sidebarProps.appearance}>{sidebarProps.profileMenuItems}</WorkspaceAccountMenu>}
+        {...accountSlots}
+        contentClassName={['agent-workspace-main', layoutProps.contentClassName].filter(Boolean).join(' ')}
         sidebarClassName={['agent-workspace-sidebar', sidebarProps.sidebarClassName].filter(Boolean).join(' ')}
         navItems={workspaceNavItems}
         activeId={activeAppId ? appGroup?.id : resolvedActiveId}
