@@ -28,5 +28,7 @@ it('shows the same shared artwork in the harness menu and the selected control',
 
 it('retains an accessible name and fallback mark for an unknown harness', () => {
   render(<HarnessGlyph harness={'unknown-engine' as Harness} />)
-  expect(screen.getByRole('img', { name: 'unknown-engine' }).querySelector('[data-product-mark="fallback"]')).toBeTruthy()
+  // The glyph names itself for every supported library version; newer shared marks carry the name too.
+  const glyph = screen.getAllByRole('img', { name: 'unknown-engine' })[0]
+  expect(glyph?.querySelector('[data-product-mark="fallback"]')).toBeTruthy()
 })

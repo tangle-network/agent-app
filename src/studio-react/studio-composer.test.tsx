@@ -642,7 +642,7 @@ describe('StudioComposer — model availability', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
     const trigger = await screen.findByRole('button', { name: `Model: ${SEEDANCE}` })
     // The closed trigger draws the selected model's maker, not its host. The
-    // mark is sandbox-ui's ProviderMark, labelled with the brand's display name.
+    // mark is the shared product logo, labelled the way the brand writes its name.
     expect(trigger.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe('ByteDance')
 
     const picker = await openModelPicker()
@@ -650,7 +650,7 @@ describe('StudioComposer — model availability', () => {
     expect(veo.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe('Google')
     // Without a maker the host's mark stays.
     const other = within(picker).getByRole('button', { name: /^fal-ai\/other/ })
-    expect(other.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe('Fal')
+    expect(other.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe('fal')
   })
 
   it('keeps the unavailable Audio draft editable, blocks submission, and recovers', async () => {

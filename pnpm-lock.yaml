@@ -23,8 +23,8 @@ importers:
         specifier: ^2.2.0
         version: 2.2.2
       '@tangle-network/charts':
-        specifier: ^4.0.23
-        version: 4.0.28(4551f16f18af238d1684a76f6f630a6e)
+        specifier: ^4.0.65
+        version: 4.0.65(3f85a61f775fdde6d511fbc4781d5f58)
       proper-lockfile:
         specifier: 4.1.2
         version: 4.1.2
@@ -102,14 +102,14 @@ importers:
         specifier: 1.0.812
         version: 1.0.812(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(ai@7.0.163(zod@4.6.7))(bare-buffer@3.7.1)(viem@2.58.13(typescript@7.0.2)(zod@4.6.7))
       '@tangle-network/sandbox-ui':
-        specifier: ^11.0.1
-        version: 11.0.1(c45f4e72ab7c13e8db4526c65663347a)
+        specifier: ^11.0.46
+        version: 11.0.46(549ff7b2827bfa616af3c2d58e199a93)
       '@tangle-network/tcloud':
         specifier: ^1.0.4
         version: 1.0.4(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(ai@7.0.163(zod@4.6.7))(bare-buffer@3.7.1)(typescript@7.0.2)(zod@4.6.7)
       '@tangle-network/ui':
-        specifier: 12.0.0
-        version: 12.0.0(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.24(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
+        specifier: 12.0.6
+        version: 12.0.6(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.24(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -2862,11 +2862,11 @@ packages:
       '@ai-sdk/google': ^3.0.33
       playwright: ^1.40.0
 
-  '@tangle-network/charts@4.0.28':
-    resolution: {integrity: sha512-H59bQ0giznTHOCC2bsNGVHXAnlM009wv4g7C90t3ubft+qnocgWcFAry7FjE0fJRkLxyVydfEF8W6KiDOFeWLA==}
+  '@tangle-network/charts@4.0.65':
+    resolution: {integrity: sha512-TMeqG+JJ6ntj0ZafrWU0X7UFFT5CHarZmlaHqyNB/1rSw5YKTjI7BG9D37lUF4DljYnyVB49nnACGeC15dy5CA==}
     peerDependencies:
       '@tangle-network/brand': ^1.31.3
-      '@tangle-network/ui': ^11.51.22
+      '@tangle-network/ui': ^11.51.22 || ^12.0.0
       '@xyflow/react': ^12.0.0
       elkjs: ^0.12.0
       react: ^18.0.0 || ^19.0.0
@@ -2893,16 +2893,16 @@ packages:
   '@tangle-network/hub-sdk@1.0.21':
     resolution: {integrity: sha512-kX7zOLAlUz/h4FlNUIQN/UxUsZIE7Hc3zpRL6DoqIkdzBFn2toWh2wMNVQaVPITqRwdLXYAIlzdJA5D6HcuYCg==}
 
-  '@tangle-network/sandbox-ui@11.0.1':
-    resolution: {integrity: sha512-Q97fkYgZN0Nqe5uTvblqbadR194vizJ1NqObnC9hzpVax9lDqNo3hakrHj11Nf20+1s8OdxKPrDYSE13eeRW4Q==}
+  '@tangle-network/sandbox-ui@11.0.46':
+    resolution: {integrity: sha512-jPoaMXl+gWlksv4iw0wdO4YiDQ1jvCqBCUZj6MpB/RtTgs5NgvRVDay0yvabIWClOZRfsE+QVnmp+FrDNEGLRQ==}
     peerDependencies:
       '@drewstone/agent-record': ^4.0.0
       '@hocuspocus/provider': '>=2.15.0 <5.0.0'
       '@nanostores/react': '>=0.8.4 <2.0.0'
       '@tangle-network/agent-interface': ^1.0.0 || ^2.0.0 || ^3.0.0 || ^5.2.0
-      '@tangle-network/brand': ^1.31.12
-      '@tangle-network/charts': ^4.0.23
-      '@tangle-network/ui': ^11.51.36
+      '@tangle-network/brand': ^1.31.24
+      '@tangle-network/charts': ^4.0.38
+      '@tangle-network/ui': ^11.51.91 || ^12.0.2
       '@tanstack/react-query': ^5.0.0
       '@tiptap/core': '>=3.20.4 <4.0.0'
       '@tiptap/extension-collaboration': '>=3.20.4 <4.0.0'
@@ -2986,8 +2986,8 @@ packages:
     engines: {node: '>=22.12.0'}
     hasBin: true
 
-  '@tangle-network/ui@12.0.0':
-    resolution: {integrity: sha512-R5Hn1qioSsMB0sUQVQDObWF4/Vf8n6Fhxb5H4Yxkboaymvw2tbg8BDNYCUh4JCVHbnVSNy+5QLwTrr2/a6P/rQ==}
+  '@tangle-network/ui@12.0.6':
+    resolution: {integrity: sha512-doVTuH+sYkGRDzpLuQxrsZkwuFCr6zakPN3qlO4D79euHfJ8z1QbkA4QCvYxeWCnlcSQmU4EG1zsq9iStFaqOQ==}
     peerDependencies:
       '@hocuspocus/provider': '>=2.15.0 <5.0.0'
       '@nanostores/react': '>=0.8.4 <3.0.0'
@@ -8631,10 +8631,10 @@ snapshots:
       - ws
       - zod
 
-  '@tangle-network/charts@4.0.28(4551f16f18af238d1684a76f6f630a6e)':
+  '@tangle-network/charts@4.0.65(3f85a61f775fdde6d511fbc4781d5f58)':
     optionalDependencies:
       '@tangle-network/brand': 1.31.24(react@19.3.1)
-      '@tangle-network/ui': 12.0.0(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.24(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
+      '@tangle-network/ui': 12.0.6(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.24(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
       '@xyflow/react': 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -8657,7 +8657,7 @@ snapshots:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@tangle-network/sandbox-ui@11.0.1(c45f4e72ab7c13e8db4526c65663347a)':
+  '@tangle-network/sandbox-ui@11.0.46(549ff7b2827bfa616af3c2d58e199a93)':
     dependencies:
       '@lobehub/icons-static-svg': 1.102.0
       '@pierre/diffs': 1.6.2(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8666,7 +8666,8 @@ snapshots:
       '@radix-ui/react-select': 2.4.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tangle-network/agent-interface': 5.10.41
       '@tangle-network/brand': 1.31.24(react@19.3.1)
-      '@tangle-network/ui': 12.0.0(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.24(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
+      '@tangle-network/ui': 12.0.6(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.24(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
+      css-tree: 3.2.1
       diff: 9.0.0
       eventsource-parser: 4.1.2
       katex: 0.19.1
@@ -8683,7 +8684,7 @@ snapshots:
     optionalDependencies:
       '@hocuspocus/provider': 4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@nanostores/react': 1.1.0(nanostores@1.5.5)(react@19.3.1)
-      '@tangle-network/charts': 4.0.28(4551f16f18af238d1684a76f6f630a6e)
+      '@tangle-network/charts': 4.0.65(3f85a61f775fdde6d511fbc4781d5f58)
       '@tiptap/core': 3.33.0(@tiptap/pm@3.33.0)
       '@tiptap/react': 3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tiptap/starter-kit': 3.33.0
@@ -8741,7 +8742,7 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@tangle-network/ui@12.0.0(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.24(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)':
+  '@tangle-network/ui@12.0.6(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.24(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)':
     dependencies:
       '@pierre/theme': 1.1.0
       '@pierre/trees': 1.0.0-beta.6(@pierre/theme@1.1.0)(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.6.0)

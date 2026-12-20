@@ -71,7 +71,7 @@ describe('ModelPicker maker logo', () => {
     render(<ModelPicker value="glm-5.3" onChange={() => {}} models={[glm, flash, hosted]} />)
     const trigger = screen.getByRole('button', { name: /GLM 5\.3/ })
     const triggerLabels = [...trigger.querySelectorAll('[aria-label]')].map((node) => node.getAttribute('aria-label'))
-    expect(triggerLabels).toEqual(expect.arrayContaining(['Z.ai', 'Together']))
+    expect(triggerLabels).toEqual(expect.arrayContaining(['Z.ai', 'Together AI']))
     expect(trigger.getAttribute('title')).toContain('served by together')
     fireEvent.click(trigger)
     fireEvent.change(screen.getByLabelText('Search all models'), { target: { value: 'fireworks' } })
