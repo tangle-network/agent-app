@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.165
+
+- A failed answer says so and offers Try again; refusals keep their sentence (#1759)
+
 ## 4.0.164
 
 - Give the tool renders' accent and code colors fallbacks that every app defines (#1760)
