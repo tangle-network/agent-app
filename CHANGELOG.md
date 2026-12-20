@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.179
+
+- Open composer settings in a sheet on phones (#1777)
+
 ## 4.0.178
 
 - Start the chat composer on one line and put attachments inside it (#1776)
