@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.168
+
+- Keep open decisions attached to the user message that produced them (#1765)
+
 ## 4.0.167
 
 - fix(conformance): keep deployed checks read-only and use synthetic Worker turns (#1764)
