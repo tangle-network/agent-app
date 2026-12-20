@@ -356,8 +356,8 @@ describe('durable operator admission seam', () => {
     const admissions = durableAdmissionFixture()
     const first = setup({ admissions })
     first.runTurn.mockRejectedValueOnce(new Error('simulated process loss after claim'))
-    const input = { content: 'Recover the existing work', turnId: crypto.randomUUID() }
-    expect(await first.client.startTurn('ws-a', input)).toMatchObject({ succeeded: false, status: 500 })
+    const input = { content: 'Recover the existing work', turnId: '601da235-16f9-410c-bd3f-be009e82125a' }
+    expect(await first.client.startTurn('ws-a', { ...input, turnId: input.turnId.toUpperCase() })).toMatchObject({ succeeded: false, status: 500 })
     const restarted = setup({ admissions, threads: first.threads, messages: first.messages })
     expect(await restarted.client.describe()).toMatchObject({ succeeded: true, value: { app: { capabilities: expect.arrayContaining(['turns.lookup']) } } })
     expect(await restarted.client.getTurn('ws-a', undefined, input.turnId)).toMatchObject({ succeeded: true, value: { state: 'unknown', reply: null } })
@@ -373,7 +373,7 @@ describe('durable operator admission seam', () => {
     ])
     const saved = await restarted.client.getTurn('ws-a', id, input.turnId)
     expect(saved).toMatchObject({ succeeded: true, value: { state: 'succeeded', reply: { content: 'Recovered actual output' } } })
-    expect(await restarted.client.getTurn('ws-a', undefined, input.turnId)).toEqual(saved)
+    expect(await restarted.client.getTurn('ws-a', undefined, input.turnId.toUpperCase())).toEqual(saved)
     expect(await restarted.client.getTurn('ws-a', undefined, crypto.randomUUID())).toMatchObject({ succeeded: false, status: 404, code: 'operator.turn_not_found' })
     first.threads.delete(id)
     expect(await restarted.client.getTurn('ws-a', undefined, input.turnId)).toMatchObject({ succeeded: false, status: 404, code: 'operator.turn_not_found' })

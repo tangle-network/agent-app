@@ -231,16 +231,19 @@ Generate the turn id first and keep it with the request, so a retry after a lost
 
 ```bash
 api=https://<app>/api/operator/v1
-turn=$(uuidgen)
+turn=$(uuidgen | tr 'A-F' 'a-f')
 curl --fail-with-body -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
   --data "{\"turnId\":\"$turn\",\"title\":\"<title>\",\"content\":\"<outcome-level request>\"}" \
   "$api/workspaces/$WORKSPACE_ID/turns" > started.json
-thread=$(jq -r .threadId started.json)
+thread=$(jq -er .turn.threadId started.json)
 curl --fail-with-body -H "Authorization: Bearer $KEY" "$api/workspaces/$WORKSPACE_ID/threads/$thread/turns/$turn?wait=25"
 ```
 
 Repeat the last read until the turn settles. `unknown` means read again, never success.
-If the response to a new conversation never arrives, find it in `GET $api/workspaces/$WORKSPACE_ID/threads` by its title.
+If the first response never arrives, keep the original `$turn`. On an app
+advertising `turns.lookup`, recover the conversation link with
+`GET $api/workspaces/$WORKSPACE_ID/turns/$turn`. Use the returned
+`.turn.threadId` to follow the same work. Conversation titles can repeat.
 
 **Another app's agent** holds a key server-side and uses the typed client:
 

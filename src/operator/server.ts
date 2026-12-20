@@ -376,7 +376,9 @@ export function createOperatorApi<Key extends RequestApiKey, Identity>(
         case 'turns.lookup':
         case 'turns.get': {
           const wait = boundedInteger(url.searchParams.get('wait'), 0, 0, maxWaitSeconds, 'wait')
-          const turnId = params.turnId!
+          // Starts canonicalize the caller's UUID. Existing thread paths can
+          // also address app-native message IDs, whose case must be preserved.
+          const turnId = route.id === 'turns.lookup' ? params.turnId!.toLowerCase() : params.turnId!
           let threadId = params.threadId
           if (route.id === 'turns.lookup') {
             if (!adapter.resolveTurnThread) unsupported()
