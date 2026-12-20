@@ -209,6 +209,19 @@ describe('release canary', () => {
     } finally { await served.close(); await peer.close() }
   }, 30_000)
 
+  it('checks deployed access without opening threads or invoking either backend', async () => {
+    const peer = await protocolPeers('answers')
+    const served = await servedApp(peer)
+    try {
+      const run = await runCanary({ ...member, CI: 'true', CANARY_URL: served.origin })
+      expect(run.output).toContain('canary access PASS')
+      expect(run.code).toBe(0)
+      expect(served.paths).toContain('/api/threads?limit=1')
+      expect(served.paths).not.toContain('/api/chat')
+      expect(peer.dispatched).toEqual([])
+    } finally { await served.close(); await peer.close() }
+  }, 60_000)
+
   it('passes a release whose plain answer and computer step both succeed', async () => {
     const peer = await protocolPeers('answers')
     const served = await servedApp(peer)
