@@ -2,7 +2,7 @@
   "generator": "agent-docs",
   "title": "@tangle-network/agent-app",
   "source": "tsup.config `entry`",
-  "slug": null,
+  "slug": "tangle-network/agent-app",
   "entries": [
     {
       "id": "./agent-access",

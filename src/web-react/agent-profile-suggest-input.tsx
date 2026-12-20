@@ -10,6 +10,12 @@ export interface Suggestion {
   detail?: ReactNode
 }
 
+function optionName({ label, value, detail }: Suggestion) {
+  const title = label ?? value
+  // Inline text can otherwise run together in the accessible name.
+  if (typeof title === 'string' && typeof detail === 'string') return `${title} ${detail}`.trim()
+}
+
 export interface SuggestInputProps extends AriaAttributes {
   id: string
   name?: string
@@ -125,11 +131,13 @@ export function SuggestInput({ value, onChange, onCommit, onQueryChange, suggest
       <div role="listbox" id={listId} aria-label={input['aria-label'] ?? 'Suggestions'} className="min-h-0 overflow-y-auto overscroll-contain">
         {loading && <div role="status" className="px-3 py-2 text-sm text-muted-foreground">Loading…</div>}
         {!loading && suggestions.length === 0 && emptyText && <div className="px-3 py-2 text-sm text-muted-foreground">{emptyText}</div>}
-        {suggestions.map((suggestion, index) => <div key={optionId(index)} id={optionId(index)} role="option" aria-selected={index === active}
+        {suggestions.map((suggestion, index) => <div key={optionId(index)} id={optionId(index)} role="option"
+          aria-label={optionName(suggestion)} aria-selected={index === active}
           tabIndex={-1} onMouseEnter={onCommit ? () => setActive(index) : undefined}
           onMouseDown={event => event.preventDefault()}
           onClick={() => choose(index)}
-          className={`flex min-h-9 cursor-pointer flex-col justify-center rounded-md px-3 py-1.5 text-sm hover:bg-accent pointer-coarse:min-h-11 ${POPOVER_OPTION_FOCUS} ${index === active ? 'bg-accent' : ''}`}>
+          className={`flex min-h-9 cursor-pointer flex-col justify-center rounded-md px-3 py-1.5 text-sm hover:bg-accent
+            pointer-coarse:min-h-11 ${POPOVER_OPTION_FOCUS} ${index === active ? 'bg-accent' : ''}`}>
           <span className="min-w-0 break-words [overflow-wrap:anywhere]">{suggestion.label ?? suggestion.value}</span>
           {suggestion.detail && <span className="min-w-0 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">{suggestion.detail}</span>}
         </div>)}
