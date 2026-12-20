@@ -7092,7 +7092,7 @@ interface TangleModelConfig
 
 ## `./conformance`
 
-Source: `src/conformance/index.ts` · depends on `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff`
+Source: `src/conformance/index.ts` · depends on `chat-routes`, `launch-invariants`, `operator`, `signoff`
 
 ### `checkCrashRecovery`
 
@@ -7128,7 +7128,7 @@ interface CheckResult
 
 ### `ComputerProof`
 
-`type`
+`type` — Historical receipt type retained for consumers that read previous results.
 
 ```ts
 type ComputerProof
@@ -7241,7 +7241,7 @@ type SignInMode
 
 ## `./conformance/cli`
 
-Source: `src/conformance/cli.ts` · depends on `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff`
+Source: `src/conformance/cli.ts` · depends on `chat-routes`, `launch-invariants`, `operator`, `signoff`
 
 _No public exports._
 

@@ -5507,7 +5507,6 @@
         "chat-routes",
         "launch-invariants",
         "operator",
-        "redact",
         "signoff"
       ],
       "error": null,
@@ -5540,7 +5539,7 @@
           "name": "ComputerProof",
           "kind": "type",
           "signature": "type ComputerProof",
-          "doc": null
+          "doc": "Historical receipt type retained for consumers that read previous results."
         },
         {
           "name": "ConformanceOptions",
@@ -5629,7 +5628,6 @@
         "chat-routes",
         "launch-invariants",
         "operator",
-        "redact",
         "signoff"
       ],
       "error": null,

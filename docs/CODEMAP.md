@@ -34,8 +34,8 @@ _159 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./chatgpt-react`](api/chatgpt-react.md) | 5 | `agent-enrollment`, `web-react` |
 | [`./chatgpt-react/styles`](api/chatgpt-react-styles.md) | 0 | `agent-enrollment`, `web-react` |
 | [`./config`](api/config.md) | 13 | `knowledge`, `runtime` |
-| [`./conformance`](api/conformance.md) | 18 | `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff` |
-| [`./conformance/cli`](api/conformance-cli.md) | 0 | `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff` |
+| [`./conformance`](api/conformance.md) | 18 | `chat-routes`, `launch-invariants`, `operator`, `signoff` |
+| [`./conformance/cli`](api/conformance-cli.md) | 0 | `chat-routes`, `launch-invariants`, `operator`, `signoff` |
 | [`./copy-quality`](api/copy-quality.md) | 15 | `work-product` |
 | [`./crypto`](api/crypto.md) | 11 | `billing` |
 | [`./design-canvas`](api/design-canvas.md) | 99 | `tools`, `web` |
@@ -426,7 +426,7 @@ Depends on: `knowledge`, `runtime`
 
 Source: `src/conformance/index.ts` · 18 exports
 
-Depends on: `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff`
+Depends on: `chat-routes`, `launch-invariants`, `operator`, `signoff`
 
 `checkCrashRecovery`, `checkDeployedApp`, `CheckName`, `CheckResult`, `ComputerProof`, `ConformanceOptions`, `CrashRecoveryCheckName`, `CrashRecoveryCheckResult`, `CrashRecoveryChildStatus`, `CrashRecoveryConformanceAdapters`, `CrashRecoveryConformanceOptions`, `CrashRecoveryConformanceReport`, `CrashRecoveryFailureCode`, `CrashRecoveryObservation`, `CrashRecoveryOwnerStatus`, `CrashRecoveryTerminal`, `CrashRecoveryTurnIdentity`, `SignInMode`
 
@@ -436,7 +436,7 @@ Depends on: `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff`
 
 Source: `src/conformance/cli.ts` · 0 exports
 
-Depends on: `chat-routes`, `launch-invariants`, `operator`, `redact`, `signoff`
+Depends on: `chat-routes`, `launch-invariants`, `operator`, `signoff`
 
 _No public exports._
 
