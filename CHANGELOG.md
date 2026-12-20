@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.180
+
+- Open the shared account menu from the sidebar and phone header (#1778)
+
 ## 4.0.179
 
 - Open composer settings in a sheet on phones (#1777)
