@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.166
+
+- feat(agent-app): link journey chapters and stage Worker assets (#1761)
+
 ## 4.0.165
 
 - A failed answer says so and offers Try again; refusals keep their sentence (#1759)
