@@ -55,6 +55,8 @@ export interface OperatorAdapter<Identity> {
   maxAttachments?: number
   /** Admit the turn durably and return without waiting for it; the same turnId never starts twice. */
   startTurn(ctx: OperatorContext<Identity>, workspace: OperatorWorkspace, input: StartTurnInput): Promise<OperatorTurn>
+  /** Resolve an existing admission for this caller. The normal thread read still decides access. */
+  resolveTurnThread?(ctx: OperatorContext<Identity>, workspace: OperatorWorkspace, turnId: string): Promise<string | null>
   getTurn(ctx: OperatorContext<Identity>, workspace: OperatorWorkspace, target: { threadId: string; turnId: string }): Promise<OperatorTurn | null>
   /**
    * Stop an unsettled turn through the app's own interrupt path and return the
@@ -214,6 +216,7 @@ function parseStartTurn(body: Record<string, unknown>, maxAttachments: number | 
 
 function capabilities<Identity>(adapter: OperatorAdapter<Identity>): OperatorCapability[] {
   const present: Array<[OperatorCapability, unknown]> = [
+    ['turns.lookup', adapter.resolveTurnThread],
     ['turns.cancel', adapter.cancelTurn],
     ['workspaces.create', adapter.createWorkspace],
     ['threads.read', adapter.getThread ?? adapter.listThreads],
@@ -370,9 +373,17 @@ export function createOperatorApi<Key extends RequestApiKey, Identity>(
           if (!found) throw new OperatorError('operator.thread_not_found', 404, 'Thread not found')
           return json(found)
         }
+        case 'turns.lookup':
         case 'turns.get': {
-          const target = { threadId: params.threadId!, turnId: params.turnId! }
           const wait = boundedInteger(url.searchParams.get('wait'), 0, 0, maxWaitSeconds, 'wait')
+          const turnId = params.turnId!
+          let threadId = params.threadId
+          if (route.id === 'turns.lookup') {
+            if (!adapter.resolveTurnThread) unsupported()
+            threadId = await adapter.resolveTurnThread(ctx, workspace, turnId) ?? undefined
+          }
+          if (!threadId) throw new OperatorError('operator.turn_not_found', 404, 'Turn not found')
+          const target = { threadId, turnId }
           return json({ turn: await hold(await adapter.getTurn(ctx, workspace, target), target, wait, needsAttention) })
         }
         case 'turns.cancel': {

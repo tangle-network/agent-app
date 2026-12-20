@@ -92,6 +92,7 @@ There is no browser-cookie fallback.
 | POST | `/workspaces` | write | `{ workspace }`; body `{ name }`; refused for workspace-restricted keys |
 | GET | `/workspaces/:id` | read | `{ workspace }` |
 | POST | `/workspaces/:id/turns` | read, run | 202 `{ turn }`; body `{ turnId, content, threadId?, title?, model?, attachments? }` |
+| GET | `/workspaces/:id/turns/:turn?wait=<s>` | read | Recover `{ turn }` without a thread ID when the app advertises `turns.lookup`. |
 | GET | `/workspaces/:id/threads` | read | `{ threads, nextCursor }` |
 | GET | `/workspaces/:id/threads/:thread` | read | `{ thread, latestTurn }` |
 | GET | `/workspaces/:id/threads/:thread/turns/:turn?wait=<s>` | read | `{ turn }`, held up to `wait` seconds (at most 25) |
@@ -301,6 +302,14 @@ Apps still issue their own keys for their own users; a Tangle agent key is the o
 and `recordRefusal` storage. Without this seam, transcript retry detection is
 not an atomic cross-process execution lock. The generated chat app wires it to
 D1 through migration `0004_operator_admissions.sql`.
+
+Save your turn ID before sending a question. If the connection drops before you
+receive the conversation link, call `client.getTurn(workspaceId, undefined, turnId)`.
+On apps with `turns.lookup`, this reads the caller’s admission and applies the
+same thread access check as the full URL. An absent admission or inaccessible
+thread returns 404. An app without a resolver returns 501. Neither response
+establishes that it is safe to send another message. Once you have a thread ID,
+use it in the regular turn read.
 
 The claim is duplicate suppression, not a second completion owner: the retained
 chat transcript remains authoritative for results. Concurrent retries never

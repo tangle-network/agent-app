@@ -74,6 +74,7 @@ export interface OperatorAppInfo {
 
 export type OperatorCapability =
   | 'turns.attachments'
+  | 'turns.lookup'
   | 'turns.cancel'
   | 'workspaces.create'
   | 'threads.read'
@@ -268,6 +269,7 @@ export const OPERATOR_ROUTES = [
   { id: 'workspaces.create', method: 'POST', path: '/workspaces', scopes: ['operator:write'] },
   { id: 'workspaces.get', method: 'GET', path: '/workspaces/:workspaceId', scopes: ['operator:read'] },
   { id: 'turns.start', method: 'POST', path: '/workspaces/:workspaceId/turns', scopes: ['operator:read', 'operator:run'] },
+  { id: 'turns.lookup', method: 'GET', path: '/workspaces/:workspaceId/turns/:turnId', scopes: ['operator:read'] },
   { id: 'threads.list', method: 'GET', path: '/workspaces/:workspaceId/threads', scopes: ['operator:read'] },
   { id: 'threads.get', method: 'GET', path: '/workspaces/:workspaceId/threads/:threadId', scopes: ['operator:read'] },
   { id: 'turns.get', method: 'GET', path: '/workspaces/:workspaceId/threads/:threadId/turns/:turnId', scopes: ['operator:read'] },

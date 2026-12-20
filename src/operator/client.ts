@@ -44,7 +44,8 @@ export interface OperatorClient {
   getWorkspace(workspaceId: string): Promise<OperatorResult<OperatorWorkspace>>
   /** Omitting turnId generates one; retry with the returned turn's id. */
   startTurn(workspaceId: string, input: Omit<StartTurnInput, 'turnId'> & { turnId?: string }): Promise<OperatorResult<OperatorTurn>>
-  getTurn(workspaceId: string, threadId: string, turnId: string, options?: { waitSeconds?: number; signal?: AbortSignal }): Promise<OperatorResult<OperatorTurn>>
+  /** Apps with turns.lookup accept undefined for threadId if the start response was lost. */
+  getTurn(workspaceId: string, threadId: string | undefined, turnId: string, options?: { waitSeconds?: number; signal?: AbortSignal }): Promise<OperatorResult<OperatorTurn>>
   /**
    * Stop a turn. A settled turn comes back as it settled; otherwise the app
    * has been asked to stop it, and the server holds up to `waitSeconds` for
@@ -144,11 +145,14 @@ export function createOperatorClient(options: OperatorClientOptions): OperatorCl
     startTurn: (workspaceId, input) => call(`/workspaces/${segment(workspaceId)}/turns`, (body) => body.turn as OperatorTurn, {
       method: 'POST', body: JSON.stringify({ ...input, turnId: input.turnId ?? crypto.randomUUID() }),
     }),
-    getTurn: (workspaceId, threadId, turnId, opts = {}) => call(
-      `/workspaces/${segment(workspaceId)}/threads/${segment(threadId)}/turns/${segment(turnId)}${query({ wait: opts.waitSeconds })}`,
-      (body) => body.turn as OperatorTurn,
-      opts.signal ? { signal: opts.signal } : {},
-    ),
+    getTurn: (workspaceId, threadId, turnId, opts = {}) => {
+      const thread = threadId === undefined ? '' : `/threads/${segment(threadId)}`
+      return call(
+        `/workspaces/${segment(workspaceId)}${thread}/turns/${segment(turnId)}${query({ wait: opts.waitSeconds })}`,
+        (body) => body.turn as OperatorTurn,
+        opts.signal ? { signal: opts.signal } : {},
+      )
+    },
     cancelTurn: (workspaceId, threadId, turnId, opts = {}) => call(
       `/workspaces/${segment(workspaceId)}/threads/${segment(threadId)}/turns/${segment(turnId)}/cancel${query({ wait: opts.waitSeconds })}`,
       (body) => body.turn as OperatorTurn,

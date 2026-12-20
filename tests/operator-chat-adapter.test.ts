@@ -359,6 +359,8 @@ describe('durable operator admission seam', () => {
     const input = { content: 'Recover the existing work', turnId: crypto.randomUUID() }
     expect(await first.client.startTurn('ws-a', input)).toMatchObject({ succeeded: false, status: 500 })
     const restarted = setup({ admissions, threads: first.threads, messages: first.messages })
+    expect(await restarted.client.describe()).toMatchObject({ succeeded: true, value: { app: { capabilities: expect.arrayContaining(['turns.lookup']) } } })
+    expect(await restarted.client.getTurn('ws-a', undefined, input.turnId)).toMatchObject({ succeeded: true, value: { state: 'unknown', reply: null } })
     const recovered = await restarted.client.startTurn('ws-a', input)
     expect(recovered).toMatchObject({ succeeded: true, value: { state: 'unknown', reply: null } })
     expect(restarted.runTurn).not.toHaveBeenCalled()
@@ -369,7 +371,12 @@ describe('durable operator admission seam', () => {
       { id: 'u', role: 'user', content: input.content, parts: [{ type: 'text', text: input.content, turnId: input.turnId }] },
       { id: 'a', role: 'assistant', content: 'Recovered actual output', parts: [] },
     ])
-    expect(await restarted.client.getTurn('ws-a', id, input.turnId)).toMatchObject({ succeeded: true, value: { state: 'succeeded', reply: { content: 'Recovered actual output' } } })
+    const saved = await restarted.client.getTurn('ws-a', id, input.turnId)
+    expect(saved).toMatchObject({ succeeded: true, value: { state: 'succeeded', reply: { content: 'Recovered actual output' } } })
+    expect(await restarted.client.getTurn('ws-a', undefined, input.turnId)).toEqual(saved)
+    expect(await restarted.client.getTurn('ws-a', undefined, crypto.randomUUID())).toMatchObject({ succeeded: false, status: 404, code: 'operator.turn_not_found' })
+    first.threads.delete(id)
+    expect(await restarted.client.getTurn('ws-a', undefined, input.turnId)).toMatchObject({ succeeded: false, status: 404, code: 'operator.turn_not_found' })
     expect(restarted.runTurn).not.toHaveBeenCalled()
   })
 

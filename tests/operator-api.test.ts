@@ -198,6 +198,7 @@ describe('operator API reads', () => {
   it('reports unimplemented operations as 501 and lists implemented capabilities', async () => {
     const { send } = setup({ adapter: { readFile: async () => ({ path: 'journal/a.md', content: 'x', mediaType: 'text/markdown' }) } })
     expect((await send('/workspaces/ws-a/scorecard')).status).toBe(501)
+    expect((await send('/workspaces/ws-a/turns/' + crypto.randomUUID())).status).toBe(501)
     const described = await (await send('')).json()
     expect(described).toMatchObject({
       app: { app: 'test', apiVersion: 'v1', capabilities: ['workspaces.create', 'files.read'] },

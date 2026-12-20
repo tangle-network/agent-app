@@ -479,6 +479,11 @@ export function createChatOperatorAdapter<Identity>(options: ChatOperatorAdapter
     const create = options.workspaces.create
     adapter.createWorkspace = async (ctx, input) => workspaceView(await create(ctx, input))
   }
+  if (options.admissions) {
+    const admissions = options.admissions
+    adapter.resolveTurnThread = async (ctx, workspace, turnId) =>
+      (await admissions.get(ctx, workspace.id, turnId))?.threadId ?? null
+  }
   if (options.threads.list) {
     const list = options.threads.list
     adapter.listThreads = async (ctx, workspace, query) => {
