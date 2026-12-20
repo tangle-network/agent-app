@@ -82,7 +82,8 @@ describe('AgentWorkspaceLayout', () => {
     const { rerender } = renderWorkspace({ apps, activeRoute })
 
     expect(screen.getByRole('link', { name: 'Alpha' }).getAttribute('href')).toBe('/app/ws_1/apps/alpha')
-    expect(screen.getByRole('link', { name: 'Beta' }).className).toContain('bg-[var(--accent-surface-strong)]')
+    expect(screen.getByRole('link', { name: 'Beta', current: 'page' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Alpha' }).getAttribute('aria-current')).toBeNull()
 
     rerender(
       <AgentWorkspaceLayout
@@ -96,7 +97,7 @@ describe('AgentWorkspaceLayout', () => {
     )
     expect(screen.queryByRole('link', { name: 'Beta' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Alpha 2' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Gamma' }).className).toContain('bg-[var(--accent-surface-strong)]')
+    expect(screen.getByRole('link', { name: 'Gamma', current: 'page' })).toBeTruthy()
   })
 
   it('rejects app hrefs outside the workspace route', () => {

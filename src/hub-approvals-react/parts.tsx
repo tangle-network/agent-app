@@ -1,3 +1,4 @@
+import { SharedProductMark } from '../web-react/shared-product-mark'
 import { useState } from 'react'
 import { ChevronRight, Clock, Zap } from 'lucide-react'
 import { Button, StatusPill, type StatusTone } from '@tangle-network/ui/primitives'
@@ -53,7 +54,9 @@ export function HubProviderMark({ providerId, name, size = 28 }: { providerId: s
       data-provider={providerId}
       aria-hidden
     >
-      <span className="text-sm font-semibold text-muted-foreground">{name.charAt(0).toUpperCase()}</span>
+      {SharedProductMark
+        ? <SharedProductMark name={providerId || name} size={size - 4} decorative />
+        : name.charAt(0).toUpperCase()}
     </span>
   )
 }
