@@ -284,3 +284,90 @@
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
+
+/* The layout owns the drawer portal and the labelled/compact rail. Style the
+   labelled navigation only; an open side panel can contain its own nav. */
+@scope (.agent-workspace-sidebar > :first-child > nav.px-2,
+        body:has(.agent-workspace-sidebar) #sidebar-mobile-nav > nav) to (:scope > .border-t) {
+  :scope { gap: 2px; padding-inline: 8px; }
+
+  :is(a, button).w-full,
+  [data-open] a,
+  .group\/exp {
+    position: relative;
+    height: auto;
+    min-height: 40px;
+    padding-inline: 44px 12px;
+    border-radius: 10px;
+    font-size: 15px;
+    line-height: 20px;
+    color: var(--text-secondary);
+    background: transparent;
+  }
+  :is(a, button).w-full > :first-child:is(svg, span:has(> svg)),
+  [data-open] a > svg {
+    position: absolute;
+    inset-inline-start: 15px;
+    width: 18px;
+  }
+  [data-open] :is(a.w-full, a.flex-1) > svg.workspace-status { inset-inline-start: 24px; transform: translateX(-50%); }
+  [data-open] a > .workspace-status.size-2 { width: 8px; }
+  [data-open] a > .rounded-full[aria-hidden] { position: absolute; inset-inline-start: 20px; }
+  [data-open] a:has(.workspace-status) > .rounded-full[aria-hidden] { display: none; }
+  [data-open="false"] { display: none; }
+  [data-open] > div > div { padding-inline-start: 0; }
+  [data-open] a { padding-inline-start: 44px; }
+  [data-open] a:has(+ button) { padding-inline-end: 36px; }
+  [data-open] a .tabular-nums { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .group\/exp { margin-block-start: 18px; padding-inline: 0 12px; }
+  .group\/exp > button[aria-expanded] { width: 44px; height: 40px; justify-content: center; padding: 0; }
+  .group\/exp > button[aria-expanded] > svg:first-child { display: none; }
+  .group\/exp > :last-child { font-size: 14px; font-weight: 600; color: var(--text-muted); }
+  :is(a, button).w-full:hover, [data-open] a:hover, .group\/exp:hover { background: var(--state-hover); }
+  :is(a, button).w-full:is([aria-current="page"], [data-state="active"]),
+  [data-open] a[aria-current="page"], .group\/exp[data-state="active"] {
+    background: var(--state-selected);
+    color: var(--text-primary);
+    box-shadow: none;
+  }
+}
+
+@scope (.agent-workspace-sidebar, body:has(.agent-workspace-sidebar) #sidebar-mobile-nav) {
+  .group\/profile.w-full {
+    min-height: 56px;
+    gap: 6px;
+    border-radius: 12px;
+    padding-inline: 10px 12px;
+  }
+  .group\/profile.w-full > :first-child { width: 28px; height: 28px; border-radius: 9px; }
+  .group\/profile.w-full p { color: var(--text-primary); font-size: 15px; font-weight: 550; }
+  .group\/profile:hover { background: var(--state-hover); }
+  .group\/profile[data-state="open"] { background: var(--state-selected); }
+}
+
+[role="menu"]:has([data-workspace-account-menu]) {
+  width: min(300px, calc(100vw - 16px));
+  padding: 6px;
+  border-radius: 16px;
+  background: hsl(var(--popover));
+  box-shadow: var(--shadow-overlay);
+}
+[role="menu"]:has([data-workspace-account-menu]) [role^="menuitem"] {
+  min-height: 40px;
+  border-radius: 10px;
+  padding-inline: 12px;
+}
+.workspace-theme-options { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 12px; }
+.workspace-theme-options [role="group"] { display: flex; border-radius: 10px; background: var(--state-hover); }
+.workspace-theme-options [role="menuitemradio"][aria-checked="true"] { background: var(--state-selected); color: var(--accent-text); }
+.workspace-theme-options [role="menuitemradio"] > span.absolute { display: none; }
+
+/* Flyouts render beside the compact rail in a portal. */
+body:has(.agent-workspace-sidebar) [role="menu"].agent-pop-in > p { padding-inline-start: 10px; }
+
+body:has(.agent-workspace-sidebar) #sidebar-mobile-nav > nav :is(a.w-full, [data-open] a, .group\/exp) {
+  min-height: 44px;
+}
+[role="menu"]:has([data-workspace-account-menu]) :is([role="menuitemcheckbox"], [role="menuitemradio"]) > span.absolute {
+  inset-inline: auto 12px;
+}
