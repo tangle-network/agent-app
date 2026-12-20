@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.181
+
+- Show shared product logos in agent and model pickers (#1779)
+
 ## 4.0.180
 
 - Open the shared account menu from the sidebar and phone header (#1778)
