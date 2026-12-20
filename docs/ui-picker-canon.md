@@ -11,6 +11,16 @@ adapter over that legacy strip is **removed**: it no longer exists, and
 `AgentSessionControlsProps` directly. The props mapping below is the migration
 path for any product still holding the old nested selection shape.
 
+## Settings beside a tab
+
+When a tab already identifies the view, put `ChoicePicker variant="caret"`
+beside the tab list. Give the button an `aria-label` that names the view and
+the setting. The selected value is its accessible description. Keep the tab
+and menu as separate keyboard stops. If opening settings navigates to a
+different view, use `onOpenChange` to select it. On arrival, `defaultOpen`
+opens the menu at its current option. Use `autoFocus` to restore the button
+after choosing an option. Leave both off on ordinary visits.
+
 ## Boundary
 
 - **sandbox-ui owns rendering primitives** — terminal, code surface, session
