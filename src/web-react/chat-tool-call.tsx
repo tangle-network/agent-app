@@ -221,13 +221,13 @@ function KvRows({ data }: { data: Record<string, unknown> }) {
 /** Terminal-styled rendering for shell executions. */
 function ShellDetail({ call }: { call: ChatToolCallInfo }) {
   const outcome = toolOutcomeOf(call)
-  const r = (outcome?.result ?? {}) as { stdout?: string; stderr?: string; exitCode?: number }
+  const r = (outcome?.result ?? call.result ?? {}) as { stdout?: string; stderr?: string; exitCode?: number }
   return (
     <TerminalDisplay showHeader={false} autoScroll={false} maxHeight="14rem" className="text-xs">
       <TerminalLine type="command">{String(call.args?.command ?? '')}</TerminalLine>
       {r.exitCode != null && <TerminalLine type={r.exitCode === 0 ? 'success' : 'error'}>exit {r.exitCode}</TerminalLine>}
       <TerminalLine type={outcome?.ok === false ? 'error' : 'output'}>
-        {outcome?.ok === false ? (outcome.message ?? 'failed') : [r.stdout, r.stderr].filter(Boolean).join('\n') || '(no output)'}
+        {outcome?.ok === false ? (outcome.message ?? 'failed') : (typeof call.result === 'string' ? call.result : [r.stdout, r.stderr].filter(Boolean).join('\n')) || '(no output)'}
       </TerminalLine>
     </TerminalDisplay>
   )
@@ -241,7 +241,7 @@ function DefaultToolDetail({ call }: { call: ChatToolCallInfo }) {
   // their raw value, not through the envelope branch.
   const result: unknown = call.result
   const envelope =
-    typeof result === 'object' && result !== null
+    typeof result === 'object' && result !== null && 'ok' in result
       ? (result as { ok?: boolean; result?: unknown; message?: string })
       : null
   return (
@@ -262,13 +262,13 @@ function DefaultToolDetail({ call }: { call: ChatToolCallInfo }) {
           ) : envelope.result && typeof envelope.result === 'object' ? (
             <KvRows data={envelope.result as Record<string, unknown>} />
           ) : envelope.result != null ? (
-            <p className="font-mono text-xs text-muted-foreground">{truncate(envelope.result)}</p>
+            <pre className="whitespace-pre-wrap break-words font-mono text-sm">{typeof envelope.result === 'string' ? envelope.result : truncate(envelope.result)}</pre>
           ) : null}
         </div>
       ) : result != null ? (
         <div>
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Result</p>
-          <p className="font-mono text-xs text-muted-foreground">{truncate(result)}</p>
+          <pre className="whitespace-pre-wrap break-words font-mono text-sm">{typeof result === 'string' ? result : truncate(result)}</pre>
         </div>
       ) : null}
     </div>

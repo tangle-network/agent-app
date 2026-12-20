@@ -239,7 +239,7 @@ export function normalizePersistedPart(rawPart: JsonRecord): JsonRecord | null {
         ? 'error'
         : state?.status === 'completed' || rawPart.status === 'completed'
           ? 'completed'
-          : output !== undefined
+          : output !== undefined && state?.status !== 'running' && rawPart.status !== 'running'
             ? 'completed'
             : 'running'
 

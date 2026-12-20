@@ -1,17 +1,12 @@
 // @vitest-environment jsdom
-/**
- * Streaming-perf invariant: while the active message reveals via the smooth
- * typewriter, markdown is RE-PARSED only when the floored visible length
- * actually advances — not on every rAF frame. The body is memoized on the
- * revealed `content`, so frames that don't move the floored length reuse the
- * prior parse. Historical (non-streaming) messages parse exactly once.
- */
+// The transport owns the paint clock. Markdown receives one complete prefix per
+// frame and changing neighboring rows does not reparse unchanged text.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
+import { createElement, useState } from 'react'
 import { act, cleanup, render } from '@testing-library/react'
 
-import { ChatMessages, type ChatUiMessage } from '../../src/web-react/index'
+import { ChatMessages, consumeChatStream, liveChatMessage, type ChatUiMessage } from '../../src/web-react/index'
 
 afterEach(cleanup)
 
@@ -51,59 +46,42 @@ function flushFrame(dtMs: number) {
 }
 
 describe('streaming markdown re-parse', () => {
-  it('parses each revealed prefix at most once, never re-parsing an unchanged prefix', () => {
-    // renderMarkdown is the markdown parse. Record every content it receives.
-    const parsed: string[] = []
-    const renderMarkdown = vi.fn((content: string) => {
-      parsed.push(content)
-      return createElement('p', null, content)
+  it('parses all pieces from one frame together and stays idle between updates', async () => {
+    const renderMarkdown = vi.fn((content: string) => createElement('p', null, content))
+    const page = (message: ChatUiMessage) => createElement(ChatMessages, {
+      messages: [message], loading: true, followLatest: false, renderMarkdown,
     })
-
-    const messages: ChatUiMessage[] = [
-      { id: 'a1', role: 'assistant', content: 'hello world this is a streamed answer' },
-    ]
-
-    render(
-      createElement(ChatMessages, {
-        messages,
-        loading: true, // last assistant message → streaming
-        renderMarkdown,
-      }),
-    )
-
-    // Drive many small-dt frames. Each frame re-renders the component (the rAF
-    // bumps a state counter), but the memoized body must only re-invoke the
-    // parser when the FLOORED revealed prefix actually changes. Sub-character
-    // frames (dt where the floored length doesn't move) must add no new parse.
-    for (let i = 0; i < 80 && rafCallbacks.length > 0; i++) flushFrame(3)
-
-    // The reveal fully completed (final prefix == full content) ...
-    expect(parsed[parsed.length - 1]).toBe('hello world this is a streamed answer')
-    // ... and the invariant: no prefix was parsed twice. If the parse ran every
-    // frame instead of every floored-length change, the same prefix would
-    // repeat and this set would be smaller than the call count.
-    expect(new Set(parsed).size).toBe(parsed.length)
-    // The parse count equals the number of distinct floored lengths crossed —
-    // at most the content length, far fewer than the ~80 frames driven.
-    expect(parsed.length).toBeLessThanOrEqual('hello world this is a streamed answer'.length + 1)
-  })
-
-  it('stops scheduling rAF once the reveal has caught up to the target', () => {
-    const messages: ChatUiMessage[] = [
-      { id: 'a1', role: 'assistant', content: 'short' },
-    ]
-    render(
-      createElement(ChatMessages, {
-        messages,
-        loading: true,
-        renderMarkdown: (c: string) => createElement('p', null, c),
-      }),
-    )
-
-    // Reveal everything with a big-dt frame, then drain. Once caught up the
-    // loop must stop queueing new frames (idle streaming message → no rAF).
-    for (let i = 0; i < 20 && rafCallbacks.length > 0; i++) flushFrame(1000)
-    expect(rafCallbacks.length).toBe(0)
+    let publish!: (message: ChatUiMessage) => void
+    function Host() {
+      const [current, setCurrent] = useState<ChatUiMessage>({ id: 'a', role: 'assistant', content: '' })
+      publish = setCurrent
+      return page(current)
+    }
+    render(createElement(Host))
+    const message = liveChatMessage('a', next => publish(next))
+    let writer!: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({ start(controller) { writer = controller } })
+    const consumed = consumeChatStream(body, message.callbacks)
+    const send = async (text: string) => {
+      writer.enqueue(new TextEncoder().encode(JSON.stringify({ type: 'text', text }) + '\n'))
+      await act(async () => {})
+    }
+    await send('Hello')
+    await send(' world')
+    expect(renderMarkdown).not.toHaveBeenCalledWith('Hello')
+    flushFrame(16)
+    expect(renderMarkdown).toHaveBeenLastCalledWith('Hello world')
+    expect(renderMarkdown).not.toHaveBeenCalledWith('Hello')
+    const afterFirstPaint = renderMarkdown.mock.calls.length
+    flushFrame(16)
+    expect(renderMarkdown).toHaveBeenCalledTimes(afterFirstPaint)
+    await send('!')
+    flushFrame(16)
+    expect(renderMarkdown).toHaveBeenCalledTimes(afterFirstPaint + 1)
+    expect(renderMarkdown).toHaveBeenLastCalledWith('Hello world!')
+    writer.close()
+    await consumed
+    expect(rafCallbacks).toHaveLength(0)
   })
 
   it('a non-streaming (historical) message parses exactly once', () => {

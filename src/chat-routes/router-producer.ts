@@ -67,7 +67,9 @@ export function createRouterTurnProducer(options: RouterTurnProducerOptions): Om
   // Text parts a lookup tool call followed: the round's narration of its work, not the answer.
   const narration = new Set<Record<string, unknown>>()
   let textSegment = 0
-  let reasoningPart: { type: 'reasoning'; text: string } | null = null
+  type Thought = { type: 'reasoning'; text: string; id: string }
+  const thoughts = new Map<string, Thought>()
+  let reasoningPart: Thought | null = null
   // Each reasoning part's start and end, the same timing the sandbox producer persists.
   const reasoningClock = createReasoningClock<Record<string, unknown>>()
 
@@ -99,19 +101,23 @@ export function createRouterTurnProducer(options: RouterTurnProducerOptions): Om
           }
           textPart.text += event.delta
           reasoningPart = null
+          thoughts.clear()
           reasoningClock.settle()
           push({ type: 'text', text: event.delta })
         } else if (event.type === 'reasoning') {
-          // A reasoning run is one part until a word or a tool interrupts it.
+          // Summary IDs belong to one model step. Updates can alternate between two summaries.
+          if (event.partId) reasoningPart = thoughts.get(event.partId) ?? null
           if (!reasoningPart) {
-            reasoningPart = { type: 'reasoning', text: '' }
+            reasoningPart = { type: 'reasoning', text: '', id: `thought-${parts.length}` }
+            if (event.partId) thoughts.set(event.partId, reasoningPart)
             parts.push(reasoningPart)
           }
           reasoningPart.text += event.delta
           reasoningClock.reasoning(reasoningPart)
-          push({ type: 'reasoning', text: event.delta })
+          push({ type: 'reasoning', text: event.delta, partId: reasoningPart.id })
         } else if (event.type === 'tool') {
           reasoningPart = null
+          thoughts.clear()
           // The model stopped reasoning when it called the tool.
           reasoningClock.settle(event.startedAt)
           if (event.status === 'running') {
@@ -134,6 +140,7 @@ export function createRouterTurnProducer(options: RouterTurnProducerOptions): Om
         } else if (event.type === 'repeat') {
           // The repeat's reasoning is a new run: close the failed call's part so the two never merge.
           reasoningPart = null
+          thoughts.clear()
           reasoningClock.settle()
         } else if (event.type === 'usage') {
           usageReported = true

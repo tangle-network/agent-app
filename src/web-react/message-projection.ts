@@ -6,7 +6,8 @@
  * under that agent whether the row was written by one responder or several.
  * Pure: no React, no DOM.
  */
-import type { ChatMessageSegment, ChatToolCallInfo } from './chat-message-types'
+import type { ChatStreamCallbacks } from './chat-stream'
+import type { ChatMessageSegment, ChatToolCallInfo, ChatUiMessage } from './chat-message-types'
 import { noticeOffersTryAgain } from '../web/turn-failure-retry'
 
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -39,33 +40,26 @@ export function toolCallsFromParts(parts: ReadonlyArray<unknown> | null | undefi
 /** Options for {@link segmentsFromParts}. */
 export interface SegmentsFromPartsOptions {
   /** Project reasoning parts as `reasoning` segments in stored order, so the thinking before each tool call and
-   *  before the answer reads where it happened. Off by default: reasoning then has its own row above the body. */
+   *  before the answer reads where it happened. Pass false when the host draws those rows itself. */
   reasoning?: boolean
 }
 
 /** The ordered text, tool and notice runs of a message, as the transcript
  *  interleaves them. An error notice says whether its failed answer offers Try again (`noticeOffersTryAgain`). Adjacent text parts fold into one run; speaker, mention
- *  and file parts are not segments (they have their own rows), and reasoning is
- *  one only with `{ reasoning: true }`. Returns an empty list for a message with
- *  no tool or notice, so a caller can keep the plain body for the common case. */
+ *  and file parts have their own views. A plain answer can use its body. */
 export function segmentsFromParts(parts: ReadonlyArray<unknown> | null | undefined, options: SegmentsFromPartsOptions = {}): ChatMessageSegment[] {
   const segments: ChatMessageSegment[] = []
   let interleaved = false
   for (const raw of parts ?? []) {
     const part = record(raw)
     if (!part) continue
-    if (options.reasoning && part.type === 'reasoning' && typeof part.text === 'string') {
+    if (options.reasoning !== false && part.type === 'reasoning' && typeof part.text === 'string') {
       if (!part.text.trim()) continue
       const time = record(part.time) ?? {}
       const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
-      const last = segments[segments.length - 1]
-      if (last && last.kind === 'reasoning') {
-        segments[segments.length - 1] = { ...last, content: `${last.content.trimEnd()}\n\n${part.text.trim()}`,
-          ...(finite(time.end) ? { endedAt: time.end } : {}) }
-      } else {
-        segments.push({ kind: 'reasoning', content: part.text.trim(),
-          ...(finite(time.start) ? { startedAt: time.start } : {}), ...(finite(time.end) ? { endedAt: time.end } : {}) })
-      }
+      interleaved = true
+      segments.push({ kind: 'reasoning', content: part.text,
+        ...(finite(time.start) ? { startedAt: time.start } : {}), ...(finite(time.end) ? { endedAt: time.end } : {}) })
       continue
     }
     if (part.type === 'text' && typeof part.text === 'string') {
@@ -88,14 +82,16 @@ export function segmentsFromParts(parts: ReadonlyArray<unknown> | null | undefin
 
 /** A live reasoning delta on a turn's ordered segments: it extends a trailing reasoning run, or opens a new run, timed
  *  from `at` (epoch ms), after a tool call, text or notice. Pure: returns a new list. */
-export function appendReasoningSegment(segments: readonly ChatMessageSegment[], delta: string, at: number = Date.now()): ChatMessageSegment[] {
+export function appendReasoningSegment(segments: readonly ChatMessageSegment[], delta: string, at: number = Date.now(), partId?: string): ChatMessageSegment[] {
   if (!delta) return [...segments]
   const last = segments[segments.length - 1]
-  if (last && last.kind === 'reasoning' && last.endedAt === undefined) {
+  if (last && last.kind === 'reasoning' && last.endedAt === undefined && last.partId === partId) {
     return [...segments.slice(0, -1), { ...last, content: last.content + delta }]
   }
-  if (!delta.trim()) return [...segments]
-  return [...segments, { kind: 'reasoning', content: delta.trimStart(), startedAt: at }]
+  if (partId && segments.some(s => s.kind === 'reasoning' && s.partId === partId)) {
+    return segments.map(s => s.kind === 'reasoning' && s.partId === partId ? { ...s, content: s.content + delta } : s)
+  }
+  return [...settleReasoningSegment(segments, at), { kind: 'reasoning', content: delta, startedAt: at, ...(partId ? { partId } : {}) }]
 }
 
 /** End a trailing live reasoning run at `at` (epoch ms): the model called a tool, began its answer, or the turn
@@ -104,4 +100,50 @@ export function settleReasoningSegment(segments: readonly ChatMessageSegment[], 
   const last = segments[segments.length - 1]
   if (!last || last.kind !== 'reasoning' || last.endedAt !== undefined) return segments as ChatMessageSegment[]
   return [...segments.slice(0, -1), { ...last, endedAt: at }]
+}
+
+/** Project one attached or replayed turn. Each callback publishes a fresh message so
+ * React can keep earlier frames and tool disclosures intact. */
+export function liveChatMessage(id: string, publish: (message: ChatUiMessage) => void) {
+  let message: ChatUiMessage = { id, role: 'assistant', content: '', segments: [] }
+  const update = (patch: Partial<ChatUiMessage>) => {
+    message = { ...message, ...patch }
+    publish(message)
+  }
+  const segments = () => message.segments ?? []
+  const updateCall = (id: string | undefined, change: (call: ChatToolCallInfo) => ChatToolCallInfo) => {
+    update({ segments: segments().map(segment => segment.kind === 'tool' && segment.call.id === id
+      ? { kind: 'tool', call: change(segment.call) } : segment) })
+  }
+  const callbacks: ChatStreamCallbacks = {
+    onText(delta) {
+      if (!delta) return
+      const runs = settleReasoningSegment(segments())
+      const last = runs.at(-1)
+      const next = last?.kind === 'text'
+        ? [...runs.slice(0, -1), { kind: 'text' as const, content: last.content + delta }]
+        : [...runs, { kind: 'text' as const, content: delta }]
+      update({ content: message.content + delta, segments: next })
+    },
+    onReasoning(delta, partId) {
+      update({ segments: appendReasoningSegment(segments(), delta, Date.now(), partId) })
+    },
+    onToolCall({ toolCallId, toolName, args }) {
+      const call: ChatToolCallInfo = { id: toolCallId ?? crypto.randomUUID(), name: toolName, status: 'running', args }
+      if (segments().some(s => s.kind === 'tool' && s.call.id === call.id)) updateCall(call.id, previous => ({ ...previous, args }))
+      else update({ segments: [...settleReasoningSegment(segments()), { kind: 'tool', call }] })
+    },
+    onToolOutput({ toolCallId, output, append }) {
+      updateCall(toolCallId, call => ({ ...call, result: append && typeof call.result === 'string' ? call.result + output : output }))
+    },
+    onToolResult({ toolCallId, outcome }) {
+      updateCall(toolCallId, call => ({
+        ...call, status: outcome.ok ? 'done' : 'error',
+        result: outcome.ok && outcome.result === undefined && typeof call.result === 'string'
+          ? { ...outcome, result: call.result } : outcome,
+      }))
+    },
+    onUsage({ promptTokens, completionTokens }) { update({ promptTokens, completionTokens }) },
+  }
+  return { callbacks, reset: () => update({ content: '', segments: [], promptTokens: undefined, completionTokens: undefined }) }
 }

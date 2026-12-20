@@ -85,7 +85,7 @@ export interface RouterTurnToolEvent {
 export type RouterTurnEvent =
   | { type: 'text'; segment: number; delta: string }
   /** Hidden reasoning the model streamed (`reasoning_content` / `thinking`), for a thinking view. Never part of the answer. */
-  | { type: 'reasoning'; delta: string }
+  | { type: 'reasoning'; delta: string; partId?: string }
   /** The safe repeat is starting a fresh model call on `model`; what the failed call reasoned is finished. */
   | { type: 'repeat'; model: string }
   /** The model named a tool; its arguments are still streaming. Lets a caller start slow work the call will need
@@ -694,7 +694,7 @@ export async function runRouterTurn(options: RouterTurnOptions): Promise<RouterT
         } else if (event.type === 'reasoning' && event.text) {
           reasoning.deltas++
           reasoning.chars += event.text.length
-          emit({ type: 'reasoning', delta: event.text })
+          emit({ type: 'reasoning', delta: event.text, ...(event.partId ? { partId: event.partId } : {}) })
         } else if (event.type === 'usage') {
           addCallUsage(usage, event.usage, transportState.lastModelSpan, event.finishReason)
           wrote(0, 0)

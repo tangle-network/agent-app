@@ -14,6 +14,7 @@ describe('message projection from stored parts', () => {
 
   it('interleaves folded text runs, tool cards and notices in stored order', () => {
     expect(segmentsFromParts(parts)).toEqual([
+      { kind: 'reasoning', content: 'think' },
       { kind: 'text', content: 'Looking it up.' },
       { kind: 'tool', call: { id: 'call_1', name: 'search', status: 'done', args: { q: 'risks' }, result: { hits: 3 } } },
       { kind: 'notice', tone: 'warning', content: 'Rate limited once.' },
@@ -52,11 +53,11 @@ describe('message projection from stored parts', () => {
   })
 
   it('returns no segments for a plain text message, so the body renders as prose', () => {
-    expect(segmentsFromParts([{ type: 'text', text: 'Hello' }, { type: 'reasoning', text: 'x' }])).toEqual([])
+    expect(segmentsFromParts([{ type: 'text', text: 'Hello' }])).toEqual([])
     expect(segmentsFromParts(null)).toEqual([])
   })
 
-  it('projects the thinking in stored order when asked, joining adjacent runs and keeping their times', () => {
+  it('projects the thinking in stored order when asked, separating adjacent runs and keeping their times', () => {
     const thought = [
       { type: 'reasoning', text: 'Find the plays first.', time: { start: 1_000, end: 2_000 } },
       { type: 'reasoning', text: 'Search by topic.', time: { start: 2_000, end: 3_000 } },
@@ -65,15 +66,18 @@ describe('message projection from stored parts', () => {
       { type: 'text', text: 'Two plays fit.' },
     ]
     expect(segmentsFromParts(thought, { reasoning: true })).toEqual([
-      { kind: 'reasoning', content: 'Find the plays first.\n\nSearch by topic.', startedAt: 1_000, endedAt: 3_000 },
+      { kind: 'reasoning', content: 'Find the plays first.', startedAt: 1_000, endedAt: 2_000 },
+      { kind: 'reasoning', content: 'Search by topic.', startedAt: 2_000, endedAt: 3_000 },
       { kind: 'tool', call: { id: 'p1', name: 'search', status: 'done' } },
       { kind: 'reasoning', content: 'Two match.', startedAt: 4_000, endedAt: 5_000 },
       { kind: 'text', content: 'Two plays fit.' },
     ])
-    // The default keeps reasoning off the segments; it has its own row above the body.
-    expect(segmentsFromParts(thought).map((segment) => segment.kind)).toEqual(['tool', 'text'])
-    // Reasoning and text alone stay prose, so the body renders as before.
-    expect(segmentsFromParts([{ type: 'reasoning', text: 'x' }, { type: 'text', text: 'y' }], { reasoning: true })).toEqual([])
+    // A host with its own thought rows can still request text and tools alone.
+    expect(segmentsFromParts(thought, { reasoning: false }).map((segment) => segment.kind)).toEqual(['tool', 'text'])
+    // A reasoning run needs a row even if the model never used a tool.
+    expect(segmentsFromParts([{ type: 'reasoning', text: 'x' }, { type: 'text', text: 'y' }], { reasoning: true })).toEqual([
+      { kind: 'reasoning', content: 'x' }, { kind: 'text', content: 'y' },
+    ])
   })
 
   it('builds live thinking runs between tool calls and settles the open one', () => {
@@ -86,11 +90,11 @@ describe('message projection from stored parts', () => {
     segments = appendReasoningSegment(segments, ' Two match.', 20)
     expect(segments.map((segment) => segment.kind)).toEqual(['reasoning', 'tool', 'reasoning'])
     expect(segments[0]).toEqual({ kind: 'reasoning', content: 'Find the plays.', startedAt: 10, endedAt: 12 })
-    expect(segments[2]).toEqual({ kind: 'reasoning', content: 'Two match.', startedAt: 20 })
+    expect(segments[2]).toEqual({ kind: 'reasoning', content: ' Two match.', startedAt: 20 })
     // Settling twice, or a list without an open run, changes nothing.
     const settled = settleReasoningSegment(segments, 30)
     expect(settleReasoningSegment(settled, 40)).toBe(settled)
-    // Whitespace alone never opens a run.
-    expect(appendReasoningSegment(settled, '  ', 50)).toEqual(settled)
+    // Keep leading whitespace so a split markdown indent survives.
+    expect(appendReasoningSegment(settled, '  ', 50).at(-1)).toMatchObject({ content: '  ' })
   })
 })

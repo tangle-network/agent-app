@@ -249,13 +249,18 @@ function toStreamEvent(
     }
     case "reasoning": {
       if (typeof obj.text !== "string") return null;
-      return { type: "reasoning", data: { text: obj.text } };
+      return { type: "reasoning", data: { text: obj.text, ...(typeof obj.partId === "string" ? { partId: obj.partId } : {}) } };
     }
     case "tool_call": {
       const callId = reqStr(obj.callId);
       const name = reqStr(obj.name);
       if (!callId || !name) return null;
       return { type: "tool_call", data: { callId, name } };
+    }
+    case "tool_output": {
+      const callId = reqStr(obj.callId);
+      if (!callId || typeof obj.output !== "string") return null;
+      return { type: "tool_output", data: { callId, output: obj.output } };
     }
     case "tool_result": {
       const callId = reqStr(obj.callId);
@@ -530,7 +535,7 @@ export function createAssistantClient(
         if (res.status === 404) return { status: "gone" };
         if (!res.ok) return { status: "error" };
         const body = (await res.json()) as {
-          messages?: Array<{ id?: unknown; role?: unknown; text?: unknown }>;
+          messages?: Array<{ id?: unknown; role?: unknown; text?: unknown; reasoning?: unknown }>;
           proposals?: unknown[];
         };
         if (!Array.isArray(body.messages)) return { status: "error" };
@@ -538,10 +543,15 @@ export function createAssistantClient(
         for (const m of body.messages) {
           const id = typeof m.id === "string" ? m.id : null;
           const role =
-            m.role === "user" || m.role === "assistant" ? m.role : null;
+            m.role === "user" || m.role === "assistant" || m.role === "reasoning" ? m.role : null;
           const text = typeof m.text === "string" ? m.text : null;
           // Skip a malformed row rather than coercing it into a blank bubble.
-          if (id && role && text != null) out.push({ id, role, text });
+          if (id && role && text != null) {
+            if (role === "assistant" && typeof m.reasoning === "string" && m.reasoning.trim()) {
+              out.push({ id: `${id}-reasoning`, role: "reasoning", text: m.reasoning });
+            }
+            out.push({ id, role, text });
+          }
         }
         // Restore unconfirmed proposals so the card survives reload. Absent on an
         // older server (or a non-tool deployment) → an empty list, no cards.

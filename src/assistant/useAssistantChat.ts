@@ -1,3 +1,5 @@
+import { frameBuffer } from "../web-react/frame-buffer";
+import type { AssistantStreamEvent } from "./types";
 /**
  * React binding for the assistant panel: owns the reducer, drives the chat SSE
  * stream and the proposal-confirmation call, and persists the thread across
@@ -303,8 +305,8 @@ export function useAssistantChat(
     pendingQueuedSendRef, stateRef, userIdRef, restoringRef, selectedModelRef, startChatStream }), [startChatStream]);
 
   const stop = useCallback(() => {
-    streamSeqRef.current += 1;
     abortActiveStream();
+    streamSeqRef.current += 1;
     clearPendingQueuedSend();
     sendingRef.current = false;
     dispatch({ type: "stopped" });
@@ -397,6 +399,10 @@ function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryM
       const seq = ++streamSeqRef.current;
       const ac = new AbortController();
       abortRef.current = ac;
+      const buffer = frameBuffer<AssistantStreamEvent>(events => {
+        if (streamSeqRef.current === seq) dispatch({ type: "stream_batch", events });
+      });
+      ac.signal.addEventListener("abort", buffer.flush, { once: true });
       sendingRef.current = true;
       clientRef.current
         .streamChat(
@@ -412,7 +418,7 @@ function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryM
           (event) => {
             // Drop events from a stream that has been superseded (new turn,
             // stop, reset, or user switch) so they cannot mutate unrelated state.
-            if (streamSeqRef.current === seq) dispatch({ type: "stream", event });
+            if (streamSeqRef.current === seq) buffer.push(event);
           },
           ac.signal,
         )
@@ -420,6 +426,7 @@ function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryM
           // A user-initiated abort is reported via the `stopped` action, not as a
           // failure; a superseded stream is ignored entirely. Only surface a
           // genuine network/parse error for the still-current stream.
+          buffer.flush();
           if (ac.signal.aborted || streamSeqRef.current !== seq) return;
           dispatch({
             type: "stream_failed",
@@ -437,6 +444,8 @@ function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryM
           // This stream is over (settled, failed, or aborted) — allow the next
           // send. A superseded stream clearing the flag is harmless: a newer send
           // already set its own.
+          buffer.flush();
+          ac.signal.removeEventListener("abort", buffer.flush);
           if (streamSeqRef.current === seq) sendingRef.current = false;
           if (abortRef.current === ac) abortRef.current = null;
         });

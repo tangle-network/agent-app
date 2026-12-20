@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ChatComposer, ChatMessages, InteractionPlanCard, InteractionQuestionCard,
   chatTurnRequestInit, createInteractionAnswerSubmitter, persistedPartToInteraction,
-  streamChatTurn, useChatInteractions, useChatScroll,
+  assistantRowIdForTurn, liveChatMessage, streamChatTurn, useChatInteractions, useChatScroll,
   type ChatUiMessage, type ChatStreamCallbacks, type ComposerFilePart,
 } from '@tangle-network/agent-app/web-react'
 import { json, post, threadHref, toUiMessage, type Message, type Thread } from './api'
@@ -73,8 +73,6 @@ export function Conversation({ initialThreadId, onThread, onChanged, canShare }:
     const controller = new AbortController()
     lifetime.current = controller
     const { signal } = controller
-    let poll: ReturnType<typeof setInterval> | undefined
-    let refreshing = false
     async function open() {
       if (!initialThreadId) return
       try {
@@ -89,33 +87,31 @@ export function Conversation({ initialThreadId, onThread, onChanged, canShare }:
         ])
         if (running.length) {
           setBusy(true)
-          // Replay is an event view, not a second transcript. On reload, keep
-          // refreshing the durable rows instead of appending replay deltas to
-          // a partly persisted assistant message (which would duplicate it).
-          poll = setInterval(() => {
-            if (refreshing) return
-            refreshing = true
-            void refresh(initialThreadId, signal).catch((cause) => {
-              if (!signal.aborted) setError(String(cause))
-            }).finally(() => { refreshing = false })
-          }, 1000)
-          await Promise.all(running.map((id) => streamChatTurn({
-            start: () => replay(id, 0, signal),
-            resume: (turn, from) => replay(turn, from, signal),
-            callbacks: interactionCallbacks,
-          })))
-          clearInterval(poll)
+          await Promise.all(running.map(id => {
+            const rowId = assistantRowIdForTurn(id)
+            const live = liveChatMessage(rowId, message => {
+              if (signal.aborted) return
+              setMessages(rows => rows.some(row => row.id === rowId)
+                ? rows.map(row => row.id === rowId ? { ...row, ...message } : row)
+                : [...rows, message])
+            })
+            return streamChatTurn({
+              start: () => replay(id, 0, signal),
+              resume: (turn, from) => replay(turn, from, signal),
+              onResetForResume: live.reset,
+              callbacks: { ...interactionCallbacks, ...live.callbacks },
+            })
+          }))
           await refresh(initialThreadId, signal)
         }
       } catch (cause) {
         if (!signal.aborted) { setError(cause instanceof Error ? cause.message : String(cause)); setNeedsReload(true) }
       } finally {
-        clearInterval(poll)
         if (!signal.aborted) { locked.current = false; setBusy(false); setOpening(false) }
       }
     }
     void open()
-    return () => { clearInterval(poll); controller.abort() }
+    return () => controller.abort()
     // Native links remount the document; this boot runs once for its URL.
   }, [])
 
@@ -139,10 +135,11 @@ export function Conversation({ initialThreadId, onThread, onChanged, canShare }:
         history.replaceState(null, '', threadHref(id))
       }
       const liveId = crypto.randomUUID()
-      let live: ChatUiMessage = { id: liveId, role: 'assistant', content: '', toolCalls: [] }
       const user: ChatUiMessage = { id: crypto.randomUUID(), role: 'user', content, parts: parts.map((part) => ({ ...part })) }
-      const paint = () => { if (!signal.aborted) setMessages([...before, user, { ...live }]) }
-      paint()
+      const live = liveChatMessage(liveId, message => {
+        if (!signal.aborted) setMessages([...before, user, message])
+      })
+      live.reset()
       await streamChatTurn({
         start: async () => {
           requestStarted = true
@@ -155,22 +152,8 @@ export function Conversation({ initialThreadId, onThread, onChanged, canShare }:
           return response
         },
         resume: (turn, from) => replay(turn, from, signal),
-        onResetForResume: () => { live = { id: liveId, role: 'assistant', content: '', toolCalls: [] }; paint() },
-        callbacks: {
-          ...interactionCallbacks,
-          onText: (text) => { live.content += text; paint() },
-          onReasoning: (text) => { live.reasoning = (live.reasoning ?? '') + text; paint() },
-          onToolCall: (call) => {
-            live.toolCalls = [...(live.toolCalls ?? []), { id: call.toolCallId ?? crypto.randomUUID(), name: call.toolName, status: 'running', args: call.args }]
-            paint()
-          },
-          onToolResult: (result) => {
-            live.toolCalls = live.toolCalls?.map((call) => call.id === result.toolCallId
-              ? { ...call, status: result.outcome.ok ? 'done' : 'error', result: result.outcome } : call)
-            paint()
-          },
-          onUsage: (usage) => { live.promptTokens = usage.promptTokens; live.completionTokens = usage.completionTokens; paint() },
-        },
+        onResetForResume: live.reset,
+        callbacks: { ...interactionCallbacks, ...live.callbacks },
       })
       await refresh(id, signal)
       await onChanged()

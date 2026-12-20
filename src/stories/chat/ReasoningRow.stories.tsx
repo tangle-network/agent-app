@@ -1,20 +1,17 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import {
   ChatMessages,
   ReasoningRow,
   useChatScroll,
-  chatReasoningFromParts,
-  trackChatReasoning,
-  type ChatReasoningState,
+  consumeChatStream,
+  liveChatMessage,
   type ChatUiMessage,
 } from '../../web-react'
 import { Button } from '@tangle-network/ui/primitives'
 
 /**
- * The shared reasoning row. `Live turn` plays a reasoning model's turn through
- * the same client path an app uses: wire deltas go through
- * `trackChatReasoning`, and its `ChatReasoningState` drives `ChatMessages`.
+ * Replay the same ordered NDJSON records the chat app consumes.
  */
 const meta: Meta<typeof ReasoningRow> = {
   title: 'Chat/ReasoningRow',
@@ -40,71 +37,71 @@ const REASONING = [
 ]
 const ANSWER = ['Four rooms ', 'are ready tonight: ', '101, 104, 207 ', 'and 210.']
 
-/** One turn's wire events and when each arrives, in ms from the start. */
-const TIMELINE: Array<{ at: number; line: Record<string, unknown> }> = [
-  ...REASONING.map((text, i) => ({ at: 600 + i * 260, line: { kind: 'event', event: { type: 'reasoning', text } } })),
-  ...ANSWER.map((text, i) => ({ at: 600 + REASONING.length * 260 + 700 + i * 180, line: { kind: 'event', event: { type: 'text', text } } })),
-]
+type Replay = 'thoughts' | 'answer' | 'tool'
+const question: Record<Replay, string> = {
+  thoughts: 'How many rooms are ready tonight?',
+  answer: 'What did the morning walk cover?',
+  tool: 'Which rooms passed inspection?',
+}
 
-const QUESTION: ChatUiMessage = { id: 'u1', role: 'user', content: 'How many rooms are ready tonight?' }
+function replayEvents(replay: Replay): Record<string, unknown>[] {
+  if (replay === 'answer') {
+    const words = ('The morning walk started beside the river and continued past the old bridge. ' +
+      'We stopped at the garden to check the young trees and followed the path back to the market. ' +
+      'Along the way we saw the first spring flowers, two herons fishing near the bank, and a family of ducks resting beside the reeds in the warm morning sun.').split(' ')
+    return words.map((word, i) => ({ type: 'text', text: (i ? ' ' : '') + word }))
+  }
+  if (replay === 'tool') {
+    const lines = ['Room 101 passed.', 'Room 104 passed.', 'Room 207 passed.']
+    return [
+      { type: 'tool_call', call: { toolCallId: 'rooms', toolName: 'check_rooms', args: {} } },
+      ...lines.map((_, i) => ({ type: 'tool.event', data: { kind: 'output', toolCallId: 'rooms', data: lines.slice(0, i + 1).join('\n') } })),
+      { type: 'tool_result', toolCallId: 'rooms', outcome: { ok: true, result: lines.join('\n') } },
+    ]
+  }
+  return [
+    ...REASONING.map((text, i) => ({ type: 'reasoning', partId: i < 14 ? 'count' : 'answer', text })),
+    ...ANSWER.map(text => ({ type: 'text', text })),
+  ]
+}
 
-function LiveTurnDemo() {
+function LiveTurnDemo({ replay = 'thoughts' }: { replay?: Replay }) {
   const [run, setRun] = useState(0)
-  const [reasoning, setReasoning] = useState<ChatReasoningState | null>(null)
-  const [answer, setAnswer] = useState('')
+  const [message, setMessage] = useState<ChatUiMessage>({ id: 'answer', role: 'assistant', content: '' })
   const [streaming, setStreaming] = useState(true)
-
   useEffect(() => {
-    setReasoning(null)
-    setAnswer('')
+    let active = true
+    const live = liveChatMessage(`answer-${run}`, next => { if (active) setMessage(next) })
+    live.reset()
     setStreaming(true)
-    const callbacks = trackChatReasoning({
-      onReasoningState: setReasoning,
-      onText: (delta) => setAnswer((text) => text + delta),
-    })
-    const timers = TIMELINE.map(({ at, line }) => setTimeout(() => {
-      const event = line.event as { type: string; text: string }
-      if (event.type === 'reasoning') callbacks.onReasoning?.(event.text)
-      else callbacks.onText?.(event.text)
-    }, at))
-    const last = TIMELINE[TIMELINE.length - 1]!.at
-    timers.push(setTimeout(() => { callbacks.end(); setStreaming(false) }, last + 200))
-    return () => timers.forEach(clearTimeout)
-  }, [run])
-
-  const messages = useMemo<ChatUiMessage[]>(() => [
-    QUESTION,
-    {
-      id: `a${run}`,
-      role: 'assistant',
-      content: answer,
-      modelUsed: 'gpt-6-luna',
-      ...(reasoning
-        ? { reasoning: reasoning.text, reasoningStartedAt: reasoning.startedAt, reasoningEndedAt: reasoning.endedAt }
-        : {}),
-    },
-  ], [answer, reasoning, run])
-
-  return (
-    <div>
-      <ChatMessages messages={messages} loading={streaming} agentLabel="Agent" />
-      <div className="mx-auto w-full max-w-3xl px-6">
-        <button
-          type="button"
-          className="rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground"
-          onClick={() => setRun((n) => n + 1)}
-        >
-          Replay turn
-        </button>
-      </div>
+    const events = replayEvents(replay)
+    const encoder = new TextEncoder()
+    const gap = replay === 'tool' ? 1000 : replay === 'answer' ? 16 : 200
+    let index = 0
+    let closed = false
+    let timer: ReturnType<typeof setInterval>
+    let source: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({ start(controller) {
+      source = controller
+      timer = setInterval(() => {
+        if (index < events.length) controller.enqueue(encoder.encode(JSON.stringify(events[index++]) + '\n'))
+        else { clearInterval(timer); closed = true; controller.close() }
+      }, gap)
+    } })
+    void consumeChatStream(body, live.callbacks).then(() => { if (active) setStreaming(false) })
+    return () => { active = false; clearInterval(timer); if (!closed) source.close() }
+  }, [run, replay])
+  return <div>
+    <ChatMessages messages={[{ id: 'question', role: 'user', content: question[replay] }, message]} loading={streaming} />
+    <div className="mx-auto w-full max-w-3xl px-6">
+      <Button variant="outline" onClick={() => setRun(n => n + 1)}>Replay turn</Button>
     </div>
-  )
+  </div>
 }
 
-/** A reasoning model's turn, live: the reasoning streams open under "Thinking · Ns", then collapses to "Thought for N seconds" when the answer starts. */
-export const LiveTurn: Story = {
-  render: () => <LiveTurnDemo />,
-}
+export const LiveTurn: Story = { render: () => <LiveTurnDemo /> }
+export const StreamingAnswer: Story = { render: () => <LiveTurnDemo replay="answer" /> }
+export const ToolOutput: Story = { render: () => <LiveTurnDemo replay="tool" /> }
 
 const framed = (row: ReactNode) => <div className="mx-auto w-full max-w-3xl px-6">{row}</div>
 
@@ -119,12 +116,11 @@ export const Thinking: Story = {
 /** A reloaded turn: the saved reasoning parts, read back collapsed with how long the model thought. */
 export const Saved: Story = {
   render: () => {
-    const saved = chatReasoningFromParts([
-      { type: 'reasoning', text: REASONING.slice(0, 14).join(''), time: { start: 1_000, end: 4_200 } },
-      { type: 'tool', tool: 'rooms.ready', state: { status: 'completed' } },
-      { type: 'reasoning', text: REASONING.slice(14).join(''), time: { start: 5_000, end: 8_100 } },
-    ])
-    return framed(saved ? <ReasoningRow {...saved} /> : null)
+    return framed(<ChatMessages messages={[{ id: 'saved', role: 'assistant', content: ANSWER.join(''), parts: [
+      { type: 'reasoning', text: REASONING.slice(0, 14).join(''), time: { start: 1000, end: 4200 } },
+      { type: 'reasoning', text: REASONING.slice(14).join(''), time: { start: 5000, end: 8100 } },
+      { type: 'text', text: ANSWER.join('') },
+    ] }]} />)
   },
 }
 

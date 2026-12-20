@@ -141,7 +141,7 @@ export function ActivityTimeline({ segments, streaming, registry, renderText, re
   const lastIndex = segments.length - 1
 
   const step = (s: Step, i: number) => s.kind === 'row'
-    ? <ActivityRow key={s.key} calls={s.calls} renderer={s.renderer} ctx={ctx} className="agent-arrive" style={staggerStyle(Math.min(i, 8))} />
+    ? <ActivityRow key={s.key} calls={s.calls} renderer={s.renderer} ctx={ctx} className="agent-arrive" style={staggerStyle(streaming ? 0 : Math.min(i, 8))} />
     : <ThinkingRow key={s.key} text={s.text} startedAt={s.startedAt} endedAt={s.endedAt} renderText={renderThinking}
         live={streaming && s.index === lastIndex && s.endedAt === undefined} />
 

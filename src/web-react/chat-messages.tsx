@@ -22,7 +22,6 @@ import type { ChatMessagesProps } from './chat-message-types'
 import type { ComposerSendResult } from './chat-composer-types'
 import { failedAnswerQuestions } from './failed-answer'
 import { ChatEmptyState } from './chat-empty-state'
-import { chatReasoningFromParts } from './chat-stream'
 import { segmentsFromParts, toolCallsFromParts } from './message-projection'
 import { formatModelCost, formatTokensPerSecond } from './chat-message-metrics'
 import { AnswerText, SegmentedBody } from './chat-message-body'
@@ -41,9 +40,13 @@ type SpokenMessage = ChatUiMessage & { speaker?: SpeakerPart; splitFrom?: string
 function splitBySpeaker(rows: readonly ChatUiMessage[]): SpokenMessage[] {
   return rows.flatMap((row): SpokenMessage[] => {
     const sections = row.role === 'assistant' && row.parts ? partitionBySpeaker(row.parts) : []
-    if (!sections.some((section) => section.speaker)) return [row]
+    if (!sections.some((section) => section.speaker)) {
+      if (row.segments?.length || !row.parts?.some(part => part.type === 'reasoning')) return [row]
+      const segments = segmentsFromParts(row.parts)
+      if (row.content && !segments.some(segment => segment.kind === 'text')) segments.push({ kind: 'text', content: row.content })
+      return [{ ...row, segments }]
+    }
     return sections.map(({ speaker, parts }, index) => {
-      const reasoning = chatReasoningFromParts(parts)
       const segments = segmentsFromParts(parts)
       return {
         ...row,
@@ -54,9 +57,7 @@ function splitBySpeaker(rows: readonly ChatUiMessage[]): SpokenMessage[] {
         parts,
         segments: segments.length > 0 ? segments : undefined,
         toolCalls: segments.length > 0 ? undefined : toolCallsFromParts(parts),
-        reasoning: reasoning?.text,
-        reasoningStartedAt: reasoning?.startedAt,
-        reasoningEndedAt: reasoning?.endedAt,
+        reasoning: undefined,
       }
     })
   })
@@ -271,7 +272,6 @@ function AssistantMessageImpl({
         <>
           <AnswerText
             content={msg.content}
-            streaming={streaming}
             showCaret={!msg.speaker && streaming && !!msg.content && !msg.toolCalls?.length}
             renderBody={renderBody}
             messageClassName={messageClassName}

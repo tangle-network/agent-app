@@ -29790,8 +29790,14 @@
         {
           "name": "appendReasoningSegment",
           "kind": "function",
-          "signature": "(segments: readonly ChatMessageSegment[], delta: string, at?: number) => ChatMessageSegment[]",
+          "signature": "(segments: readonly ChatMessageSegment[], delta: string, at?: number, partId?: string | undefined) => ChatMessageSegmen…",
           "doc": "A live reasoning delta on a turn's ordered segments: it extends a trailing reasoning run, or opens a new run, timed from `at` (epoch ms), after a tool call, text or notice."
+        },
+        {
+          "name": "assistantRowIdForTurn",
+          "kind": "function",
+          "signature": "(turnKey: string) => string",
+          "doc": "The deterministic assistant-row id for a turn: readable on purpose (an operator grepping a transcript row id finds the run), and stable across re-entries because every input already is."
         },
         {
           "name": "ATTACHMENT_ACCEPT",
@@ -30043,7 +30049,7 @@
           "name": "chatReasoningFromParts",
           "kind": "function",
           "signature": "(parts: readonly unknown[] | null | undefined) => ChatReasoningState | undefined",
-          "doc": "A saved message's reasoning, settled, from its persisted parts: every `{ type: 'reasoning', text, time }` part joined in order, from the first part's start to the last part's end."
+          "doc": "Read the saved thought rows in order."
         },
         {
           "name": "ChatReasoningState",
@@ -31366,6 +31372,12 @@
           "doc": null
         },
         {
+          "name": "liveChatMessage",
+          "kind": "function",
+          "signature": "(id: string, publish: (message: ChatUiMessage) => void) => { callbacks: ChatStreamCallbacks; reset: () => void; }",
+          "doc": "Project one attached or replayed turn."
+        },
+        {
           "name": "LiveHairline",
           "kind": "function",
           "signature": "() => Element",
@@ -32046,7 +32058,7 @@
         {
           "name": "ReasoningRow",
           "kind": "function",
-          "signature": "({ text, startedAt, endedAt, thinking: thinkingProp, defaultOpen, renderText, className, }: ReasoningRowProps) => Eleme…",
+          "signature": "({ blocks, ...props }: ReasoningRowProps) => Element",
           "doc": "Live reasoning retains its geometry; saved reasoning starts collapsed."
         },
         {
@@ -33306,8 +33318,8 @@
         {
           "name": "useSmoothText",
           "kind": "function",
-          "signature": "(target: string, enabled: boolean, opts?: SmoothRevealOptions | undefined) => string",
-          "doc": "Animate `target` text into view."
+          "signature": "(target: string, enabled: boolean, _opts?: SmoothRevealOptions | undefined) => string",
+          "doc": "Show the newest cumulative text on the next frame."
         },
         {
           "name": "useThinkingSeconds",
