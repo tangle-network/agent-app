@@ -188,15 +188,17 @@ function stylesheet() {
       .map(id => [id, { text: readFileSync(require.resolve(id), 'utf8'), layer: null, from: require.resolve(id) }]),
   ])
   // A reviewed stylesheet's own relative imports are inlined too, so the package ships no runtime @import.
-  // ui's presentation.css starts with @import "./work-reader.css" and, from 11.51.108,
-  // "./code-surfaces.css" (command row, terminal frame, inline code, Copy chip; plain rules, no imports).
-  const nested = new Set(['work-reader.css', 'code-surfaces.css'])
+  const nested = new Set([
+    'work-reader.css', 'code-surfaces.css', 'comparison-table.css',
+    'chat-sidebar.css', 'composer.css', 'wire.css',
+  ])
   const inline = (text, from) => {
     const root = postcss.parse(text)
     root.walkAtRules('import', (rule) => {
       const file = /^['"]\.\/([\w.-]+\.css)['"]$/.exec(rule.params)?.[1]
       if (!from || !file || !nested.has(file)) throw new Error(`Unreviewed nested theme import: ${rule.params}`)
-      rule.replaceWith(...postcss.parse(readFileSync(join(dirname(from), file), 'utf8')).nodes)
+      const next = join(dirname(from), file)
+      rule.replaceWith(...inline(readFileSync(next, 'utf8'), next))
     })
     return root.nodes
   }

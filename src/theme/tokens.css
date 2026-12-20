@@ -140,9 +140,16 @@
   }
 }
 
-/* Only an inline session strip shares this row with the fixed attachment and send
-   buttons. Other control slots, including a trailing picker, can still wrap. */
-.composer-footer:has(> .composer-controls .inline-session-pickers) {
+.tc-send[data-send-tone="contrast"]:enabled { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+.tc-send[data-send-tone="primary"]:enabled { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+
+/* A product that requests the full inline picker strip needs its own toolbar
+   row. Keep the compact editor layout for a single picker or action. */
+.tc-composer:has(.inline-session-pickers) > .tc-editor { grid-column: 1 / -1; order: 1; }
+.tc-composer:has(.inline-session-pickers) > .tc-attach { order: 2; }
+.tc-toolbar:has(> .composer-controls .inline-session-pickers) {
+  grid-column: 2 / -1;
+  order: 2;
   flex-wrap: nowrap;
   align-items: center;
   container: session-footer / inline-size;
