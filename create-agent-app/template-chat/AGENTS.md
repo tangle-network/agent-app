@@ -70,7 +70,7 @@ covers local Chromium and D1, including review in a second account with a
 recorded producer. Label this separately from live inference. The generated
 `pnpm record:review` uses the configured product and can spend money.
 For deployment, complete environment configuration, apply the required database migrations, and exercise the actual page and turn flow.
-`pnpm deploy` ends with the release canary (`scripts/release-canary.mjs`): a plain turn and a computer turn on the deployed origin, judged from the persisted transcript. Keep both turns; a release whose computer step fails must fail.
+`pnpm deploy` requires both a plain turn and a computer turn during signoff. Keep both on the local Worker with synthetic streams and judge the persisted transcript. On the deployed origin, `scripts/release-canary.mjs` verifies signed reads, authentication and the thread listing. Never submit an automated model turn to the deployed app.
 Record hosted/model/disconnect proofs separately; do not claim them from compilation or an injected producer.
 Fix failures without weakening the protected behavior.
 

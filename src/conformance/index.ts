@@ -1,6 +1,6 @@
 export { checkDeployedApp, type CheckName, type CheckResult, type ConformanceOptions } from './run.js'
 export type { SignInMode } from './session.js'
-export type { ComputerProof } from './turns.js'
+export type { ComputerProof } from './operator-access.js'
 export {
   checkCrashRecovery,
   type CrashRecoveryCheckName,

@@ -1,5 +1,5 @@
 // This read-only check can run by itself. It is also the first step of the
-// release canary, which always requires both persisted answers.
+// release canary, which also requires an authenticated thread listing.
 const base = process.env.CANARY_URL?.trim().replace(/\/+$/, '')
 if (!base) {
   console.error('Set CANARY_URL to the deployed origin')

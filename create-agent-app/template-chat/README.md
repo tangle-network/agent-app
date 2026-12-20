@@ -107,17 +107,17 @@ implied by a local build or no-model browser proof.
 
 ## Release canary
 
-Set `TURN_STREAM_AUTH_SECRET` to a separate random value of at least 32 characters with `wrangler secret put TURN_STREAM_AUTH_SECRET`. The canary first verifies a signed read through `GET /api/health`. To check just that path, run `CANARY_URL=https://your-app.example pnpm check:chat`. It needs no sign-in, writes no messages and calls no model. The full canary still requires both turns.
+Set `TURN_STREAM_AUTH_SECRET` to a separate random value of at least 32 characters with `wrangler secret put TURN_STREAM_AUTH_SECRET`. The canary first verifies a signed read through `GET /api/health`. To check just that path, run `CANARY_URL=https://your-app.example pnpm check:chat`. It needs no sign-in, writes no messages and calls no model.
 
-`pnpm deploy` ends with `pnpm canary` (`scripts/release-canary.mjs`), which runs
-two turns on the deployed origin as a canary member: a plain answer, and a
-command only the workspace computer can run. The release fails when either turn
-fails, and the log names the computer step's cause from the transcript's
-recorded notice. Set `CANARY_URL` (the deployed origin), `CANARY_EMAIL` and
-`CANARY_PASSWORD` in the shell that deploys; the first release signs that member
-up. A deploy without them fails rather than passing unchecked.
-`tests/release-canary.e2e.test.ts` runs the same script against this app's
-Worker over local protocol peers.
+`pnpm deploy` runs `tests/release-canary.e2e.test.ts` during signoff. The
+generated Worker must persist both a scripted reply and a successful computer
+step with a fresh digest. Only local protocol peers answer model and Sandbox
+requests. A failed or missing result fails signoff before deployment.
+
+After deployment, `pnpm canary` verifies the signed lock read, signs in and
+checks that the member can read their thread list. Set `CANARY_URL` (the
+deployed origin), `CANARY_EMAIL` and `CANARY_PASSWORD`. The first release
+creates the member. No turn runs on this origin.
 
 ## Artifact index
 
