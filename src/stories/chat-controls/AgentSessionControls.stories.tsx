@@ -278,7 +278,8 @@ export const SourceAwareHarnesses: Story = {
     <div className="pt-[460px]">
       <AutoClick selector="button[title='Harness']">
         {useSessionControls({ harnessOffer: {
-          opencode: {}, pi: {}, prime: {}, exo: {}, codex: { unavailableReason: 'Choose a compatible model' },
+          'claude-code': {}, codex: {}, opencode: {}, 'kimi-code': {}, pi: {}, prime: {},
+          exo: { unavailableReason: 'Choose a compatible model' },
           hermes: { unavailableReason: 'Unavailable on this connection' }, amp: { unavailableReason: 'Chooses its own model' },
         } })}
       </AutoClick>

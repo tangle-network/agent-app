@@ -165,6 +165,8 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
   const [filter, setFilter] = useState('')
   const find = useRef<HTMLInputElement>(null)
   const searchable = options.length > 6
+  // The first screen can end on a whole row. Count every option, including those below the fold.
+  const available = searchable && !filter ? options.filter(option => !option.disabled).length : null
   const needle = searchable ? filter.trim().toLowerCase() : ''
   const visible = needle ? options.filter(o => [o.label, o.description].join(' ').toLowerCase().includes(needle)) : options
   const setOpen = useCallback((next: boolean) => {
@@ -310,13 +312,18 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
         panelRef={panelRef}
         matchTriggerWidth={!caret}
         side={field || caret ? 'below' : undefined}
-        className={`flex max-h-80 ${caret ? 'min-w-[min(11rem,calc(100vw-2rem))]' : 'min-w-[min(15.5rem,calc(100vw-2rem))]'} max-w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-card-edge bg-popover p-1 ${OVERLAY_SHADOW}`}
+        className={`flex ${searchable ? 'max-h-96' : 'max-h-80'} ${caret && !searchable ? 'min-w-[min(11rem,calc(100vw-2rem))]' : 'min-w-[min(15.5rem,calc(100vw-2rem))]'} max-w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-card-edge bg-popover p-1 ${OVERLAY_SHADOW}`}
       >
         {searchable && <div className="relative shrink-0 p-1">
           <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/>
           <Input ref={find} type="text" autoComplete="off" value={filter} placeholder="Search" className="pl-9"
             aria-label={`Search ${ariaLabel ?? title ?? 'choices'}`} aria-controls={panelId + '-options'}
+            aria-describedby={available === null ? undefined : panelId + '-availability'}
             onChange={event => setFilter(event.currentTarget.value)}/>
+          {available !== null && <span id={panelId + '-availability'}
+            className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+            {available === options.length ? `${available} options` : `${available} of ${options.length} available`}
+          </span>}
         </div>}
         <div id={panelId + '-options'} role="menu" aria-label={ariaLabel ?? title} className="min-h-0 overflow-y-auto overscroll-contain">
           {visible.map((o, index) => (
