@@ -19,9 +19,9 @@ const modalOwner = (trigger: HTMLElement | null) =>
  * `containerRef`, so a container-only outside test reads every click on the
  * menu's own rows as an outside click and closes before the row's handler runs.
  */
-export function usePopover(open: boolean, setOpen: (open: boolean) => void) {
+export function usePopover<Trigger extends HTMLElement = HTMLButtonElement>(open: boolean, setOpen: (open: boolean) => void) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<Trigger>(null)
   const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

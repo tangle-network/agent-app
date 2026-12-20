@@ -23,6 +23,7 @@
  * `@tangle-network/ui` a peer of this subpath.
  */
 
+export { AddressInput, type AddressInputProps, type AddressSuggestion } from './address-input'
 export * from './chat-stream'
 export { TurnProgress, type TurnProgressProps } from './turn-progress'
 export { ResizeHandle, type ResizeHandleProps } from './resize-handle'

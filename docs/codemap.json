@@ -2,7 +2,7 @@
   "generator": "agent-docs",
   "title": "@tangle-network/agent-app",
   "source": "tsup.config `entry`",
-  "slug": "tangle-network/agent-app",
+  "slug": null,
   "entries": [
     {
       "id": "./agent-access",
@@ -29530,6 +29530,24 @@
           "doc": null
         },
         {
+          "name": "AddressInput",
+          "kind": "function",
+          "signature": "({ lookup, value, disabled, ...props }: AddressInputProps) => Element",
+          "doc": "An editable address, with optional suggestions as the person types."
+        },
+        {
+          "name": "AddressInputProps",
+          "kind": "interface",
+          "signature": "interface AddressInputProps",
+          "doc": null
+        },
+        {
+          "name": "AddressSuggestion",
+          "kind": "interface",
+          "signature": "interface AddressSuggestion",
+          "doc": "The form stores value."
+        },
+        {
           "name": "AGENT_HANDLE_PATTERN",
           "kind": "const",
           "signature": "RegExp",
@@ -33246,7 +33264,7 @@
         {
           "name": "usePopover",
           "kind": "function",
-          "signature": "(open: boolean, setOpen: (open: boolean) => void) => { containerRef: RefObject<HTMLDivElement | null>; triggerRef: RefO…",
+          "signature": "<Trigger extends HTMLElement = HTMLButtonElement>(open: boolean, setOpen: (open: boolean) => void) => { containerRef: R…",
           "doc": "Keyboard + pointer model for a trigger-and-popover pair, dependency-free."
         },
         {

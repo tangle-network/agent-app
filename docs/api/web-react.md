@@ -4,7 +4,7 @@
 
 Source: `src/web-react/index.tsx`
 
-663 exports.
+666 exports.
 
 ### `acceptRejectionReason`
 
@@ -52,6 +52,30 @@ Source: `src/web-react/index.tsx`
 
 ```ts
 type ActivityTone
+```
+
+### `AddressInput`
+
+`function` — An editable address, with optional suggestions as the person types.
+
+```ts
+({ lookup, value, disabled, ...props }: AddressInputProps) => Element
+```
+
+### `AddressInputProps`
+
+`interface`
+
+```ts
+interface AddressInputProps
+```
+
+### `AddressSuggestion`
+
+`interface` — The form stores value.
+
+```ts
+interface AddressSuggestion
 ```
 
 ### `AGENT_HANDLE_PATTERN`
@@ -5011,7 +5035,7 @@ interface UsePlanModeSelectionOptions
 `function` — Keyboard + pointer model for a trigger-and-popover pair, dependency-free.
 
 ```ts
-(open: boolean, setOpen: (open: boolean) => void) => { containerRef: RefObject<HTMLDivElement | null>; triggerRef: RefO…
+<Trigger extends HTMLElement = HTMLButtonElement>(open: boolean, setOpen: (open: boolean) => void) => { containerRef: R…
 ```
 
 ### `useSandboxTerminalConnection`
