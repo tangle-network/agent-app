@@ -282,7 +282,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
       >
         {searchable && <div className="relative shrink-0 p-1">
           <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/>
-          <Input ref={find} type="text" autoComplete="off" value={filter} placeholder="Search" className="pl-9"
+          <Input ref={find} id={panelId + '-search'} type="text" autoComplete="off" value={filter} placeholder="Search" className="pl-9"
             aria-label={`Search ${ariaLabel ?? title ?? 'choices'}`} aria-controls={panelId + '-options'}
             onChange={event => setFilter(event.currentTarget.value)}/>
         </div>}

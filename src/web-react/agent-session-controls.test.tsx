@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { Chip } from '@tangle-network/ui/primitives'
+import { Chip, Field } from '@tangle-network/ui/primitives'
 
-import { AgentSessionControls } from './agent-session-controls'
+import { AgentSessionControls, HarnessPicker } from './agent-session-controls'
 import { PickerTrigger } from './picker-presentation'
 import type { CatalogModel } from '../runtime/model-catalog'
 
@@ -36,6 +36,22 @@ const MODELS: CatalogModel[] = [
 ]
 
 const LOCK_REASON = 'This thread already has messages — start a new chat to switch backend.'
+
+describe('ChoicePicker in a labeled field', () => {
+  it('keeps the field label on the trigger when the search input opens', () => {
+    render(<Field label="Coding agent" htmlFor="team-agent">
+      <HarnessPicker id="team-agent" variant="field" value="opencode" onChange={vi.fn()} />
+    </Field>)
+    const trigger = screen.getByLabelText('Coding agent')
+    fireEvent.click(trigger)
+    const search = screen.getByPlaceholderText('Search')
+    expect(search.id).not.toBe(trigger.id)
+    expect(document.querySelectorAll('#team-agent')).toHaveLength(1)
+    expect(screen.getByLabelText('Coding agent')).toBe(trigger)
+    fireEvent.change(search, { target: { value: 'Prime Agent' } })
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(1)
+  })
+})
 
 describe('AgentSessionControls harness offer', () => {
   it('shows the reason for a disabled harness and keeps an opaque model key on a supported switch', () => {
