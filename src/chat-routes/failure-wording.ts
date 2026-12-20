@@ -11,7 +11,8 @@ import { ModelFailoverExhaustedError } from '../model-resolution/failover'
 import { SandboxRunError } from '../sandbox/sandbox-run-error'
 import { asRecord, asString, type JsonRecord } from '../stream/index'
 import { getChatFundingRecovery } from '../web/turn-funding-recovery'
-import { FAILURE_SENTENCES, MODEL_KEY_REFUSED_CODE, PROVIDER_WAIT_OPENING, REFUSAL_CLASS_BY_CODE } from '../web/turn-failure-retry'
+import { FAILURE_SENTENCES, MODEL_KEY_REFUSED_CODE, PROVIDER_WAIT_OPENING, REFUSAL_CLASS_BY_CODE,
+  type FailureSentenceClass } from '../web/turn-failure-retry'
 import { ModelFailoverTimeoutError } from './model-failover-stream'
 import { WITHHELD_FAILURE } from './turn-event-stream'
 import { TURN_USAGE_KEYS } from './sandbox-turn-usage'
@@ -54,6 +55,12 @@ export function modelKeyRefusedSentence(message: string): string | undefined {
 /** The Router's refusals of a key's budget, and of a balance too low for one request. */
 const ROUTER_BUDGET = ["This key's monthly budget is exhausted", "This key's lifetime budget is exhausted",
   'Monthly budget exceeded (', 'The key or product budget cannot cover']
+
+/** Z.ai's codes for a plan whose usage limit is spent until a stated reset (1308 its rolling window, 1310 the week or
+ *  month, 1316-1321 the window with no extra usage), as OpenCode's failure names them (`(upstream code <code>)`,
+ *  agent-container warm-server-protocol.ts). Each arrives as HTTP 429, like the short rate limit 1302 and the overload
+ *  1305, which stay retryable. https://docs.z.ai/api-reference/api-code */
+const PROVIDER_QUOTA_UPSTREAM = /\(upstream code (?:1308|1310|131[6-9]|132[01])\)/
 
 /** How a failure reads to the person: its class and that class's fixed sentence. */
 export interface FailureView {
@@ -99,6 +106,7 @@ function classify(reason: string, code: string | undefined, status: unknown): Fa
     const wait = providerResetSentence(last)
     if (wait) return { class: 'provider_wait', shown: wait }
     const kind = modelKeyRefusedSentence(last) ? 'model_key_refused'
+      : PROVIDER_QUOTA_UPSTREAM.test(last) ? 'provider_quota'
       : ROUTER_BUDGET.some((phrase) => last.includes(phrase)) ? 'budget_exhausted'
       : last.includes('Available credits cannot cover') ? 'balance_low' : undefined
     if (kind) return { class: kind, shown: SENTENCES[kind] }
@@ -191,11 +199,15 @@ function shownFailure(event: JsonRecord, shown: string, reason: string): JsonRec
   return { type: event.type, data: Object.assign(visible, { [WITHHELD_FAILURE]: original }) }
 }
 
+/** A product's own sentence for a failure class, in place of the shared one: words that name its settings or plans. */
+export type FailureSentences = Partial<Record<Exclude<FailureSentenceClass, 'provider_retry'>, string>>
+
 /** One turn's person-facing filter. `view` classifies a failure reason; every reason is logged once, at warn (`log`,
  *  else `console.warn`), with its class and ids, and the same reason reads the same wherever it appears. `warning`
  *  gives an allowed warning's sentence. `event` is every event the producer yields as it may reach the client.
- *  `hasAnswer` says whether the turn already shows answer text. */
-export function personFacing(options: { log?: Log; failedTurnText: string; hasAnswer?: () => boolean }) {
+ *  `hasAnswer` says whether the turn already shows answer text. `failureSentences` replaces a class's sentence; the
+ *  class, and so whether the answer offers Try again, stays the shared one. */
+export function personFacing(options: { log?: Log; failedTurnText: string; hasAnswer?: () => boolean; failureSentences?: FailureSentences }) {
   const views = new Map<string, FailureView>()
   // The turn's first failure that reads in its own words; a withheld failed `done` or `status` reads it too.
   let named: FailureView | undefined
@@ -208,9 +220,11 @@ export function personFacing(options: { log?: Log; failedTurnText: string; hasAn
     const known = views.get(key)
     if (known) return known
     // A settlement check that fails after a charged answer leaves that answer whole: sending again would charge again.
-    const seen = (answered ? { class: 'settlement', shown: SENTENCES.settlement } : undefined)
+    const classified = (answered ? { class: 'settlement', shown: SENTENCES.settlement } : undefined)
       ?? classify(reason, code, status)
       ?? { class: settled ? 'settlement' : 'runtime_failure', shown: options.failedTurnText }
+    const own = options.failureSentences?.[classified.class as FailureSentenceClass]
+    const seen = own ? { ...classified, shown: own } : classified
     warn('[chat-routes] turn failure withheld from the person', { failureClass: seen.class, code, error: reason, ...meta })
     views.set(key, seen)
     if (seen.shown !== options.failedTurnText) named ??= seen

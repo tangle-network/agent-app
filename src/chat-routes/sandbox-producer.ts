@@ -57,6 +57,7 @@ import {
   failureReason,
   failureText,
   FAILED_TURN_TEXT,
+  type FailureSentences,
   MODEL_KEY_REFUSED_CODE,
   personFacing,
   providerRetryNotice,
@@ -70,6 +71,7 @@ import type {
 } from './model-failover-stream'
 import { createReasoningClock, type ReasoningRunTime } from './reasoning-clock'
 export { MODEL_KEY_REFUSED_CODE, modelKeyRefusedSentence, providerResetSentence, providerRetryNotice } from './failure-wording'
+export type { FailureSentences } from './failure-wording'
 import type {
   ChatTurnRouteProducer,
   ChatTurnUsage,
@@ -232,6 +234,10 @@ export interface SandboxChatProducerOptions {
    * "That answer stopped before it finished. Please send your question again."; a product that changes it adds its
    * words to turn-health's `errorReplyPrefixes`. */
   failedTurnText?: string
+  /** A product's sentence for a named failure class (`{ provider_quota: '…' }`), read live, on the error event and in
+   * the stored notice in place of the shared one. The class still decides Try again. Without `errorNotice`, a product
+   * adds its sentences to turn-health's `errorReplyPrefixes`, as for `failedTurnText`. */
+  failureSentences?: FailureSentences
   log?: (message: string, meta?: Record<string, unknown>) => void
 }
 
@@ -347,7 +353,7 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
   const log = options.log ?? ((message, meta) => console.error(message, meta ?? ''))
   const renderable = options.isRenderableInteraction ?? isRenderableInteractionKind
   const person = personFacing({ log: options.log, failedTurnText: options.failedTurnText ?? FAILED_TURN_TEXT,
-    hasAnswer: () => projectionState.answered })
+    failureSentences: options.failureSentences, hasAnswer: () => projectionState.answered })
 
   // ── model failover ────────────────────────────────────────────────────────
   // ON by default whenever the caller can reopen the stream (`openEvents`) and
