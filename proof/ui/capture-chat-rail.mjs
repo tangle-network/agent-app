@@ -19,7 +19,7 @@ try {
       if (width === 390) await page.getByRole('button', { name: 'Open navigation' }).click()
       const nav = page.locator('nav:visible').first()
       const section = nav.getByRole('link', { name: 'Recents' })
-      const titles = ['Field survey', 'Weekly digest', 'Review the brief', 'Observation notes']
+      const titles = ['New chat', 'Projects', 'Field survey', 'Weekly digest', 'Review the brief', 'Observation notes']
       await section.waitFor()
       await page.evaluate(() => document.fonts.ready)
       if (width === 390) await page.locator('#sidebar-mobile-nav').evaluate(async drawer => {

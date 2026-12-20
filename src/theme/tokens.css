@@ -304,13 +304,13 @@
     color: var(--text-secondary);
     background: transparent;
   }
-  :is(a, button).w-full > :first-child:is(svg, span[aria-hidden]),
+  :is(a, button).w-full > :first-child:is(svg, span:has(> svg)),
   [data-open] a > svg {
     position: absolute;
     inset-inline-start: 15px;
     width: 18px;
   }
-  [data-open] a > .workspace-status { inset-inline-start: 24px; transform: translateX(-50%); }
+  [data-open] :is(a.w-full, a.flex-1) > svg.workspace-status { inset-inline-start: 24px; transform: translateX(-50%); }
   [data-open] a > .workspace-status.size-2 { width: 8px; }
   [data-open] a > .rounded-full[aria-hidden] { position: absolute; inset-inline-start: 20px; }
   [data-open] a:has(.workspace-status) > .rounded-full[aria-hidden] { display: none; }
