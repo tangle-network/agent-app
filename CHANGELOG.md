@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.176
+
+- Align workspace navigation and show recent chat status (#1773)
+
+## 4.0.175
+
+- Let a named caret open ChoicePicker beside an independent label (#1771)
+
 ## 4.0.174
 
 - Show all agent choices and explain why unavailable ones are disabled (#1770)
