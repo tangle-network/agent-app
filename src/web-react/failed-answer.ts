@@ -2,19 +2,33 @@
  * Which failed answers in a thread offer Try again, and the question each would send again. Pure: no React, no DOM.
  */
 import { isViewerMessage } from '@tangle-network/ui/chat'
-import type { ChatUiMessage } from './chat-message-types'
+import type { ChatMessageSegment, ChatUiMessage } from './chat-message-types'
 
-/** Whether a row's last error notice offers Try again, as its projection stamped it. */
-function offersTryAgain(message: ChatUiMessage): boolean {
-  const errors = (message.segments ?? []).filter((segment) => segment.kind === 'notice' && segment.tone === 'error')
-  const last = errors[errors.length - 1]
-  return last?.kind === 'notice' && last.retryable === true
+type NoticeSegment = Extract<ChatMessageSegment, { kind: 'notice' }>
+
+/** A row's last error notice, which says whether its failed answer offers Try again, as its projection stamped it. */
+function lastErrorNotice(message: ChatUiMessage): NoticeSegment | undefined {
+  const segments = message.segments ?? []
+  for (let index = segments.length - 1; index >= 0; index--) {
+    const segment = segments[index]!
+    if (segment.kind === 'notice' && segment.tone === 'error') return segment
+  }
+  return undefined
+}
+
+/** Whether a row answered its question: it shows answer text or says it failed. An empty row, or one with only
+ *  thinking or tool steps, has not answered yet, so the failure written after it still belongs to the question. */
+function answered(message: ChatUiMessage, failure: NoticeSegment | undefined): boolean {
+  return Boolean(failure) || Boolean(message.content.trim())
+    || Boolean(message.segments?.some((segment) => segment.kind === 'text' && segment.content.trim()))
 }
 
 /**
  * answer id → the viewer's question each failed answer may send again. The question is the viewer's nearest earlier
- * message with text; a message from someone else, or one without text, leaves the answer none. An answer offers it
- * when its last error notice is `retryable`, and stops offering it once the viewer has sent the same words again.
+ * message with text; a message from someone else, or one without text, leaves the answer none. Only the first row
+ * that answers a question, or says it failed, is that question's answer: a later row, such as an autonomous turn's,
+ * never sends it again. An answer offers Try again when its last error notice is `retryable`, and stops offering it
+ * once the viewer has sent the same words again.
  */
 export function failedAnswerQuestions(messages: readonly ChatUiMessage[], viewerId?: string): ReadonlyMap<string, ChatUiMessage> {
   const questions = new Map<string, ChatUiMessage>()
@@ -30,7 +44,10 @@ export function failedAnswerQuestions(messages: readonly ChatUiMessage[], viewer
       question = mine && words ? message : undefined
       continue
     }
-    if (message.role === 'assistant' && question && offersTryAgain(message)) questions.set(message.id, question)
+    if (message.role !== 'assistant' || !question) continue
+    const failure = lastErrorNotice(message)
+    if (failure?.retryable === true) questions.set(message.id, question)
+    if (answered(message, failure)) question = undefined
   }
   return questions
 }

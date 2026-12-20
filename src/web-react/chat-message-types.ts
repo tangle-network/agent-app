@@ -148,8 +148,10 @@ export interface ChatMessagesProps {
   /** Try again on a failed answer: offered on an assistant row whose last error notice segment has `retryable: true`,
    *  inside that notice. Receives the row and the viewer's question that began it; send `question` again as a new turn
    *  through the product's own send path, with identity from the session. `{ ok: false, error }` keeps the control and
-   *  shows `error`. Omit to show none. A failed answer whose question the viewer already sent again offers none, and
-   *  while the thread-level `error` row offers `onRetry`, the last assistant row offers none. */
+   *  shows `error`. Omit to show none. Only the first row that answers a question or says it failed can offer it, so a
+   *  later row (an autonomous turn's) never sends that question again. A failed answer whose question the viewer
+   *  already sent again offers none, and while the thread-level `error` row offers `onRetry`, the last assistant row
+   *  offers none. */
   onTryAgain?: (input: ChatTryAgainInput) => ComposerSendResult
   /** Zero-state renderer, shown when there are no messages and the turn is
    *  neither loading nor errored. When omitted, a branded first-run state is

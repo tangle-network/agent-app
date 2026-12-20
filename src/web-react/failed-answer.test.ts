@@ -44,6 +44,24 @@ describe('failed answers that offer Try again', () => {
     expect(failedAnswerQuestions([ask('u1', '   '), failed('a1')]).size).toBe(0)
   })
 
+  it('offers none on a later failed row once an earlier row answered the question', () => {
+    // An autonomous turn (a mission step, a queue job) fails after the viewer's question was answered or refused:
+    // sending that question again would answer it a second time.
+    const hello = ask('u1', 'hello')
+    expect(failedAnswerQuestions([hello, answer('a1'), failed('a2')]).size).toBe(0)
+    const refused = answer('a1', { code: 'MODEL_REFUSED', text: "That model isn't available here.", retryable: false })
+    expect(failedAnswerQuestions([hello, refused, failed('a2')]).size).toBe(0)
+  })
+
+  it('keeps the question for a failure written after an empty or thinking-only row, and offers it on one row', () => {
+    const hello = ask('u1', 'hello')
+    const empty: ChatUiMessage = { id: 'a0', role: 'assistant', content: '' }
+    const thinking: ChatUiMessage = { id: 'a0', role: 'assistant', content: '', segments: [{ kind: 'reasoning', content: 'Reading the thread.' }] }
+    expect([...failedAnswerQuestions([hello, empty, failed('a1')])]).toEqual([['a1', hello]])
+    expect([...failedAnswerQuestions([hello, thinking, failed('a1')])]).toEqual([['a1', hello]])
+    expect([...failedAnswerQuestions([hello, failed('a1'), failed('a2')])]).toEqual([['a1', hello]])
+  })
+
   it('offers none for a row whose failure notice the product left out of its segments', () => {
     const row = { ...failed('a1'), segments: undefined }
     expect(failedAnswerQuestions([ask('u1', 'hello'), row]).size).toBe(0)
