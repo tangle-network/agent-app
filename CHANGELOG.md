@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.174
+
+- Show all agent choices and explain why unavailable ones are disabled (#1770)
+
+## 4.0.173
+
+- Separate the address and unit in spoken option names (#1769)
+
 ## 4.0.172
 
 - Offer editable address suggestions in the shared workspace (#1768)

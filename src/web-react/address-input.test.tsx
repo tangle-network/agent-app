@@ -7,6 +7,7 @@ import { AddressInput, type AddressInputProps, type AddressSuggestion } from './
 
 const places = [
   { value: '17 Orchard Terrace, Unit 2', label: '17 Orchard Terrace', detail: 'Unit 2' },
+  { value: '17 Orchard Terrace, Unit 4', label: '17 Orchard Terrace', detail: 'Unit 4' },
   { value: '17 Orchard Way' },
 ]
 
@@ -40,6 +41,7 @@ it('keeps free text on Enter unless a suggestion was navigated, including inside
   expect(screen.queryByRole('listbox')).toBeNull()
   fireEvent.change(input, { target: { value: '17 Orchard' } })
   await screen.findByRole('option', { name: '17 Orchard Terrace Unit 2' })
+  expect(screen.getByRole('option', { name: '17 Orchard Terrace Unit 4' })).toBeTruthy()
   expect(screen.getByText('Site directory')).toBeTruthy()
   expect(input.getAttribute('aria-activedescendant')).toBeNull()
   expect(screen.getByRole('dialog').contains(screen.getByRole('listbox'))).toBe(true)
