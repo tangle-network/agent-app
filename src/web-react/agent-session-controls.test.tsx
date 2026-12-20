@@ -40,7 +40,8 @@ const LOCK_REASON = 'This thread already has messages — start a new chat to sw
 describe('ChoicePicker in a labeled field', () => {
   it('keeps the field label on the trigger when the search input opens', () => {
     render(<Field label="Coding agent" htmlFor="team-agent">
-      <HarnessPicker id="team-agent" variant="field" value="opencode" onChange={vi.fn()} />
+      <HarnessPicker id="team-agent" variant="field" value="opencode" onChange={vi.fn()}
+        available={['opencode', 'claude-code', 'codex', 'pi', 'prime', 'exo', 'kimi-code']} />
     </Field>)
     const trigger = screen.getByLabelText('Coding agent')
     fireEvent.click(trigger)
