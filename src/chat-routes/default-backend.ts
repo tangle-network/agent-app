@@ -18,6 +18,7 @@ import type { ChatTurnProduceArgs, ChatTurnHybridConfiguration } from './turn-ro
 import type { RouterTurnTool } from '../runtime/router-turn'
 import type { RouterTurnKey } from './router-producer'
 import type { ComputerVault } from '../sandbox/computer-files'
+import type { FailureSentences } from './failure-wording'
 import type { Outcome } from '../sandbox/outcome'
 
 /** Worker bindings are explicit; no ambient deployment credentials replace product policy. */
@@ -70,6 +71,9 @@ export interface ChatTurnDefaultBackend<TContext = unknown, TResource = unknown>
     | ((args: ChatTurnProduceArgs<TContext, TResource>) => ProviderResolutionConfig | Promise<ProviderResolutionConfig>)>>
   /** Explicitly keep every turn on the sandbox lane. */
   router?: false
+  /** The product's own sentence for a named failure class on the sandbox lane, e.g. `{ provider_quota: '…' }` naming
+   *  where its people choose another model (`SandboxChatProducerOptions.failureSentences`). */
+  failureSentences?: FailureSentences
   /** A durable owner for a sandbox turn, so its answer outlives the request (a closed tab, a lost connection): called
    *  after the box is resolved and the turn lock is held, before the prompt is dispatched, with the session and execution the dispatch uses.
    *  It registers the owner (preset-cloudflare `createNativeCompletionOwner`, as creative-agent does) and then calls
@@ -210,6 +214,7 @@ export function createDefaultChatBackend<TContext, TResource>(projectId: string,
       const dispatch = (signal: AbortSignal, onDispatch?: () => void) => streamSandboxPrompt(provider ? { ...binding.shell, provider } : binding.shell, box,
         normalizeChatPromptForSandbox(args.prompt), { ...promptOptions(args), ...tools, ...isolation, model, harness: binding.harness, signal, onDispatch })
       return { model, modelPolicy, modelFailover: false as const, errorNotice: true,
+        ...(config.failureSentences ? { failureSentences: config.failureSentences } : {}),
         // The route pulls openEvents only after the turn lock, so the durable owner registers holding it.
         openEvents: ({ signal }: { model: string; signal: AbortSignal }) => completionOwner
           ? (async function* () {

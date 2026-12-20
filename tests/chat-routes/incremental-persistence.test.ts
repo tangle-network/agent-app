@@ -411,14 +411,15 @@ describe('incremental assistant persistence — write cadence', () => {
     await settle()
 
     // Billing branches on this, and drafting must not have changed it.
-    // The typed reason rides along, so a product can record why it failed; the row shows only the plain sentence.
-    const plain = 'That answer stopped before it finished. Please send your question again.'
+    // The typed reason rides along, so a product can record why it failed; the row shows only its class's fixed sentence
+    // (a spent provider quota, failure-wording's provider_quota).
+    const shown = "The model provider's usage limit for this model is used up. Choose another model or wait for the limit to reset, then send again."
     expect(completions).toEqual([{ failed: true, failureReason: 'model quota exhausted', failureCode: 'provider_quota_exhausted' }])
     // The partial answer is kept as ONE row carrying the visible error text —
     // not a second row, and not an empty one.
     const assistants = (await rows(store, threadId)).filter((row) => row.role === 'assistant')
     expect(assistants).toHaveLength(1)
-    expect(assistants[0]!.content).toBe(`Checking \n\n---\n${plain}`)
+    expect(assistants[0]!.content).toBe(`Checking \n\n---\n${shown}`)
   })
 
   it('applies transformFinalText to DRAFT text and DRAFT text parts (the at-rest leak must not reopen mid-stream)', async () => {

@@ -3777,6 +3777,12 @@
           "doc": "One same-model re-run of a turn that completed with no assistant text."
         },
         {
+          "name": "FailureSentences",
+          "kind": "type",
+          "signature": "type FailureSentences",
+          "doc": "A product's own sentence for a failure class, in place of the shared one: words that name its settings or plans."
+        },
+        {
           "name": "FileIndexAuthorization",
           "kind": "type",
           "signature": "type FileIndexAuthorization",
@@ -5501,7 +5507,6 @@
         "chat-routes",
         "launch-invariants",
         "operator",
-        "redact",
         "signoff"
       ],
       "error": null,
@@ -5534,7 +5539,7 @@
           "name": "ComputerProof",
           "kind": "type",
           "signature": "type ComputerProof",
-          "doc": null
+          "doc": "Historical receipt type retained for consumers that read previous results."
         },
         {
           "name": "ConformanceOptions",
@@ -5623,7 +5628,6 @@
         "chat-routes",
         "launch-invariants",
         "operator",
-        "redact",
         "signoff"
       ],
       "error": null,

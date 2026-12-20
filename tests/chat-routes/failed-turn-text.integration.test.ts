@@ -37,6 +37,7 @@ const PAID = 'Paid access required. Inference requires verified paid access. Ope
 const BUDGET = "This assistant's spending budget is used up. Raise its cap or wait for it to reset, then send again."
 const BALANCE = 'Insufficient credits to cover this request. Add funds, then send again.'
 const POLICY = "That model isn't available here. Choose another model and send again."
+const QUOTA = "The model provider's usage limit for this model is used up. Choose another model or wait for the limit to reset, then send again."
 /** A refusal's sentence after the lead line a client recognizes a stored failure by. */
 const led = (sentence: string) => `The sandbox agent returned an error before producing a visible answer.\n\nError: ${sentence}`
 
@@ -724,6 +725,9 @@ describe('a failed answer says whether it offers Try again: stored, live and on 
       events: [{ type: 'error', data: { code: 'insufficient_credits', message: 'Payment required' } }] },
     { kind: 'paid access', shown: PAID, retryable: false,
       events: [{ type: 'error', data: { code: 'paid_access_required', message: 'Payment required' } }] },
+    { kind: 'a short provider rate limit', shown: PLAIN, retryable: true,
+      events: [{ type: 'error', data: { code: 'rate_limit_error', statusCode: 429,
+        message: 'opencode execution failed: OpenCode session error (APIError 429) (upstream code 1302): Rate limit reached for requests' } }] },
   ])('$kind', async ({ events, shown, retryable }) => {
     const result = await noticed(events)
 
@@ -734,6 +738,29 @@ describe('a failed answer says whether it offers Try again: stored, live and on 
     expect((result.row?.parts as Array<Record<string, unknown>>).find((part) => part.type === 'notice'))
       .toMatchObject({ noticeKind: 'error', text: live?.text, retryable })
     expect(result.buffered).toContain(`"retryable":${retryable}`)
+  })
+
+  it.each([
+    { kind: 'the shared sentence', failureSentences: undefined, shown: QUOTA },
+    { kind: "the product's sentence", failureSentences: { provider_quota: 'This plan is spent. Choose another model in Settings.' },
+      shown: 'This plan is spent. Choose another model in Settings.' },
+  ])('a spent provider plan reads $kind live, on every failure event and stored, and offers none', async ({ failureSentences, shown }) => {
+    // The order and fields the box sent for Z.ai's refusal of a spent GLM Coding Plan week on disco.tangle.tools (20 Dec):
+    // the failed status names only the provider's reason, the error event the Sandbox's typed code.
+    const reason = 'OpenCode prompt returned an invalid assistant message (APIError 429) (upstream code 1310): '
+      + 'Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-12-24 01:25:50'
+    const result = await turn([], { produce: () => createSandboxChatProducer({ model: 'm', errorNotice: true, log: () => {},
+      ...(failureSentences ? { failureSentences } : {}),
+      events: box([{ type: 'status', data: { status: 'failed', message: reason } },
+        { type: 'error', data: { code: 'provider_quota_exhausted', statusCode: 429, message: `opencode execution failed: ${reason}` } }]) }) })
+
+    expect(result.streamed.find((event) => event.type === 'notice'))
+      .toMatchObject({ noticeKind: 'error', code: 'provider_quota_exhausted', text: shown, retryable: false })
+    expect(result.error).toMatchObject({ code: 'provider_quota_exhausted', statusCode: 429, message: shown, retryable: false })
+    expect(result.streamed.find((event) => event.type === 'status')?.data).toMatchObject({ status: 'failed', message: shown })
+    expect((result.row?.parts as Array<Record<string, unknown>>).find((part) => part.type === 'notice'))
+      .toMatchObject({ noticeKind: 'error', text: shown, retryable: false })
+    expectNoRawReason(result, ['Weekly/Monthly', 'upstream code', '2026-12-24', 'execution failed'])
   })
 
   it.each([

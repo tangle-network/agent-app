@@ -40,7 +40,7 @@ interface CheckResult
 
 ### `ComputerProof`
 
-`type`
+`type` — Historical receipt type retained for consumers that read previous results.
 
 ```ts
 type ComputerProof

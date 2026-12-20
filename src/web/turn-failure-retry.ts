@@ -21,23 +21,33 @@ export const FAILURE_SENTENCES = {
   grant_activation_missing: "This assistant couldn't connect to its model. Tell the team; sending again won't help.",
   profile_unsupported: "This assistant's setup can't run here. Ask the team to update it.",
   provider_retry: 'The model provider is busy, so the request is being retried.',
+  provider_quota: "The model provider's usage limit for this model is used up. Choose another model or wait for the limit "
+    + 'to reset, then send again.',
 }
+
+/** A class a person reads in its fixed sentence above. */
+export type FailureSentenceClass = keyof typeof FAILURE_SENTENCES
+
+/** The Sandbox's typed code for a provider whose usage quota for the turn's model is spent until it resets (agent-container
+ *  `runtime-error-codes.ts`; `AgentRunOutcome.resetAt` says when). A short rate limit stays `rate_limit_error`. */
+const PROVIDER_QUOTA_CODE = 'provider_quota_exhausted'
 
 /** How a provider wait's sentence opens; its time follows. */
 export const PROVIDER_WAIT_OPENING = 'The model provider asked us to wait.'
 
 type RefusalClass = 'model_policy' | 'budget_exhausted' | 'grant_model_unsupported' | 'grant_activation_missing'
-  | 'profile_unsupported' | 'model_key_refused'
+  | 'profile_unsupported' | 'model_key_refused' | 'provider_quota'
 
 /** Refusals by code, each read as its class's fixed sentence: they fail the same way again, so none offers Try again. */
 export const REFUSAL_CLASS_BY_CODE: ReadonlyMap<string, RefusalClass> = new Map<string, RefusalClass>([
   ['MODEL_REFUSED', 'model_policy'], ['model_policy_denied', 'model_policy'], ['budget_exceeded', 'budget_exhausted'],
   ['grant_model_unsupported', 'grant_model_unsupported'], ['grant_activation_missing', 'grant_activation_missing'],
   ['profile_unsupported', 'profile_unsupported'], [MODEL_KEY_REFUSED_CODE, 'model_key_refused'],
+  [PROVIDER_QUOTA_CODE, 'provider_quota'],
 ])
 
-/** Failure classes that offer no Try again: every refusal, funding, a low balance, a charged answer whose settlement
- *  failed, a provider wait whose sentence names the time, and the person's own Stop. */
+/** Failure classes that offer no Try again: every refusal (a spent provider quota among them), funding, a low balance, a
+ *  charged answer whose settlement failed, a provider wait whose sentence names the time, and the person's own Stop. */
 const WITHOUT_TRY_AGAIN: ReadonlySet<string> = new Set([...REFUSAL_CLASS_BY_CODE.values(), 'funding', 'balance_low',
   'settlement', 'provider_wait', 'stopped'])
 
