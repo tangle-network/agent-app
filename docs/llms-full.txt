@@ -5236,6 +5236,14 @@ type NativeCompletionObservation
 interface NativeCompletionObservationOptions
 ```
 
+### `NativeCompletionProjection`
+
+`interface` — A lease that says a request still projects a handed-off turn.
+
+```ts
+interface NativeCompletionProjection
+```
+
 ### `NativeCompletionReceipt`
 
 `interface`
@@ -20239,6 +20247,14 @@ interface EnsureCloudflareWorkflowInstanceResult
 
 ```ts
 number
+```
+
+### `NATIVE_COMPLETION_PROJECTION_LEASE_MS`
+
+`const` — How long the projection lease lasts after the request last renewed it.
+
+```ts
+20000
 ```
 
 ### `nativeCompletionCheckpoint`

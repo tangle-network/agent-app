@@ -4077,6 +4077,12 @@
           "doc": null
         },
         {
+          "name": "NativeCompletionProjection",
+          "kind": "interface",
+          "signature": "interface NativeCompletionProjection",
+          "doc": "A lease that says a request still projects a handed-off turn."
+        },
+        {
           "name": "NativeCompletionReceipt",
           "kind": "interface",
           "signature": "interface NativeCompletionReceipt",
@@ -15729,6 +15735,12 @@
           "kind": "const",
           "signature": "number",
           "doc": null
+        },
+        {
+          "name": "NATIVE_COMPLETION_PROJECTION_LEASE_MS",
+          "kind": "const",
+          "signature": "20000",
+          "doc": "How long the projection lease lasts after the request last renewed it."
         },
         {
           "name": "nativeCompletionCheckpoint",
