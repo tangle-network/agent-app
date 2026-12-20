@@ -4,7 +4,7 @@
 
 Source: `src/chat-routes/index.ts`
 
-360 exports.
+361 exports.
 
 ### `AbortAttachmentWriteFn`
 
@@ -1332,6 +1332,14 @@ interface DraftStoredMessage
 
 ```ts
 interface EmptyTurnRetryInfo
+```
+
+### `FailureSentences`
+
+`type` — A product's own sentence for a failure class, in place of the shared one: words that name its settings or plans.
+
+```ts
+type FailureSentences
 ```
 
 ### `FileIndexAuthorization`

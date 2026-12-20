@@ -3777,6 +3777,12 @@
           "doc": "One same-model re-run of a turn that completed with no assistant text."
         },
         {
+          "name": "FailureSentences",
+          "kind": "type",
+          "signature": "type FailureSentences",
+          "doc": "A product's own sentence for a failure class, in place of the shared one: words that name its settings or plans."
+        },
+        {
           "name": "FileIndexAuthorization",
           "kind": "type",
           "signature": "type FileIndexAuthorization",

@@ -223,7 +223,7 @@ export function personFacing(options: { log?: Log; failedTurnText: string; hasAn
     const classified = (answered ? { class: 'settlement', shown: SENTENCES.settlement } : undefined)
       ?? classify(reason, code, status)
       ?? { class: settled ? 'settlement' : 'runtime_failure', shown: options.failedTurnText }
-    const own = options.failureSentences?.[classified.class as FailureSentenceClass]
+    const own = options.failureSentences?.[classified.class as keyof FailureSentences]
     const seen = own ? { ...classified, shown: own } : classified
     warn('[chat-routes] turn failure withheld from the person', { failureClass: seen.class, code, error: reason, ...meta })
     views.set(key, seen)

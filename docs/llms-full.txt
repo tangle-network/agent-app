@@ -4836,6 +4836,14 @@ interface DraftStoredMessage
 interface EmptyTurnRetryInfo
 ```
 
+### `FailureSentences`
+
+`type` — A product's own sentence for a failure class, in place of the shared one: words that name its settings or plans.
+
+```ts
+type FailureSentences
+```
+
 ### `FileIndexAuthorization`
 
 `type` — Define authorization details and parameters for indexing a file workspace with optional caching and ignore rules
