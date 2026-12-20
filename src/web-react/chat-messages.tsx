@@ -119,7 +119,7 @@ function lastErrorNoticeIndex(segments: readonly ChatMessageSegment[] | undefine
  *  again"; a refused send keeps the button and shows why. */
 function TryAgainControl({ state, busy, onClick }: { state: TryAgainState; busy: boolean; onClick: () => void }) {
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1">
+    <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
       {state.state === 'sent' ? (
         <span role="status" className="text-xs text-muted-foreground">Sent again</span>
       ) : (

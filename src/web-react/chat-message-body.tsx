@@ -286,18 +286,20 @@ const NOTICE_TONE_CLASS: Record<ChatNoticeTone, string> = {
 /** An in-turn notice segment: the same status-toned box as the stream error
  *  row, inline in the transcript, with an optional control after its text. Not
  *  `role="alert"` — a reloaded history must not re-announce every past failure;
- *  the live failure path keeps `StreamErrorRow` for that. */
+ *  the live failure path keeps `StreamErrorRow` for that. With a control, the
+ *  text keeps at least 10rem and the control wraps below it on a narrow phone,
+ *  so a control's own message never squeezes the notice to a word per line. */
 function SegmentNotice({ tone, content, action }: { tone: ChatNoticeTone; content: string; action?: ReactNode }) {
   return (
     <div
       data-notice-tone={tone}
-      className={`flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm ${NOTICE_TONE_CLASS[tone]}`}
+      className={`flex ${action ? 'flex-wrap ' : ''}items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm ${NOTICE_TONE_CLASS[tone]}`}
     >
       <svg className="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <circle cx="12" cy="12" r="9" />
         <path d="M12 8v4m0 4h.01" />
       </svg>
-      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{content}</span>
+      <span className={`${action ? 'min-w-[10rem]' : 'min-w-0'} flex-1 whitespace-pre-wrap break-words`}>{content}</span>
       {action}
     </div>
   )
