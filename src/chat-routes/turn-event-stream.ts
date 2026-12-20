@@ -145,6 +145,46 @@ export async function* withStreamHeartbeat(
   }
 }
 
+/** Renew a handed-off turn's projection lease while this stream is still pulled: on each event and every `intervalMs`
+ *  with none. `lease` is read on each renewal, since the handoff sets it during the first pull. No timer outlives a
+ *  pull, so a stream that ends, stalls or dies with its request stops renewing, and the owner takes the turn over. */
+export async function* holdProjectionLease(
+  source: AsyncIterable<ChatRouteEvent>,
+  lease: () => { renew(): Promise<void> } | undefined,
+  intervalMs: number,
+  log: (message: string, meta?: Record<string, unknown>) => void,
+): AsyncGenerator<ChatRouteEvent, void, unknown> {
+  const renew = () => {
+    lease()?.renew().catch((err: unknown) =>
+      log('[chat-routes] projection lease renewal failed', { error: err instanceof Error ? err.message : String(err) }))
+  }
+  const iterator = source[Symbol.asyncIterator]()
+  try {
+    let pending = iterator.next()
+    for (;;) {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      let quiet: boolean
+      try {
+        quiet = await Promise.race([pending.then(() => false),
+          new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(true), intervalMs) })])
+      } finally {
+        if (timer !== undefined) clearTimeout(timer)
+      }
+      if (quiet) {
+        renew()
+        continue
+      }
+      const result = await pending
+      if (result.done) return
+      renew()
+      yield result.value
+      pending = iterator.next()
+    }
+  } finally {
+    await iterator.return?.()
+  }
+}
+
 /** Sequential concat of byte streams (marker line, then the engine body). */
 export function concatStreams(streams: ReadableStream<Uint8Array>[]): ReadableStream<Uint8Array> {
   let index = 0

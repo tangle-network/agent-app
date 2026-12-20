@@ -1,7 +1,9 @@
 import { assistantRowIdForTurn, createAssistantDraftWriter } from '../chat-routes/draft-persistence'
 import {
-  nativeCompletionTranscriptParts, observeNativeCompletion, type NativeCompletionReceipt, type NativeCompletionSessionSource,
+  nativeCompletionTranscriptParts, observeNativeCompletion, type NativeCompletionAdmissionStore, type NativeCompletionReceipt,
+  type NativeCompletionSessionSource,
 } from '../chat-routes/native-completion'
+import type { NativeCompletionHandoffOptions } from '../chat-routes/native-turn-timing'
 import type { CompletedReply } from '../chat-routes/completed-sandbox-turn'
 import type { ChatTurnMessageStore } from '../chat-routes/turn-route-contracts'
 import type { ValueRedactor } from '../chat-routes/redact-values'
@@ -9,12 +11,16 @@ import { createTurnTrace, type TurnTrace, type TurnTraceSink, type TurnSpan, typ
 import { createD1TurnEventStore, DEFAULT_RUNNING_TURN_RENEW_INTERVAL_MS } from '../stream/turn-buffer'
 import { releaseDurableTurnLock, type TurnStreamNamespaceLike, type TurnStreamAuth } from '../turn-stream/adapters'
 import { ensureCloudflareWorkflowInstance, type CloudflareWorkflowBindingLike } from './workflow-instance'
-import { createD1NativeCompletionStore, type NativeCompletionPayload, type NativeCompletionCheckpoint } from './native-completion-store'
+import {
+  createD1NativeCompletionStore, NATIVE_COMPLETION_PROJECTION_LEASE_MS, type NativeCompletionPayload, type NativeCompletionCheckpoint,
+} from './native-completion-store'
 import type { D1Like } from './index'
 import type { NativeCompletionWorkflowOptions } from './native-completion-workflow'
 import type { CloudflareWorkflowEventLike, CloudflareWorkflowStepLike } from './detached-turn-workflow'
 
 export const NATIVE_CHECKPOINT_MAX_BYTES = 256 * 1024
+/** The fewest milliseconds between two projection lease writes: four chances within one lease. */
+const PROJECTION_RENEW_EVERY_MS = NATIVE_COMPLETION_PROJECTION_LEASE_MS / 4
 const encoder = new TextEncoder()
 
 export async function nativeCompletionWorkflowId(executionId: string, prefix: string): Promise<string> {
@@ -136,12 +142,15 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
       renew ? { onlyIfRunningBefore: Date.now() - DEFAULT_RUNNING_TURN_RENEW_INTERVAL_MS } : undefined)
   }
   const releaseLock = async (payload: TPayload) => { await releaseDurableTurnLock(options.lock.namespace, payload.lock, options.lock.auth) }
-  const observe = (payload: TPayload, source: TSource | null, readonly = false) => observeNativeCompletion({
-    source, admissionStore: readonly ? { ...store.admissionStore, renew: id => store.admissionStore.read(id) } : store.admissionStore,
+  const observeWith = (admissionStore: NativeCompletionAdmissionStore, payload: TPayload, source: TSource | null) => observeNativeCompletion({
+    source, admissionStore,
     executionId: payload.executionId, sessionId: payload.sessionId, turnId: payload.nativeExecutionId,
     registeredAt: payload.registeredAt,
     ...(options.completedReply?.(payload) ? { completedReply: options.completedReply(payload) } : {}),
   })
+  const readonlyAdmission: NativeCompletionAdmissionStore = { ...store.admissionStore, renew: id => store.admissionStore.read(id) }
+  const observe = (payload: TPayload, source: TSource | null, readonly = false) =>
+    observeWith(readonly ? readonlyAdmission : store.admissionStore, payload, source)
   return {
     store, persistTranscript, finalizeBuffer, releaseLock, observe, reconcile: options.reconcile,
     /** Bind the maintained workflow algorithm; domain effects remain product callbacks. */
@@ -220,29 +229,59 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
         },
       }
     },
+    /** `handoffCompletion` receives the projection lease (`NativeCompletionHandoffOptions.projection`): forward it to
+     *  the route's `args.handoffCompletion(options)`, which renews it while it forwards the turn's events. */
     async register(input: { payload: TPayload; trace: TurnTrace; timing: NativeCompletionTimingSource;
-      turnStartedAt: number; source: TSource; handoffCompletion(): Promise<void> }) {
+      turnStartedAt: number; source: TSource; handoffCompletion(options?: NativeCompletionHandoffOptions): Promise<void> }) {
+      const { executionId } = input.payload
       const snapshot = () => nativeCompletionCheckpoint(input.trace, input.timing, input.turnStartedAt)
       let retained = snapshot()
       await store.register(input.payload, retained)
       // Before the workflow exists, so no terminal status can precede it.
       await holdRunning(input.payload)
       await ensureCloudflareWorkflowInstance(options.workflow.binding, {
-        id: await nativeCompletionWorkflowId(input.payload.executionId, options.workflow.prefix), params: input.payload,
+        id: await nativeCompletionWorkflowId(executionId, options.workflow.prefix), params: input.payload,
       })
-      await input.handoffCompletion()
+      // The projection lease (`NATIVE_COMPLETION_PROJECTION_LEASE_MS`), held while this request forwards the turn. While
+      // it holds, the Workflow leaves a finished turn to this request's early release (`projectionEnded(true)`). At most
+      // one write per `PROJECTION_RENEW_EVERY_MS`, none after the request lets it go, and none landing after that.
+      let projecting = true, renewing: Promise<void> | undefined, renewedAt = Date.now()
+      const renew = (): Promise<void> => {
+        if (!projecting || renewing || Date.now() - renewedAt < PROJECTION_RENEW_EVERY_MS) return renewing ?? Promise.resolve()
+        renewedAt = Date.now()
+        renewing = store.renewProjection(executionId).finally(() => { renewing = undefined })
+        return renewing
+      }
+      const stopProjecting = async () => {
+        projecting = false
+        await renewing?.catch(() => {})
+      }
+      await input.handoffCompletion({ projection: { renew,
+        async end() {
+          await stopProjecting()
+          await store.projectionEnded(executionId)
+        } } })
       return {
+        /** This request still forwards the turn's events. The route calls it when `handoffCompletion` forwards its options;
+         *  a product that projects the turn itself calls it on each event and at least every 5 s. */
+        renew,
         async projectionEnded(answered?: boolean) {
-          const { executionId } = input.payload
+          await stopProjecting()
           await store.checkpoint(executionId, snapshot())
           await store.projectionEnded(executionId)
           if (!answered) return
-          // Read-only exact ledger observation cannot reclaim the request's relinquished lease.
+          // Read-only exact ledger observation cannot reclaim the request's relinquished lease. The request writes the
+          // answer only when it closed the admission itself: once the Workflow closed it, the Workflow writes it, and a
+          // late request write could replace the transcript the Workflow prepared or settled.
           try {
             const row = await store.read(executionId)
             if (!row) return
-            const observation = await observe(row.payload, input.source, true)
-            if (observation.state !== 'completed' || !await options.reconcile(row.payload, input.source)) return
+            let claimed = false
+            const observation = await observeWith({ ...readonlyAdmission, async closeExpired(id, now) {
+              claimed = await store.closeExpired(id, now)
+              return store.admissionStore.read(id)
+            } }, row.payload, input.source)
+            if (!claimed || observation.state !== 'completed' || !await options.reconcile(row.payload, input.source)) return
             await store.vaultReconciled(executionId)
             await persistTranscript(row.payload, observation.receipt)
             await finalizeBuffer(row.payload, observation.receipt)
@@ -257,7 +296,8 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
          *  settles it, then writes the failed turn's row and terminal buffer and releases the lock here, so the
          *  workspace's next message is admitted at once rather than after the absent-dispatch deadline. */
         async refused(error: unknown) {
-          const { executionId, nativeExecutionId } = input.payload
+          await stopProjecting()
+          const { nativeExecutionId } = input.payload
           const reason = (error instanceof Error ? error.message : String(error)).slice(0, 2_000)
           if (!await store.refuse(executionId, nativeExecutionId, reason)) return
           try {

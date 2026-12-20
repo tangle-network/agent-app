@@ -76,8 +76,9 @@ export interface ChatTurnDefaultBackend<TContext = unknown, TResource = unknown>
   failureSentences?: FailureSentences
   /** A durable owner for a sandbox turn, so its answer outlives the request (a closed tab, a lost connection): called
    *  after the box is resolved and the turn lock is held, before the prompt is dispatched, with the session and execution the dispatch uses.
-   *  It registers the owner (preset-cloudflare `createNativeCompletionOwner`, as creative-agent does) and then calls
-   *  `args.handoffCompletion()`. A throw fails the turn before any native work starts. Return the owner's registration
+   *  It registers the owner (preset-cloudflare `createNativeCompletionOwner`, as creative-agent does), whose `register`
+   *  calls the `handoffCompletion` it is given: pass `options => args.handoffCompletion!(options)`, so the route renews the
+   *  owner's projection lease while it forwards the turn. A throw fails the turn before any native work starts. Return the owner's registration
    *  (`register()`'s result): a dispatch that creates no execution then settles the turn and frees the workspace at once.
    *  Without it, the owner holds the turn lock until its absent-dispatch deadline (10 minutes). */
   completionOwner?(input: { args: ChatTurnProduceArgs<TContext, TResource>; box: SandboxInstance; sessionId: string; executionId: string }):
