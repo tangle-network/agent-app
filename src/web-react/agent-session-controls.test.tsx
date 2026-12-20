@@ -37,6 +37,26 @@ const MODELS: CatalogModel[] = [
 
 const LOCK_REASON = 'This thread already has messages — start a new chat to switch backend.'
 
+describe('AgentSessionControls harness offer', () => {
+  it('shows the reason for a disabled harness and keeps an opaque model key on a supported switch', () => {
+    const model = 'account:plan:openai/gpt-5.2'
+    const onHarnessChange = vi.fn(), onModelChange = vi.fn()
+    render(<AgentSessionControls models={[{ ...MODELS[1]!, id: model }, ...MODELS]} model={model}
+      onModelChange={onModelChange} harness="opencode" onHarnessChange={onHarnessChange}
+      effort="auto" onEffortChange={vi.fn()}
+      harnessOffer={{ opencode: {}, codex: {}, pi: {}, prime: {}, exo: { unavailableReason: 'No hosted runner' } }} />)
+    fireEvent.click(screen.getByTitle('Harness'))
+    const disabled = screen.getByRole('menuitemradio', { name: /No hosted runner/ })
+    expect((disabled as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(disabled)
+    expect(onHarnessChange).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(5)
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Codex/ }))
+    expect(onHarnessChange).toHaveBeenCalledWith('codex')
+    expect(onModelChange).not.toHaveBeenCalled()
+  })
+})
+
 describe('AgentSessionControls locked harness', () => {
   it('does not let the model→harness snap change a pinned harness', () => {
     const props = {
