@@ -1,5 +1,5 @@
 /**
- * The release canary, run as `pnpm canary` runs it, against this app's real Worker served over HTTP: real
+ * The deployed access check and both local signoff turns against the generated Worker over HTTP: real
  * better-auth sign-up, the real migration in SQLite, the shared hybrid lane, and the real Sandbox SDK.
  * The Router and the sandbox are local protocol peers; the sandbox peer computes the command's digest as a box
  * would. A pass needs both turns; a failed computer step fails the release, and the log names its recorded cause.
@@ -28,6 +28,7 @@ import { createChatWorker } from '../src/worker'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const CANARY = join(ROOT, 'scripts', 'release-canary.mjs')
+const SYNTHETIC = join(ROOT, 'tests', 'synthetic-turns.mjs')
 
 async function listen(server: Server): Promise<string> {
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -226,7 +227,7 @@ describe('release canary', () => {
     const peer = await protocolPeers('answers')
     const served = await servedApp(peer)
     try {
-      const run = await runCanary({ ...member, CANARY_URL: served.origin })
+      const run = await runCanary({ ...member, CANARY_URL: served.origin }, SYNTHETIC)
       expect(run.output).toMatch(/canary chat lock PASS/)
       expect(run.output).toMatch(/canary answer PASS/)
       expect(run.output).toMatch(/canary computer PASS/)
@@ -235,7 +236,7 @@ describe('release canary', () => {
       expect(peer.dispatched).toHaveLength(1)
       expect(peer.dispatched[0]).toMatch(/printf %s 'canary-[0-9a-f]{32}' \| sha256sum/)
       // The second release signs the member in rather than signing up again, and passes again.
-      expect((await runCanary({ ...member, CANARY_URL: served.origin })).code).toBe(0)
+      expect((await runCanary({ ...member, CANARY_URL: served.origin }, SYNTHETIC)).code).toBe(0)
     } finally { await served.close(); await peer.close() }
   }, 60_000)
 
@@ -243,7 +244,7 @@ describe('release canary', () => {
     const peer = await protocolPeers('fails')
     const served = await servedApp(peer)
     try {
-      const run = await runCanary({ ...member, CANARY_URL: served.origin })
+      const run = await runCanary({ ...member, CANARY_URL: served.origin }, SYNTHETIC)
       expect(run.output).toMatch(/canary answer PASS/)
       expect(run.output).toMatch(/canary computer FAIL .*the computer step failed \(sandbox_\w+\)/)
       expect(peer.dispatched).toHaveLength(1)
@@ -255,7 +256,7 @@ describe('release canary', () => {
     const peer = await protocolPeers('unplaced')
     const served = await servedApp(peer)
     try {
-      const run = await runCanary({ ...member, CANARY_URL: served.origin })
+      const run = await runCanary({ ...member, CANARY_URL: served.origin }, SYNTHETIC)
       expect(run.output).toMatch(/canary answer PASS/)
       expect(run.output).toMatch(/canary computer FAIL .*the computer step failed \(sandbox_unavailable\)/)
       // The sandbox API's refusal reaches the release log through the transcript's persisted notice.

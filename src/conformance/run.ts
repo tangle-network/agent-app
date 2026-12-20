@@ -23,13 +23,15 @@ export interface CheckResult {
 }
 
 export interface ConformanceOptions {
+  /** CI requires access. It checks authentication, the served version and workspace access without starting a turn. */
+  checks?: 'access' | 'turns'
   /** A label for the result lines, e.g. `gtm`. */
   app: string
   /** The deployed origin, e.g. `https://gtm.tangle.tools`. */
   origin: string
   /** The member that signs in. Required: sign-in is the first thing a customer does. */
   member?: { mode: SignInMode; email: string; password: string }
-  /** A key that already has `operator:read` and `operator:run`; without one, the signed-in member mints a one-hour key. */
+  /** An operator key. Without one, the member mints a one-hour key for the requested scopes. */
   operatorKey?: string
   /** Id or exact name of the workspace the turns run in: the app's canary or smoke workspace, never a customer's. */
   workspace?: string
@@ -76,6 +78,11 @@ function describe(error: unknown): string {
 
 /** Runs the checks against one deployed app and returns every result, in the order they ran. */
 export async function checkDeployedApp(options: ConformanceOptions): Promise<CheckResult[]> {
+  const accessOnly = options.checks === 'access'
+  if (!accessOnly && (process.env.CI || process.env.GITHUB_ACTIONS)) {
+    throw new Error('CI must use --checks access. Run streamed turns with the local synthetic Worker fixture.')
+  }
+  const scopes = accessOnly ? ['operator:read'] : ['operator:read', 'operator:run']
   const origin = options.origin.replace(/\/+$/, '')
   const turnMs = options.turnMs ?? DEFAULT_TURN_MS
   const secrets = [options.member?.password, options.operatorKey].filter((value): value is string => Boolean(value && value.length >= 6))
@@ -129,12 +136,15 @@ export async function checkDeployedApp(options: ConformanceOptions): Promise<Che
     access = await check('operator-access', async () => {
       let secret = options.operatorKey
       if (!secret) {
-        const created = await mintKey(session!)
+        const created = await mintKey(session!, scopes)
         secrets.push(created.key)
         secret = created.key
         minted = { id: created.id }
       }
-      const opened = await openOperatorAccess({ origin, key: secret, workspace: options.workspace, requestMs: turnMs + 60_000 })
+      const opened = await openOperatorAccess({ origin, key: secret, workspace: options.workspace, requestMs: turnMs + 60_000, scopes })
+      if (accessOnly && minted && opened.scopes.some(scope => scope !== 'operator:read')) {
+        throw new Failure('the app granted more than the requested read-only scope')
+      }
       return {
         value: opened,
         detail: `${minted ? 'a minted one-hour key' : 'the configured operator key'} reaches "${opened.workspace.name}" with ${opened.scopes.join(', ')}`,
@@ -142,7 +152,7 @@ export async function checkDeployedApp(options: ConformanceOptions): Promise<Che
     })
   }
 
-  if (access) {
+  if (!accessOnly && access) {
     const open = access
     await check('plain-turn', async () => ({ value: true, detail: await plainTurn(open, turnMs) }))
     const proof = options.computer ?? 'digest'
@@ -151,7 +161,7 @@ export async function checkDeployedApp(options: ConformanceOptions): Promise<Che
         value: true, detail: await computerTurn(open, turnMs, proof, options.fileDir ?? 'proof', options.computerModel ?? DEFAULT_COMPUTER_MODEL, options.computerRoot, options.computerShell),
       }))
     }
-  } else {
+  } else if (!accessOnly) {
     blocked('plain-turn', 'blocked by operator-access')
     if (options.computer !== 'none') blocked('computer-turn', 'blocked by operator-access')
   }

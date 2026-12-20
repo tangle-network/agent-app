@@ -26,11 +26,11 @@ export interface OperatorAccess {
 }
 
 /** An expiring key for the signed-in member, through the route every app's API access page uses. */
-export async function mintKey(session: MemberSession): Promise<{ id: string; key: string }> {
+export async function mintKey(session: MemberSession, scopes: readonly string[]): Promise<{ id: string; key: string }> {
   const response = await session.fetch('/api/keys', {
     method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(REQUEST_MS),
     body: JSON.stringify({
-      name: `conformance ${new Date().toISOString()}`, scopes: ['operator:read', 'operator:run'],
+      name: `conformance ${new Date().toISOString()}`, scopes,
       expiresAt: new Date(Date.now() + KEY_LIFETIME_MS).toISOString(), workspaceIds: [],
     }),
   })
@@ -60,7 +60,9 @@ export async function revokeKey(session: MemberSession, id: string): Promise<voi
  * and omitted, the key must reach exactly one. `requestMs` bounds any one request, a held turn read included.
  */
 export async function openOperatorAccess(
-  { origin, key, workspace, requestMs }: { origin: string; key: string; workspace: string | undefined; requestMs: number },
+  { origin, key, workspace, requestMs, scopes: required }: {
+    origin: string; key: string; workspace: string | undefined; requestMs: number; scopes: readonly string[]
+  },
 ): Promise<OperatorAccess> {
   const client = createOperatorClient({
     origin,
@@ -70,7 +72,7 @@ export async function openOperatorAccess(
   const described = await client.describe()
   if (!described.succeeded) throw new Failure(`GET /api/operator/v1 answered ${described.status} ${described.code}: ${described.error.slice(0, 160)}`)
   const scopes = described.value.principal.scopes
-  const missing = ['operator:read', 'operator:run'].filter(scope => !scopes.includes(scope) && !scopes.includes('*'))
+  const missing = required.filter(scope => !scopes.includes(scope) && !scopes.includes('*'))
   if (missing.length) throw new Failure(`the operator key lacks ${missing.join(' and ')}`)
   const listed = await client.listWorkspaces()
   if (!listed.succeeded) throw new Failure(`GET /api/operator/v1/workspaces answered ${listed.status} ${listed.code}: ${listed.error.slice(0, 160)}`)
