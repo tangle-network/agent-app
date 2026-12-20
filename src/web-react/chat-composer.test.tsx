@@ -2,7 +2,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
-import { focusFieldWithin } from '@tangle-network/ui/utils'
 import { ChatComposer } from './chat-composer'
 import { ModelPicker } from './controls'
 import type { CatalogModel } from '../runtime/model-catalog'
@@ -78,10 +77,10 @@ describe('ChatComposer', () => {
 
   it('hides attachment affordances unless onAttach is provided', () => {
     const { rerender } = render(<ChatComposer onSend={vi.fn()} />)
-    expect(screen.queryByLabelText('Attach files')).toBeNull()
+    expect(screen.queryByLabelText('Add to chat')).toBeNull()
 
     rerender(<ChatComposer onSend={vi.fn()} onAttach={vi.fn()} />)
-    expect(screen.getByLabelText('Attach files')).toBeTruthy()
+    expect(screen.getByLabelText('Add to chat')).toBeTruthy()
   })
 
   it('renders pending-file chips and removes them', () => {
@@ -251,15 +250,15 @@ describe('ChatComposer layout', () => {
     }
   })
 
-  it('starts the input at two lines', () => {
+  it('starts the input on one line', () => {
     // `rows` is the floor: the autosize measures scrollHeight against
     // `height: auto`, which a textarea resolves through this attribute, so it
     // can never settle shorter than this.
     render(<ChatComposer onSend={() => {}} />)
-    expect(screen.getByLabelText('Message input').getAttribute('rows')).toBe('2')
+    expect(screen.getByLabelText('Message input').getAttribute('rows')).toBe('1')
   })
 
-  it('keeps the attach affordances on the action row beside the controls', () => {
+  it('keeps attachments, controls and Send inside the composer', () => {
     render(
       <ChatComposer
         onSend={() => {}}
@@ -267,14 +266,10 @@ describe('ChatComposer layout', () => {
         controls={<button type="button">Model</button>}
       />,
     )
-    const attach = screen.getByLabelText('Attach files')
-    // Attach, the controls slot and Send share one row — the row is whatever
-    // element holds the attach button, so asserting the others live in it says
-    // "they are on the same line" without naming a class.
-    const actionRow = attach.parentElement as HTMLElement
-    expect(actionRow.contains(screen.getByText('Model'))).toBe(true)
-    expect(actionRow.contains(screen.getByLabelText('Send'))).toBe(true)
-    expect(card().contains(actionRow)).toBe(true)
+    const attach = screen.getByLabelText('Add to chat')
+    expect(card().contains(attach)).toBe(true)
+    expect(card().contains(screen.getByText('Model'))).toBe(true)
+    expect(card().contains(screen.getByLabelText('Send'))).toBe(true)
   })
 
   it('puts no overflow box between a control and the composer root, at either placement', () => {
@@ -717,8 +712,7 @@ describe('ChatComposer seed', () => {
     // composer's proven two-layer values unchanged (src/theme/tokens.css).
     expect(elevated).toContain('shadow-raised')
     // Radius/ring are unchanged — elevation only.
-    expect(elevated).toContain('rounded-2xl')
-    expect(elevated).toContain(focusFieldWithin)
+    expect(elevated).toContain('tc-composer')
   })
 
   it('draws the composer card as a ui field and keeps the textarea transparent', () => {
@@ -726,69 +720,28 @@ describe('ChatComposer seed', () => {
     const card = screen.getByTestId('composer-card')
     // The shared field treatment (well fill, field border, hover glow, focus
     // ring) comes from ui, not hand-written focus-within classes.
-    expect(card.className).toContain(focusFieldWithin)
+    expect(card.className).toContain('tc-composer')
     expect(card.className).not.toMatch(/focus-within:/)
     const input = screen.getByRole('textbox', { name: 'Message input' })
     expect(input.className).toContain('bg-transparent')
   })
 
-  it('ships the labeled pill send by default and the circular icon send on sendVariant="icon"', () => {
+  it('uses the shared icon action and keeps the explicit pill label and tone', () => {
     const { rerender } = render(<ChatComposer onSend={vi.fn()} />)
-    const pill = screen.getByRole('button', { name: 'Send' })
-    expect(pill.className).toContain('rounded-full')
-    expect(pill.className).toContain('bg-primary')
-    expect(pill.textContent).toBe('Send')
-
-    const pillClasses = pill.className
-    rerender(<ChatComposer onSend={vi.fn()} sendTone="primary" />)
-    expect(screen.getByRole('button', { name: 'Send' }).className).toBe(pillClasses)
-
-    rerender(<ChatComposer onSend={vi.fn()} sendVariant="icon" />)
-    const icon = screen.getByRole('button', { name: 'Send' })
-    expect(icon.className).toContain('size-9')
-    // Inverted fg/bg, not the brand fill — the canon circular grammar.
-    expect(icon.className).toContain('bg-foreground')
-    expect(icon.className).toContain('text-background')
-    expect(icon.textContent).toBe('')
+    const button = () => screen.getByRole('button', { name: 'Send' })
+    expect(button().classList.contains('tc-send')).toBe(true)
+    expect(button().textContent).toBe('')
+    for (const tone of ['contrast', 'primary'] as const) {
+      rerender(<ChatComposer onSend={vi.fn()} sendVariant="pill" sendTone={tone} />)
+      expect(button().textContent).toBe('Send')
+      expect(button().dataset.sendTone).toBe(tone)
+    }
   })
 
-  it('keeps contrast as the byte-identical icon default and changes only tone classes for primary', () => {
-    const { rerender } = render(<ChatComposer onSend={vi.fn()} sendVariant="icon" />)
-    const defaultClasses = screen.getByRole('button', { name: 'Send' }).className
-    expect(defaultClasses).toContain('bg-foreground')
-    expect(defaultClasses).toContain('text-background')
-    expect(defaultClasses).toContain('hover:opacity-90')
-
-    rerender(<ChatComposer onSend={vi.fn()} sendVariant="icon" sendTone="contrast" />)
-    expect(screen.getByRole('button', { name: 'Send' }).className).toBe(defaultClasses)
-
-    rerender(<ChatComposer onSend={vi.fn()} sendVariant="icon" sendTone="primary" />)
-    const primaryClasses = screen.getByRole('button', { name: 'Send' }).className
-    expect(primaryClasses).toContain('bg-primary')
-    expect(primaryClasses).toContain('text-primary-foreground')
-    expect(primaryClasses).toContain('hover:bg-primary/90')
-    expect(primaryClasses).not.toContain('bg-foreground')
-    expect(primaryClasses).not.toContain('text-background')
-    expect(primaryClasses).not.toContain('hover:opacity-90')
-
-    const toneClasses = new Set([
-      'bg-foreground',
-      'text-background',
-      'hover:opacity-90',
-      'bg-primary',
-      'text-primary-foreground',
-      'hover:bg-primary/90',
-    ])
-    const stableClasses = (className: string) => className.split(' ').filter((name) => !toneClasses.has(name))
-    expect(stableClasses(primaryClasses)).toEqual(stableClasses(defaultClasses))
-  })
-
-  it('keeps a circular outlined stop while streaming in the icon variant', () => {
-    render(<ChatComposer onSend={vi.fn()} onCancel={vi.fn()} isStreaming sendVariant="icon" />)
+  it('shows the shared stop action while streaming', () => {
+    render(<ChatComposer onSend={vi.fn()} onCancel={vi.fn()} isStreaming />)
     const stop = screen.getByRole('button', { name: 'Stop response' })
-    expect(stop.className).toContain('size-9')
-    expect(stop.className).toContain('rounded-full')
-    expect(stop.className).toContain('border-border')
+    expect(stop.classList.contains('tc-send')).toBe(true)
     expect(stop.textContent).toBe('')
   })
 })
@@ -822,7 +775,7 @@ describe('ChatComposer file ingress', () => {
     expect(renderAttachButton).not.toHaveBeenCalled()
 
     rerender(<ChatComposer {...props} onAttach={onAttach} />)
-    expect(screen.queryByLabelText('Attach files')).toBeNull()
+    expect(screen.queryByLabelText('Add to chat')).toBeNull()
     const input = pickerInput(container)
     const pick = vi.spyOn(input, 'click')
     fireEvent.click(screen.getByText('Add a file'))
@@ -1229,15 +1182,15 @@ describe('ChatComposer input sizing and trailing slot', () => {
     render(<ChatComposer onSend={() => {}} minRows={4} maxHeight={320} />)
     const input = screen.getByLabelText('Message input') as HTMLTextAreaElement
     expect(input.getAttribute('rows')).toBe('4')
-    // 4 lines of `leading-6` plus the input's own `py-1`.
-    expect(input.style.minHeight).toBe('104px')
+    // Four 28px lines plus vertical padding.
+    expect(input.style.minHeight).toBe('120px')
     expect(input.style.maxHeight).toBe('320px')
   })
 
-  it('defaults to two rows and the 168px ceiling', () => {
+  it('defaults to one row and the 168px ceiling', () => {
     render(<ChatComposer onSend={() => {}} />)
     const input = screen.getByLabelText('Message input') as HTMLTextAreaElement
-    expect(input.style.minHeight).toBe('56px')
+    expect(input.style.minHeight).toBe('36px')
     expect(input.style.maxHeight).toBe('168px')
   })
 
@@ -1253,13 +1206,13 @@ describe('ChatComposer input sizing and trailing slot', () => {
     input.style.height = '999px'
     rerender(<ChatComposer onSend={() => {}} minRows={5} />)
     expect(input.getAttribute('rows')).toBe('5')
-    expect(input.style.minHeight).toBe('128px')
+    expect(input.style.minHeight).toBe('148px')
     expect(input.style.height).toBe('0px')
 
     input.style.height = '999px'
     rerender(<ChatComposer onSend={() => {}} minRows={2} />)
     expect(input.getAttribute('rows')).toBe('2')
-    expect(input.style.minHeight).toBe('56px')
+    expect(input.style.minHeight).toBe('64px')
     expect(input.style.height).toBe('0px')
   })
 
@@ -1311,7 +1264,7 @@ describe('ChatComposer input sizing and trailing slot', () => {
     const slot = screen.getByTestId('composer-controls')
     expect(slot.className).toContain('min-w-min')
     expect(slot.className).not.toContain('min-w-0')
-    expect(slot.parentElement!.className).toContain('flex-wrap')
+    expect(slot.parentElement!.classList.contains('tc-toolbar')).toBe(true)
     // Inside the actions group, Send wraps below a trailing picker it cannot
     // share a line with rather than being drawn over it.
     expect(screen.getByTestId('composer-actions').className).toContain('flex-wrap')

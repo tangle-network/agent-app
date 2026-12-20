@@ -47,7 +47,7 @@ import {
   type KeyboardEvent,
 } from 'react'
 
-import { focusFieldWithin } from '@tangle-network/ui/utils'
+import { ChatComposer as ComposerFrame, ComposerAttachMenu } from '@tangle-network/ui/chat'
 
 import { OVERLAY_SHADOW, POPOVER_OPTION_FOCUS, PopoverSurface } from './controls'
 import { formatDictationElapsed, useDictation, type DictationAudio } from './use-dictation'
@@ -75,10 +75,10 @@ export * from './chat-composer-types'
 
 const DEFAULT_MAX_HEIGHT = 168
 
-/** The input's own `leading-6` line box and its `py-1` padding, in pixels. The
+/** The input's own 28px line box and its `py-1` padding, in pixels. The
  *  `minRows` floor is computed from them so the CSS floor and the `rows`
  *  attribute cannot drift apart at a row count other than the default. */
-const LINE_HEIGHT = 24
+const LINE_HEIGHT = 28
 const TEXTAREA_PADDING_Y = 8
 
 const DEFAULT_SEND_FAILURE = "Message not sent. Your draft is still here — try again."
@@ -117,7 +117,7 @@ function useChatComposerViewState({
   sendWhileStreaming = false,
   onStopAndSend,
   autoFocus,
-  minRows = 2,
+  minRows = 1,
   maxHeight = DEFAULT_MAX_HEIGHT,
   trailing,
   mention,
@@ -133,8 +133,8 @@ function useChatComposerViewState({
   onFocusWithin,
   floating = false,
   sendLabel = 'Send',
-  sendVariant = 'pill',
-  sendTone = 'contrast',
+  sendVariant = 'icon',
+  sendTone,
   className,
 }: ChatComposerProps) {
   const shellPrewarm = useWorkspacePrewarmHandle()
@@ -349,7 +349,7 @@ function useChatComposerViewState({
   // Keep one basic input for textarea mode and the rich editor's loading
   // state. A slow or hung lazy chunk must not leave a visible dead composer.
   // The controlled draft transfers into the rich editor when it loads.
-  // Both render sites stay inside the card's `focusFieldWithin` indicator.
+  // Both input modes share the frame’s focus indicator.
   const textareaInput = (
     <textarea
       ref={textareaRef}
@@ -364,29 +364,33 @@ function useChatComposerViewState({
       style={{ minHeight: inputMinHeight, maxHeight }}
       aria-label="Message input"
       data-composer-input
-      className="w-full resize-none bg-transparent px-1.5 py-1 text-base leading-6 text-foreground placeholder:text-muted-foreground disabled:opacity-50"
+      className="w-full resize-none bg-transparent px-1.5 py-1 text-[length:var(--type-composer,20px)] leading-7 text-foreground placeholder:text-muted-foreground disabled:opacity-50"
     />
   )
   const openFilePicker = () => {
     if (!disabled) fileInputRef.current?.click()
   }
-  const filePicker = onAttach && (
-    <>
-      {renderAttachButton?.({ openFilePicker, disabled }) ?? (
-        <button
-          type="button"
-          onClick={openFilePicker}
-          disabled={disabled}
-          aria-label="Attach files"
-          title="Attach files"
-          className="shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <PaperclipGlyph className="h-4 w-4" />
-        </button>
-      )}
-      <input ref={fileInputRef} type="file" multiple disabled={disabled} className="hidden" accept={accept} onChange={handleFileChange} />
-    </>
-  )
+  const customAttach = onAttach && renderAttachButton?.({ openFilePicker, disabled })
+  const attachActions = [
+    ...(onAttach && customAttach == null ? [{
+      id: 'files', label: 'Files and photos', icon: <PaperclipGlyph className="size-4" />,
+      disabled, onSelect: openFilePicker,
+    }] : []),
+    ...(onAttachFolder ? [{
+      id: 'folder', label: 'Folder', icon: <FolderGlyph className="size-4" />,
+      disabled, onSelect: () => folderInputRef.current?.click(),
+    }] : []),
+  ]
+  const filePicker = (onAttach || onAttachFolder) && <>
+    {customAttach}
+    {attachActions.length > 0 && <fieldset className="contents" disabled={disabled}>
+      <ComposerAttachMenu actions={attachActions} />
+    </fieldset>}
+    {onAttach && <input ref={fileInputRef} type="file" multiple disabled={disabled}
+      className="hidden" accept={accept} onChange={handleFileChange} />}
+    {onAttachFolder && <input ref={folderInputRef} type="file" multiple disabled={disabled}
+      className="hidden" onChange={handleFolderChange} {...{ webkitdirectory: '' }} />}
+  </>
 
   return { className, focusWithin, onAttach, handleDragEnter, handleDragLeave, handleDragOver,
     handleDrop, dragOver, dropTitle, dropDescription, showAbove, controls, dictateError,
@@ -395,8 +399,7 @@ function useChatComposerViewState({
     fileChips, onRetryFile, onRemoveFile, cardRef, floating, mention, textareaInput, MentionEditor,
     text, setText, send, placeholder, autoFocus, inputMinHeight, maxHeight, registerRichFocus,
     handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered,
-    slashActiveIndex, ingestPastedFiles, filePicker, onAttachFolder,
-    folderInputRef, handleFolderChange, showInline, trailing, onDictate, dictation, isStreaming,
+    slashActiveIndex, ingestPastedFiles, filePicker, showInline, trailing, dictation, isStreaming,
     sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
     hasSkills, setSlashActive, pickSlash, steering, stopAndSend, canStopAndSend,
     showStopAndSend: steering && Boolean(onStopAndSend) }
@@ -409,19 +412,18 @@ export function ChatComposer(props: ChatComposerProps) {
   return <ChatComposerView {...view} />
 }
 
-function ChatComposerView({ className, focusWithin, onAttach, handleDragEnter, handleDragLeave,
-  handleDragOver, handleDrop, dragOver, dropTitle, dropDescription, showAbove, controls,
-  dictateError, setDictateError, failedSend, setFailedSend, retryFailedSend, sendBlockedByStream,
-  disabled, selectedSkillId, eligibleSkills, onSelectedSkillChange, contextItems, pendingFiles,
-  folderChips, fileChips, onRetryFile, onRemoveFile, cardRef, floating, mention, textareaInput,
-  MentionEditor, text, setText, send, placeholder, autoFocus, inputMinHeight, maxHeight,
-  registerRichFocus, handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId,
-  slashFiltered, slashActiveIndex, ingestPastedFiles, filePicker,
-  onAttachFolder, folderInputRef, handleFolderChange, showInline, trailing, onDictate, dictation,
-  isStreaming, sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef,
-  skillQuery, hasSkills, setSlashActive, pickSlash, steering, stopAndSend, canStopAndSend,
-  showStopAndSend }: ChatComposerViewState) {
-  return ((
+function ChatComposerView(view: ChatComposerViewState) {
+  const {
+    className, focusWithin, onAttach, handleDragEnter, handleDragLeave, handleDragOver, handleDrop,
+    dragOver, dropTitle, dropDescription, showAbove, controls, dictateError, setDictateError,
+    failedSend, setFailedSend, retryFailedSend, sendBlockedByStream, disabled, selectedSkillId,
+    eligibleSkills, onSelectedSkillChange, contextItems, pendingFiles, folderChips, fileChips,
+    onRetryFile, onRemoveFile, cardRef, floating, mention, text, setText, send, filePicker,
+    showInline, isStreaming, onCancel, canSend, slashOpen, slashListId, slashActiveIndex,
+    slashFiltered, textareaRef, slashPanelRef, skillQuery, hasSkills, setSlashActive, pickSlash,
+  } = view
+  const frameProps = { ref: cardRef, className: floating ? 'shadow-raised' : undefined, 'data-testid': 'composer-card' }
+  return (
     <div
       className={`relative ${className ?? ''}`}
       onFocus={focusWithin}
@@ -550,32 +552,18 @@ function ChatComposerView({ className, focusWithin, onAttach, handleDragEnter, h
         </div>
       )}
 
-      {pendingFiles.length > 0 && (
-        <ComposerPendingFileChips folderChips={folderChips} fileChips={fileChips} onRetryFile={onRetryFile} onRemoveFile={onRemoveFile} />
-      )}
-
-      {/* Two rows inside one card: the message gets the full width, and every
-          affordance that acts on it — attach, the controls slot, send — sits on
-          its own row beneath. A single row would make the textarea share its
-          line with the buttons, which is what squeezed the input and pushed the
-          controls out of the card in the first place. */}
-      {/* `focusFieldWithin` makes the card a field: with brand's interaction
-          tokens it carries the well fill (`--well`), field border, hover glow
-          and focus ring. Under a brand without the ladder, tokens.css sets
-          `--well` to the card color. */}
-      <ComposerInputCard cardRef={cardRef} floating={floating} mention={mention}
-        textareaInput={textareaInput} MentionEditor={MentionEditor} text={text} setText={setText}
-        send={send} placeholder={placeholder} disabled={disabled} autoFocus={autoFocus}
-        inputMinHeight={inputMinHeight} maxHeight={maxHeight} registerRichFocus={registerRichFocus}
-        handleSlashKeyDown={handleSlashKeyDown} setMentionSuggestionOpen={setMentionSuggestionOpen}
-        slashOpen={slashOpen} slashListId={slashListId} slashFiltered={slashFiltered}
-        slashActiveIndex={slashActiveIndex} onAttach={onAttach} ingestPastedFiles={ingestPastedFiles}
-        filePicker={filePicker}
-        onAttachFolder={onAttachFolder} folderInputRef={folderInputRef}
-        handleFolderChange={handleFolderChange} showInline={showInline} controls={controls}
-        trailing={trailing} onDictate={onDictate} dictation={dictation} isStreaming={isStreaming}
-        sendVariant={sendVariant} onCancel={onCancel} canSend={canSend} sendLabel={sendLabel} sendTone={sendTone}
-        steering={steering} stopAndSend={stopAndSend} canStopAndSend={canStopAndSend} showStopAndSend={showStopAndSend} />
+      <ComposerFrame value={text} onValueChange={setText} onSend={send} canSend={canSend}
+        rootProps={frameProps}
+        editor={<ComposerEditor {...view} />}
+        running={isStreaming ? { status: 'Responding', onStop: () => onCancel?.() } : undefined}
+        attachMenu={filePicker}
+        attachments={pendingFiles.length > 0 && <ComposerPendingFileChips folderChips={folderChips}
+          fileChips={fileChips} onRetryFile={onRetryFile} onRemoveFile={onRemoveFile} />}
+        controls={<div data-testid="composer-controls" className="composer-controls flex min-w-min flex-1 flex-wrap items-center gap-1.5">
+          {showInline && controls}
+        </div>}
+        actions={<ComposerActions {...view} />}
+      />
 
       {/* The slash menu ports through PopoverSurface like every canonical
           popover: the composer docks inside horizontally scrolling rails, and
@@ -618,7 +606,7 @@ function ChatComposerView({ className, focusWithin, onAttach, handleDragEnter, h
       </PopoverSurface>
 
     </div>
-  ))
+  )
 }
 
 function ComposerPendingFileChips({ folderChips, fileChips, onRetryFile,
@@ -679,244 +667,143 @@ function ComposerPendingFileChips({ folderChips, fileChips, onRetryFile,
         </div>)
 }
 
-function ComposerInputCard({ cardRef, floating, mention, textareaInput, MentionEditor, text,
-  setText, send, placeholder, disabled, autoFocus, inputMinHeight, maxHeight, registerRichFocus,
-  handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered,
-  slashActiveIndex, onAttach, ingestPastedFiles, filePicker,
-  onAttachFolder, folderInputRef, handleFolderChange, showInline, controls, trailing, onDictate,
-  dictation, isStreaming, sendVariant, onCancel, canSend, sendLabel,
-  sendTone, steering, stopAndSend, canStopAndSend, showStopAndSend }: Pick<ChatComposerViewState, "cardRef" | "floating" | "mention" | "textareaInput" | "MentionEditor" | "text" | "setText" | "send" | "placeholder" | "disabled" | "autoFocus" | "inputMinHeight" | "maxHeight" | "registerRichFocus" | "handleSlashKeyDown" | "setMentionSuggestionOpen" | "slashOpen" | "slashListId" | "slashFiltered" | "slashActiveIndex" | "onAttach" | "ingestPastedFiles" | "filePicker" | "onAttachFolder" | "folderInputRef" | "handleFolderChange" | "showInline" | "controls" | "trailing" | "onDictate" | "dictation" | "isStreaming" | "sendVariant" | "onCancel" | "canSend" | "sendLabel" | "sendTone" | "steering" | "stopAndSend" | "canStopAndSend" | "showStopAndSend">) {
-  return (<div
-        ref={cardRef}
-        data-testid="composer-card"
-        className={`flex flex-col gap-1.5 rounded-2xl border bg-[var(--well,var(--color-card))] px-3 py-2.5 ${focusFieldWithin} ${
-          floating ? 'shadow-raised' : ''
-        }`}
-      >
-        {mention ? (
-          // The basic textarea stays usable through download, initialization,
-          // and failure.
-          <LazyLoadBoundary renderFailure={() => (
-            <>
-              {textareaInput}
-              <div
-                role="alert"
-                className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
-              >
-                Mentions are unavailable. You can still send.
-              </div>
-            </>
-          )}>
-            <Suspense fallback={textareaInput}>
-              <MentionEditor
-                value={text}
-                onChange={setText}
-                onSubmit={send}
-                placeholder={placeholder}
-                disabled={disabled}
-                autoFocus={autoFocus}
-                minHeight={inputMinHeight}
-                maxHeight={maxHeight}
-                mention={mention}
-                fallback={textareaInput}
-                registerFocus={registerRichFocus}
-                onComposerKeyDown={handleSlashKeyDown}
-                onMentionMenuOpenChange={setMentionSuggestionOpen}
-                slashListId={slashOpen ? slashListId : undefined}
-                slashActiveId={slashFiltered[slashActiveIndex] ? `${slashListId}-${slashActiveIndex}` : undefined}
-                onPasteFiles={onAttach ? ingestPastedFiles : undefined}
-              />
-            </Suspense>
-          </LazyLoadBoundary>
-        ) : (
-          // The card is the field (`focusFieldWithin`: well fill, field border,
-          // hover glow, focus ring), so tokens.css clears the transparent
-          // input's own outline (`[data-composer-input]:focus-visible`).
-          textareaInput
-        )}
-
-        {/* The row wraps rather than overlaps. The controls slot never shrinks
-            below its widest control (`min-w-min`), so when the controls and the
-            actions group cannot share one line the actions group moves to its
-            own line, right-aligned, instead of being drawn over a squeezed
-            control. With `min-w-0` here a single Plan chip was compressed to
-            nothing at 390px and painted underneath a trailing model picker. */}
-        <div className="composer-footer flex flex-wrap items-end gap-2">
-          {filePicker}
-          {onAttachFolder && (
-            <>
-              <button
-                type="button"
-                onClick={() => folderInputRef.current?.click()}
-                disabled={disabled}
-                aria-label="Attach folder"
-                title="Attach folder"
-                className="shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <FolderGlyph className="h-4 w-4" />
-              </button>
-              {/* webkitdirectory is non-standard but widely supported for folder picks. */}
-              <input
-                ref={folderInputRef}
-                type="file"
-                multiple
-                className="hidden"
-                onChange={handleFolderChange}
-                {...({ webkitdirectory: '' } as Record<string, string>)}
-              />
-            </>
-          )}
-
-          {/* The controls take the row's slack and wrap onto a second line when
-              a long picker set outgrows it. This slot must never establish an
-              overflow box: a control owns its popover (ModelPicker, EffortPicker)
-              and anchors it absolutely to itself, so a scroll/clip box here traps
-              a 400px-tall list inside a ~34px row — the list renders and is never
-              visible — and the scroll offset that comes with it cuts the trigger's
-              own left edge. Growing a second line is the cost of controls that
-              stay operable. Rendered even when empty so Send stays right-aligned. */}
-          <div
-            data-testid="composer-controls"
-            className="composer-controls flex min-w-min flex-1 flex-wrap items-center gap-1.5"
-          >
-            {showInline && controls}
-          </div>
-
-          {/* Trailing content is the controls slot's SIBLING, not its content:
-              the slot is where a picker set is allowed to wrap, and a meter or
-              a status line put inside it would be pushed onto the second line
-              by the very pickers it reports on. Trailing content, dictation
-              and Send travel together as one group: when the row wraps they
-              move to the next line right-aligned, so Send never lands alone at
-              the start of a line. The group wraps inside itself too: when a
-              trailing picker and Send cannot share even their own line (a
-              320px phone), Send drops below the picker, right-aligned, instead
-              of being drawn over it. */}
-          <div data-testid="composer-actions" className="ml-auto flex min-w-0 max-w-full flex-wrap items-end justify-end gap-2">
-            {trailing && (
-              <div data-testid="composer-trailing" className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-                {trailing}
-              </div>
-            )}
-            {/* Dictation sits beside Send: it produces input, like typing. The
-                button renders only when the host takes audio AND the browser can
-                record — a dead mic is worse than no mic. While recording, the
-                elapsed seconds (not the pulsing dot, which reduced motion
-                collapses) are the signal, and the stop control is never
-                disabled: a `disabled` flip mid-capture must not strand the mic. */}
-            {dictation.enabled && dictation.supported ? (
-              dictation.busy ? (
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                  <span role="status" className="text-xs text-muted-foreground">Transcribing…</span>
-                  <button
-                    type="button"
-                    onClick={dictation.cancelTranscription}
-                    aria-label="Cancel transcription"
-                    title="Cancel transcription"
-                    className="shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <CloseGlyph className="h-4 w-4" />
-                  </button>
-                </div>
-              ) : dictation.recording ? (
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-destructive" />
-                  <span
-                    aria-hidden="true"
-                    data-testid="composer-dictate-elapsed"
-                    className="text-xs tabular-nums text-muted-foreground"
-                  >
-                    {formatDictationElapsed(dictation.elapsedSeconds)}
-                  </span>
-                  <span role="status" className="sr-only">
-                    Recording
-                  </span>
-                  <button
-                    type="button"
-                    onClick={dictation.stop}
-                    aria-label="Stop dictation"
-                    title="Stop dictation"
-                    className="shrink-0 rounded-lg p-2 text-destructive transition hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <StopGlyph className="h-4 w-4" />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={dictation.start}
-                  disabled={disabled}
-                  aria-label="Dictate message"
-                  title="Dictate message"
-                  className="shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <MicGlyph className="h-4 w-4" />
-                </button>
-              )
-            ) : null}
-
-            {isStreaming ? (
-              sendVariant === 'icon' ? (
-                <button
-                  type="button"
-                  onClick={onCancel}
-                  aria-label="Stop response"
-                  title="Stop"
-                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-transparent text-foreground transition hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <StopGlyph className="h-5 w-5" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onCancel}
-                  aria-label="Stop response"
-                  title="Stop"
-                  className="composer-submit inline-flex h-[var(--control-height-sm,2rem)] shrink-0 items-center gap-1.5 rounded-full bg-destructive/15 px-3.5 text-sm font-medium text-destructive transition hover:bg-destructive/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
-                >
-                  <StopGlyph className="h-4 w-4" />
-                  <span>Stop</span>
-                </button>
-              )
-            ) : null}
-            {showStopAndSend ? (
-              <button
-                type="button"
-                onClick={stopAndSend}
-                disabled={!canStopAndSend}
-                aria-label="Stop and send"
-                title="Stop the current step and send this message instead"
-                className="inline-flex h-[var(--control-height-sm,2rem)] shrink-0 items-center rounded-full border border-border px-3 text-sm font-medium text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Stop and send
-              </button>
-            ) : null}
-            {!isStreaming || steering ? (sendVariant === 'icon' ? (
-              <button
-                type="button"
-                onClick={send}
-                disabled={!canSend}
-                aria-label={sendLabel}
-                title={sendLabel}
-                className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full ${sendTone === 'primary' ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background'} transition ${sendTone === 'primary' ? 'hover:bg-primary/90' : 'hover:opacity-90'} disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card`}
-              >
-                <ArrowUpGlyph className="h-4 w-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={send}
-                disabled={!canSend}
-                aria-label={sendLabel}
-                title={sendLabel}
-                className="composer-submit inline-flex h-[var(--control-height-sm,2rem)] shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card"
-              >
-                <SendGlyph className="h-3.5 w-3.5" />
-                <span>{sendLabel}</span>
-              </button>
-            )) : null}
-          </div>
+function ComposerEditor({ mention, textareaInput, MentionEditor, text, setText, send, placeholder,
+  disabled, autoFocus, inputMinHeight, maxHeight, registerRichFocus, handleSlashKeyDown,
+  setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered, slashActiveIndex,
+  onAttach, ingestPastedFiles }: ChatComposerViewState) {
+  if (!mention) return textareaInput
+  return (
+    <LazyLoadBoundary renderFailure={() => (
+      <>
+        {textareaInput}
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+        >
+          Mentions are unavailable. You can still send.
         </div>
-      </div>)
+      </>
+    )}>
+      <Suspense fallback={textareaInput}>
+        <MentionEditor
+          value={text}
+          onChange={setText}
+          onSubmit={send}
+          placeholder={placeholder}
+          disabled={disabled}
+          autoFocus={autoFocus}
+          minHeight={inputMinHeight}
+          maxHeight={maxHeight}
+          mention={mention}
+          fallback={textareaInput}
+          registerFocus={registerRichFocus}
+          onComposerKeyDown={handleSlashKeyDown}
+          onMentionMenuOpenChange={setMentionSuggestionOpen}
+          slashListId={slashOpen ? slashListId : undefined}
+          slashActiveId={slashFiltered[slashActiveIndex] ? `${slashListId}-${slashActiveIndex}` : undefined}
+          onPasteFiles={onAttach ? ingestPastedFiles : undefined}
+        />
+      </Suspense>
+    </LazyLoadBoundary>
+  )
+}
+
+function ComposerActions({ trailing, dictation, disabled, isStreaming, sendVariant, onCancel,
+  showStopAndSend, stopAndSend, canStopAndSend, steering, send, canSend, sendLabel,
+  sendTone }: ChatComposerViewState) {
+  return (
+    <div data-testid="composer-actions" className="ml-auto flex min-w-0 max-w-full flex-wrap items-end justify-end gap-2">
+      {trailing && (
+        <div data-testid="composer-trailing" className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+          {trailing}
+        </div>
+      )}
+      {/* Dictation sits beside Send: it produces input, like typing. The
+          button renders only when the host takes audio AND the browser can
+          record — a dead mic is worse than no mic. While recording, the
+          elapsed seconds (not the pulsing dot, which reduced motion
+          collapses) are the signal, and the stop control is never
+          disabled: a `disabled` flip mid-capture must not strand the mic. */}
+      {dictation.enabled && dictation.supported ? (
+        dictation.busy ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+            <span role="status" className="text-xs text-muted-foreground">Transcribing…</span>
+            <button
+              type="button"
+              onClick={dictation.cancelTranscription}
+              aria-label="Cancel transcription"
+              title="Cancel transcription"
+              className="shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <CloseGlyph className="h-4 w-4" />
+            </button>
+          </div>
+        ) : dictation.recording ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-destructive" />
+            <span
+              aria-hidden="true"
+              data-testid="composer-dictate-elapsed"
+              className="text-xs tabular-nums text-muted-foreground"
+            >
+              {formatDictationElapsed(dictation.elapsedSeconds)}
+            </span>
+            <span role="status" className="sr-only">
+              Recording
+            </span>
+            <button
+              type="button"
+              onClick={dictation.stop}
+              aria-label="Stop dictation"
+              title="Stop dictation"
+              className="shrink-0 rounded-lg p-2 text-destructive transition hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <StopGlyph className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={dictation.start}
+            disabled={disabled}
+            aria-label="Dictate message"
+            title="Dictate message"
+            className="shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <MicGlyph className="h-4 w-4" />
+          </button>
+        )
+      ) : null}
+
+      {isStreaming && (
+        <button type="button" onClick={onCancel} aria-label="Stop response" title="Stop"
+          className={sendVariant === 'pill' ? 'tc-send composer-submit gap-1.5 px-3.5' : 'tc-send'}>
+          <StopGlyph className="size-4" />
+          {sendVariant === 'pill' && <span>Stop</span>}
+        </button>
+      )}
+      {showStopAndSend ? (
+        <button
+          type="button"
+          onClick={stopAndSend}
+          disabled={!canStopAndSend}
+          aria-label="Stop and send"
+          title="Stop the current step and send this message instead"
+          className="inline-flex h-[var(--control-height-sm,2rem)] shrink-0 items-center rounded-full border border-border px-3 text-sm font-medium text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Stop and send
+        </button>
+      ) : null}
+      {(!isStreaming || steering) && (
+        <button type="button" onClick={send} disabled={!canSend} aria-label={sendLabel} title={sendLabel}
+          data-send-tone={sendTone}
+          className={sendVariant === 'pill' ? 'tc-send composer-submit shrink-0 gap-1.5 px-3.5' : 'tc-send shrink-0'}>
+          {sendVariant === 'pill'
+            ? <><SendGlyph className="size-4" /><span>{sendLabel}</span></>
+            : <ArrowUpGlyph className="size-5" />}
+        </button>
+      )}
+    </div>
+  )
 }

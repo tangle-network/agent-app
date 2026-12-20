@@ -198,7 +198,7 @@ export function buildMentionExtension(
  *  keyboard feedback through `focus-within:`, so the editor clears its own
  *  outline and shadow instead of drawing a second ring inside the card. */
 const EDITOR_CLASS =
-  'w-full whitespace-pre-wrap break-words bg-transparent px-1.5 py-1 text-base leading-6 text-foreground focus:outline-none focus-visible:shadow-none'
+  'w-full whitespace-pre-wrap break-words bg-transparent px-1.5 py-1 text-[length:var(--type-composer,20px)] leading-7 text-foreground focus:outline-none focus-visible:shadow-none'
 
 /** Trailing debounce on the suggestion fetch so a fast typist doesn't hit the
  * provider once per keystroke. Fixed rather than a prop — 100ms is well under
@@ -465,7 +465,7 @@ function createMentionEditor(tiptap: TiptapModules): ComponentType<MentionEditor
         <div ref={anchorRef} className="overflow-y-auto" style={{ maxHeight, minHeight }}>
           <EditorContent editor={editor} />
           {value.length === 0 && (
-            <div className="pointer-events-none absolute left-1.5 top-1 text-base leading-6 text-muted-foreground">
+            <div className="pointer-events-none absolute left-1.5 top-1 text-[length:var(--type-composer,20px)] leading-7 text-muted-foreground">
               {placeholder}
             </div>
           )}

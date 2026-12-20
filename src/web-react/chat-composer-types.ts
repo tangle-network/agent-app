@@ -285,7 +285,7 @@ export interface ChatComposerProps {
   /** Focus the input on mount — for a surface whose whole job is the input
    *  (an entry/hero composer), never for one docked under a transcript. */
   autoFocus?: boolean
-  /** Rows the input shows before it grows. Default 2. */
+  /** Rows the input shows before it grows. Default 1. */
   minRows?: number
   /** Pixel height the input grows to before it scrolls. Default 168. */
   maxHeight?: number
@@ -348,14 +348,9 @@ export interface ChatComposerProps {
   floating?: boolean
   /** Send button label. Default "Send". */
   sendLabel?: string
-  /** Send control shape. `pill` (default) is the labeled button; `icon` is the
-   *  34px circular inverted arrow (streaming: circular outlined stop) — the
-   *  grammar sandbox-ui's legacy AgentComposer used and the current agent-app
-   *  canon for new surfaces. */
+  /** The shared icon action is the default. Use pill to display the action's label. */
   sendVariant?: 'pill' | 'icon'
-  /** Circular icon send colour. `contrast` (default) preserves the inverted
-   *  foreground/background canon; `primary` opts into the host brand tokens.
-   *  The labeled pill already uses primary and is unchanged. */
+  /** Override the shared send colour with the host's contrast or primary tokens. */
   sendTone?: 'contrast' | 'primary'
   className?: string
 }

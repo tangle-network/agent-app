@@ -2,9 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { Clock3, Layers, Orbit, SquarePen } from 'lucide-react'
 import { useState } from 'react'
 import { AgentWorkspaceLayout } from '../../workspace-react'
-import { ChatComposer } from '../../web-react/chat-composer'
+import { ChatComposer, type ComposerFile } from '../../web-react/chat-composer'
 
 function ChatWorkspace() {
+  const [files, setFiles] = useState<ComposerFile[]>([])
+  const [running, setRunning] = useState(false)
   const [theme, setTheme] = useState<'dark' | 'light' | 'system'>(() =>
     document.documentElement.classList.contains('dark') ? 'dark' : 'light')
   return <AgentWorkspaceLayout
@@ -28,7 +30,12 @@ function ChatWorkspace() {
   >
     <section className="mx-auto flex min-h-[70vh] max-w-2xl flex-col justify-center gap-6 px-6">
       <h1 className="text-2xl font-semibold">Field survey</h1>
-      <ChatComposer onSend={() => {}} placeholder="Message the agent…" />
+      <ChatComposer onSend={() => { setFiles([]); setRunning(true) }} isStreaming={running}
+        onCancel={() => setRunning(false)} pendingFiles={files}
+        onAttach={picked => setFiles(current => [...current, ...Array.from(picked, file => ({
+          id: crypto.randomUUID(), name: file.name, kind: 'file' as const, status: 'ready' as const,
+        }))])}
+        onRemoveFile={id => setFiles(current => current.filter(file => file.id !== id))} sendVariant="icon" placeholder="Message the agent…" />
     </section>
   </AgentWorkspaceLayout>
 }
