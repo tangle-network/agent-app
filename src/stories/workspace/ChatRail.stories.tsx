@@ -23,6 +23,7 @@ function ChatWorkspace() {
     navItems={[{ id: 'new', label: 'New chat', href: '#new', icon: SquarePen },
       { id: 'projects', label: 'Projects', icon: Layers, href: '#projects' }]}
     user={{ name: 'Alex Rivera', email: 'alex@example.test', tier: 'pro' }}
+    accountBalance={{ amount: '$48', detail: 'available', summary: '$48 balance', percent: 60 }}
     appearance={{ value: theme, onChange: next => {
       setTheme(next)
       const dark = next === 'dark' || (next === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)

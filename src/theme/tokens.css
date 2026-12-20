@@ -292,6 +292,15 @@
   scrollbar-gutter: stable;
 }
 
+.agent-workspace-sidebar,
+body:has(.agent-workspace-sidebar) #sidebar-mobile-nav {
+  background: var(--chat-rail);
+  border-inline-end-color: transparent;
+}
+:is(.agent-workspace-sidebar > :first-child, body:has(.agent-workspace-sidebar) #sidebar-mobile-nav) > :is(.border-b, .border-t) {
+  border-color: transparent;
+}
+
 /* The layout owns the drawer portal and the labelled/compact rail. Style the
    labelled navigation only; an open side panel can contain its own nav. */
 @scope (.agent-workspace-sidebar > :first-child > nav.px-2,
@@ -308,7 +317,7 @@
     border-radius: 10px;
     font-size: 15px;
     line-height: 20px;
-    color: var(--text-secondary);
+    color: var(--chat-secondary);
     background: transparent;
   }
   :is(a, button).w-full > :first-child:is(svg, span:has(> svg)),
@@ -329,52 +338,22 @@
   .group\/exp { margin-block-start: 18px; padding-inline: 0 12px; }
   .group\/exp > button[aria-expanded] { width: 44px; height: 40px; justify-content: center; padding: 0; }
   .group\/exp > button[aria-expanded] > svg:first-child { display: none; }
-  .group\/exp > :last-child { font-size: 14px; font-weight: 600; color: var(--text-muted); }
-  :is(a, button).w-full:hover, [data-open] a:hover, .group\/exp:hover { background: var(--state-hover); }
+  .group\/exp > :last-child { font-size: 14px; font-weight: 600; color: var(--chat-muted); }
+  :is(a, button).w-full:hover, [data-open] a:hover, .group\/exp:hover { background: var(--chat-row-hover); }
   :is(a, button).w-full:is([aria-current="page"], [data-state="active"]),
   [data-open] a[aria-current="page"], .group\/exp[data-state="active"] {
-    background: var(--state-selected);
-    color: var(--text-primary);
+    background: var(--chat-row-selected);
+    color: var(--chat-gold);
     box-shadow: none;
   }
 }
 
-@scope (.agent-workspace-sidebar, body:has(.agent-workspace-sidebar) #sidebar-mobile-nav) {
-  .group\/profile.w-full {
-    min-height: 56px;
-    gap: 6px;
-    border-radius: 12px;
-    padding-inline: 10px 12px;
-  }
-  .group\/profile.w-full > :first-child { width: 28px; height: 28px; border-radius: 9px; }
-  .group\/profile.w-full p { color: var(--text-primary); font-size: 15px; font-weight: 550; }
-  .group\/profile:hover { background: var(--state-hover); }
-  .group\/profile[data-state="open"] { background: var(--state-selected); }
-}
-
-[role="menu"]:has([data-workspace-account-menu]) {
-  width: min(300px, calc(100vw - 16px));
-  padding: 6px;
-  border-radius: 16px;
-  background: hsl(var(--popover));
-  box-shadow: var(--shadow-overlay);
-}
-[role="menu"]:has([data-workspace-account-menu]) [role^="menuitem"] {
-  min-height: 40px;
-  border-radius: 10px;
-  padding-inline: 12px;
-}
-.workspace-theme-options { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 12px; }
-.workspace-theme-options [role="group"] { display: flex; border-radius: 10px; background: var(--state-hover); }
-.workspace-theme-options [role="menuitemradio"][aria-checked="true"] { background: var(--state-selected); color: var(--accent-text); }
-.workspace-theme-options [role="menuitemradio"] > span.absolute { display: none; }
+.workspace-phone-account { display: none; }
+.agent-workspace-main > header .workspace-phone-account { display: inline-flex; margin-inline-start: auto; }
 
 /* Flyouts render beside the compact rail in a portal. */
 body:has(.agent-workspace-sidebar) [role="menu"].agent-pop-in > p { padding-inline-start: 10px; }
 
 body:has(.agent-workspace-sidebar) #sidebar-mobile-nav > nav :is(a.w-full, [data-open] a, .group\/exp) {
   min-height: 44px;
-}
-[role="menu"]:has([data-workspace-account-menu]) :is([role="menuitemcheckbox"], [role="menuitemradio"]) > span.absolute {
-  inset-inline: auto 12px;
 }

@@ -1,3 +1,7 @@
+import { useSidebar, type SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
+import { ChatAccountMenu, type ChatAccountMenuProps } from '@tangle-network/ui/chat'
+import { DropdownMenuItem, DropdownMenuLabel } from '@tangle-network/ui/primitives'
+import { LogOut, Settings } from 'lucide-react'
 import { useCallback, useState, type ComponentType, type ReactNode } from 'react'
 
 import { CheckGlyph, OVERLAY_SHADOW, PopoverSurface } from '../web-react/controls'
@@ -236,4 +240,61 @@ function WorkspaceMenu({
       </PopoverSurface>
     </div>
   )
+}
+
+type AccountProps = Pick<SidebarLayoutProps,
+  'user' | 'appearance' | 'onLogout' | 'onSettingsClick' | 'settingsHref' | 'profileMenuItems' | 'LinkComponent'> & { accountBalance?: ChatAccountMenuProps['balance'] }
+
+export function WorkspaceAccount({ account, compact, followRail }: {
+  account: AccountProps
+  compact?: boolean
+  followRail?: boolean
+}) {
+  const { railCollapsed } = useSidebar()
+  const { user, appearance, onLogout, onSettingsClick, settingsHref = '/dashboard/settings', profileMenuItems } = account
+  const Link = account.LinkComponent ?? DefaultLink
+  const name = user?.name || user?.email || 'Not signed in'
+  const initials = user?.name?.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('')
+    || user?.email?.[0] || '?'
+  const settings = onSettingsClick
+    ? <DropdownMenuItem onSelect={onSettingsClick}><Settings />Settings</DropdownMenuItem>
+    : settingsHref !== null && (
+        <DropdownMenuItem asChild>
+          <Link href={settingsHref} to={settingsHref}><Settings />Settings</Link>
+        </DropdownMenuItem>
+      )
+  const footer = (settings || onLogout) && <>
+    {settings}
+    {onLogout && <DropdownMenuItem onSelect={onLogout}><LogOut />Sign Out</DropdownMenuItem>}
+  </>
+  return (
+    <ChatAccountMenu
+      name={name}
+      initials={initials.toUpperCase()}
+      imageSrc={user?.avatarUrl}
+      compact={compact || (followRail && railCollapsed)}
+      plan={user?.tier && `${capitalize(user.tier)} Plan`}
+      balance={account.accountBalance}
+      appearance={appearance}
+      footer={footer}
+    >
+      {user?.name && user.email && <DropdownMenuLabel className="text-sm font-normal text-muted-foreground">{user.email}</DropdownMenuLabel>}
+      {profileMenuItems}
+    </ChatAccountMenu>
+  )
+}
+
+/** The layout moves its single header slot between the phone bar and the drawer. */
+export function WorkspacePhoneHeader({ header, logo, href, LinkComponent, account }: {
+  header?: ReactNode
+  logo?: ReactNode
+  href?: string
+  LinkComponent?: SidebarLayoutProps['LinkComponent']
+  account: AccountProps
+}) {
+  const Link = LinkComponent ?? DefaultLink
+  return <>
+    {header ?? (logo != null && <Link href={href} to={href}>{logo}</Link>)}
+    <span className="workspace-phone-account"><WorkspaceAccount account={account} compact /></span>
+  </>
 }
