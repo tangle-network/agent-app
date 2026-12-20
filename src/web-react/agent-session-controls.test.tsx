@@ -50,7 +50,9 @@ describe('AgentSessionControls harness offer', () => {
     expect((disabled as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(disabled)
     expect(onHarnessChange).not.toHaveBeenCalled()
-    expect(screen.getAllByRole('menuitemradio')).toHaveLength(5)
+    expect(screen.getAllByRole('menuitemradio').map(item => item.textContent)).toEqual([
+      'OpenCode', 'Codex', 'Pi', 'Prime Agent', 'ExoNo hosted runner',
+    ])
     fireEvent.click(screen.getByRole('menuitemradio', { name: /Codex/ }))
     expect(onHarnessChange).toHaveBeenCalledWith('codex')
     expect(onModelChange).not.toHaveBeenCalled()
