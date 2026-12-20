@@ -30,7 +30,7 @@ export type FailureSentenceClass = keyof typeof FAILURE_SENTENCES
 
 /** The Sandbox's typed code for a provider whose usage quota for the turn's model is spent until it resets (agent-container
  *  `runtime-error-codes.ts`; `AgentRunOutcome.resetAt` says when). A short rate limit stays `rate_limit_error`. */
-export const PROVIDER_QUOTA_CODE = 'provider_quota_exhausted'
+const PROVIDER_QUOTA_CODE = 'provider_quota_exhausted'
 
 /** How a provider wait's sentence opens; its time follows. */
 export const PROVIDER_WAIT_OPENING = 'The model provider asked us to wait.'
