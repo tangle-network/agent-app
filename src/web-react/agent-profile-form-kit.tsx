@@ -13,13 +13,12 @@
  * screen. Fields are Brand's `Field`, and list-row states Brand's `StatusPill`.
  */
 import { useId, useState, type ReactNode } from 'react'
-import { ChevronDown, CircleAlert, CircleCheck, Dot, LoaderCircle, type LucideIcon } from 'lucide-react'
-import { Card, CardContent, Collapsible, CollapsibleContent, CollapsibleTrigger } from '@tangle-network/ui/primitives'
+import { ChevronDown, CircleAlert, CircleCheck, Dot, Info, LoaderCircle, type LucideIcon } from 'lucide-react'
+import { Alert, Card, CardContent, Collapsible, CollapsibleContent, CollapsibleTrigger } from '@tangle-network/ui/primitives'
 
 export const formText = {
   body: 'text-sm leading-6 text-foreground',
   muted: 'text-sm leading-6 text-muted-foreground',
-  error: 'text-sm leading-6 text-destructive',
   label: 'text-sm font-medium leading-6 text-foreground',
   /** Section titles are the one step up: 16px semibold. */
   title: 'text-base font-semibold leading-6 text-foreground',
@@ -97,11 +96,11 @@ export function StatusLine({ tone, children, id }: { tone: StatusTone; children:
   </p>
 }
 
-/** A banner for a form-wide state, such as an error the person must fix before saving. */
+/** A banner for a form-wide state, such as an error the person must fix before saving: Brand's `Alert`. */
 export function Notice({ tone, children }: { tone: 'error' | 'info'; children: ReactNode }) {
-  return <div role={tone === 'error' ? 'alert' : 'status'} className={`rounded-lg border p-3 text-sm leading-6 ${tone === 'error'
-    ? 'border-destructive/40 bg-destructive/5 text-foreground'
-    : 'border-border bg-muted/50 text-foreground'}`}>{children}</div>
+  return <Alert tone={tone === 'error' ? 'danger' : 'info'} icon={tone === 'error' ? <CircleAlert aria-hidden="true" /> : <Info aria-hidden="true" />}>
+    <div className="leading-6 [overflow-wrap:anywhere]">{children}</div>
+  </Alert>
 }
 
 /** Attributes that keep password managers and browser autofill off fields that are not credentials. */

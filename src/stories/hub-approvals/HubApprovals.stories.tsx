@@ -13,7 +13,7 @@ import { ChatComposer, ReviewInbox, type ReviewInboxItem } from '../../web-react
 const later = new Date(Date.now() + 22 * 60 * 60 * 1000).toISOString()
 const earlier = new Date(Date.now() - 4 * 60 * 1000).toISOString()
 
-export const PULL_REQUEST: HubApprovalItem = {
+const PULL_REQUEST: HubApprovalItem = {
   id: 'm1:pr', actionPath: 'github.pulls.propose', providerId: 'github', account: 'drewstone', phase: 'waiting',
   requestedAt: earlier, expiresAt: later,
   input: {

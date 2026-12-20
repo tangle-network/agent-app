@@ -13,7 +13,7 @@ const meta: Meta<typeof WorkProductCard> = {
   component: WorkProductCard,
   decorators: [
     (Story) => (
-      <div className="w-[560px] max-w-full p-4">
+      <div className="w-[560px] max-w-[calc(100vw-2rem)] p-4">
         <Story />
       </div>
     ),

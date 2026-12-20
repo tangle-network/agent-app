@@ -188,8 +188,9 @@ function stylesheet() {
       .map(id => [id, { text: readFileSync(require.resolve(id), 'utf8'), layer: null, from: require.resolve(id) }]),
   ])
   // A reviewed stylesheet's own relative imports are inlined too, so the package ships no runtime @import.
-  // ui 11.51.102's presentation.css starts with @import "./work-reader.css".
-  const nested = new Set(['work-reader.css'])
+  // ui's presentation.css starts with @import "./work-reader.css" and, from 11.51.108,
+  // "./code-surfaces.css" (command row, terminal frame, inline code, Copy chip; plain rules, no imports).
+  const nested = new Set(['work-reader.css', 'code-surfaces.css'])
   const inline = (text, from) => {
     const root = postcss.parse(text)
     root.walkAtRules('import', (rule) => {

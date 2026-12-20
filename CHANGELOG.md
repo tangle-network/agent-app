@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.163
+
+- Confirmations return focus and keep phone margins; lighter dark fields and Brand error lines ship (#1758)
+
 ## 4.0.162
 
 - Turn trace drawer: one total that matches the waterfall, and a facts slot for the root's labels (#1757)

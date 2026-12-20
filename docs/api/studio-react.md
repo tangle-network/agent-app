@@ -4,7 +4,7 @@
 
 Source: `src/studio-react/index.tsx`
 
-51 exports.
+53 exports.
 
 ### `AudioTogglePill`
 
@@ -212,6 +212,22 @@ interface StudioAudioElementLike
 
 ```ts
 interface StudioComposerProps
+```
+
+### `StudioConfirmDialog`
+
+`function` — Studio's "Delete N items?" confirmation: the shared `ConfirmDialog` (Brand's alert dialog) on Studio's confirm layer, above the media viewer.
+
+```ts
+({ open, count, onConfirm, onCancel }: StudioConfirmDialogProps) => Element
+```
+
+### `StudioConfirmDialogProps`
+
+`interface`
+
+```ts
+interface StudioConfirmDialogProps
 ```
 
 ### `StudioGenerationScreen`

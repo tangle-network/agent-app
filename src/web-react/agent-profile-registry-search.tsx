@@ -3,6 +3,7 @@ import type { AgentProfileMcpServer, AgentProfileResourceRef } from '@tangle-net
 import { Button, Input } from '@tangle-network/sandbox-ui/primitives'
 import { AgentProfileRegistryError, type AgentProfileRegistryMcpServer, type AgentProfileRegistryPort,
   type AgentProfileRegistrySkill } from './agent-profile-registry'
+import { StatusLine } from './agent-profile-form-kit'
 
 interface SearchState<T> {
   status: 'idle' | 'searching' | 'done'
@@ -67,7 +68,7 @@ function SearchBox({ label, placeholder, disabled, onSearch }: {
 function SearchStatus<T>({ state, empty }: { state: SearchState<T>; empty: string }) {
   return <>
     {state.status === 'searching' && <p role="status" className="text-xs text-muted-foreground">Searching…</p>}
-    {state.failure && <p role="alert" className="text-xs text-destructive">{failureText(state.failure)}</p>}
+    {state.failure && <StatusLine tone="error">{failureText(state.failure)}</StatusLine>}
     {!state.failure && state.unavailable.length > 0 && <p role="status" className="text-xs text-muted-foreground">
       Some catalogs could not answer: {state.unavailable.join(', ')}.</p>}
     {state.status === 'done' && !state.failure && state.results.length === 0 &&
@@ -115,7 +116,7 @@ export function AgentProfileRegistrySkillSearch({ registry, disabled, existing, 
           Source: {skill.ref.repository} / {skill.ref.path}{skill.ref.ref ? ` @ ${skill.ref.ref}` : ''}</p>}
         {skill.permissions && skill.permissions.length > 0 &&
           <p className="text-xs text-muted-foreground">Requests: {skill.permissions.join(', ')}</p>}
-        {issue && <p className="text-xs text-destructive">{issue}</p>}
+        {issue && <StatusLine tone="error">{issue}</StatusLine>}
       </li> })}</ul>}
   </div>
 }
@@ -156,7 +157,7 @@ export function AgentProfileRegistryMcpSearch({ registry, disabled, existingName
         </div>
         {item.description && <p className="text-xs text-muted-foreground">{item.description}</p>}
         <p className="break-words text-xs text-muted-foreground">{'command' in item.server ? `Command: ${item.server.command}` : `URL: ${item.server.url}`}</p>
-        {issue && <p className="text-xs text-destructive">{issue}</p>}
+        {issue && <StatusLine tone="error">{issue}</StatusLine>}
       </li> })}</ul>}
   </div>
 }

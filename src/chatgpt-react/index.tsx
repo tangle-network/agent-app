@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { Button, Input, StatusPill } from '@tangle-network/ui/primitives'
+import { copyText } from '@tangle-network/ui/utils'
 import { ProviderLogo } from '../web-react/provider-logo'
 import type { AgentEnrollmentIdentity } from '../agent-enrollment/index'
 
@@ -70,12 +71,7 @@ function ConnectSurface({ app, endpoint, enrollment, registeredConnection, state
     : state.status === 'error' ? state.message : 'Ready to connect'
 
   async function copyEndpoint() {
-    try {
-      await navigator.clipboard.writeText(endpoint)
-      setCopyNotice('MCP URL copied')
-    } catch {
-      setCopyNotice('Select the MCP URL and copy it manually.')
-    }
+    setCopyNotice(await copyText(endpoint) ? 'MCP URL copied' : 'Select the MCP URL and copy it manually.')
   }
 
   return <section className={`tangle-chatgpt ${className ?? ''}`} aria-labelledby={`${id}-heading`}>
