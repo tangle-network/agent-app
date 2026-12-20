@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.174
+
+- Show all agent choices and explain why unavailable ones are disabled (#1770)
+
 ## 4.0.173
 
 - Separate the address and unit in spoken option names (#1769)
