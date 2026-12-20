@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.177
+
+- Reopen the current address choices with arrow keys after Escape (#1774)
+
 ## 4.0.176
 
 - Align workspace navigation and show recent chat status (#1773)
