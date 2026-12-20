@@ -149,8 +149,8 @@ describe('shared agent settings', () => {
     render(<AgentSessionControls models={models} model={models[0]!.id} onModelChange={vi.fn()} harness="opencode" onHarnessChange={onHarnessChange}
       effort="max" onEffortChange={vi.fn()} effortLevels={[{ id: 'max', label: 'Maximum' }]}
       layout="grouped" harnessLockReason="This conversation is pinned" profileControl={<button type="button">Domain profile</button>} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
-    const dialog = screen.getByRole('dialog', { name: 'Agent settings' })
+    fireEvent.click(screen.getByRole('button', { name: /thinking Maximum/i }))
+    const dialog = screen.getByRole('dialog', { name: 'Session settings' })
     expect(within(dialog).getByRole('button', { name: 'Domain profile' })).toBeTruthy()
     expect(within(dialog).getByText('Maximum')).toBeTruthy()
     const locked = within(dialog).getByRole('button', { name: /OpenCode/ })

@@ -48,7 +48,8 @@ import type { EffortLevel, ModelPickerProps, PickerVariant } from './controls'
 import { PickerTrigger, PICKER_OPTION_LABEL, PICKER_OPTION_DETAIL } from './picker-presentation'
 import { HarnessGlyph } from './harness-glyphs'
 import { HARNESS_BRAND } from '@tangle-network/sandbox-ui/dashboard'
-import { AgentSettingsPopover } from './agent-settings-popover'
+import { ComposerControls } from '@tangle-network/ui/chat'
+import { effortLevelLabel } from './effort-picker'
 import { Input } from '@tangle-network/ui/primitives'
 import { Search } from 'lucide-react'
 
@@ -554,14 +555,20 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
   )
 
   if (layout === 'grouped') {
-    return (
-      <AgentSettingsPopover summary={settingsSummary ?? selectedModel?.name ?? model} className={className}>
-        {profileControl != null && <div className="space-y-1.5"><p className="text-xs font-medium text-muted-foreground">Profile</p>{profileControl}</div>}
-        <div className="space-y-1.5"><p className="text-xs font-medium text-muted-foreground">Model</p>{modelPicker}</div>
-        {showHarness && <div className="space-y-1.5"><p className="text-xs font-medium text-muted-foreground">Harness</p>{harnessPicker(true)}</div>}
-        {showEffort && <div className="space-y-1.5"><p className="text-xs font-medium text-muted-foreground">Reasoning effort</p><EffortPicker value={effort} onChange={onEffortChange} levels={effortLevels} fullWidth variant={variant} /></div>}
-      </AgentSettingsPopover>
-    )
+    const effortLabel = effortLevels?.find(level => level.id === effort)?.label ?? effortLevelLabel(effort)
+    return <div className={className}>
+      <ComposerControls
+        settingsSummary={settingsSummary}
+        modelLabel={selectedModel?.name ?? model}
+        agentPicker={profileControl}
+        modelPicker={modelPicker}
+        runsOnPicker={showHarness ? harnessPicker(true) : undefined}
+        effortLabel={showEffort ? effortLabel : undefined}
+        effortPicker={showEffort
+          ? <EffortPicker value={effort} onChange={onEffortChange} levels={effortLevels} fullWidth variant={variant} />
+          : null}
+      />
+    </div>
   }
 
   if (layout === 'inline') {
