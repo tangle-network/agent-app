@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { HarnessLogo } from '@tangle-network/sandbox-ui/dashboard'
-import { SharedProductMark } from './provider-logo'
+import { SharedProductMark } from './shared-product-mark'
 import type { Harness } from '../harness'
 
 export interface HarnessGlyphProps {

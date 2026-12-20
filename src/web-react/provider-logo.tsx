@@ -1,10 +1,6 @@
 import type { ReactNode } from 'react'
-import * as primitives from '@tangle-network/ui/primitives'
+import { SharedProductMark } from './shared-product-mark'
 import { ProviderMark } from '@tangle-network/sandbox-ui/dashboard'
-
-// UI 11 and 12 are both supported peers. A static named import would prevent
-// an ESM consumer on 11 from loading the picker.
-export const SharedProductMark = (primitives as Partial<typeof primitives>).ProductMark
 
 export interface ProviderLogoProps {
   provider?: string

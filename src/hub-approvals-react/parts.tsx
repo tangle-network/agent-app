@@ -1,4 +1,4 @@
-import { SharedProductMark } from '../web-react/provider-logo'
+import { SharedProductMark } from '../web-react/shared-product-mark'
 import { useState } from 'react'
 import { ChevronRight, Clock, Zap } from 'lucide-react'
 import { Button, StatusPill, type StatusTone } from '@tangle-network/ui/primitives'
