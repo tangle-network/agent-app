@@ -136,6 +136,9 @@ export interface ChatOperatorAdapterOptions<Identity> {
   runningTurns?(ctx: OperatorContext<Identity>, workspaceId: string, threadId: string): Promise<string[] | null>
   /** Decisions open in the workspace, or on one conversation when `threadId` is set. */
   approvals?(ctx: OperatorContext<Identity>, workspaceId: string, threadId?: string): Promise<OperatorApproval[]>
+  /** Open decisions for this saved user message, even after the reply settles.
+   * Takes precedence over conversation-wide approvals on turn reads. */
+  turnApprovals?(ctx: OperatorContext<Identity>, workspaceId: string, threadId: string, user: ChatOperatorMessage): Promise<OperatorApproval[]>
   files?: {
     list(ctx: OperatorContext<Identity>, workspaceId: string, prefix: string): Promise<OperatorFileEntry[]>
     read(ctx: OperatorContext<Identity>, workspaceId: string, path: string): Promise<OperatorFile | null>
@@ -362,7 +365,9 @@ export function createChatOperatorAdapter<Identity>(options: ChatOperatorAdapter
       turn.failure = { code: status === 'error' ? terminalFailureCode ?? 'turn.error' : 'turn.no_reply', message: 'The turn ended without a reply' }
     }
     turn.state = state
-    if (state !== 'succeeded' && state !== 'failed' && options.approvals) {
+    if (options.turnApprovals) {
+      turn.approvals = await options.turnApprovals(ctx, workspaceId, threadId, messages[userIndex]!)
+    } else if (state !== 'succeeded' && state !== 'failed' && options.approvals) {
       turn.approvals = await options.approvals(ctx, workspaceId, threadId)
     }
     return turn
