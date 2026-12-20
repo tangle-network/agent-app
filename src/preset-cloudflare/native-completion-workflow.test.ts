@@ -405,7 +405,7 @@ describe('native completion projection lease', () => {
 
   // Disco #1015: the operator API's request died 33 s in, the box finished at 35 s and the answer was written at 159 s,
   // because each observation of the live run renewed the lease for 120 s.
-  it.each([
+  it.each<[string, number]>([
     ['inside the lease its registration took', 12_000],
     ['after that lease lapsed', 35_000],
   ])('writes the answer of a turn whose request stopped projecting within one lease and one poll when its work ends %s', async (_case, workMs) => {
