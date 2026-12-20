@@ -51,10 +51,10 @@ export function SuggestInput({ value, onChange, onCommit, onQueryChange, suggest
   const optionId = (index: number) => `${listId}-option-${index}`
   const showList = open && !disabled && (loading || suggestions.length > 0 || Boolean(emptyText && value.trim()))
   const listening = showList || (open && pending && !disabled)
-  const changeOpen = useCallback((next: boolean) => {
+  const changeOpen = useCallback((next: boolean, keepQuery = false) => {
     setOpen(next)
     setActive(-1)
-    if (!next) onQueryChange?.(null)
+    if (!next && !keepQuery) onQueryChange?.(null)
   }, [onQueryChange])
   const { containerRef, triggerRef, panelRef } = usePopover<HTMLInputElement>(listening, changeOpen)
 
@@ -122,7 +122,9 @@ export function SuggestInput({ value, onChange, onCommit, onQueryChange, suggest
         } else if (event.key === 'Escape' && listening) {
           event.preventDefault()
           event.stopPropagation()
-          changeOpen(false)
+          // Keep settled choices for arrow keys while this edit retains focus.
+          // Escape still cancels an outstanding search. Blur and commit clear it.
+          changeOpen(false, !pending && !loading && suggestions.length > 0)
         }
       }} />
     <PopoverSurface open={showList} triggerRef={triggerRef} panelRef={panelRef}
