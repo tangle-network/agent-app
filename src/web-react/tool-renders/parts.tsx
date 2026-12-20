@@ -83,7 +83,7 @@ const PILL: Record<PillTone, string> = {
   warning: 'border-[var(--surface-warning-border)] bg-[var(--surface-warning-bg)] text-[var(--surface-warning-text)]',
   danger: 'border-[var(--surface-danger-border)] bg-[var(--surface-danger-bg)] text-[var(--surface-danger-text)]',
   info: 'border-[var(--surface-info-border)] bg-[var(--surface-info-bg)] text-[var(--surface-info-text)]',
-  accent: 'border-transparent bg-[var(--accent-soft)] text-[var(--accent-text)]',
+  accent: 'border-transparent bg-[var(--accent-soft,var(--accent-surface-strong))] text-[var(--accent-text)]',
 }
 
 /** A small status label. */
@@ -184,12 +184,12 @@ export function CodePane({ title, text, language, labels = DEFAULT_MASK_LABELS, 
 }) {
   const masked = maskSecrets(text)
   return (
-    <div className="min-w-0 overflow-hidden rounded-[var(--radius-sm)] border border-[var(--code-edge)] bg-[var(--code-surface)]">
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--code-edge)] py-0.5 pl-3 pr-1 text-xs text-muted-foreground">
+    <div className="min-w-0 overflow-hidden rounded-[var(--radius-sm)] border border-[var(--code-edge,hsl(var(--border)))] bg-[var(--code-surface,hsl(var(--muted)))]">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--code-edge,hsl(var(--border)))] py-0.5 pl-3 pr-1 text-xs text-muted-foreground">
         <span className="min-w-0 truncate">{title}</span>
         <CopyButton text={maskedString(masked, labels)} />
       </div>
-      <pre className={`${maxHeight} overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs leading-relaxed text-[var(--code-text)]`}>
+      <pre className={`${maxHeight} overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs leading-relaxed text-[var(--code-text,hsl(var(--foreground)))]`}>
         <MaskedCode masked={masked} language={language} labels={labels} />
       </pre>
     </div>

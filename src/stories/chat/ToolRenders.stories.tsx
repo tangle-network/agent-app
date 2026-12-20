@@ -122,7 +122,7 @@ export const SettledTurn: Story = {}
 
 /** The turn while it runs: every step as it happens, the running search shimmering with its hairline, and thinking
  *  streaming into a four-line window. */
-export const LiveTurn: Story = { args: { messages: live } }
+export const LiveTurn: Story = { args: { messages: live, loading: true } }
 
 /** Each kind opened: its card and the masked Details. */
 export const EachKindOpen: Story = {
