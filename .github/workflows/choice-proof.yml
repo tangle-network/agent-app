@@ -1,0 +1,104 @@
+name: Review the choice picker
+on:
+  push:
+    branches: ['review/choice-caret']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 23a6dc6081c4dd53ab2bb64ff90ef1e2d2c28877
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+      - name: Install the frozen graph
+        run: |
+          corepack enable pnpm
+          pnpm install --frozen-lockfile
+      - name: Exercise the shared controls
+        run: |
+          pnpm typecheck
+          pnpm exec vitest run src/web-react/agent-session-controls.test.tsx
+      - name: Record a real Storybook visit
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm exec storybook dev --ci -p 6006 --host 127.0.0.1 >"$RUNNER_TEMP/dev.log" 2>&1 &
+          for i in {1..90}; do
+            if curl -fsS http://127.0.0.1:6006/index.json > "$RUNNER_TEMP/stories.json" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright'
+          import { mkdirSync, readFileSync } from 'node:fs'
+          import { join } from 'node:path'
+          const entries = JSON.parse(readFileSync(join(process.env.RUNNER_TEMP, 'stories.json'))).entries
+          const story = Object.keys(entries).find(id => id.endsWith('agentsessioncontrols--choice-caret'))
+          if (!story) throw Error('Choice story missing from the catalog')
+          const browser = await chromium.launch()
+          try {
+            for (const width of [1440, 390]) for (const theme of ['dark','light']) {
+              const viewport = { width, height: width === 390 ? 844 : 900 }
+              const path = 'walk/' + width + '-' + theme
+              mkdirSync(path, { recursive: true })
+              const context = await browser.newContext({ viewport, colorScheme: theme, hasTouch: width === 390,
+                recordVideo: { dir: path, size: viewport } })
+              const page = await context.newPage()
+              const video = page.video()
+              const picture = async name => {
+                await page.waitForTimeout(450)
+                await page.screenshot({ path: path + '/' + name + '.png', animations: 'disabled' })
+              }
+              try {
+                await page.goto('http://127.0.0.1:6006/iframe.html?id=' + story + '&viewMode=story&globals=agentTheme:agent-' + theme)
+                const saved = page.getByRole('button',{name:'Saved order'})
+                await saved.waitFor({ timeout: 75000 })
+                await page.evaluate(() => document.fonts.ready)
+                const box = await saved.boundingBox()
+                if (box.width < 44 || box.height < 44) throw Error('The caret hit target is too small ' + JSON.stringify(box))
+                await picture('closed')
+                if (width === 390) await saved.tap()
+                else await saved.press('Enter')
+                const recent = page.getByRole('menuitemradio', { name: 'Newest first', checked: true })
+                await recent.waitFor()
+                await page.getByRole('button', {name:'Saved',exact:true, pressed:true}).waitFor()
+                const byTitle = page.getByRole('menuitemradio', { name: 'By title' })
+                if (width === 1440) await page.locator('[role=menuitemradio]:focus').waitFor()
+                await picture('menu')
+                if (width === 390) await byTitle.tap()
+                else { await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter') }
+                await recent.waitFor({state:'hidden'})
+                await page.locator('button[aria-label="Saved order"]:focus').waitFor()
+                const sorted = await page.getByRole('listitem').allTextContents()
+                if (sorted.length !== 3 || sorted.join() !== [...sorted].sort().join()) throw Error('List order did not change')
+                await picture('sorted')
+                await saved.press('Enter')
+                await page.getByRole('menuitemradio', {name:'By title',checked:true}).waitFor()
+                await page.keyboard.press('Escape')
+                await page.locator('button[aria-label="Saved order"]:focus').waitFor()
+                await page.waitForTimeout(600)
+              } catch (error) {
+                await picture('problem')
+                throw error
+              } finally {
+                await context.close()
+                await video.saveAs(path + '/walk.webm')
+                await video.delete()
+              }
+            }
+          } finally { await browser.close() }
+          JS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: picker-23a6dc6081c4dd53ab2bb64ff90ef1e2d2c28877
+          path: walk
+          if-no-files-found: error
+          retention-days: 7
