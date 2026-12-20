@@ -70,7 +70,11 @@ const HARNESS_LABELS: Partial<Record<Harness, readonly [name: string, descriptio
   'cli-base': ['CLI'],
 }
 
-const harnessLabel = (h: Harness): string => HARNESS_LABELS[h]?.[0] ?? HARNESS_BRAND[h]?.label ?? h
+// Older supported versions of the artwork package predate these brands.
+const legacyLabels: Partial<Record<Harness, string>> = {
+  prime: 'Prime Agent', exo: 'Exo', nanoclaw: 'NanoClaw', grok: 'Grok', nanocode: 'NanoCode',
+}
+const harnessLabel = (h: Harness): string => HARNESS_LABELS[h]?.[0] ?? HARNESS_BRAND[h]?.label ?? legacyLabels[h] ?? h
 
 /** lucide `lock` — the closed padlock on a pinned harness trigger. */
 function LockGlyph({ className }: { className?: string }) {
@@ -348,6 +352,10 @@ export interface AgentSessionControlsProps {
    *  harnesses the capability table allows for the selected model — the
    *  current harness always stays listed. */
   availableHarnesses?: ReadonlyArray<Harness>
+  /** A complete, source-aware offer for this model. The host resolves the pair on each
+   *  change because the model id can be an opaque key for a particular account.
+   *  Replaces availableHarnesses and local snapping. Unavailable rows remain searchable. */
+  harnessOffer?: Partial<Record<Harness, { unavailableReason?: string }>>
   /** Reasoning-effort value + setter. Shown only when the selected model
    *  `supportsReasoning`, matching `EffortPicker`'s guidance. */
   effort: string
@@ -432,12 +440,18 @@ function useCoherentHandlers(props: AgentSessionControlsProps) {
 
   const onModel = (next: string) => {
     onModelChange(next)
-    if (harnessLocked) return
+    if (harnessLocked || props.harnessOffer) return
     const nextHarness = snapHarnessToModel(harness, next)
     if (nextHarness !== harness) onHarnessChange(nextHarness)
   }
 
   const onHarness = (next: Harness) => {
+    if (harnessLocked) return
+    if (props.harnessOffer) {
+      const option = props.harnessOffer[next]
+      if (option && !option.unavailableReason) onHarnessChange(next)
+      return
+    }
     onHarnessChange(next)
     const snapped = snapModelToHarness(next, model, canonicalIds)
     if (snapped !== model) onModelChange(snapped)
@@ -453,6 +467,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
     model,
     harness,
     availableHarnesses,
+    harnessOffer,
     effort,
     onEffortChange,
     effortLevels,
@@ -473,11 +488,22 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
   const { containerRef: popoverRef, triggerRef, panelRef, triggerProps } = usePopover(open, setOpen)
   const panelId = useId()
 
-  // Offer only harnesses the capability table allows for the selected model
-  // (#802); the current harness stays listed so a pinned pair never loses its
-  // own row.
-  const offeredHarnesses = (availableHarnesses ?? (Object.keys(HARNESS_LABELS) as Harness[]))
-    .filter((h) => isHarness(h) && (h === harness || isModelCompatibleWithHarness(h, model)))
+  // Apply local model compatibility only to canonical ids. A source-aware host
+  // has already resolved its opaque catalog keys and owns the compatible pairs.
+  const offeredHarnesses = harnessOffer
+    ? Object.keys(harnessOffer).filter(isHarness)
+    : (availableHarnesses ?? (Object.keys(HARNESS_LABELS) as Harness[]))
+        .filter((h) => isHarness(h) && (h === harness || isModelCompatibleWithHarness(h, model)))
+  const harnessRows = harnessOffer && Object.fromEntries(offeredHarnesses.map(h => {
+    const reason = harnessOffer[h]?.unavailableReason
+    return [h, { disabled: !!reason, description: reason }]
+  }))
+
+  const harnessPicker = (fullWidth = false) => (
+    <HarnessPicker value={harness} onChange={next => { if (next) onHarness(next) }}
+      available={offeredHarnesses} optionsOverride={harnessRows}
+      lockReason={harnessLockReason} fullWidth={fullWidth} variant={variant} />
+  )
 
   const selectedModel = models.find((m) => m.id === model)
   const showEffort = selectedModel?.supportsReasoning ?? true
@@ -501,7 +527,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
       <AgentSettingsPopover summary={settingsSummary ?? selectedModel?.name ?? model} className={className}>
         {profileControl != null && <div className="space-y-1.5"><p className="text-xs font-medium text-muted-foreground">Profile</p>{profileControl}</div>}
         <div className="space-y-1.5"><p className="text-xs font-medium text-muted-foreground">Model</p>{modelPicker}</div>
-        {showHarness && <div className="space-y-1.5"><p className="text-xs font-medium text-muted-foreground">Harness</p><HarnessPicker value={harness} onChange={(next) => { if (next) onHarness(next) }} available={offeredHarnesses} lockReason={harnessLockReason} fullWidth variant={variant} /></div>}
+        {showHarness && <div className="space-y-1.5"><p className="text-xs font-medium text-muted-foreground">Harness</p>{harnessPicker(true)}</div>}
         {showEffort && <div className="space-y-1.5"><p className="text-xs font-medium text-muted-foreground">Reasoning effort</p><EffortPicker value={effort} onChange={onEffortChange} levels={effortLevels} fullWidth variant={variant} /></div>}
       </AgentSettingsPopover>
     )
@@ -512,15 +538,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
     return (
       <div className={`inline-session-pickers flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 ${className ?? ''}`}>
         {modelPicker}
-        {showHarness && (
-          <HarnessPicker
-            value={harness}
-            onChange={(next) => { if (next) onHarness(next) }}
-            available={offeredHarnesses}
-            lockReason={harnessLockReason}
-            variant={variant}
-          />
-        )}
+        {showHarness && harnessPicker()}
         {showEffort && <EffortPicker value={effort} onChange={onEffortChange} levels={effortLevels} variant={variant} />}
       </div>
     )
@@ -554,14 +572,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
               {showHarness && (
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-foreground">Harness</p>
-                  <HarnessPicker
-                    value={harness}
-                    onChange={(next) => { if (next) onHarness(next) }}
-                    available={offeredHarnesses}
-                    fullWidth
-                    lockReason={harnessLockReason}
-                    variant={variant}
-                  />
+                  {harnessPicker(true)}
                   <p className="text-xs leading-snug text-muted-foreground">
                     The engine that runs the agent. Switching it keeps your model choice compatible.
                   </p>

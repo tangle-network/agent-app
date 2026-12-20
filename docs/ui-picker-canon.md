@@ -38,6 +38,13 @@ Explicit effort selections travel in `AgentProfile.model.reasoningEffort`.
 `attachReasoningEffort` preserves other model hints and leaves Auto or omitted selections unchanged.
 Harness extensions remain reserved for native controls that their provider explicitly handles.
 
+When a model id identifies an account or a plan as well as a model, pass
+`harnessOffer` to `AgentSessionControls`. Include each harness and an
+`unavailableReason` for any that cannot run that choice. All three layouts
+keep these rows searchable. The host resolves the exact pair on each
+change and checks it again when starting a turn. The picker never guesses
+a model or a payment source from such a key.
+
 ## Current model menu
 
 `ModelPicker` opens with a bounded shortlist from the live Router catalogue.

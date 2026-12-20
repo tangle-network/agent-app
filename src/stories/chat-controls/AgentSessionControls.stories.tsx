@@ -31,6 +31,7 @@ const GLYPH_HARNESSES: Harness[] = [
   'nanoclaw',
   'pi',
   'prime',
+  'exo',
   'cli-base',
 ]
 
@@ -220,6 +221,21 @@ export const HarnessMenuOpen: Story = {
     <div className="pt-[460px]">
       <AutoClick selector="button[title='Harness']">
         {useSessionControls({ availableHarnesses: GLYPH_HARNESSES })}
+      </AutoClick>
+    </div>
+  ),
+}
+
+/** A model offered through a particular account. The host explains which runners can use it. */
+export const SourceAwareHarnesses: Story = {
+  parameters: { layout: 'padded' },
+  render: () => (
+    <div className="pt-[460px]">
+      <AutoClick selector="button[title='Harness']">
+        {useSessionControls({ harnessOffer: {
+          opencode: {}, pi: {}, prime: {}, exo: {}, codex: { unavailableReason: 'Choose a compatible model' },
+          hermes: { unavailableReason: 'Unavailable on this connection' }, amp: { unavailableReason: 'Chooses its own model' },
+        } })}
       </AutoClick>
     </div>
   ),
