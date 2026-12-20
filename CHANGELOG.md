@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.164
+
+- Give the tool renders' accent and code colors fallbacks that every app defines (#1760)
+
 ## 4.0.163
 
 - Confirmations return focus and keep phone margins; lighter dark fields and Brand error lines ship (#1758)
