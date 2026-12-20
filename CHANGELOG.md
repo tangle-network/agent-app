@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.172
+
+- Offer editable address suggestions in the shared workspace (#1768)
+
 ## 4.0.171
 
 - Recover an operator answer by turn ID after a dropped response (#1767)
