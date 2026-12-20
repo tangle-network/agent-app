@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.178
+
+- Start the chat composer on one line and put attachments inside it (#1776)
+
 ## 4.0.177
 
 - Reopen the current address choices with arrow keys after Escape (#1774)
