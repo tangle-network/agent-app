@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { renderToString } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AgentSettingsPopover } from './agent-settings-popover'
 import { AgentSessionControls } from './agent-session-controls'
 import { WorkspaceInitial, WorkspaceSwitcher } from './workspace-switcher'
@@ -106,6 +106,11 @@ describe('shared workspace switcher', () => {
 })
 
 describe('shared agent settings', () => {
+  beforeAll(() => vi.stubGlobal('matchMedia', (media: string) => ({
+    media, matches: false, addEventListener() {}, removeEventListener() {},
+  })))
+  afterAll(() => vi.unstubAllGlobals())
+
   it('does not mount interactive children until opened', () => {
     const child = vi.fn()
     function Child() { child(); return <button type="button">Profile</button> }
