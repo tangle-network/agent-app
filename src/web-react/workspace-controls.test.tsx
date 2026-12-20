@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { renderToString } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AgentSettingsPopover } from './agent-settings-popover'
 import { AgentSessionControls } from './agent-session-controls'
 import { WorkspaceInitial, WorkspaceSwitcher } from './workspace-switcher'
@@ -106,6 +106,11 @@ describe('shared workspace switcher', () => {
 })
 
 describe('shared agent settings', () => {
+  beforeAll(() => vi.stubGlobal('matchMedia', (media: string) => ({
+    media, matches: false, addEventListener() {}, removeEventListener() {},
+  })))
+  afterAll(() => vi.unstubAllGlobals())
+
   it('does not mount interactive children until opened', () => {
     const child = vi.fn()
     function Child() { child(); return <button type="button">Profile</button> }
@@ -149,8 +154,8 @@ describe('shared agent settings', () => {
     render(<AgentSessionControls models={models} model={models[0]!.id} onModelChange={vi.fn()} harness="opencode" onHarnessChange={onHarnessChange}
       effort="max" onEffortChange={vi.fn()} effortLevels={[{ id: 'max', label: 'Maximum' }]}
       layout="grouped" harnessLockReason="This conversation is pinned" profileControl={<button type="button">Domain profile</button>} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
-    const dialog = screen.getByRole('dialog', { name: 'Agent settings' })
+    fireEvent.click(screen.getByRole('button', { name: /thinking Maximum/i }))
+    const dialog = screen.getByRole('dialog', { name: 'Session settings' })
     expect(within(dialog).getByRole('button', { name: 'Domain profile' })).toBeTruthy()
     expect(within(dialog).getByText('Maximum')).toBeTruthy()
     const locked = within(dialog).getByRole('button', { name: /OpenCode/ })
