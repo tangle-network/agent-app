@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.183
+
+- Show how many agents the selected model can use in a searchable menu (#1782)
+
 ## 4.0.182
 
 - Chat shows new words, thoughts and tool output as they arrive (#1781)
