@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.182
+
+- Chat shows new words, thoughts and tool output as they arrive (#1781)
+
 ## 4.0.181
 
 - Show shared product logos in agent and model pickers (#1779)
