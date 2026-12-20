@@ -968,11 +968,13 @@ describe('external-agent HTTP customer journey', () => {
       // A deployed access check runs before the payer has enabled execution.
       // Exercise the published runner over the socket with real key issuance and revocation.
       const access = {
-        app: 'chat', origin, expectRevision: 'abc1234',
+        app: 'chat', origin, expectRevision: 'abc1234', allowHttpLoopback: true,
         member: { mode: 'password', email: 'external-client@example.test', password: 'fixture-only-password' },
       } as const
+      await expect(checkDeployedApp({ ...access, allowHttpLoopback: false })).rejects.toThrow('HTTPS origin')
+      await expect(checkDeployedApp({ ...access, origin: 'http://remote.invalid' })).rejects.toThrow('HTTPS origin')
       const results = await checkDeployedApp(access)
-      expect(results.map(row => [row.check, row.status])).toEqual([
+      expect(results.map(row => [row.check, row.status]), results[2]?.cause).toEqual([
         ['sign-in', 'pass'], ['revision', 'pass'], ['operator-access', 'pass'], ['key-revoke', 'pass'],
       ])
       expect(results[2]?.detail).toContain('operator:read')
@@ -980,6 +982,7 @@ describe('external-agent HTTP customer journey', () => {
       expect(missing.map(row => [row.check, row.status])).toEqual([
         ['sign-in', 'pass'], ['revision', 'pass'], ['operator-access', 'fail'], ['key-revoke', 'pass'],
       ])
+      expect(missing[2]?.cause).toContain('0 of the key')
       expect(executions).toBe(0)
 
       const read = await issue(['operator:read'])

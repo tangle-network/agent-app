@@ -29,6 +29,8 @@ export interface ConformanceOptions {
   app: string
   /** The deployed origin, e.g. `https://gtm.tangle.tools`. */
   origin: string
+  /** Only for a disposable HTTP fixture bound to 127.0.0.1. The CLI requires HTTPS. */
+  allowHttpLoopback?: boolean
   /** The member that signs in. Required: sign-in is the first thing a customer does. */
   member?: { mode: SignInMode; email: string; password: string }
   /** An operator key. Without one, the member mints a one-hour key for the requested scopes. */
@@ -70,6 +72,12 @@ export async function checkDeployedApp(options: ConformanceOptions): Promise<Che
     throw new Error('Only --checks access is supported. Exercise turns with the synthetic Worker fixture.')
   }
   const origin = options.origin.replace(/\/+$/, '')
+  const url = new URL(origin)
+  const allowHttpLoopback = options.allowHttpLoopback === true && /^http:\/\/127\.0\.0\.1:[1-9]\d*$/.test(origin)
+  if (url.username || url.password || url.pathname !== '/' || url.search || url.hash
+    || (url.protocol !== 'https:' && !allowHttpLoopback)) {
+    throw new Error('Conformance requires an HTTPS origin or an explicit loopback fixture')
+  }
   const secrets = [options.member?.password, options.operatorKey].filter((value): value is string => Boolean(value && value.length >= 6))
   const redact = (text: string) => secrets.reduce((out, secret) => out.split(secret).join('[redacted]'), text)
   const results: CheckResult[] = []
@@ -125,7 +133,7 @@ export async function checkDeployedApp(options: ConformanceOptions): Promise<Che
         secret = created.key
         minted = { id: created.id }
       }
-      const opened = await openOperatorAccess({ origin, key: secret, workspace: options.workspace })
+      const opened = await openOperatorAccess({ origin, key: secret, workspace: options.workspace, allowHttpLoopback })
       if (minted && opened.scopes.some(scope => scope !== 'operator:read')) {
         throw new Failure('the app granted more than the requested read-only scope')
       }

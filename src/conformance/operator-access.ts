@@ -46,10 +46,12 @@ export async function revokeKey(session: MemberSession, id: string): Promise<voi
 
 /** Resolve exactly one workspace through read-only operator routes. */
 export async function openOperatorAccess(
-  { origin, key, workspace }: { origin: string; key: string; workspace: string | undefined },
+  { origin, key, workspace, allowHttpLoopback }: {
+    origin: string; key: string; workspace: string | undefined; allowHttpLoopback: boolean
+  },
 ): Promise<OperatorAccess> {
   const client = createOperatorClient({
-    origin,
+    origin, allowHttpLoopback,
     getApiKey: () => key,
     fetchImpl: (url, init) => fetch(url, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(REQUEST_MS)]) : AbortSignal.timeout(REQUEST_MS) }),
   })
