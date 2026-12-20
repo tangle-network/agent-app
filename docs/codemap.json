@@ -31969,7 +31969,7 @@
           "name": "ProviderLogo",
           "kind": "function",
           "signature": "({ provider, size }: ProviderLogoProps) => ReactNode",
-          "doc": "The shared brand mark when one is bundled; a neutral monogram otherwise."
+          "doc": null
         },
         {
           "name": "ProviderLogoProps",
@@ -35356,7 +35356,7 @@
         {
           "name": "AgentWorkspaceLayout",
           "kind": "function",
-          "signature": "({ children, navItems, sessions, apps, agents, activeRoute, activeId, product, workspace, prewarm, ...sidebarProps }: A…",
+          "signature": "({ children, navItems, sessions, apps, agents, activeRoute, activeId, product, workspace, prewarm, accountBalance, ...s…",
           "doc": "The default agent workspace composition."
         },
         {

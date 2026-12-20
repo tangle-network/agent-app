@@ -131,7 +131,7 @@ interface AgentWorkspaceIdentity
 `function` — The default agent workspace composition.
 
 ```ts
-({ children, navItems, sessions, apps, agents, activeRoute, activeId, product, workspace, prewarm, ...sidebarProps }: A…
+({ children, navItems, sessions, apps, agents, activeRoute, activeId, product, workspace, prewarm, accountBalance, ...s…
 ```
 
 ### `AgentWorkspaceLayoutProps`

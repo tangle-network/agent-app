@@ -3304,7 +3304,7 @@ interface ProvenanceValueProps
 
 ### `ProviderLogo`
 
-`function` — The shared brand mark when one is bundled; a neutral monogram otherwise.
+`function`
 
 ```ts
 ({ provider, size }: ProviderLogoProps) => ReactNode
