@@ -183,6 +183,46 @@ async function ask(turns: readonly ConversationTurn[]) {
 
 Supply a stable `taskId`, a chat client that reports the served model, your driver options and private storage. Before reusing a prepared decision, recompute `userTurnContextDigest({ taskId, context: history })` from `@tangle-network/agent-eval/multishot` and compare it with `decision.contextDigest`. Verify the account, thread, brief and driver identity separately. Recover an interrupted submission through the session read-back before considering another send.
 
+## Link edited videos to the work they show
+
+After `finish()` and review, put the shareable clips and evidence in one folder.
+Use `buildJourneyChapters` in Node with `ffprobe` on PATH. Give it each retained
+MP4 or WebM in playback order. Each clip starts its own clock at zero. Use
+integer milliseconds from the final edit, unique IDs and single-line captions.
+
+```ts
+import { buildJourneyChapters, journeyChapterAt, journeyChapterVtt, verifyJourneyChapters } from '@tangle-network/agent-app/journeys'
+
+const timeline = await buildJourneyChapters(folder, [
+  { file: 'video/start.mp4', device: 'desktop', chapters: [
+    { id: 'save', atMs: 650, caption: 'Save the draft', href: 'proof/draft.json' },
+  ] },
+  { file: 'video/return.webm', device: 'phone', original: privateCapture, chapters: [
+    { id: 'resume', atMs: 100, caption: 'Reopen the same draft', href: 'review.html#draft/1' },
+  ] },
+], checkLink)
+
+const track = journeyChapterVtt(timeline, 1) // second clip, local clock
+const active = journeyChapterAt(timeline, timeline.clips[1]!.startMs + 500)
+const originals = new Map([['video/return.webm', privateCapture]])
+await verifyJourneyChapters(folder, timeline, originals, checkLink)
+```
+
+Save the timeline as JSON alongside the clips. Omit the track index for the whole
+edit. A chapter ends as the next one begins or its clip ends. Before the first
+cue in a clip, the active chapter is `null`. Use `composite` for a mixed-device edit.
+
+Both calls hash local files and reject symlinks and paths outside the folder.
+Pass a `checkLink(href)` that returns a boolean or a promise of one to check that
+the rendered page shows the intended record. Without it, only the file behind
+the link is checked. Review captions and linked files for sensitive content.
+
+Recheck the saved timeline against the delivered folder. An optional absolute
+`original` path stays with the recorder. Only its digest goes into the timeline.
+Verification returns `verifiedOriginals` and `unverifiedOriginals` so a reviewer
+without the private files can distinguish the two. Keep a trusted copy of the
+timeline for comparison. File checks alone cannot confirm the task succeeded.
+
 ## Rules every journey keeps
 
 - Sign-in happens over HTTP and is cached per identity, so no frame shows a login form. Never press Sign out in a shared session; a journey that signs out opens its context with `{ fresh: true }`.

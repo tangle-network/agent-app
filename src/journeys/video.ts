@@ -64,16 +64,22 @@ function ff(args: string[]): void {
   execFileSync('nice', ['-n', '10', 'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'inherit', 'inherit'] })
 }
 
-export function probeSeconds(file: string): number {
-  const out = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', file], { encoding: 'utf8' }).trim()
-  const n = Number(out)
-  if (!Number.isFinite(n) || n <= 0) throw new Error(`ffprobe could not read the duration of ${file}: ${out}`)
+export function probeSeconds(file: string, container?: 'mov' | 'matroska'): number {
+  // For retained clips require an actual video stream in the named container.
+  // Never follow a playlist or URL masquerading as a local recording.
+  const input = container ? ['-protocol_whitelist', 'file', '-f', container, '-select_streams', 'V:0'] : []
+  const entries = container ? 'stream=width,height:format=duration' : 'format=duration'
+  const out = execFileSync('ffprobe', ['-v', 'error', ...input, '-show_entries', entries, '-of', 'json', file], { encoding: 'utf8' })
+  const { streams, format } = JSON.parse(out)
+  if (container && !(streams?.[0]?.width > 0 && streams[0].height > 0)) throw new Error(`Missing video stream in ${file}`)
+  const n = Number(format?.duration)
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`ffprobe could not read the duration of ${file}`)
   return n
 }
 
 const pad2 = (n: number) => String(Math.floor(n)).padStart(2, '0')
 const mmss = (s: number) => `${pad2(s / 60)}:${pad2(s % 60)}`
-const srtTime = (s: number) => {
+export const srtTime = (s: number) => {
   const ms = Math.max(0, Math.round(s * 1000))
   return `${pad2(ms / 3_600_000)}:${pad2((ms / 60_000) % 60)}:${pad2((ms / 1000) % 60)},${String(ms % 1000).padStart(3, '0')}`
 }

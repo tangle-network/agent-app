@@ -121,6 +121,33 @@ This covers one forward release. Keep route-level recovery for older tabs
 and rollbacks, and keep backend contracts compatible with the prior client.
 Do not retain a build containing assets that must be withdrawn.
 
+### Let the old deployment serve new pages
+
+During propagation, new HTML can reach a browser before requests for its
+scripts and styles reach the new deployment. For [Cloudflare's two-step
+rollout](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/#plan-for-related-requests),
+run the normal carry above, qualify the new archive and keep both originals.
+Extract a **disposable copy** of the verified prior output for the first step.
+
+```sh
+pnpm exec agent-app-carry-assets \
+  --stage-into "$staging/.cloudflare/output" \
+  --next "$qualified_release/.cloudflare/output"
+```
+
+1. Qualify and deploy the staged copy through the normal release path. It
+   keeps the prior HTML, Worker and inventory and adds the next release's
+   hashed client files. Check unversioned files and API compatibility separately.
+2. Allow that deployment to propagate. Verify prior HTML plus new file bytes
+   and MIME types on every hostname, then deploy the untouched qualified new
+   output. Verify a fresh page and an open tab. Serialize these deployments.
+
+The CLI requires a carry inventory on `--next` and checks the shared files
+byte for byte. The release owner still verifies both archive digests.
+`agent-app-stage.json` marks the temporary copy before files move. Discard
+that copy on failure. The CLI refuses it as input to any later carry or stage.
+Use the final archive as the prior release next time.
+
 ## Keep the Worker's chunks out of cycles
 
 Cloudflare evaluates a Worker's chunks in import order.
