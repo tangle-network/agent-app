@@ -43,7 +43,7 @@ import {
   type Harness,
 } from '../harness'
 import type { CatalogModel } from '../runtime/model-catalog'
-import { ModelPicker, EffortPicker, CheckGlyph, fieldPickerTriggerClass, OVERLAY_SHADOW, pickerRootClass, PopoverSurface, quietPickerTriggerClass, usePopover } from './controls'
+import { ModelPicker, EffortPicker, CheckGlyph, fieldPickerTriggerClass, OVERLAY_SHADOW, pickerRootClass, PopoverSurface, quietPickerTriggerClass, useBrowserLayoutEffect, usePopover } from './controls'
 import type { EffortLevel, ModelPickerProps, PickerVariant } from './controls'
 import { PickerTrigger, PICKER_OPTION_LABEL, PICKER_OPTION_DETAIL } from './picker-presentation'
 import { HarnessGlyph } from './harness-glyphs'
@@ -142,11 +142,21 @@ export interface ChoicePickerProps {
   title?: string
   'aria-label'?: string
   'aria-describedby'?: string
+  /** Start in the menu after a navigation remount. This does not emit an open event. */
+  defaultOpen?: boolean
+  /** Restore focus to the trigger on mount. An open menu takes precedence. */
+  autoFocus?: boolean
+  /** User opens or dismisses the menu. The picker owns its open state. */
+  onOpenChange?: (open: boolean) => void
 }
 
+// A separate trigger beside an existing label. Only this variant requires an explicit name.
+type CaretChoicePickerProps = Omit<ChoicePickerProps, 'variant'> & { variant: 'caret'; 'aria-label': string }
+
 export function ChoicePicker({ value, onChange, options, placeholder = '', fullWidth = false, lockReason, variant = 'chip', disabled = false,
-  id, title, 'aria-label': ariaLabel, 'aria-describedby': ariaDescribedBy }: ChoicePickerProps) {
+  id, title, 'aria-label': ariaLabel, 'aria-describedby': ariaDescribedBy, defaultOpen, autoFocus, onOpenChange }: ChoicePickerProps | CaretChoicePickerProps) {
   const [requestedOpen, setRequestedOpen] = useState(false)
+  const pendingFocus = useRef<'menu' | 'trigger' | null>(defaultOpen ? 'menu' : autoFocus ? 'trigger' : null)
   const [filter, setFilter] = useState('')
   const find = useRef<HTMLInputElement>(null)
   const searchable = options.length > 6
@@ -155,7 +165,8 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
   const setOpen = useCallback((next: boolean) => {
     setRequestedOpen(next)
     if (!next) setFilter('')
-  }, [])
+    onOpenChange?.(next)
+  }, [onOpenChange])
   const open = requestedOpen && !disabled
   const [hintOpen, setHintOpen] = useState(false)
   const { containerRef, triggerRef, panelRef, triggerProps } = usePopover(open, setOpen)
@@ -164,9 +175,27 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
   const reasonId = useId()
   const locked = lockReason !== undefined
   const field = variant === 'field'
+  const caret = variant === 'caret'
   const showHint = () => setHintOpen(true)
   const hideHint = () => setHintOpen(false)
   const selected = options.find((o) => o.value === value)
+  const choices = useCallback(() => Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>('button[role="menuitemradio"]:enabled') ?? []), [panelRef])
+  const focusChoice = useCallback((direction: number) => {
+    const rows = choices()
+    const current = rows.find(row => row.getAttribute('aria-checked') === 'true')
+    const target = current ?? rows.at(direction < 0 ? -1 : 0) ?? find.current ?? triggerRef.current
+    target?.focus()
+  }, [choices, triggerRef])
+  // Open after the trigger mounts so PopoverSurface can find its modal owner and place the portal.
+  // A destination restoring the menu must not ask its host to navigate again.
+  useBrowserLayoutEffect(() => {
+    if (!pendingFocus.current) return
+    if (pendingFocus.current === 'menu' && !disabled && !locked) {
+      if (!open) { setRequestedOpen(true); return }
+      focusChoice(1)
+    } else if (pendingFocus.current === 'trigger') triggerRef.current?.focus({ preventScroll: true })
+    pendingFocus.current = null
+  }, [disabled, locked, open, focusChoice, triggerRef])
   const choose = (next: string) => {
     triggerRef.current?.focus({ preventScroll: true })
     onChange(next)
@@ -183,7 +212,6 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
       return
     }
     const direction = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0
-    const choices = () => Array.from(panelRef.current?.querySelectorAll<HTMLButtonElement>('button[role="menuitemradio"]:enabled') ?? [])
     if (!open) {
       if (!direction && key !== 'Enter' && key !== ' ') return
       event.preventDefault()
@@ -191,10 +219,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
       requestAnimationFrame(() => {
         if (document.activeElement !== triggerRef.current) return
         if (find.current && !direction) { find.current.focus(); return }
-        const rows = choices()
-        const current = rows.find(row => row.getAttribute('aria-checked') === 'true')
-        const target = current ?? rows.at(direction < 0 ? -1 : 0)
-        target?.focus()
+        focusChoice(direction)
       })
       return
     }
@@ -219,36 +244,42 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
   }
   return (
     <div ref={containerRef} className={pickerRootClass(fullWidth || field)} data-session-picker="choice" onKeyDown={navigate}>
-      <PickerTrigger variant={variant} icon={selected?.icon} trailing={locked ? <LockGlyph className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : undefined}
+      <PickerTrigger variant={caret ? 'quiet' : variant} icon={selected?.icon} trailing={locked ? <LockGlyph className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : undefined}
         {...triggerProps}
         id={id}
         disabled={disabled}
         aria-label={ariaLabel}
-        aria-haspopup={locked ? undefined : true}
+        aria-haspopup={locked ? undefined : caret ? 'menu' : true}
         aria-expanded={locked ? undefined : open}
-        aria-controls={!locked && open ? panelId : undefined}
+        aria-controls={!locked && open ? (caret ? panelId + '-options' : panelId) : undefined}
         aria-disabled={locked || undefined}
-        aria-describedby={[locked ? reasonId : undefined, ariaDescribedBy].filter(Boolean).join(' ') || undefined}
-        onClick={locked ? undefined : () => setOpen(!open)}
+        aria-describedby={[caret ? panelId + '-value' : undefined, locked ? reasonId : undefined, ariaDescribedBy].filter(Boolean).join(' ') || undefined}
+        onClick={locked ? undefined : () => {
+          if (caret && !open) pendingFocus.current = 'menu'
+          setOpen(!open)
+        }}
         onMouseEnter={locked ? showHint : undefined}
         onMouseLeave={locked ? hideHint : undefined}
         onFocus={locked ? showHint : undefined}
         onBlur={locked ? hideHint : undefined}
-        title={title}
+        title={title ?? (caret ? ariaLabel : undefined)}
         data-state={!locked && open ? 'open' : 'closed'}
         className={
-          field
+          caret
+            ? `${quietPickerTriggerClass({ interactive: !locked && !disabled })} min-h-[44px] w-[44px] justify-center disabled:opacity-50`
+            : field
             ? fieldPickerTriggerClass({ interactive: !locked && !disabled })
             : variant === 'quiet'
             ? `${quietPickerTriggerClass({ interactive: !locked })} w-full justify-between`
             : `w-full ${locked ? 'cursor-default hover:bg-transparent' : ''}`
         }
       >
-        <span className={`flex min-w-0 items-center ${field ? 'flex-1 gap-2' : 'gap-1.5'}`}>
+        {!caret && <span className={`flex min-w-0 items-center ${field ? 'flex-1 gap-2' : 'gap-1.5'}`}>
           {variant !== 'chip' && selected?.icon && <span aria-hidden className="inline-flex shrink-0">{selected.icon}</span>}
           <span title={selected?.label} className={`choice-value truncate ${value ? '' : 'text-muted-foreground'}`}>{selected?.label ?? placeholder}</span>
-        </span>
+        </span>}
       </PickerTrigger>
+      {caret && <span id={panelId + '-value'} className="sr-only">{selected?.label ?? (value || placeholder)}</span>}
       {locked && (
         <>
           <span id={reasonId} className="sr-only">
@@ -272,9 +303,9 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
         contentKey={needle}
         triggerRef={triggerRef}
         panelRef={panelRef}
-        matchTriggerWidth
-        side={field ? 'below' : undefined}
-        className={`flex max-h-80 min-w-[min(15.5rem,calc(100vw-2rem))] max-w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-card-edge bg-popover p-1 ${OVERLAY_SHADOW}`}
+        matchTriggerWidth={!caret}
+        side={field || caret ? 'below' : undefined}
+        className={`flex max-h-80 ${caret ? 'min-w-[min(11rem,calc(100vw-2rem))]' : 'min-w-[min(15.5rem,calc(100vw-2rem))]'} max-w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-card-edge bg-popover p-1 ${OVERLAY_SHADOW}`}
       >
         {searchable && <div className="relative shrink-0 p-1">
           <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/>

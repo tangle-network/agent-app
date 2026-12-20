@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
 
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@tangle-network/ui/primitives'
-import { AgentSessionControls, HarnessGlyph, HarnessPicker, type AgentSessionControlsProps } from '../../web-react'
+import { Button, Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@tangle-network/ui/primitives'
+import { AgentSessionControls, ChoicePicker, HarnessGlyph, HarnessPicker, type AgentSessionControlsProps } from '../../web-react'
 import type { Harness } from '../../harness'
 import { AutoClick, catalogModels, DEFAULT_MODEL_ID, NON_REASONING_MODEL_ID, withPopoverHeadroom } from './fixtures'
 
@@ -112,6 +112,51 @@ export const Quiet: Story = {
       </div>
     </div>
   ),
+}
+
+const collections = ['Drafts', 'Saved'] as const
+const documents = {
+  Drafts: ['Workshop notes', 'Budget proposal', 'Design review'],
+  Saved: ['Release checklist', 'Accessibility guide', 'Interview questions'],
+}
+const orders = [{ value: 'recent', label: 'Newest first' }, { value: 'title', label: 'By title' }]
+
+// The choice belongs to its section. Switching sections or sorting remounts the pickers as a route change would.
+function CollectionOrder() {
+  const [section, select] = useState<(typeof collections)[number]>('Drafts')
+  const [sort, setSort] = useState({ Drafts: 'recent', Saved: 'recent' })
+  const [focus, restore] = useState<'menu' | 'trigger' | null>(null)
+  const rows = documents[section].slice()
+  if (sort[section] === 'title') rows.sort()
+  return (
+    <div className="w-[min(26rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-card-edge bg-card">
+      <div role="group" aria-label="Document collections" className="flex border-b border-card-edge py-1">
+        {collections.map(name => (
+          <div key={name} className="flex flex-1 items-center justify-center">
+            <Button type="button" variant="ghost" aria-pressed={section === name} className="min-h-11 px-2 aria-pressed:text-primary"
+              onClick={() => { restore(null); select(name) }}>{name}</Button>
+            <ChoicePicker key={section + sort[section]} variant="caret" aria-label={name + ' order'}
+              options={orders} value={sort[name]}
+              defaultOpen={section === name && focus === 'menu'}
+              autoFocus={section === name && focus === 'trigger'}
+              onOpenChange={open => { if (open && section !== name) { restore('menu'); select(name) } }}
+              onChange={value => { restore('trigger'); setSort(previous => ({ ...previous, [name]: value })) }} />
+          </div>
+        ))}
+      </div>
+      <ul aria-label={section} aria-live="polite" className="divide-y divide-card-edge px-4">
+        {rows.map(row => <li className="py-3 text-base" key={row}>{row}</li>)}
+      </ul>
+    </div>
+  )
+}
+
+/** Open Saved order from Drafts, change the order, then press the label to switch back without opening a menu. */
+export const ChoiceCaret: Story = { render: () => <CollectionOrder /> }
+
+/** The second caret switches the collection and keeps its menu open outside the clipped card. */
+export const ChoiceCaretOpen: Story = {
+  render: () => <AutoClick selector="button[aria-label='Saved order']"><CollectionOrder /></AutoClick>,
 }
 
 /** Single-harness product — the harness pill is hidden entirely. */
