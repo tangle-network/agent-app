@@ -58,7 +58,7 @@ describe('ModelPicker maker logo', () => {
     const hosted: CatalogModel = { ...base, id: 'fal-ai/veo3.1', name: 'Veo 3.1', provider: 'fal', maker: 'google', output: 'video' }
     render(<ModelPicker value="fal-ai/veo3.1" onChange={() => {}} models={[gpt, hosted]} />)
     const trigger = screen.getByRole('button', { name: /Veo 3\.1/ })
-    expect(trigger.querySelector('svg[aria-label]')?.getAttribute('aria-label')).toBe('google')
+    expect(trigger.querySelector('[data-product-mark]')?.getAttribute('data-product-mark')).toBe('google')
     fireEvent.click(trigger)
     fireEvent.change(screen.getByLabelText('Search all models'), { target: { value: 'google' } })
     expect(screen.getAllByRole('button', { name: /Veo 3\.1/ }).length).toBeGreaterThan(0)
