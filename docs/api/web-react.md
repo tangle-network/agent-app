@@ -4,7 +4,7 @@
 
 Source: `src/web-react/index.tsx`
 
-661 exports.
+663 exports.
 
 ### `acceptRejectionReason`
 
@@ -772,6 +772,14 @@ interface ChatToolCallInfo
 
 ```ts
 (call: ChatToolCallInfo) => ToolPart
+```
+
+### `ChatTryAgainInput`
+
+`interface` — A failed answer and the viewer's question that began it, for {@link ChatMessagesProps.onTryAgain}.
+
+```ts
+interface ChatTryAgainInput
 ```
 
 ### `ChatTurnFilePartInput`
@@ -2734,12 +2742,20 @@ Record<string, ToolRenderer>
 type NoticeKind
 ```
 
+### `noticeOffersTryAgain`
+
+`function` — Whether a transcript notice offers Try again.
+
+```ts
+(notice: { noticeKind?: unknown; code?: unknown; retryable?: unknown; text?: unknown; }) => boolean
+```
+
 ### `noticePart`
 
 `function` — Builds the persisted/streamed `notice` part — a one-line transcript notice explaining an out-of-band event (warning, auto-declined interaction, turn error).
 
 ```ts
-(noticeKind: NoticeKind, id: string, text: string, code?: string | undefined, detail?: string | undefined) => NoticePer…
+(noticeKind: NoticeKind, id: string, text: string, code?: string | undefined, detail?: string | undefined, retryable?:…
 ```
 
 ### `noticePartKey`

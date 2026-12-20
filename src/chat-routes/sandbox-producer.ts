@@ -50,6 +50,7 @@ import type { ModelPolicy } from '../policy-filters/index'
 import { isTerminalPromptEvent } from '../sandbox/prompt-events'
 import { SandboxRunError } from '../sandbox/sandbox-run-error'
 import { isSandboxRunDispatchRefusal } from '../sandbox/transient-failure'
+import { failureClassOffersTryAgain } from '../web/turn-failure-retry'
 import {
   failureIds,
   failureCode,
@@ -534,9 +535,11 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
           const reason = failureReason(record)
           const view = person.view(reason, failureCode(record), event.data?.statusCode ?? event.data?.status, failureIds(event.data))
           const errorContent = failureText(view, projectionState.fullText)
+          // Try again is offered unless the failure's class repeats or the box said a retry cannot help.
+          const retryable = failureClassOffersTryAgain(view.class) && asRecord(record.data)?.retryable !== false
           if (options.errorNotice) {
             const code = view.class === 'model_key_refused' ? MODEL_KEY_REFUSED_CODE : failureCode(record) ?? 'sandbox.stream_error'
-            yield* emitErrorNotice(errorContent, code)
+            yield* emitErrorNotice(errorContent, code, retryable)
           } else if (options.includeErrorText !== false) {
             const errorDelta = projectionState.fullText ? `\n\n---\n${errorContent}` : errorContent
             projectionState.fullText += errorDelta
@@ -544,7 +547,7 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
           }
           projectionState.interactionOutcome = 'expired'
           yield* emitTerminalizedTools()
-          yield toProducerWireEvent(record)
+          yield toProducerWireEvent({ ...record, data: { ...asRecord(record.data), retryable } })
           continue
         }
 
@@ -566,8 +569,9 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
       const view = person.view(diagnostic.reason, diagnostic.code, statusCode,
         { ...failureIds(asRecord(streamErr)?.diagnostics), failureNote: diagnostic.failureNote })
       const userMessage = failureText(view, projectionState.fullText)
+      const retryable = failureClassOffersTryAgain(view.class)
       if (options.errorNotice) {
-        yield* emitErrorNotice(userMessage, diagnostic.code)
+        yield* emitErrorNotice(userMessage, diagnostic.code, retryable)
       } else if (options.includeErrorText !== false) {
         const errorDelta = projectionState.fullText
           ? `\n\n---\n${userMessage}`
@@ -578,7 +582,7 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
       projectionState.interactionOutcome = 'expired'
       yield* emitTerminalizedTools()
       // The status goes with the reason, so the event reads on the wire as the text above reads.
-      yield toProducerWireEvent({ type: 'error', data: { message: diagnostic.reason, code: diagnostic.code,
+      yield toProducerWireEvent({ type: 'error', data: { message: diagnostic.reason, code: diagnostic.code, retryable,
         ...(statusCode !== undefined ? { statusCode } : {}), details: { failureNote: diagnostic.failureNote } } })
     } finally {
       reasoningClock.settle()
@@ -714,12 +718,12 @@ function createSandboxProjection(projectionState: SandboxProjectionState, pendin
   }
 
   /** `errorNotice` mode: the terminal error as a persisted `error` notice part,
-   *  so the durable row says "this turn failed" in a typed field. */
-  function* emitErrorNotice(text: string, code: string): Generator<ProducerWireEvent, void, unknown> {
+   *  so the durable row says "this turn failed" in a typed field, and whether it offers Try again. */
+  function* emitErrorNotice(text: string, code: string, retryable: boolean): Generator<ProducerWireEvent, void, unknown> {
     projectionState.errorNoticeCount += 1
-    const notice = noticePart('error', `error-${projectionState.errorNoticeCount}`, text, code)
+    const notice = noticePart('error', `error-${projectionState.errorNoticeCount}`, text, code, undefined, retryable)
     recordPersistedPart(notice, undefined, noticePartKey(notice.id))
-    yield { type: 'notice', id: notice.id, noticeKind: 'error', text, code }
+    yield { type: 'notice', id: notice.id, noticeKind: 'error', text, code, retryable }
   }
 
 

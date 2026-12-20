@@ -1,5 +1,5 @@
 /** Message-thread composition and per-message presentation. */
-import { useEffect, useMemo, useState, memo, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, memo, type ReactNode } from 'react'
 import { isViewerMessage, MessageAuthor, partitionBySpeaker, SpeakerHeader, TRANSCRIPT_TEXT, type SpeakerPart } from '@tangle-network/ui/chat'
 import { Markdown } from '@tangle-network/ui/markdown'
 import { CopyButton } from '@tangle-network/ui/primitives'
@@ -17,8 +17,10 @@ import { ThinkingRow as TimelineThinkingRow } from './tool-renders/activity-row'
 import { useChatScroll, useMessageFollow } from './chat-scroll'
 
 import type { CatalogModel } from '../runtime/model-catalog'
-import type { ChatMessageSegment, ChatToolCallInfo, ChatUiMessage, ProposalApprovalHandlers, ToolDetailRenderers } from './chat-message-types'
+import type { ChatMessageSegment, ChatToolCallInfo, ChatTryAgainInput, ChatUiMessage, ProposalApprovalHandlers, ToolDetailRenderers } from './chat-message-types'
 import type { ChatMessagesProps } from './chat-message-types'
+import type { ComposerSendResult } from './chat-composer-types'
+import { failedAnswerQuestions } from './failed-answer'
 import { ChatEmptyState } from './chat-empty-state'
 import { chatReasoningFromParts } from './chat-stream'
 import { segmentsFromParts, toolCallsFromParts } from './message-projection'
@@ -99,6 +101,37 @@ function CopyMessageButton({ text }: { text: string }) {
   )
 }
 
+/** The Try again button's look: the stream error row's Retry, inside the notice. */
+const TRY_AGAIN_BUTTON = `shrink-0 rounded border border-destructive/40 bg-card px-2 py-0.5 text-xs font-medium text-destructive transition hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-60 ${POPOVER_OPTION_FOCUS}`
+const TRY_AGAIN_NOT_SENT = 'Your question was not sent again.'
+
+type TryAgainState = { state: 'idle' | 'sending' | 'sent'; error?: string }
+
+function lastErrorNoticeIndex(segments: readonly ChatMessageSegment[] | undefined): number {
+  for (let index = (segments?.length ?? 0) - 1; index >= 0; index--) {
+    const segment = segments![index]!
+    if (segment.kind === 'notice' && segment.tone === 'error') return index
+  }
+  return -1
+}
+
+/** A failed answer's Try again inside its notice: sends the question again through the product, then reads "Sent
+ *  again"; a refused send keeps the button and shows why. */
+function TryAgainControl({ state, busy, onClick }: { state: TryAgainState; busy: boolean; onClick: () => void }) {
+  return (
+    <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
+      {state.state === 'sent' ? (
+        <span role="status" className="text-xs text-muted-foreground">Sent again</span>
+      ) : (
+        <button type="button" onClick={onClick} disabled={busy || state.state === 'sending'} className={TRY_AGAIN_BUTTON}>
+          Try again
+        </button>
+      )}
+      {state.error && <p role="alert" className="max-w-[16rem] text-right text-xs">{state.error}</p>}
+    </div>
+  )
+}
+
 function AssistantMessageImpl({
   msg,
   streaming,
@@ -116,6 +149,9 @@ function AssistantMessageImpl({
   workProductCards,
   messageClassName,
   chrome,
+  tryAgainQuestion,
+  onTryAgain,
+  tryAgainBusy = false,
 }: {
   msg: SpokenMessage
   streaming: boolean
@@ -133,6 +169,10 @@ function AssistantMessageImpl({
   workProductCards?: { onOpen?: (part: WorkProductPersistedPart) => void }
   messageClassName: string
   chrome: 'labeled' | 'quiet'
+  /** The viewer's question this failed answer may send again; absent offers no Try again. */
+  tryAgainQuestion?: ChatUiMessage
+  onTryAgain?: (input: ChatTryAgainInput) => ComposerSendResult
+  tryAgainBusy?: boolean
 }) {
   // With a registry, a producer that only sets `toolCalls` still renders its calls as timeline rows.
   const segments = msg.segments?.length || !tools || !msg.toolCalls?.length ? msg.segments : [
@@ -149,6 +189,23 @@ function AssistantMessageImpl({
   ))
 
   const inlineReasoning = Boolean(segments?.some((s) => s.kind === 'reasoning'))
+  const [tryAgain, setTryAgain] = useState<TryAgainState>({ state: 'idle' })
+  const sendAgain = async () => {
+    if (!tryAgainQuestion || !onTryAgain) return
+    setTryAgain({ state: 'sending' })
+    try {
+      const outcome = await onTryAgain({ answer: msg, question: tryAgainQuestion })
+      setTryAgain(typeof outcome === 'object' && outcome !== null && outcome.ok === false
+        ? { state: 'idle', error: outcome.error?.trim() || TRY_AGAIN_NOT_SENT }
+        : { state: 'sent' })
+    } catch (error) {
+      setTryAgain({ state: 'idle', error: error instanceof Error && error.message.trim() ? error.message : TRY_AGAIN_NOT_SENT })
+    }
+  }
+  // Drawn in the row's last error notice, which is what said the answer failed.
+  const tryAgainAt = !streaming && ((tryAgainQuestion && onTryAgain) || tryAgain.state === 'sent')
+    ? lastErrorNoticeIndex(segments)
+    : -1
   const answerScroll = useChatScroll()
   const quiet = chrome === 'quiet'
   const actions = quiet ? renderAssistantActions?.(msg) : null
@@ -205,6 +262,10 @@ function AssistantMessageImpl({
           toolRenderers={toolRenderers}
           tools={tools}
           messageClassName={messageClassName}
+          noticeActionIndex={tryAgainAt}
+          noticeAction={tryAgainAt >= 0
+            ? <TryAgainControl state={tryAgain} busy={tryAgainBusy} onClick={() => void sendAgain()} />
+            : undefined}
         />
       ) : (
         <>
@@ -428,6 +489,7 @@ export function ChatMessages({
   workProductCards,
   viewerId,
   renderUserExtras,
+  onTryAgain,
 }: ChatMessagesProps) {
   // Brand's one transcript scale for both roles: they differ only by alignment
   // and surface. `large` raises the shared size token, never one role's size.
@@ -440,6 +502,24 @@ export function ChatMessages({
   const assistantMessageClassName = `${messageClassName} bg-transparent text-[hsl(var(--foreground))]`
   const renderBody = renderMarkdown ?? renderDefaultMarkdown
   const messages = useMemo(() => splitBySpeaker(storedMessages), [storedMessages])
+  // Failed answers that offer Try again, each with the viewer's question to send again.
+  const offersTryAgain = Boolean(onTryAgain)
+  const tryAgainQuestions = useMemo(
+    () => (offersTryAgain ? failedAnswerQuestions(storedMessages, viewerId) : undefined),
+    [offersTryAgain, storedMessages, viewerId],
+  )
+  // One callback for every row, so a new product callback each render does not re-render the memoized rows.
+  const tryAgainRef = useRef(onTryAgain)
+  tryAgainRef.current = onTryAgain
+  const tryAgainLatest = useCallback((input: ChatTryAgainInput) => tryAgainRef.current?.(input), [])
+  // While the thread's own error row offers Retry, the answer it is about offers no second control.
+  const retriedAnswerId = error && onRetry
+    ? [...storedMessages].reverse().find((message) => message.role === 'assistant')?.id
+    : undefined
+  const tryAgainProps = (msg: SpokenMessage) => {
+    const question = msg.splitFrom || msg.id === retriedAnswerId ? undefined : tryAgainQuestions?.get(msg.id)
+    return question ? { tryAgainQuestion: question, onTryAgain: tryAgainLatest, tryAgainBusy: Boolean(loading) } : {}
+  }
   // The row the turn in flight writes. Its responders answer at the same time,
   // so every share of it streams until that responder reports its end.
   const liveId = loading ? storedMessages[storedMessages.length - 1]?.id : undefined
@@ -521,6 +601,7 @@ export function ChatMessages({
             workProductCards={workProductCards}
             messageClassName={assistantMessageClassName}
             chrome={chrome}
+            {...tryAgainProps(msg)}
           />
         ),
       )}

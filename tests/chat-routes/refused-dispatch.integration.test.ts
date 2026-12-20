@@ -4,6 +4,7 @@ import type { SandboxInstance } from '@tangle-network/sandbox'
 import { expect, it } from 'vitest'
 import { createChatTurnRoutes, type ChatTurnDefaultBackend, type ChatTurnMessageStore } from '../../src/chat-routes/index'
 import { NATIVE_DISPATCH_REFUSED_ERROR } from '../../src/chat-routes/native-completion'
+import { ANSWER_NOT_ARRIVED_TEXT } from '../../src/chat-routes/failure-wording'
 import { createNativeCompletionOwner } from '../../src/preset-cloudflare/native-completion-owner'
 import type { NativeCompletionPayload } from '../../src/preset-cloudflare/native-completion-store'
 import { runNativeCompletionWorkflow } from '../../src/preset-cloudflare/native-completion-workflow'
@@ -22,6 +23,8 @@ import { sqliteD1 } from '../launch-invariants/sqlite-d1'
  */
 const WORKSPACE = 'refused-workspace'
 const REFUSAL = 'This session cannot carry runtimeSecrets; create an isolated session first.'
+/** A refusal that names missing funds: it fails the same way again until the person adds funds. */
+const UNFUNDED = 'Insufficient credits to run this agent.'
 const auth = { secret: MEMORY_TURN_STREAM_AUTH_SECRET }
 
 async function boundary() {
@@ -50,9 +53,9 @@ async function boundary() {
       if (path === '/v1/sandboxes/refused-box/runtime/messages/turns') return void response.writeHead(204).end()
       if (path.startsWith('/v1/sandboxes/refused-box/runtime/agents/sessions/')) return json(404, { error: { code: 'NOT_FOUND', message: 'No such session.' } })
       if (request.method === 'POST' && path === '/v1/sandboxes/refused-box/runtime/agents/run/stream') {
-        return (JSON.parse(body) as { sessionId: string }).sessionId.startsWith('unknown-')
-          ? json(500, { error: { code: 'INTERNAL_ERROR', message: 'The sidecar failed before it answered.' } })
-          : json(400, { error: { code: 'VALIDATION_ERROR', message: REFUSAL } })
+        const sessionId = (JSON.parse(body) as { sessionId: string }).sessionId
+        if (sessionId.startsWith('unknown-')) return json(500, { error: { code: 'INTERNAL_ERROR', message: 'The sidecar failed before it answered.' } })
+        return json(400, { error: { code: 'VALIDATION_ERROR', message: sessionId.startsWith('unfunded-') ? UNFUNDED : REFUSAL } })
       }
       return json(404, { error: { code: 'NOT_FOUND', message: `No local route for ${request.method} ${path}.` } })
     })
@@ -153,8 +156,9 @@ it('settles a dispatch the Sandbox refused at once: the person reads the refusal
     expect(peer.admission(payload!.executionId)).toMatchObject({ state: 'closed', finalized: false,
       refusal: { error: expect.stringContaining(REFUSAL) } })
     const answer = (await peer.store.listMessages('refused')).find(message => message.role === 'assistant')
+    // No sentence names this refusal, so the person reads that the answer did not arrive, with Try again.
     expect(answer?.parts).toEqual([expect.objectContaining({ type: 'notice', noticeKind: 'error', code: 'native_dispatch_refused',
-      text: `${NATIVE_DISPATCH_REFUSED_ERROR}.` })])
+      text: ANSWER_NOT_ARRIVED_TEXT, retryable: true })])
     // The request's last snapshot (`projectionEnded`) replaces the checkpoint but keeps the refusal.
     const { dispatchRefusal: _recorded, ...snapshot } = (await peer.owner.store.read(payload!.executionId))!.checkpoint
     await peer.owner.store.checkpoint(payload!.executionId, { ...snapshot, firstVisibleAt: snapshot.requestStartedAt })
@@ -181,6 +185,19 @@ it('settles a dispatch the Sandbox refused at once: the person reads the refusal
 
     // The workspace's next message is admitted, not answered `workspace_turn_in_flight`.
     expect((await peer.send({ router: false, completionOwner: peer.completionOwner }, 'next')).status).toBe(200)
+  } finally { await peer.close() }
+}, 15_000)
+
+it('reads a refusal that names missing funds as its fixed sentence, with no Try again', async () => {
+  const peer = await boundary()
+  try {
+    await peer.send({ router: false, completionOwner: peer.completionOwner }, 'unfunded-thread')
+    const [payload] = peer.registered
+    expect(peer.admission(payload!.executionId)).toMatchObject({ state: 'closed', refusal: { error: expect.stringContaining(UNFUNDED) } })
+    const answer = (await peer.store.listMessages('unfunded-thread')).find(message => message.role === 'assistant')
+    expect(answer?.parts).toEqual([expect.objectContaining({ type: 'notice', noticeKind: 'error', code: 'native_dispatch_refused',
+      text: 'Insufficient credits. Open billing to add funds before trying again.', retryable: false })])
+    expect(JSON.stringify(answer?.parts)).not.toContain(UNFUNDED)
   } finally { await peer.close() }
 }, 15_000)
 

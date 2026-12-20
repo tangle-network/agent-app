@@ -8,6 +8,7 @@ import type { ChatAttachmentPart } from './chat-attachments'
 import type { WorkProductPersistedPart } from '../work-product/types'
 import type { ChatEmptyStateProps } from './chat-empty-state'
 import type { ToolRegistry } from './tool-renders/registry'
+import type { ComposerSendResult } from './chat-composer-types'
 
 /** Describe metrics related to a chat message including model, token counts, and duration */
 export interface ChatMessageMetrics {
@@ -49,7 +50,9 @@ export type ChatMessageSegment =
   /** An out-of-band transcript notice — a failed turn's error, a warning —
    *  rendered in its status tone so it never reads as answer prose. Map a
    *  persisted `notice` part (`noticeKind: 'error' | 'warning'`) to this. */
-  | { kind: 'notice'; tone: ChatNoticeTone; content: string }
+  | { kind: 'notice'; tone: ChatNoticeTone; content: string
+    /** On an error notice, whether the failed answer offers Try again (`noticeOffersTryAgain`); absent reads as no. */
+    retryable?: boolean }
 
 /** Status tone of a {@link ChatMessageSegment} notice. */
 export type ChatNoticeTone = 'error' | 'warning'
@@ -142,6 +145,14 @@ export interface ChatMessagesProps {
   /** Retry control shown on the error row; omit to render the error without a
    *  retry button (e.g. when the product retries automatically). */
   onRetry?: () => void
+  /** Try again on a failed answer: offered on an assistant row whose last error notice segment has `retryable: true`,
+   *  inside that notice. Receives the row and the viewer's question that began it; send `question` again as a new turn
+   *  through the product's own send path, with identity from the session. `{ ok: false, error }` keeps the control and
+   *  shows `error`. Omit to show none. Only the first row that answers a question or says it failed can offer it, so a
+   *  later row (an autonomous turn's) never sends that question again. A failed answer whose question the viewer
+   *  already sent again offers none, and while the thread-level `error` row offers `onRetry`, the last assistant row
+   *  offers none. */
+  onTryAgain?: (input: ChatTryAgainInput) => ComposerSendResult
   /** Zero-state renderer, shown when there are no messages and the turn is
    *  neither loading nor errored. When omitted, a branded first-run state is
    *  shown ({@link ChatEmptyState}); pass `() => null` to render nothing. */
@@ -168,6 +179,12 @@ export interface ChatMessagesProps {
   /** The reader's participant id, compared with each user message's
    *  `author.id`. A user message without an author is always the reader's. */
   viewerId?: string
+}
+
+/** A failed answer and the viewer's question that began it, for {@link ChatMessagesProps.onTryAgain}. */
+export interface ChatTryAgainInput {
+  answer: ChatUiMessage
+  question: ChatUiMessage
 }
 
 /** Handle approval and rejection actions for proposals with asynchronous support */

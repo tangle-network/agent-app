@@ -24,6 +24,26 @@ describe('message projection from stored parts', () => {
     expect(toolCallsFromParts(parts).map((call) => call.name)).toEqual(['search', 'write'])
   })
 
+  it('says on each error notice whether its failed answer offers Try again, and leaves warnings as they were', () => {
+    const notice = (fields: Record<string, unknown>) => ({ type: 'notice', id: 'n', noticeKind: 'error', text: 'The answer did not arrive.', ...fields })
+    expect(segmentsFromParts([
+      notice({ code: 'native_completion_failed', retryable: true }),
+      notice({ code: 'native_dispatch_refused', retryable: false }),
+      // Stored before the stamp: read by code and sentence.
+      notice({ code: 'director.execution_failed' }),
+      notice({ code: 'MODEL_REFUSED', text: "That model isn't available here. Choose another model and send again." }),
+      notice({ code: 'sandbox.stream_error', text: 'Insufficient credits to cover this request. Add funds, then send again.' }),
+      { type: 'notice', id: 'w', noticeKind: 'warning', text: 'Rate limited once.' },
+    ])).toEqual([
+      { kind: 'notice', tone: 'error', content: 'The answer did not arrive.', retryable: true },
+      { kind: 'notice', tone: 'error', content: 'The answer did not arrive.', retryable: false },
+      { kind: 'notice', tone: 'error', content: 'The answer did not arrive.', retryable: true },
+      { kind: 'notice', tone: 'error', content: "That model isn't available here. Choose another model and send again.", retryable: false },
+      { kind: 'notice', tone: 'error', content: 'Insufficient credits to cover this request. Add funds, then send again.', retryable: false },
+      { kind: 'notice', tone: 'warning', content: 'Rate limited once.' },
+    ])
+  })
+
   it('carries a stored call\'s start and end, so a reloaded row shows how long it took', () => {
     const [call] = toolCallsFromParts([
       { type: 'tool', id: 'p1', tool: 'bash', state: { status: 'completed', input: { command: 'ls' }, output: 'a', time: { start: 1_000, end: 3_500 } } },

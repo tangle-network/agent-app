@@ -863,8 +863,24 @@ describe('createSandboxChatProducer', () => {
     expect(notices[0]).toMatchObject({ code })
     expect(producer.assistantParts?.()).toEqual([
       expect.objectContaining({ type: 'text', text: answer }),
-      { type: 'notice', id: 'error-1', noticeKind: 'error', text: noticeText, code },
+      { type: 'notice', id: 'error-1', noticeKind: 'error', text: noticeText, code, retryable: true },
     ])
+    // The live notice and the error event say the same: this failure offers Try again.
+    expect(notices[0]).toMatchObject({ retryable: true })
+    expect(events.at(-1)).toMatchObject({ data: { retryable: true } })
+  })
+
+  it.each([
+    ['a model policy refusal', { code: 'MODEL_REFUSED', message: 'The selected model is outside the allowed models.' }, false],
+    ['a funding refusal', { code: 'insufficient_credits', message: 'Payment required' }, false],
+    ['a box that says a retry cannot help', { code: 'AGENT_EXECUTION_FAILED', message: 'invalid request', retryable: false }, false],
+    ['a runtime failure', { code: 'AGENT_EXECUTION_FAILED', message: 'opencode exited' }, true],
+  ])('errorNotice stamps %s with whether it offers Try again, stored, live and on the error event', async (_kind, data, retryable) => {
+    const producer = createSandboxChatProducer({ errorNotice: true, events: feed([{ type: 'error', data }]), log: () => {} })
+    const events = await drain(producer.stream)
+    expect(events.find((event) => event.type === 'notice')).toMatchObject({ noticeKind: 'error', retryable })
+    expect(events.at(-1)).toMatchObject({ type: 'error', data: { retryable } })
+    expect(producer.assistantParts?.()).toEqual([expect.objectContaining({ type: 'notice', noticeKind: 'error', retryable })])
   })
 
   it('errorNotice keeps the code a sandbox error event names', async () => {
@@ -948,7 +964,7 @@ describe('createSandboxChatProducer', () => {
           message: 'Tool did not report a terminal result before the assistant turn completed.',
         },
       },
-      { type: 'error', data: { message: FAILED } },
+      { type: 'error', data: { message: FAILED, retryable: true } },
     ])
     expect(producer.assistantParts?.()).toEqual([
       expect.objectContaining({
@@ -1006,7 +1022,7 @@ describe('createSandboxChatProducer', () => {
     ])
     expect(structuredError.type).toBe('error')
     // The person reads the plain sentence; the support details stay in the server log, logged once with the session.
-    expect(onWire(structuredError.data)).toEqual({ message: FAILED, code: 'sandbox.stream_failed' })
+    expect(onWire(structuredError.data)).toEqual({ message: FAILED, code: 'sandbox.stream_failed', retryable: true })
     expect(logged.map((entry) => entry.message)).toEqual(['[chat-routes] turn failure withheld from the person'])
     expect(logged[0]?.meta).toMatchObject({ failureClass: 'runtime_failure', sessionId: 's-1', error: 'sandbox stream disconnected' })
     const failureNote = String(logged[0]?.meta?.failureNote)

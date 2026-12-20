@@ -9,6 +9,7 @@ import { runNativeCompletionWorkflow } from '../../src/preset-cloudflare/native-
 import { createAssistantDraftWriter } from '../../src/chat-routes/draft-persistence'
 import { createChatTurnRoutes } from '../../src/chat-routes/turn-routes'
 import { nativeCompletionTranscriptParts, observeNativeCompletion, type NativeCompletionAdmissionStore } from '../../src/chat-routes/native-completion'
+import { ANSWER_NOT_ARRIVED_TEXT, FAILED_TURN_TEXT } from '../../src/chat-routes/failure-wording'
 import { createBufferedTurnTap, createMemoryTurnEventStore } from '../../src/stream/turn-buffer'
 import { openDatabase } from '../teams/db-helper'
 
@@ -39,6 +40,9 @@ type Case = {
   legacyTable?: boolean
   expected: 'failed' | 'running' | 'throw'
   publicCause?: string
+  /** What the stored row's notice reads, when it differs from the receipt's public cause: a failure no sentence names
+   *  reads that the answer did not arrive. */
+  partsCause?: string
 }
 
 /**
@@ -215,7 +219,7 @@ async function boundary(test: Case) {
       } else expect(transcript[0]).toMatchObject({ harnessCostUsd: null })
       expect(transcript[0]!.content).toBe(test.assistant === 'one' ? 'Exact partial answer.' : '')
       expect(JSON.stringify(transcript)).not.toContain('fixture-private-value')
-      expect(JSON.stringify(transcript[0]!.parts)).toContain(test.publicCause ?? publicDiskCause)
+      expect(JSON.stringify(transcript[0]!.parts)).toContain(test.partsCause ?? test.publicCause ?? publicDiskCause)
     }
     if (test.expected !== 'failed') {
       expect(await turnStore.getStatus(turnId)).toBe('running')
@@ -252,8 +256,8 @@ describe('native terminal replay reaches the authorized public boundary', () => 
     { name: 'canonical user-stop in unbound global session failure stays generic', status: 'cancelled', assistant: 'one', omitInterruptReason: true, sessionFailureReason: 'Execution cancelled by the user', eventCount: 40_000, publicCause: 'Native Sandbox execution was cancelled.', expected: 'failed' },
     { name: 'canonical user-stop in foreign partial replay stays generic', status: 'cancelled', assistant: 'one', resultId: 'foreign-turn', error: 'Execution cancelled by the user', publicCause: 'Native Sandbox execution was cancelled.', expected: 'failed' },
     { name: 'canonical user-stop metadata remains authoritative over foreign replay', status: 'cancelled', assistant: 'one', interruptReason: 'Execution cancelled by the user', resultId: 'foreign-turn', error: 'Execution cancelled by the user', publicCause: 'Execution cancelled by the user', userStop: true, expected: 'failed' },
-    { name: 'unknown credentials and paths remain opaque without stderr', error: 'Refused /private/runtime/path; token=fixture-private-value', publicCause: 'Native Sandbox execution failed before producing an answer.', expected: 'failed' },
-    { name: 'unknown credentials and paths remain opaque with stderr', error: '/private/runtime/path token=fixture-private-value; stderr: secret diagnostics', publicCause: 'Native Sandbox execution failed before producing an answer.', expected: 'failed' },
+    { name: 'unknown credentials and paths remain opaque without stderr', error: 'Refused /private/runtime/path; token=fixture-private-value', publicCause: 'Native Sandbox execution failed before producing an answer.', partsCause: ANSWER_NOT_ARRIVED_TEXT, expected: 'failed' },
+    { name: 'unknown credentials and paths remain opaque with stderr', error: '/private/runtime/path token=fixture-private-value; stderr: secret diagnostics', publicCause: 'Native Sandbox execution failed before producing an answer.', partsCause: ANSWER_NOT_ARRIVED_TEXT, expected: 'failed' },
     { name: 'recognized bootstrap startup reports a fixed safe cause', error: 'MCP runtime bootstrap failed: /private/runtime/path token=fixture-private-value', publicCause: 'The Sandbox could not start the agent runtime.', expected: 'failed' },
     { name: 'mismatched terminal execution id cannot settle this admission', resultId: 'foreign-turn', expected: 'running' },
     { name: 'foreign ledger session is rejected by the SDK without finalization', ledgerSessionId: 'foreign-session', expected: 'throw' },
@@ -262,6 +266,6 @@ describe('native terminal replay reaches the authorized public boundary', () => 
     { name: 'an unmarked assistant is not misclassified as pre-assistant bootstrap', assistant: 'unmarked', expected: 'running' },
     { name: 'event transport errors remain retryable and cannot publish a terminal', transportFailure: true, expected: 'throw' },
     { name: 'a large native replay stays bounded', eventCount: 2_001, expected: 'running' },
-    { name: 'long interrupted assistant keeps partial parts without replaying its event stream', assistant: 'one', eventCount: 40_000, publicCause: 'Native Sandbox execution failed before producing an answer.', expected: 'failed' },
+    { name: 'long interrupted assistant keeps partial parts without replaying its event stream', assistant: 'one', eventCount: 40_000, publicCause: 'Native Sandbox execution failed before producing an answer.', partsCause: FAILED_TURN_TEXT, expected: 'failed' },
   ] satisfies Case[]) it(test.name, () => boundary(test), 30_000)
 })

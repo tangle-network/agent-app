@@ -180,8 +180,10 @@ export function parseChatStreamError(
   return {
     message,
     ...(code ? { code } : {}),
-    // A severed sandbox turn: the same message is safe to re-send.
-    ...(code === 'sandbox.stream_failed' ? { retryable: true } : {}),
+    // The server's own word on whether sending the same message again can help; without one, a severed sandbox
+    // turn is safe to re-send.
+    ...(typeof data.retryable === 'boolean' ? { retryable: data.retryable }
+      : code === 'sandbox.stream_failed' ? { retryable: true } : {}),
     ...(recommendedActions ? { recommendedActions } : {}),
     ...(recovery ? { recovery } : {}),
     ...annotations,

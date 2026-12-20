@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { useEffect, useState } from 'react'
 import { BookOpen } from 'lucide-react'
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@tangle-network/ui/primitives'
-import { ChatMessages } from '../../web-react'
-import type { ChatMessagesProps, ChatToolCallInfo } from '../../web-react'
+import { ChatMessages, segmentsFromParts } from '../../web-react'
+import type { ChatMessagesProps, ChatToolCallInfo, ChatUiMessage } from '../../web-react'
 import {
   chatCatalogModels,
   chatThread,
@@ -526,5 +526,52 @@ export const FollowLatest: Story = {
         <Button onClick={() => { setLoading(true); setCount(n => n + 1) }}>Send another question</Button>
       </div>
     </section>
+  },
+}
+
+/** A stored failed answer as a product loads it: its notice projected by the shared projection. */
+const failedAnswer = (id: string, notice: Record<string, unknown>): ChatUiMessage => {
+  const parts = [{ type: 'notice', id: `native-failure-${id}`, noticeKind: 'error', ...notice }]
+  return { id, role: 'assistant', content: '', parts, segments: segmentsFromParts(parts) }
+}
+const notArrived = { code: 'native_completion_failed', text: 'The answer did not arrive.', retryable: true }
+
+/** Sends the question again after a short wait, as a product's send path would. */
+const sendAgain: ChatMessagesProps['onTryAgain'] = ({ question }) => new Promise<{ ok: true }>((resolve) => {
+  console.log('send again', question.content)
+  setTimeout(() => resolve({ ok: true }), 600)
+})
+
+/** A failed answer says the answer did not arrive and offers Try again, which sends the same question again. */
+export const FailedAnswerTryAgain: Story = {
+  name: 'Failed answer, Try again',
+  args: {
+    chrome: 'quiet',
+    messages: [{ id: 'q1', role: 'user', content: 'hello' }, failedAnswer('a1', notArrived)],
+    onTryAgain: sendAgain,
+  },
+}
+
+/** A refusal keeps its fixed sentence and offers no Try again: sending the same message again would fail the same way. */
+export const RefusalNoTryAgain: Story = {
+  name: 'Refusal, no Try again',
+  args: {
+    chrome: 'quiet',
+    messages: [{ id: 'q1', role: 'user', content: 'Summarize the filing.' }, failedAnswer('a1', { code: 'MODEL_REFUSED',
+      text: "That model isn't available here. Choose another model and send again.", retryable: false })],
+    onTryAgain: sendAgain,
+  },
+}
+
+/** Two failed answers in a row, each offering Try again for its own question. */
+export const TwoFailedAnswers: Story = {
+  name: 'Two failed answers',
+  args: {
+    chrome: 'quiet',
+    messages: [
+      { id: 'q1', role: 'user', content: 'no work?' }, failedAnswer('a1', notArrived),
+      { id: 'q2', role: 'user', content: 'hello' }, failedAnswer('a2', notArrived),
+    ],
+    onTryAgain: sendAgain,
   },
 }

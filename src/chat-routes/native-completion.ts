@@ -17,6 +17,8 @@ import {
   messageOfTurn,
 } from './completed-sandbox-turn'
 import { TURN_USAGE_KEYS } from './sandbox-turn-usage'
+import { ANSWER_NOT_ARRIVED_TEXT, classifyFailure, FAILED_TURN_TEXT } from './failure-wording'
+import { failureClassOffersTryAgain, isUserStopReason } from '../web/turn-failure-retry'
 
 export interface NativeCompletionReceipt {
   state: 'completed' | 'failed'
@@ -34,12 +36,45 @@ export interface NativeCompletionReceipt {
 /** The failure a refused dispatch settles with (`NativeCompletionAdmission.dispatchRefusal`); its notice reads it as a sentence. */
 export const NATIVE_DISPATCH_REFUSED_ERROR = 'The Sandbox did not start this turn'
 
+/** How a failed native turn reads to the person. `not_arrived`: nothing came back for a reason that is ours (the
+ *  ledger lost the turn, the dispatch was never observed, no exact completion); `interrupted`: the box stopped it
+ *  (a restart, an aborted tool, a full disk); `refused`: the Sandbox refused the dispatch for a reason that repeats;
+ *  `stopped`: the person's own Stop. */
+export interface NativeFailureView {
+  text: string
+  /** Whether the answer offers Try again: false for a refusal that would fail the same way again and for a Stop. */
+  retryable: boolean
+  kind: 'not_arrived' | 'interrupted' | 'stopped' | 'refused'
+}
+
+const NOT_ARRIVED: NativeFailureView = { kind: 'not_arrived', retryable: true, text: ANSWER_NOT_ARRIVED_TEXT }
+
+/** A native failure's receipt `error` (or a notice stored before this view, read as its text) as the person reads it,
+ *  after `partialAnswer`, the text the turn did show: a failure of ours that follows visible text reads that the answer
+ *  stopped before it finished. Pure; the reason itself is never shown. */
+export function nativeFailureView(error: string | undefined, partialAnswer = ''): NativeFailureView {
+  const view = nativeFailureKind(error)
+  return view.kind === 'not_arrived' && partialAnswer.trim() ? { kind: 'interrupted', retryable: true, text: FAILED_TURN_TEXT } : view
+}
+
+function nativeFailureKind(error: string | undefined): NativeFailureView {
+  const reason = error ?? ''
+  if (isUserStopReason(reason)) return { kind: 'stopped', retryable: false, text: terminalFailureMessage(reason, true) }
+  if (reason.startsWith(NATIVE_DISPATCH_REFUSED_ERROR)) {
+    const view = classifyFailure(reason.slice(NATIVE_DISPATCH_REFUSED_ERROR.length).replace(/^[:.]\s*/, ''))
+    return failureClassOffersTryAgain(view.class) ? NOT_ARRIVED : { kind: 'refused', retryable: false, text: view.shown }
+  }
+  if (reason.startsWith(TOOL_ABORTED_ERROR)) return { kind: 'interrupted', retryable: true, text: TOOL_ABORTED_ERROR }
+  const text = terminalFailureMessage(reason, false)
+  return text === GENERIC_NATIVE_FAILURE ? NOT_ARRIVED : { kind: 'interrupted', retryable: true, text }
+}
+
 /** Parts recorded on this turn's stable assistant row, including the terminal notice for a failed execution. */
 export function nativeCompletionTranscriptParts(receipt: NativeCompletionReceipt, executionId: string): Array<Record<string, unknown>> {
   if (receipt.state !== 'failed' || receipt.parts.some(part => part.type === 'notice' && part.noticeKind === 'error')) return receipt.parts
-  const error = receipt.error ?? ''
-  const text = error.startsWith(TOOL_ABORTED_ERROR) ? TOOL_ABORTED_ERROR : terminalFailureMessage(error, isCanonicalUserStop(error))
-  return [...receipt.parts, { type: 'notice', noticeKind: 'error', id: `native-failure-${executionId}`, code: 'native_completion_failed', text }]
+  const view = nativeFailureView(receipt.error, receipt.text)
+  return [...receipt.parts, { type: 'notice', noticeKind: 'error', id: `native-failure-${executionId}`, code: 'native_completion_failed',
+    text: view.text, retryable: view.retryable }]
 }
 
 export interface NativeCompletionAdmission {
@@ -170,11 +205,9 @@ function isSandboxNotFoundError(value: unknown): boolean {
   return error?.name === 'NotFoundError' || error?.code === 'NOT_FOUND' || error?.status === 404
 }
 
-function isCanonicalUserStop(error: unknown): boolean {
-  return error === 'Execution cancelled by user' || error === 'Execution cancelled by the user'
-}
-
 const DISK_FULL = 'The Sandbox ran out of disk space before the execution finished.'
+/** The receipt error of a failure no other sentence names. */
+const GENERIC_NATIVE_FAILURE = 'Native Sandbox execution failed before producing an answer.'
 const BOOT_FAILED = 'The Sandbox could not start the agent runtime.'
 
 /** A terminal receipt is public; runtime stderr stays in the native record. */
@@ -188,7 +221,7 @@ function terminalFailureMessage(error: string, provenUserStop: boolean): string 
   if (error === BOOT_FAILED || /MCP.*(?:did not become ready|bootstrap)|(?:MCP|runtime) bootstrap failed/i.test(error)) {
     return BOOT_FAILED
   }
-  return 'Native Sandbox execution failed before producing an answer.'
+  return GENERIC_NATIVE_FAILURE
 }
 
 /** The SDK reads this execution's replay; reject contradictory terminal identity. */
@@ -340,10 +373,12 @@ export async function observeNativeCompletion(
   // A refused dispatch created no execution, so nothing can still be running: its refusal is the receipt. The
   // person reads a fixed sentence; the refusal's own reason stays in `error`.
   if (admission.dispatchRefusal !== undefined) {
+    const error = `${NATIVE_DISPATCH_REFUSED_ERROR}: ${admission.dispatchRefusal}`
+    const view = nativeFailureView(error)
     return terminal(aggregateNativeCompletionReceipts([{ turnId: options.turnId, state: 'failed', text: '', usage: {},
       parts: [{ type: 'notice', noticeKind: 'error', id: `native-refusal-${options.executionId}`, code: 'native_dispatch_refused',
-        text: `${NATIVE_DISPATCH_REFUSED_ERROR}.` }],
-      error: `${NATIVE_DISPATCH_REFUSED_ERROR}: ${admission.dispatchRefusal}` }]))
+        text: view.text, retryable: view.retryable }],
+      error }]))
   }
   const leaseUntil = timestamp(admission.ownerLeaseUntil) ?? 0
   const source = options.source
@@ -450,7 +485,7 @@ export async function observeNativeCompletion(
       if (result) {
         recovered.push({
           turnId, state: 'failed', text: '', parts: [], usage: await failedResultUsage(exactSession, turnId, result),
-          ...attributionFromResult(result), error: terminalFailureMessage(result.error as string, run.status === 'cancelled' && isCanonicalUserStop(result.error)),
+          ...attributionFromResult(result), error: terminalFailureMessage(result.error as string, run.status === 'cancelled' && isUserStopReason(result.error)),
         })
         continue
       }
@@ -461,8 +496,8 @@ export async function observeNativeCompletion(
         ? await exactSession.result({ executionId: turnId }) as unknown as Record<string, unknown>
         : undefined
       const provenUserStop = run.status === 'cancelled'
-        && (isCanonicalUserStop(interrupted[0]!.metadata?.interruptReason)
-          || isCanonicalUserStop(exactFailedResult(result, turnId, options.sessionId)?.error))
+        && (isUserStopReason(interrupted[0]!.metadata?.interruptReason)
+          || isUserStopReason(exactFailedResult(result, turnId, options.sessionId)?.error))
       recovered.push({
         turnId,
         state: 'failed',

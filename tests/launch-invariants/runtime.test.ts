@@ -293,6 +293,18 @@ describe('honest settlement', () => {
     expect(text).toContain('not its request time')
   })
 
+  it('passes a typed refusal without Retry, and still names a runtime failure without it', () => {
+    const failed = (turnId: string, code: string): SettledTurnRecord => ({ turnId, requestedAt: now - 20 * min,
+      terminals: [{ state: 'failed', at: now - 15 * min, code, retryable: false }], ownerEndedAt: now - 16 * min })
+    const refusals = checkTurnSettlement([failed('policy', 'MODEL_REFUSED'), failed('budget', 'budget_exceeded'),
+      failed('unfunded', 'insufficient_credits'), failed('charged', 'settlement_over_limit')], { now })
+    expect(refusals.pass).toBe(true)
+    expect(refusals.details.join('\n')).toContain('4 failed with Retry or a typed refusal')
+    const runtime = checkTurnSettlement([failed('lost', 'native_completion_failed')], { now })
+    expect(runtime.pass).toBe(false)
+    expect(runtime.details.join('\n')).toContain('turn lost failed without offering Retry')
+  })
+
   it('passes each scenario settled to its honest state, and fails one that is not', () => {
     const settled = (state: SettledTurnRecord['terminals'][number]['state'] | 'open', minutesAgo: number, endedAgo: number | null): SettledTurnRecord => ({
       turnId: `t-${minutesAgo}`,

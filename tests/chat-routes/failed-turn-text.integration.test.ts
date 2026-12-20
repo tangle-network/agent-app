@@ -692,6 +692,9 @@ describe('a failed turn never shows the person the raw failure reason', () => {
       expect(result.failed).toBe(true)
       expect(result.error).toMatchObject({ code: 'settlement_over_limit', message: 'The answer above is complete.' })
       expect(result.streamed.filter((event) => event.type === 'notice').map((event) => event.text)).toEqual(['The answer above is complete.'])
+      // Sending it again would charge again, so the complete answer offers no Try again.
+      expect(result.streamed.find((event) => event.type === 'notice')).toMatchObject({ retryable: false })
+      expect(result.error).toMatchObject({ retryable: false })
       expect(result.wire).not.toMatch(/\bsend\b/i)
       expect(JSON.stringify(result.row)).not.toMatch(/\bsend\b/i)
       expectNoRawReason(result, ['exceeded execution limits'])
@@ -701,5 +704,46 @@ describe('a failed turn never shows the person the raw failure reason', () => {
       warn.mockRestore()
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('a failed answer says whether it offers Try again: stored, live and on the error event', () => {
+  /** One turn through the route with a producer that records the failure as an error notice, as products wire it. */
+  const noticed = (events: unknown[], severed?: Error) => turn([], { produce: () => createSandboxChatProducer({
+    events: box(events, severed), model: 'm', errorNotice: true, log: () => {} }) })
+
+  it.each([
+    { kind: 'a harness failure', events: [terminalError], shown: PLAIN, retryable: true },
+    { kind: 'a model policy refusal', shown: POLICY, retryable: false,
+      events: [{ type: 'error', data: { code: 'MODEL_REFUSED', message: 'The selected model is outside the allowed models.' } }] },
+    { kind: 'a spent budget', shown: BUDGET, retryable: false,
+      events: [{ type: 'error', data: { message: "This key's monthly budget is exhausted. Increase the cap." } }] },
+    { kind: 'a balance too low', shown: BALANCE, retryable: false,
+      events: [{ type: 'error', data: { message: 'Available credits cannot cover this request.' } }] },
+    { kind: 'missing funds', shown: FUNDING, retryable: false,
+      events: [{ type: 'error', data: { code: 'insufficient_credits', message: 'Payment required' } }] },
+    { kind: 'paid access', shown: PAID, retryable: false,
+      events: [{ type: 'error', data: { code: 'paid_access_required', message: 'Payment required' } }] },
+  ])('$kind', async ({ events, shown, retryable }) => {
+    const result = await noticed(events)
+
+    const live = result.streamed.find((event) => event.type === 'notice')
+    expect(live).toMatchObject({ noticeKind: 'error', retryable })
+    expect(live?.text).toContain(shown)
+    expect(result.error).toMatchObject({ message: shown, retryable })
+    expect((result.row?.parts as Array<Record<string, unknown>>).find((part) => part.type === 'notice'))
+      .toMatchObject({ noticeKind: 'error', text: live?.text, retryable })
+    expect(result.buffered).toContain(`"retryable":${retryable}`)
+  })
+
+  it.each([
+    { kind: 'a severed stream', severed: new Error(HARNESS_FAILURE), retryable: true },
+    { kind: 'a thrown funding refusal', severed: Object.assign(new Error('Payment required'), { code: 'insufficient_credits' }), retryable: false },
+  ])('$kind thrown by the box', async ({ severed, retryable }) => {
+    const result = await noticed([], severed)
+
+    expect(result.streamed.find((event) => event.type === 'notice')).toMatchObject({ noticeKind: 'error', retryable })
+    expect(result.error).toMatchObject({ retryable })
+    expect((result.row?.parts as Array<Record<string, unknown>>).find((part) => part.type === 'notice')).toMatchObject({ retryable })
   })
 })

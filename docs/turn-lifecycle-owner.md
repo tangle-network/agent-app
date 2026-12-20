@@ -27,7 +27,7 @@ Every settlement path joins some of these and trusts a different one. GTM's aban
 
 The agent-app turn store is the only source of a turn's lifecycle. Every other place is evidence the store reads when it decides, never a state another component trusts.
 
-- **One record per turn**, keyed by the turn stream id, holding: the request time, the owner and its lease, the terminal state (`answered`, `failed` or `stopped`), the terminal time, the failure code and whether Retry is offered.
+- **One record per turn**, keyed by the turn stream id, holding: the request time, the owner and its lease, the terminal state (`answered`, `failed` or `stopped`), the terminal time, the failure code and whether Retry is offered (every failure except a typed refusal, which would fail the same way again).
 - **Terminal states are written once.** A write carries the owner's lease token; a write after the lease moved, or after a terminal state, is refused. A late result from a fenced owner is kept as evidence on the record, not as a second terminal state.
 - **Liveness is the lease.** An owner renews while it produces. A record whose lease expired with no terminal state is decided by the store's settlement, which reads the evidence (the session's execution ledger, then the admission) and writes one terminal state.
 - **Everything else is derived.** Admissions keep their own lease for dispatch single-flight, but no sweep asks them whether a turn ended. Reports read the record: failures by request time, detection lag as terminal time minus lease expiry, Stops counted apart.
@@ -58,7 +58,7 @@ The attached projection may release its thread early only after the exact native
 
 With settlement at lease expiry and a 15-minute cadence, the worst case is 15 minutes from lease expiry. A product that waits longer (GTM's orphan sweep waited 60 minutes) fails `orphaned-stream`.
 
-`checkTurnSettlement` adds the cross-cutting rules: one terminal state, settlement within 15 minutes of the owner stopping, failures attributed to the request time, every failure typed and retryable.
+`checkTurnSettlement` adds the cross-cutting rules: one terminal state, settlement within 15 minutes of the owner stopping, failures attributed to the request time, every failure typed, and retryable unless it is a refusal.
 
 For an opt-in synthetic composition of crash, Stop and child quiescence, `checkCrashRecovery` in `/conformance` reuses the terminal checks over product-owned trusted-owner adapters. It requires uncertain evidence to stay held, exact original-generation identity, successor fencing, one settlement and no replacement-turn dispatch. It does not add another lifecycle owner or receipt ledger; see [conformance](conformance.md#opt-in-crashrecovery-composition).
 
