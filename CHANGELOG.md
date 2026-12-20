@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.169
+
+- fix(conformance): opt the generated Worker fixture into loopback reads (#1766)
+
 ## 4.0.168
 
 - Keep open decisions attached to the user message that produced them (#1765)
