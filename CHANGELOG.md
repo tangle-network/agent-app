@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.167
+
+- fix(conformance): keep deployed checks read-only and use synthetic Worker turns (#1764)
+- test(turn-health): check the messages the sandbox actually returns [skip release] (#1762)
+
 ## 4.0.166
 
 - feat(agent-app): link journey chapters and stage Worker assets (#1761)
