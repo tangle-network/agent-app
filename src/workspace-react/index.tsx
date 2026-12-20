@@ -1,9 +1,11 @@
 import { SidebarLayout, type SidebarLayoutNavItem, type SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
+import { Clock3, Circle, MessageCircleMore } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { useWorkspacePrewarm, WorkspacePrewarmContext, type UseWorkspacePrewarmOptions } from '../web-react/workspace-prewarm'
 
 import type { WorkspaceAppRecord } from '../workspace-apps'
+import { WorkspaceAccountMenu } from './account-menu'
 import { AgentRailIdentity, type AgentProductIdentity, type AgentWorkspaceIdentity } from './rail-identity'
 
 import {
@@ -16,6 +18,18 @@ import {
   type SessionRowActions,
   type SessionSummary,
 } from '../session-shell'
+
+function ScheduledMark() {
+  return <Clock3 role="img" aria-label="Scheduled" className="workspace-status size-4" />
+}
+
+function RunningMark() {
+  return <Circle role="img" aria-label="Running" className="workspace-status size-2 fill-current text-primary" />
+}
+
+function AttentionMark() {
+  return <MessageCircleMore role="img" aria-label="Needs a reply" className="workspace-status size-4 text-warning-strong" />
+}
 
 type WorkspaceIcon = SidebarLayoutNavItem['icon']
 
@@ -210,7 +224,7 @@ export function AgentWorkspaceLayout({
           currentSessionId: sessions.activeSessionId,
         })
 
-        return buildSessionNavItem<WorkspaceIcon>({
+        const group = buildSessionNavItem<WorkspaceIcon>({
           id: sessions.id,
           label: sessions.label,
           icon: sessions.icon,
@@ -229,6 +243,18 @@ export function AgentWorkspaceLayout({
           defaultOpen: sessions.defaultOpen,
           presentation: sessions.presentation,
         })
+        // Use the layout's native disclosure on both the rail and drawer. Only
+        // the data builder needs the group presentation to omit date lines.
+        return {
+          ...group,
+          presentation: 'disclosure' as const,
+          subItems: group.subItems?.map(({ status, scheduled, ...item }) => ({
+            ...item,
+            icon: status === 'attention' ? AttentionMark
+              : status === 'running' || item.isLoading ? RunningMark
+              : scheduled ? ScheduledMark : undefined,
+          })),
+        }
       })()
     : undefined
 
@@ -350,6 +376,9 @@ export function AgentWorkspaceLayout({
     <WorkspacePrewarmContext.Provider value={prewarm ? prewarmHandle : null}>
       <SidebarLayout
         {...layoutProps}
+        appearance={undefined}
+        profileMenuItems={<WorkspaceAccountMenu appearance={sidebarProps.appearance}>{sidebarProps.profileMenuItems}</WorkspaceAccountMenu>}
+        sidebarClassName={['agent-workspace-sidebar', sidebarProps.sidebarClassName].filter(Boolean).join(' ')}
         navItems={workspaceNavItems}
         activeId={activeAppId ? appGroup?.id : resolvedActiveId}
       >

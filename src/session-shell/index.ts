@@ -36,14 +36,14 @@ export interface SessionSummary {
   category?: string | null
   /**
    * The row's state from the product's own records (never from a streaming turn): `attention` when something waits on
-   * the person, `running` while work runs. The rail draws it in the icon column.
+   * the person, `running` while work runs, or `scheduled` for future work. The rail draws it in the icon column.
    */
   status?: SessionRowStatus
   /** With `attention`: why, in about five words ("Stopped at its $1 cap"). Shown under the title. */
   reason?: string
 }
 
-export type SessionRowStatus = 'attention' | 'running'
+export type SessionRowStatus = 'attention' | 'running' | 'scheduled'
 
 /** One fetched page of sessions with an optional continuation cursor. */
 export interface SessionPage {
@@ -94,7 +94,8 @@ export interface SessionRailSubItem<TIcon = unknown> {
   /** Emphasised row, used for the trailing "view all" overflow link. */
   emphasis?: boolean
   /** The row's state glyph; see `SessionSummary.status`. */
-  status?: SessionRowStatus
+  status?: Exclude<SessionRowStatus, 'scheduled'>
+  scheduled?: boolean
   actions?: SessionRailAction<TIcon>[]
 }
 
@@ -269,7 +270,7 @@ export function buildSessionSubItems<TIcon = unknown>({
     label: sessionLabel(session, untitledLabel),
     ...(session.status === 'attention' && session.reason?.trim() ? { detail: session.reason.trim() }
       : details.has(session.id) ? { detail: details.get(session.id) } : {}),
-    ...(session.status ? { status: session.status } : {}),
+    ...(session.status === 'scheduled' ? { scheduled: true } : session.status ? { status: session.status } : {}),
     href: hrefForSession(session.id),
     prefetch,
     isLoading: respondingSessionIds?.has(session.id) ?? false,
