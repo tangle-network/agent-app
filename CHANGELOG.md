@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.170
+
+- A spent provider quota says so and offers no Try again (#1763)
+
 ## 4.0.169
 
 - fix(conformance): opt the generated Worker fixture into loopback reads (#1766)
