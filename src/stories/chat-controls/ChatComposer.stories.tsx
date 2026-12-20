@@ -46,13 +46,15 @@ function Demo({ title, children }: { title: string; children: ReactNode }) {
 const meta: Meta<typeof ChatComposer> = {
   title: 'ChatControls/ChatComposer',
   component: ChatComposer,
+  // The width comes first so it wraps the composer directly. Inside the headroom row a composer with no width of its
+  // own shrank to a sliver one letter wide.
   decorators: [
-    withPopoverHeadroom,
     (Story) => (
       <div className="w-[576px] max-w-full p-4">
         <Story />
       </div>
     ),
+    withPopoverHeadroom,
   ],
 }
 

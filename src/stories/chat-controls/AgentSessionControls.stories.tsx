@@ -7,7 +7,8 @@ import { ChatWorkspace } from '../workspace/ChatRail.stories'
 
 export default { title: 'Chat controls/Session settings', component: AgentSessionControls } satisfies Meta<typeof AgentSessionControls>
 type Story = StoryObj
-export const InChat: Story = { render: () => <ChatWorkspace /> }
+// The workspace fills the page; under the default centred layout it shrank to the width of its sidebar.
+export const InChat: Story = { parameters: { layout: 'fullscreen' }, render: () => <ChatWorkspace /> }
 const collections = ['Drafts', 'Saved'] as const
 const documents = {
   Drafts: ['Workshop notes', 'Budget proposal', 'Design review'],
