@@ -314,6 +314,7 @@
   [data-open] a > .workspace-status.size-2 { width: 8px; }
   [data-open] a > .rounded-full[aria-hidden] { position: absolute; inset-inline-start: 20px; }
   [data-open] a:has(.workspace-status) > .rounded-full[aria-hidden] { display: none; }
+  [data-open="false"] { display: none; }
   [data-open] > div > div { padding-inline-start: 0; }
   [data-open] a { padding-inline-start: 44px; }
   [data-open] a:has(+ button) { padding-inline-end: 36px; }
