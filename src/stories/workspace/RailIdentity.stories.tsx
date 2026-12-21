@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { FileCheck2, History, House, Inbox, KeyRound } from 'lucide-react'
-import { DropdownMenuItem } from '@tangle-network/ui/primitives'
 
 import { AgentWorkspaceLayout } from '../../workspace-react'
 
@@ -58,9 +57,7 @@ export const ReviewDesk: Story = {
       product={{ name, mark: <FileCheck2 aria-hidden className="size-5 text-primary" />, href: '/' }}
       navItems={[{ id: 'inbox', label: 'Review inbox', icon: Inbox, href: '/?view=reviews' }]}
       activeId="inbox" user={{ name: 'Reviewer', email: 'desk@example.test' }} settingsHref={null}
-      profileMenuItems={<DropdownMenuItem asChild>
-        <a href="/?view=api-access"><KeyRound aria-hidden />API access</a>
-      </DropdownMenuItem>}
+      profileMenuLinks={[<a key="access" href="/?view=api-access"><KeyRound aria-hidden />API access</a>]}
       contentClassName="flex h-dvh min-h-0 flex-col overflow-hidden"
     >
       <section className="min-h-0 flex-1 overflow-y-auto">
