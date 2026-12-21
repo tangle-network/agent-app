@@ -1,7 +1,7 @@
 import { RailExpandable, SidebarProvider, useSidebar, type SidebarLayoutNavItem, type SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
 import { ChatSidebar, type ChatSidebarProps, type ChatSidebarEntry, type ChatAccountMenuProps } from '@tangle-network/ui/chat'
 import { useLiveTime } from '@tangle-network/ui/hooks'
-import { Ellipsis, ExternalLink } from 'lucide-react'
+import { Ellipsis, ExternalLink, MessagesSquare } from 'lucide-react'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import { useWorkspacePrewarm, WorkspacePrewarmContext, type UseWorkspacePrewarmOptions } from '../web-react/workspace-prewarm'
@@ -437,7 +437,8 @@ function WorkspaceSidebar(props: SidebarLayoutProps & {
       onOpenChange: open => setOpened(previous => ({ ...previous, [item.id]: open })) }
     if (item.kind === 'chat' && item.presentation === 'group') {
       const days = groupChats(children, now)
-      if (compact) return [{ ...section, rows: days.flatMap(([, chats]) => chats).map(entry) }]
+      // Folded to icons, the day groups become one Chats button whose flyout lists every chat, running work first.
+      if (compact) return [{ ...section, label: 'Chats', icon: <MessagesSquare />, rows: days.flatMap(([, chats]) => chats).map(entry) }]
       if (days.length) return days.map(([label, chats], index) => ({
         ...section, id: `${item.id}/${label}`, label, rows: chats.map(entry),
         count: chats.length, action: index === 0 ? section.action : undefined,
