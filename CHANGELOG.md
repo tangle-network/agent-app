@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.187
+
+- Show each chat's state, time and last words in the workspace menu (#1786)
+
 ## 4.0.186
 
 - Hold a turn's admission lease only while its request forwards it, so an orphaned answer lands at the next poll (#1784)
