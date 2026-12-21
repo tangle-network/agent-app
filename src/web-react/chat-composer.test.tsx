@@ -1071,8 +1071,18 @@ describe('ChatComposer input sizing and trailing slot', () => {
     render(<ChatComposer onSend={() => {}} />)
     const input = screen.getByLabelText('Message input') as HTMLTextAreaElement
     expect(input.parentElement).toBe(screen.getByTestId('composer-card'))
-    expect(input.style.minHeight).toBe('36px')
+    // No inline floor on one row: a 36px floor held a one-line draft 4px above the buttons' centre line.
+    expect(input.style.minHeight).toBe('')
     expect(input.style.maxHeight).toBe('168px')
+  })
+
+  it('fits the height again when the frame moves the draft between its row and the line above', async () => {
+    render(<ChatComposer onSend={() => {}} />)
+    const input = screen.getByLabelText('Message input') as HTMLTextAreaElement
+    input.style.height = '999px'
+    screen.getByTestId('composer-card').setAttribute('data-expanded', 'true')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(input.style.height).toBe('0px')
   })
 
   it('re-measures the input when minRows changes, in both directions', () => {
