@@ -103,6 +103,7 @@ function useChatComposerViewState({
   renderAttachButton,
   onAttachFolder,
   pendingFiles = [],
+  renderPendingFiles,
   onRemoveFile,
   onRetryFile,
   accept,
@@ -392,7 +393,7 @@ function useChatComposerViewState({
   return { className, focusWithin, onAttach, handleDragEnter, handleDragLeave, handleDragOver,
     handleDrop, dragOver, dropTitle, dropDescription, controls, dictateError,
     setDictateError, failedSend, setFailedSend, retryFailedSend, sendBlockedByStream, disabled,
-    selectedSkillId, eligibleSkills, onSelectedSkillChange, contextItems, pendingFiles, folderChips,
+    selectedSkillId, eligibleSkills, onSelectedSkillChange, contextItems, pendingFiles, renderPendingFiles, folderChips,
     fileChips, onRetryFile, onRemoveFile, cardRef, floating, mention, inputProps, textareaInput, MentionEditor,
     text, setText, send, placeholder, autoFocus, inputMinHeight, maxHeight, registerRichFocus,
     handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered,
@@ -555,8 +556,10 @@ function ChatComposerView(view: ChatComposerViewState) {
               </span>
             </div>
           )}
-          {pendingFiles.length > 0 && <ComposerPendingFileChips folderChips={folderChips}
-            fileChips={fileChips} onRetryFile={onRetryFile} onRemoveFile={onRemoveFile} />}
+          {pendingFiles.length > 0 && (view.renderPendingFiles
+            ? view.renderPendingFiles(pendingFiles)
+            : <ComposerPendingFileChips folderChips={folderChips}
+                fileChips={fileChips} onRetryFile={onRetryFile} onRemoveFile={onRemoveFile} />)}
         </> : undefined}
         controls={<div data-testid="composer-controls" className="composer-controls flex min-w-min has-[.tc-control]:min-w-0 flex-1 flex-wrap items-center gap-1.5">
           {controls}

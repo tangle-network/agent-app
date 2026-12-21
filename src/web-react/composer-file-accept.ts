@@ -27,6 +27,23 @@
  * browser's own `File`, which keeps it usable from `/web-react`'s client bundle.
  */
 
+/** Some file managers put the local paths or names in the plain-text flavor.
+ * Compare the original names, before pasted screenshots are renamed. */
+export function clipboardProse(data: DataTransfer) {
+  const original = (data.getData?.('text/plain') ?? '').replace(/\r\n?/g, '\n')
+  const names = new Set(Array.from(data.files, file => file.name))
+  const text = original.replace(/\uFFFC/g, '').split('\n').filter(line => {
+    const value = line.trim().replace(/^"(.+)"$/, '$1')
+    if (names.has(value)) return false
+    if (/^(?:file:\/|[a-z]:[\\/]|\\\\|~\/)/i.test(value)) return false
+    // Preserve slash commands and questions that refer to a file in prose.
+    if (/^\/[^/\s]+\//.test(value)) return false
+    const separator = Math.max(value.lastIndexOf('/'), value.lastIndexOf('\\'))
+    return separator < 0 || /\s|:/.test(value.slice(0, separator)) || !names.has(value.slice(separator + 1))
+  }).join('\n')
+  return { text: text.trim() ? text : '', native: text === original && !!text.trim() }
+}
+
 /** A file the `accept` list refused, with the reason to show for it. */
 export interface ComposerFileRejection {
   file: File
