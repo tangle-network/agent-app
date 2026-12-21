@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.185
+
+- Choose the agent, model and thinking level inside the composer (#1785)
+
 ## 4.0.184
 
 - Check the signed-in account by name on desktop and mobile (#1783)
