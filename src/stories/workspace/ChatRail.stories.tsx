@@ -24,7 +24,8 @@ function sampleChats(): SessionSummary[] {
   ]
 }
 
-export function ChatWorkspace({ empty = false, compact = false } = {}) {
+export function ChatWorkspace({ empty = false, compact = false, folders = false } = {}) {
+  const [open, onOpenChange] = useState(true)
   const [chats, setChats] = useState(sampleChats)
   const [collapsed, setCollapsed] = useState(compact)
   const [active, setActive] = useState('brief')
@@ -45,7 +46,9 @@ export function ChatWorkspace({ empty = false, compact = false } = {}) {
     product={{ name: 'Observatory', mark: <Orbit aria-hidden />, href: '#' }}
     railCollapsed={collapsed} onRailCollapsedChange={setCollapsed}
     navItems={[{ variant: 'primary', id: 'new', label: 'New chat', href: '#new', icon: SquarePen },
-      { id: 'projects', label: 'Projects', icon: Layers, href: '#projects' }]}
+      { id: 'projects', label: 'Projects', icon: Layers, href: '#projects', ...(folders && {
+        expandable: true, open, onOpenChange, subItems: [{ id: 'field', label: 'Field studies', href: '#field' }],
+      }) }]}
     user={{ name: 'Rowan Vale', email: 'rowan@example.com', tier: 'pro' }}
     accountBalance={{ amount: '$48', detail: 'available', summary: '$48 balance', percent: 60 }}
     appearance={{ value: theme, onChange: next => {
@@ -95,6 +98,7 @@ export default {
 type Story = StoryObj<typeof ChatWorkspace>
 export const Workspace: Story = {}
 export const Empty: Story = { args: { empty: true } }
+export const ControlledSection: Story = { args: { folders: true } }
 export const Compact: Story = { args: { compact: true } }
 export const DarkDesktop: Story = { globals: { agentTheme: 'agent-dark', viewport: { value: 'desktop' } } }
 export const LightDesktop: Story = { globals: { agentTheme: 'agent-light', viewport: { value: 'desktop' } } }
