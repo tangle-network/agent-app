@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.0.190
+
+- Release a caller-selected commit at or behind the event's (#1791)
+- Report a computer step lost at its cap as the cap, regenerate the docs, and drop two unused exports (#1795)
+- Adopt the shared menu's one-font states, selected-row fill and flyout spacing, and fold grouped chats into one Chats button (#1794)
+- Find each chat in the workspace menu by its title again, and follow the shared menu's phone names in the generated-app proof (#1793)
+
 ## 4.0.189
 
 - Preserve questions pasted with files and support custom composer previews (#1792)
