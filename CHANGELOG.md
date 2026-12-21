@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.193
+
+- Give work summaries the same type scale as the conversation (#1799)
+
 ## 4.0.192
 
 - Let apps add links to the shared account menu (#1798)
