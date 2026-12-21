@@ -212,7 +212,7 @@ function sampleBody() {
     },
     signedAt: '2026-08-04T01:30:00.000Z',
     wallClockMs: 2000,
-    host: { hostname: 'box', platform: 'linux', arch: 'x64', user: 'drew' },
+    host: { hostname: 'box', platform: 'linux', arch: 'x64', user: 'rowan' },
     tooling: { node: 'v22.14.0', pnpm: '11.17.0', peers: [{ name: '@tangle-network/sandbox', version: '0.15.1' }] },
     seeds: { vitest: 1712 },
     declaredRequired: ['typecheck', 'test'],

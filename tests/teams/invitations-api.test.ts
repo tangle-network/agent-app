@@ -9,7 +9,7 @@ import {
   type SendInvitationEmailInput,
   type SendInvitationEmailSeam,
 } from '../../src/teams/invitations-api'
-import { INVITATION_EXPIRY_DAYS } from '../../src/teams/invitations'
+import { INVITATION_EMAIL_HINT, INVITATION_EXPIRY_DAYS } from '../../src/teams/invitations'
 import { openDatabase, usersTable, workspacesTable } from './db-helper'
 
 const tables = createTeamTables({ userTable: usersTable, workspaceTable: workspacesTable })
@@ -36,9 +36,9 @@ async function seed() {
       statements.map(statement => statement.all()))(),
   })
   await db.insert(usersTable).values([
-    { id: 'owner-1', name: 'Owner', email: 'owner@x.com', emailVerified: true },
-    { id: 'editor-1', name: 'Editor', email: 'editor@x.com', emailVerified: true },
-    { id: 'existing-1', name: 'Existing', email: 'existing@x.com', emailVerified: true },
+    { id: 'owner-1', name: 'Owner', email: 'owner@example.com', emailVerified: true },
+    { id: 'editor-1', name: 'Editor', email: 'editor@example.com', emailVerified: true },
+    { id: 'existing-1', name: 'Existing', email: 'existing@example.com', emailVerified: true },
   ])
   const [org] = await db.insert(tables.organizations).values({ name: 'Acme', slug: 'acme', kind: 'team', createdBy: 'owner-1' }).returning()
   await db.insert(workspacesTable).values({ id: 'ws-1', organizationId: org!.id, name: 'Workspace' })
@@ -81,19 +81,19 @@ describe('createInvitation', () => {
   it('owner invites a new email → pending invitation, email sent, link returned', async () => {
     const deps = await seed()
     const { api, sent } = makeApi(deps)
-    const res = await api.createInvitation({ workspaceId: 'ws-1', email: 'New@X.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
+    const res = await api.createInvitation({ workspaceId: 'ws-1', email: 'New@Example.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
     expect(res.succeeded).toBe(true)
     if (!res.succeeded) return
     expect(res.value.invitation.status).toBe('pending')
     expect(res.value.invitation.emailStatus).toBe('sent')
-    expect(res.value.invitation.email).toBe('new@x.com') // normalized
+    expect(res.value.invitation.email).toBe('new@example.com') // normalized
     expect(res.value.invitation.permissions).toBe('editor')
     expect(res.value.inviteUrl).toContain('/invite/inv_')
     expect(sent).toHaveLength(1)
-    expect(sent[0]!.to).toBe('new@x.com')
+    expect(sent[0]!.to).toBe('new@example.com')
     expect(sent[0]!.workspaceName).toBe('Workspace')
     expect(sent[0]!.permission).toBe('editor')
-    expect(sent[0]!.inviterEmail).toBe('owner@x.com')
+    expect(sent[0]!.inviterEmail).toBe('owner@example.com')
   })
 
   it('refuses an address no invitation can reach, before sending anything', async () => {
@@ -101,20 +101,20 @@ describe('createInvitation', () => {
     const { api, sent } = makeApi(deps)
     const res = await api.createInvitation({ workspaceId: 'ws-1', email: 'founder@', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
     expect(res.succeeded).toBe(false)
-    if (!res.succeeded) expect([res.status, res.error]).toEqual([400, 'Enter a full email address, such as name@company.com.'])
+    if (!res.succeeded) expect([res.status, res.error]).toEqual([400, INVITATION_EMAIL_HINT])
     expect(sent).toHaveLength(0)
   })
 
   it('rejects an invalid (owner) permission → 400', async () => {
     const deps = await seed()
-    const res = await makeApi(deps).api.createInvitation({ workspaceId: 'ws-1', email: 'x@x.com', permissions: 'owner', invitedByUserId: 'owner-1', origin: ORIGIN })
+    const res = await makeApi(deps).api.createInvitation({ workspaceId: 'ws-1', email: 'x@example.com', permissions: 'owner', invitedByUserId: 'owner-1', origin: ORIGIN })
     expect(res.succeeded).toBe(false)
     if (!res.succeeded) expect(res.status).toBe(400)
   })
 
   it('a non-admin cannot invite → 404', async () => {
     const deps = await seed()
-    const res = await makeApi(deps).api.createInvitation({ workspaceId: 'ws-1', email: 'x@x.com', permissions: 'editor', invitedByUserId: 'editor-1', origin: ORIGIN })
+    const res = await makeApi(deps).api.createInvitation({ workspaceId: 'ws-1', email: 'x@example.com', permissions: 'editor', invitedByUserId: 'editor-1', origin: ORIGIN })
     expect(res.succeeded).toBe(false)
     if (!res.succeeded) expect(res.status).toBe(404)
   })
@@ -122,8 +122,8 @@ describe('createInvitation', () => {
   it('rejects a duplicate pending invite → 409', async () => {
     const deps = await seed()
     const { api } = makeApi(deps)
-    await api.createInvitation({ workspaceId: 'ws-1', email: 'dup@x.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
-    const res = await api.createInvitation({ workspaceId: 'ws-1', email: 'dup@x.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
+    await api.createInvitation({ workspaceId: 'ws-1', email: 'dup@example.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
+    const res = await api.createInvitation({ workspaceId: 'ws-1', email: 'dup@example.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
     expect(res.succeeded).toBe(false)
     if (!res.succeeded) expect(res.status).toBe(409)
   })
@@ -131,7 +131,7 @@ describe('createInvitation', () => {
   it('a failed email send still creates the invite (fail-soft) with emailStatus failed', async () => {
     const deps = await seed()
     const { api } = makeApi(deps, { sendInvitationEmail: async () => ({ succeeded: false, error: 'no key' }) })
-    const res = await api.createInvitation({ workspaceId: 'ws-1', email: 'soft@x.com', permissions: 'viewer', invitedByUserId: 'owner-1', origin: ORIGIN })
+    const res = await api.createInvitation({ workspaceId: 'ws-1', email: 'soft@example.com', permissions: 'viewer', invitedByUserId: 'owner-1', origin: ORIGIN })
     expect(res.succeeded).toBe(true)
     if (!res.succeeded) return
     expect(res.value.invitation.emailStatus).toBe('failed')
@@ -149,7 +149,7 @@ describe('enforceSeat seam (optional)', () => {
       called = input
       throw new SeatLimitError('Upgrade to add seats', { capability: 'seats', requiredPlan: 'pro' })
     }
-    const res = await makeApi(deps, { enforceSeat }).api.createInvitation({ workspaceId: 'ws-1', email: 'paid@x.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
+    const res = await makeApi(deps, { enforceSeat }).api.createInvitation({ workspaceId: 'ws-1', email: 'paid@example.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
     expect(res.succeeded).toBe(false)
     if (!res.succeeded) expect(res.status).toBe(402)
     expect(called).toEqual({ actorId: 'owner-1', organizationId: deps.org.id })
@@ -159,7 +159,7 @@ describe('enforceSeat seam (optional)', () => {
     const deps = await seed()
     let calls = 0
     const enforceSeat = () => { calls += 1 }
-    const res = await makeApi(deps, { enforceSeat }).api.createInvitation({ workspaceId: 'ws-1', email: 'existing@x.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
+    const res = await makeApi(deps, { enforceSeat }).api.createInvitation({ workspaceId: 'ws-1', email: 'existing@example.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
     expect(res.succeeded).toBe(true)
     expect(calls).toBe(0)
   })
@@ -169,13 +169,13 @@ describe('listInvitations', () => {
   it('admin lists pending invitations with inviteUrl; non-admin → 404', async () => {
     const deps = await seed()
     const { api } = makeApi(deps)
-    await api.createInvitation({ workspaceId: 'ws-1', email: 'p1@x.com', permissions: 'viewer', invitedByUserId: 'owner-1', origin: ORIGIN })
+    await api.createInvitation({ workspaceId: 'ws-1', email: 'p1@example.com', permissions: 'viewer', invitedByUserId: 'owner-1', origin: ORIGIN })
     const ok = await api.listInvitations({ workspaceId: 'ws-1', userId: 'owner-1', origin: ORIGIN })
     expect(ok.succeeded).toBe(true)
     if (ok.succeeded) {
       expect(ok.value.invitations).toHaveLength(1)
       expect(ok.value.invitations[0]!.inviteUrl).toContain('/invite/inv_')
-      expect(ok.value.invitations[0]!.inviterEmail).toBe('owner@x.com')
+      expect(ok.value.invitations[0]!.inviterEmail).toBe('owner@example.com')
     }
     const denied = await api.listInvitations({ workspaceId: 'ws-1', userId: 'editor-1', origin: ORIGIN })
     expect(denied.succeeded).toBe(false)
@@ -187,7 +187,7 @@ describe('resend + revoke', () => {
   it('resends a pending invite then revokes it; resend after revoke → 409', async () => {
     const deps = await seed()
     const { api, sent } = makeApi(deps)
-    const created = await api.createInvitation({ workspaceId: 'ws-1', email: 'rr@x.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
+    const created = await api.createInvitation({ workspaceId: 'ws-1', email: 'rr@example.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
     if (!created.succeeded) throw new Error('setup failed')
     const id = created.value.invitation.id
 
@@ -210,22 +210,22 @@ describe('getPreview + acceptInvitation', () => {
   it('previews a pending invite (workspace name + status)', async () => {
     const deps = await seed()
     const { api } = makeApi(deps)
-    const created = await api.createInvitation({ workspaceId: 'ws-1', email: 'pv@x.com', permissions: 'viewer', invitedByUserId: 'owner-1', origin: ORIGIN })
+    const created = await api.createInvitation({ workspaceId: 'ws-1', email: 'pv@example.com', permissions: 'viewer', invitedByUserId: 'owner-1', origin: ORIGIN })
     if (!created.succeeded) throw new Error('setup')
     const preview = await api.getPreview(created.value.invitation.token)
     expect(preview.succeeded).toBe(true)
     if (preview.succeeded) {
       expect(preview.value.workspaceName).toBe('Workspace')
       expect(preview.value.status).toBe('pending')
-      expect(preview.value.email).toBe('pv@x.com')
+      expect(preview.value.email).toBe('pv@example.com')
     }
   })
 
   it('rejects accept on email mismatch (403)', async () => {
     const deps = await seed()
-    await deps.db.insert(usersTable).values({ id: 'inv-mismatch', name: 'X', email: 'wrong@x.com', emailVerified: true })
+    await deps.db.insert(usersTable).values({ id: 'inv-mismatch', name: 'X', email: 'wrong@example.com', emailVerified: true })
     const { api } = makeApi(deps)
-    const a = await api.createInvitation({ workspaceId: 'ws-1', email: 'target@x.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
+    const a = await api.createInvitation({ workspaceId: 'ws-1', email: 'target@example.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
     if (!a.succeeded) throw new Error('setup')
     const mismatch = await api.acceptInvitation({ token: a.value.invitation.token, userId: 'inv-mismatch' })
     expect(mismatch.succeeded).toBe(false)
@@ -234,9 +234,9 @@ describe('getPreview + acceptInvitation', () => {
 
   it('accepts a matching unverified invitee because the invite token proves inbox access', async () => {
     const deps = await seed()
-    await deps.db.insert(usersTable).values({ id: 'inv-unverified', name: 'U', email: 'unverified@x.com', emailVerified: false })
+    await deps.db.insert(usersTable).values({ id: 'inv-unverified', name: 'U', email: 'unverified@example.com', emailVerified: false })
     const { api, adds } = makeApi(deps)
-    const u = await api.createInvitation({ workspaceId: 'ws-1', email: 'unverified@x.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
+    const u = await api.createInvitation({ workspaceId: 'ws-1', email: 'unverified@example.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
     if (!u.succeeded) throw new Error('setup')
     const accepted = await api.acceptInvitation({ token: u.value.invitation.token, userId: 'inv-unverified' })
     expect(accepted.succeeded).toBe(true)
@@ -247,9 +247,9 @@ describe('getPreview + acceptInvitation', () => {
 
   it('accepts a matching, verified invite → membership created, add sync fired, idempotent', async () => {
     const deps = await seed()
-    await deps.db.insert(usersTable).values({ id: 'invitee-1', name: 'Invitee', email: 'invitee@x.com', emailVerified: true })
+    await deps.db.insert(usersTable).values({ id: 'invitee-1', name: 'Invitee', email: 'invitee@example.com', emailVerified: true })
     const { api, adds } = makeApi(deps)
-    const created = await api.createInvitation({ workspaceId: 'ws-1', email: 'invitee@x.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
+    const created = await api.createInvitation({ workspaceId: 'ws-1', email: 'invitee@example.com', permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
     if (!created.succeeded) throw new Error('setup')
 
     const accepted = await api.acceptInvitation({ token: created.value.invitation.token, userId: 'invitee-1' })
@@ -275,10 +275,10 @@ describe('getPreview + acceptInvitation', () => {
 
   it('accept after expiry → 409 (preview marks it expired)', async () => {
     const deps = await seed()
-    await deps.db.insert(usersTable).values({ id: 'late-1', name: 'Late', email: 'late@x.com', emailVerified: true })
+    await deps.db.insert(usersTable).values({ id: 'late-1', name: 'Late', email: 'late@example.com', emailVerified: true })
     const { api } = makeApi(deps)
     const t0 = new Date('2026-01-01T00:00:00.000Z')
-    const created = await api.createInvitation({ workspaceId: 'ws-1', email: 'late@x.com', permissions: 'viewer', invitedByUserId: 'owner-1', origin: ORIGIN, now: t0 })
+    const created = await api.createInvitation({ workspaceId: 'ws-1', email: 'late@example.com', permissions: 'viewer', invitedByUserId: 'owner-1', origin: ORIGIN, now: t0 })
     if (!created.succeeded) throw new Error('setup')
     const after = new Date(t0.getTime() + (INVITATION_EXPIRY_DAYS + 1) * 24 * 60 * 60 * 1000)
 
@@ -327,7 +327,7 @@ function afterMembershipRead(deps: Deps, change: () => void) {
 async function pendingFixture() {
   const deps = await seed()
   const { api, adds } = makeApi(deps)
-  const invitation = await api.createInvitation({ workspaceId: 'ws-1', email: 'editor@x.com',
+  const invitation = await api.createInvitation({ workspaceId: 'ws-1', email: 'editor@example.com',
     permissions: 'editor', invitedByUserId: 'owner-1', origin: ORIGIN })
   if (!invitation.succeeded) throw new Error('setup')
   return { ...deps, api, adds, invitation: invitation.value.invitation }
@@ -374,10 +374,10 @@ describe('atomic invitation acceptance against real SQLite races', () => {
           .where(eq(invitationTables.workspaceInvitations.id, deps.invitation.id)).run()
         if (race === 'expired') deps.db.update(invitationTables.workspaceInvitations).set({ expiresAt: new Date(0) })
           .where(eq(invitationTables.workspaceInvitations.id, deps.invitation.id)).run()
-        if (race === 'email') deps.db.update(usersTable).set({ email: 'another@x.com' }).where(eq(usersTable.id, 'editor-1')).run()
+        if (race === 'email') deps.db.update(usersTable).set({ email: 'another@example.com' }).where(eq(usersTable.id, 'editor-1')).run()
         if (race === 'verification') deps.db.update(usersTable).set({ emailVerified: false }).where(eq(usersTable.id, 'editor-1')).run()
         if (race === 'collision') deps.db.insert(usersTable).values({
-          id: 'collision', name: 'Collision', email: 'EDITOR@x.com', emailVerified: true,
+          id: 'collision', name: 'Collision', email: 'EDITOR@example.com', emailVerified: true,
         }).run()
       })
       const result = await deps.api.acceptInvitation({ token: deps.invitation.token, userId: 'editor-1' })

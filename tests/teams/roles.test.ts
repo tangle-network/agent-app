@@ -166,6 +166,6 @@ describe('invite tokens', () => {
   })
 
   it('does not enforce email when the invite is open (no inviteEmail)', () => {
-    expect(validateInviteToken({ acceptedAt: null }, { acceptingEmail: 'anyone@x.com' }).ok).toBe(true)
+    expect(validateInviteToken({ acceptedAt: null }, { acceptingEmail: 'anyone@example.com' }).ok).toBe(true)
   })
 })

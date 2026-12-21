@@ -13,8 +13,7 @@ it('draws the shared mark for chat providers and Studio video makers', () => {
   }
 })
 
-it('falls back to a monogram for a provider with no bundled mark', () => {
+it('falls back to the shared seeded mark for a provider with no bundled mark', () => {
   const { container } = render(<ProviderLogo provider="tuner" />)
-  const mono = container.querySelector('[data-product-mark="fallback"][aria-label="tuner"]')
-  expect(mono?.textContent).toBe('T')
+  expect(container.querySelector('[data-product-mark="fallback"][aria-label="tuner"] svg')).not.toBeNull()
 })

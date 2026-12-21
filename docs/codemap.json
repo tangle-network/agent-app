@@ -22177,6 +22177,12 @@
           "doc": "One session as the shell needs to see it."
         },
         {
+          "name": "shortSessionTime",
+          "kind": "function",
+          "signature": "(updatedAt: string | null | undefined, now: number) => string | undefined",
+          "doc": "The last update as the menu shows it, in the viewer's time zone: `now`, `5m`, `3h`, a weekday within a week, else `3 Dec`."
+        },
+        {
           "name": "UNTITLED_SESSION_LABEL",
           "kind": "const",
           "signature": "\"Untitled chat\"",

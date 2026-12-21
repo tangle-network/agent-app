@@ -21,52 +21,52 @@ const NOW = Date.now()
  *  (not editable here), one of each assignable role, and a pending invite. */
 export const MEMBERS: MemberView[] = [
   {
-    id: 'mem-dana',
-    userId: 'usr-dana',
+    id: 'mem-rowan',
+    userId: 'usr-rowan',
     role: 'owner',
-    name: 'Dana Whitfield',
-    email: 'dana@acme.com',
+    name: 'Rowan Vale',
+    email: 'rowan@example.com',
     acceptedAt: NOW - 84 * DAY,
   },
   {
-    id: 'mem-morgan',
-    userId: 'usr-morgan',
+    id: 'mem-owner',
+    userId: 'usr-owner',
     role: 'owner',
-    name: 'Morgan Hale',
-    email: 'morgan@tangle.network',
+    name: 'Team owner',
+    email: 'owner@example.com',
     acceptedAt: NOW - 80 * DAY,
     inherited: true,
   },
   {
-    id: 'mem-amir',
-    userId: 'usr-amir',
+    id: 'mem-admin',
+    userId: 'usr-admin',
     role: 'admin',
-    name: 'Amir Chen',
-    email: 'amir@acme.com',
+    name: 'Team admin',
+    email: 'admin@example.com',
     acceptedAt: NOW - 61 * DAY,
   },
   {
-    id: 'mem-sofia',
-    userId: 'usr-sofia',
+    id: 'mem-editor',
+    userId: 'usr-editor',
     role: 'editor',
-    name: 'Sofia Reyes',
-    email: 'sofia@acme.com',
+    name: 'Team editor',
+    email: 'editor@example.com',
     acceptedAt: NOW - 40 * DAY,
   },
   {
-    id: 'mem-theo',
-    userId: 'usr-theo',
+    id: 'mem-viewer',
+    userId: 'usr-viewer',
     role: 'viewer',
     name: null,
-    email: 'theo@acme.com',
+    email: 'viewer@example.com',
     acceptedAt: NOW - 12 * DAY,
   },
   {
-    id: 'mem-jules',
+    id: 'mem-invitee',
     userId: null,
     role: 'editor',
     name: null,
-    email: 'jules@acme.com',
+    email: 'invitee@example.com',
     acceptedAt: null,
   },
 ]
@@ -80,8 +80,8 @@ function inviteUrl(token: string): string {
 /** Every lifecycle status × every email-delivery status a history list shows. */
 export const INVITATIONS: InvitationView[] = [
   {
-    id: 'inv-jules',
-    email: 'jules@acme.com',
+    id: 'inv-invitee',
+    email: 'invitee@example.com',
     permissions: 'editor',
     status: 'pending',
     emailStatus: 'sent',
@@ -89,8 +89,8 @@ export const INVITATIONS: InvitationView[] = [
     inviteUrl: inviteUrl('inv_9f2c7a41b3d8e6f0a1c2b3d4e5f6a7b8'),
   },
   {
-    id: 'inv-priya',
-    email: 'priya@acme.com',
+    id: 'inv-reviewer',
+    email: 'reviewer@example.com',
     permissions: 'admin',
     status: 'pending',
     emailStatus: 'not_sent',
@@ -107,8 +107,8 @@ export const INVITATIONS: InvitationView[] = [
     inviteUrl: inviteUrl('inv_a8b7c6d5e4f309182736455647382910'),
   },
   {
-    id: 'inv-sofia',
-    email: 'sofia@acme.com',
+    id: 'inv-editor',
+    email: 'editor@example.com',
     permissions: 'editor',
     status: 'accepted',
     emailStatus: 'sent',
@@ -126,7 +126,7 @@ export const INVITATIONS: InvitationView[] = [
   },
   {
     id: 'inv-revoked',
-    email: 'contractor@acme.com',
+    email: 'contractor@example.com',
     permissions: 'admin',
     status: 'revoked',
     emailStatus: 'sent',
@@ -141,9 +141,9 @@ export const INVITATIONS: InvitationView[] = [
 export const INVITE_SIGNED_OUT: InviteAcceptDetails = {
   status: 'pending',
   workspaceName: 'Acme Tax',
-  inviterName: 'Dana Whitfield',
+  inviterName: 'Rowan Vale',
   role: 'editor',
-  inviteEmail: 'jules@acme.com',
+  inviteEmail: 'invitee@example.com',
   currentUserEmail: null,
   expiresAt: NOW + 6 * DAY,
 }
@@ -151,13 +151,13 @@ export const INVITE_SIGNED_OUT: InviteAcceptDetails = {
 /** Signed in as the invited address — the accept action is live. */
 export const INVITE_READY: InviteAcceptDetails = {
   ...INVITE_SIGNED_OUT,
-  currentUserEmail: 'jules@acme.com',
+  currentUserEmail: 'invitee@example.com',
 }
 
 /** Signed in as someone else — the switch-account branch. */
 export const INVITE_EMAIL_MISMATCH: InviteAcceptDetails = {
   ...INVITE_SIGNED_OUT,
-  currentUserEmail: 'jules@personal.example',
+  currentUserEmail: 'invitee@personal.example',
 }
 
 /** Right address, unverified — the resend-verification branch. */
@@ -416,7 +416,7 @@ export const REDLINE_RECORD: WorkProductRecord = {
         producedAt: NOW - 3 * DAY,
       },
       artifactPath: 'snapshots/acme-msa/v2.md',
-      reviewedBy: 'Dana Whitfield',
+      reviewedBy: 'Rowan Vale',
       reviewNote: 'Indemnity cap should track fees paid, not a fixed dollar amount.',
       at: NOW - 3 * DAY,
     },
@@ -553,7 +553,7 @@ export const FIELDS_RECORD: WorkProductRecord = {
         costUsd: 0.2311,
         producedAt: NOW - 26 * HOUR,
       },
-      reviewedBy: 'Dana Whitfield',
+      reviewedBy: 'Rowan Vale',
       reviewNote: 'Matches the W-2 and the 1099-INT — approved.',
       at: NOW - 20 * HOUR,
     },

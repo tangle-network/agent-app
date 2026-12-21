@@ -22,10 +22,10 @@ describe('failed answers that offer Try again', () => {
   })
 
   it("offers none for an answer to someone else's question, and uses the viewer's id to tell", () => {
-    const viewer = { id: 'drew', name: 'Drew' }
+    const viewer = { id: 'rowan', name: 'Rowan' }
     const colleague = { id: 'sam', name: 'Sam' }
     const mine = ask('u1', 'mine', viewer)
-    expect([...failedAnswerQuestions([ask('u0', 'theirs', colleague), failed('a0'), mine, failed('a1')], 'drew')])
+    expect([...failedAnswerQuestions([ask('u0', 'theirs', colleague), failed('a0'), mine, failed('a1')], 'rowan')])
       .toEqual([['a1', mine]])
   })
 

@@ -36,14 +36,29 @@ export interface SessionSummary {
   category?: string | null
   /**
    * The row's state from the product's own records (never from a streaming turn): `attention` when something waits on
-   * the person, `running` while work runs, or `scheduled` for future work. The rail draws it in the icon column.
+   * the person, `running` while work runs, `scheduled` for future work, `failed` or `finished` once it ended.
    */
   status?: SessionRowStatus
-  /** With `attention`: why, in about five words ("Stopped at its $1 cap"). Shown under the title. */
+  /** Why the row has its state, in about five words ("Stopped at its $1 cap"). Shown under the title. */
   reason?: string
+  /** The chat's latest words, shown under the title when there is no reason. */
+  lastWords?: string
 }
 
-export type SessionRowStatus = 'attention' | 'running' | 'scheduled'
+export type SessionRowStatus = 'attention' | 'running' | 'scheduled' | 'failed' | 'finished'
+
+/** The last update as the menu shows it, in the viewer's time zone: `now`, `5m`, `3h`, a weekday within a week, else `3 Dec`. */
+export function shortSessionTime(updatedAt: string | null | undefined, now: number): string | undefined {
+  const at = Date.parse(updatedAt ?? '')
+  if (!Number.isFinite(at)) return undefined
+  const minutes = Math.floor((now - at) / 60000)
+  if (minutes < 1) return 'now'
+  if (minutes < 60) return `${minutes}m`
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h`
+  const date = new Date(at)
+  return date.toLocaleDateString('en-GB', minutes < 7 * 1440
+    ? { weekday: 'short' } : { day: 'numeric', month: 'short' })
+}
 
 /** One fetched page of sessions with an optional continuation cursor. */
 export interface SessionPage {
@@ -94,12 +109,16 @@ export interface SessionRailSubItem<TIcon = unknown> {
   /** Emphasised row, used for the trailing "view all" overflow link. */
   emphasis?: boolean
   /** The row's state glyph; see `SessionSummary.status`. */
-  status?: Exclude<SessionRowStatus, 'scheduled'>
+  status?: 'running' | 'attention'
+  outcome?: 'finished' | 'failed'
+  updatedAt?: string | null
+  isPinned?: boolean
   scheduled?: boolean
   actions?: SessionRailAction<TIcon>[]
 }
 
 export interface SessionRailNavItem<TIcon = unknown> {
+  kind?: 'chat'
   id: string
   /** REQUIRED, mirroring sandbox-ui — the rail renders `<Icon />` unguarded, so
    *  an omitted icon is a blank/crashing row rather than a styling nit. */
@@ -268,9 +287,12 @@ export function buildSessionSubItems<TIcon = unknown>({
   const rows: SessionRailSubItem<TIcon>[] = sessions.map((session) => ({
     id: session.id,
     label: sessionLabel(session, untitledLabel),
-    ...(session.status === 'attention' && session.reason?.trim() ? { detail: session.reason.trim() }
-      : details.has(session.id) ? { detail: details.get(session.id) } : {}),
-    ...(session.status === 'scheduled' ? { scheduled: true } : session.status ? { status: session.status } : {}),
+    detail: session.reason?.trim() || session.lastWords?.trim() || details.get(session.id),
+    updatedAt: session.updatedAt,
+    ...(session.isPinned !== undefined && { isPinned: session.isPinned }),
+    ...(session.status === 'scheduled' ? { scheduled: true }
+      : session.status === 'failed' || session.status === 'finished' ? { outcome: session.status }
+      : session.status ? { status: session.status } : {}),
     href: hrefForSession(session.id),
     prefetch,
     isLoading: respondingSessionIds?.has(session.id) ?? false,
@@ -303,7 +325,7 @@ export interface BuildSessionNavItemOptions<TIcon = unknown>
   activeSessionId?: string | null
   emptyLabel?: string
   defaultOpen?: boolean
-  /** `group` shows the sessions as a heading with flush rows and no date lines; see `SessionRailNavItem.presentation`. */
+  /** Grouped rows omit duplicate-title date details by default. */
   presentation?: SessionRailPresentation
 }
 
@@ -324,6 +346,7 @@ export function buildSessionNavItem<TIcon = unknown>({
   ...subItemOptions
 }: BuildSessionNavItemOptions<TIcon>): SessionRailNavItem<TIcon> {
   return {
+    kind: 'chat',
     id,
     icon,
     label,

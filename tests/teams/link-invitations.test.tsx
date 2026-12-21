@@ -24,7 +24,7 @@ type Route = (request: Request) => Promise<Response>
 
 async function linkOnlyProduct() {
   const db = openDatabase([usersTable, workspacesTable, tables.organizations, tables.organizationMembers, tables.workspaceMembers, invitationTables.workspaceInvitations])
-  await db.insert(usersTable).values({ id: 'owner-1', name: 'Owner', email: 'owner@x.com', emailVerified: true })
+  await db.insert(usersTable).values({ id: 'owner-1', name: 'Owner', email: 'owner@example.com', emailVerified: true })
   const [org] = await db.insert(tables.organizations).values({ name: 'Acme', slug: 'acme', kind: 'team', createdBy: 'owner-1' }).returning()
   await db.insert(workspacesTable).values({ id: 'ws-1', organizationId: org!.id, name: 'Workspace' })
   await db.insert(tables.organizationMembers).values({ organizationId: org!.id, userId: 'owner-1', role: 'owner' })
@@ -62,7 +62,7 @@ function Team({ route }: { route: Route }) {
     <>
       <MembersSection
         delivery="link"
-        members={[{ id: 'm-1', userId: 'owner-1', role: 'owner', name: 'Owner', email: 'owner@x.com', acceptedAt: 1 }]}
+        members={[{ id: 'm-1', userId: 'owner-1', role: 'owner', name: 'Owner', email: 'owner@example.com', acceptedAt: 1 }]}
         currentRole="owner"
         currentUserId="owner-1"
         onChangeRole={async () => { throw new Error('not part of this journey') }}
@@ -88,10 +88,10 @@ describe('link-only invitations', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Invite' }))
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog.textContent).toContain('No email is sent')
-    fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 'new@x.com' } })
+    fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 'new@example.com' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create invite link' }))
 
-    const field = await screen.findByLabelText('Invite link for new@x.com')
+    const field = await screen.findByLabelText('Invite link for new@example.com')
     const [row] = await db.select().from(invitationTables.workspaceInvitations)
     const minted = inviteUrlForToken(ORIGIN, row!.token)
     expect((field as HTMLInputElement).value).toBe(minted)
@@ -102,10 +102,10 @@ describe('link-only invitations', () => {
     fireEvent.click(within(receipt).getByRole('button', { name: 'Copy link' }))
     await within(receipt).findByText('Link copied')
     fireEvent.click(within(receipt).getByRole('button', { name: 'Done' }))
-    expect(screen.queryByLabelText('Invite link for new@x.com')).toBeNull()
+    expect(screen.queryByLabelText('Invite link for new@example.com')).toBeNull()
 
     const pending = screen.getByRole('list', { name: 'Pending invitations' })
-    expect(pending.textContent).toContain('new@x.com')
+    expect(pending.textContent).toContain('new@example.com')
     expect(pending.textContent).toContain('No email sent')
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
     await within(pending).findByText('Link copied')

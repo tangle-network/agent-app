@@ -186,8 +186,8 @@ describe('describeProvenance', () => {
   })
 
   it('names the person', () => {
-    expect(describeProvenance({ display: 'Married filing jointly', basis: 'entered', sources: [{ label: 'Dana Whitfield' }] })).toBe(
-      'Entered by Dana Whitfield.',
+    expect(describeProvenance({ display: 'Married filing jointly', basis: 'entered', sources: [{ label: 'Rowan Vale' }] })).toBe(
+      'Entered by Rowan Vale.',
     )
   })
 

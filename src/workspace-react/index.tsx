@@ -1,7 +1,8 @@
 import { RailExpandable, SidebarProvider, useSidebar, type SidebarLayoutNavItem, type SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
 import { ChatSidebar, type ChatSidebarProps, type ChatSidebarEntry, type ChatAccountMenuProps } from '@tangle-network/ui/chat'
+import { useLiveTime } from '@tangle-network/ui/hooks'
 import { Ellipsis, ExternalLink } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import { useWorkspacePrewarm, WorkspacePrewarmContext, type UseWorkspacePrewarmOptions } from '../web-react/workspace-prewarm'
 
@@ -13,9 +14,11 @@ import {
   buildSessionNavItem,
   composeSidebarSessions,
   resolveActiveNavId,
+  shortSessionTime,
   type NavRouteDef,
   type RailPrefetch,
   type SessionRailPresentation,
+  type SessionRailSubItem,
   type SessionRowActions,
   type SessionSummary,
 } from '../session-shell'
@@ -82,7 +85,7 @@ export interface AgentWorkspaceSessionConfig {
   prefetch?: RailPrefetch
   /** Whether History starts expanded. Defaults to `true`. */
   defaultOpen?: boolean
-  /** `group`: Recent as a plain heading with flush rows, each with its `status` glyph (sandbox-ui 11.0.42 or later). */
+  /** Group chats by day and show running work first. */
   presentation?: SessionRailPresentation
 }
 
@@ -216,7 +219,7 @@ export function AgentWorkspaceLayout({
           currentSessionId: sessions.activeSessionId,
         })
 
-        const group = buildSessionNavItem<WorkspaceIcon>({
+        return buildSessionNavItem<WorkspaceIcon>({
           id: sessions.id,
           label: sessions.label,
           icon: sessions.icon,
@@ -235,7 +238,6 @@ export function AgentWorkspaceLayout({
           defaultOpen: sessions.defaultOpen,
           presentation: sessions.presentation,
         })
-        return group
       })()
     : undefined
 
@@ -343,13 +345,49 @@ export function AgentWorkspaceLayout({
       onPanelOpenChange={sidebarProps.onPanelOpenChange} railCollapsed={sidebarProps.railCollapsed}
       defaultRailCollapsed={sidebarProps.defaultRailCollapsed} onRailCollapsedChange={sidebarProps.onRailCollapsedChange}>
       <WorkspaceSidebar {...sidebarProps} header={header} accountBalance={accountBalance} railLabels={railLabels}
-        navItems={workspaceNavItems} activeId={resolvedActiveId} historyId={sessionNav?.id}>{children}</WorkspaceSidebar>
+        navItems={workspaceNavItems} activeId={resolvedActiveId}>{children}</WorkspaceSidebar>
     </SidebarProvider>
   </WorkspacePrewarmContext.Provider>
 }
 
+type WorkspaceRow = SessionRailSubItem<WorkspaceIcon> & { icon?: WorkspaceIcon }
+
+/** On a touch screen every link and button in the menu, the shared Close and row actions included, is at least 44 px square. */
+const TOUCH_TARGETS = 'pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_a]:min-w-11 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11'
+
+/** The shared sidebar's own phone test, which also tolerates a host without `matchMedia`. */
+function useMediaMatch(query: string) {
+  return useSyncExternalStore(notify => {
+    const media = window.matchMedia?.(query)
+    media?.addEventListener('change', notify)
+    return () => media?.removeEventListener('change', notify)
+  }, () => !!window.matchMedia?.(query).matches, () => false)
+}
+
+type MenuSection = ChatSidebarProps['sections'][number]
+
+function groupChats(rows: WorkspaceRow[], now: number) {
+  const groups: Record<'Running now' | 'Today' | 'Yesterday' | 'Earlier', WorkspaceRow[]> = { 'Running now': [], Today: [], Yesterday: [], Earlier: [] }
+  const today = new Date(now).toDateString()
+  const previous = new Date(now)
+  previous.setDate(previous.getDate() - 1)
+  const yesterday = previous.toDateString()
+  const overflow = rows.find(row => row.emphasis)
+  for (const row of rows) {
+    if (row === overflow) continue
+    const day = new Date(row.updatedAt ?? '').toDateString()
+    const label = row.isLoading || row.status === 'running' ? 'Running now'
+      : day === today ? 'Today' : day === yesterday ? 'Yesterday' : 'Earlier'
+    groups[label].push(row)
+  }
+  const visible = Object.entries(groups).filter(([, chats]) => chats.length)
+  const last = visible.at(-1)
+  if (overflow && last) last[1].push(overflow)
+  return visible
+}
+
 function WorkspaceSidebar(props: SidebarLayoutProps & {
-  header: ReactNode; historyId?: string; accountBalance?: ChatAccountMenuProps['balance']
+  header: ReactNode; accountBalance?: ChatAccountMenuProps['balance']
 }) {
   const { railCollapsed, setRailCollapsed, panelOpen, setPanelOpen, togglePanel, hidden } = useSidebar()
   const [phoneOpen, setPhoneOpen] = useState(false)
@@ -360,37 +398,52 @@ function WorkspaceSidebar(props: SidebarLayoutProps & {
     const attrs = { href, onClick, 'aria-label': name, 'aria-current': current ? 'page' as const : undefined }
     return Link ? <Link {...attrs} to={href} prefetch={prefetch} /> : <a {...attrs} />
   }
-  const sections: ChatSidebarProps['sections'] = props.navItems.filter(item => !item.loadSubItems).map(item => {
+  const now = useLiveTime(60000)
+  const phoneQuery = props.hideBelow === 'md' ? '(max-width: 47.999rem)' : '(max-width: 63.999rem)'
+  // The icon rail draws each section as its icon, so day headings there would be a column of identical clocks.
+  const compact = !useMediaMatch(phoneQuery) && (!props.railLabels || railCollapsed)
+  const sections = props.navItems.filter(item => !item.loadSubItems).flatMap((item: SidebarLayoutNavItem & { kind?: 'chat' }): MenuSection[] => {
     const group = !!(item.expandable || item.flyoutItems)
     const active = item.id === props.activeId
-    const children = item.subItems ?? item.flyoutItems ?? []
-    const rows: ChatSidebarEntry[] = children.map(row => {
-      const session = row as NonNullable<SidebarLayoutNavItem['subItems']>[number] & { scheduled?: boolean }
-      const actions = session.actions
+    const children: WorkspaceRow[] = item.subItems ?? item.flyoutItems ?? []
+    const entry = (row: WorkspaceRow): ChatSidebarEntry => {
+      const actions = row.actions
       return { id: row.id, label: row.label, link: link(row.href, row.prefetch),
-        kind: item.id === props.historyId ? 'chat' : 'navigation',
-        icon: row.icon && <row.icon />, detail: session.detail, unread: session.unread,
+        kind: item.kind ?? 'navigation', time: shortSessionTime(row.updatedAt, now), pinned: row.isPinned,
+        icon: row.icon && <row.icon />, detail: row.detail, unread: row.unread,
         selected: item.subActiveIds?.includes(row.id) || item.flyoutActiveIds?.includes(row.id),
-        status: session.isLoading || session.status === 'running' ? { kind: 'running' }
-          : session.status === 'attention' ? { kind: 'reply' }
-          : session.scheduled ? { kind: 'scheduled', text: 'Scheduled' } : undefined,
+        status: row.isLoading || row.status === 'running' ? { kind: 'running' }
+          : row.status === 'attention' ? { kind: 'reply' }
+          : row.scheduled ? { kind: 'scheduled', text: 'Scheduled' }
+          : row.outcome ? { kind: row.outcome, text: row.outcome === 'failed' ? 'Failed' : 'Finished' } : undefined,
         action: actions?.length ? <DropdownMenu><DropdownMenuTrigger asChild>
           <button type="button" className="tangle-rail-button" aria-label={`Actions for ${row.label}`}><Ellipsis size={16} /></button>
         </DropdownMenuTrigger><DropdownMenuContent>{actions.map(action =>
           <DropdownMenuItem key={action.id} className={action.destructive ? 'text-destructive' : undefined} onSelect={action.onSelect}>{action.icon && <action.icon />}{action.label}</DropdownMenuItem>
         )}</DropdownMenuContent></DropdownMenu> : undefined }
-    })
+    }
+    const rows: ChatSidebarEntry[] = []
     if (!group) {
-      const row = { id: item.id, label: item.label, detail: item.description, icon: <item.icon />, selected: active,
+      const row = { id: item.id, label: item.label, detail: item.description, primary: item.variant === 'primary', icon: <item.icon />, selected: active,
         trailing: item.badge ? item.badgeLabel?.(item.badge) ?? item.badge : undefined }
       rows.push(item.togglesPanel ? { ...row, onClick: togglePanel } : item.href ? { ...row, link: link(item.href, item.prefetch) } : { ...row, disabled: true })
     }
-    return { id: item.id, label: item.label, icon: <item.icon />, count: rows.length, rows, standalone: !group,
+    const section: MenuSection = { id: item.id, label: item.label, icon: <item.icon />, count: children.length, rows, standalone: !group,
+      presentation: item.presentation,
       empty: item.emptyLabel, open: opened[item.id] ?? item.defaultOpen ?? false,
       action: group && item.href && (Link
-        ? <Link href={item.href} to={item.href} prefetch={item.prefetch} aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></Link>
-        : <a href={item.href} aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></a>),
+        ? <Link href={item.href} to={item.href} prefetch={item.prefetch} className="inline-grid place-items-center" aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></Link>
+        : <a href={item.href} className="inline-grid place-items-center" aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></a>),
       onOpenChange: open => setOpened(previous => ({ ...previous, [item.id]: open })) }
+    if (item.kind === 'chat' && item.presentation === 'group') {
+      const days = groupChats(children, now)
+      if (compact) return [{ ...section, rows: days.flatMap(([, chats]) => chats).map(entry) }]
+      if (days.length) return days.map(([label, chats], index) => ({
+        ...section, id: `${item.id}/${label}`, label, rows: chats.map(entry),
+        count: chats.length, action: index === 0 ? section.action : undefined,
+      }))
+    }
+    return [{ ...section, rows: group ? children.map(entry) : rows }]
   })
   const hasAccount = !props.isLoading && (props.user !== undefined || !!props.onLogout || !!props.onSettingsClick)
   const main = <main className={['agent-workspace-main', props.contentClassName].filter(Boolean).join(' ')}>{props.children}</main>
@@ -399,8 +452,8 @@ function WorkspaceSidebar(props: SidebarLayoutProps & {
     <ChatSidebar label="Workspace navigation" header={props.header} sections={sections}
       account={<>{props.railFooter}{hasAccount && <WorkspaceAccount account={props} />}</>}
       collapsed={!props.railLabels || railCollapsed} onCollapsedChange={setRailCollapsed} collapsible={props.railLabels}
-      phoneOpen={phoneOpen} onPhoneOpenChange={setPhoneOpen} railClassName={['agent-workspace-sidebar', props.sidebarClassName].filter(Boolean).join(' ')}
-      phoneQuery={props.hideBelow === 'md' ? '(max-width: 47.999rem)' : '(max-width: 63.999rem)'}
+      phoneOpen={phoneOpen} onPhoneOpenChange={setPhoneOpen} railClassName={['agent-workspace-sidebar', TOUCH_TARGETS, props.sidebarClassName].filter(Boolean).join(' ')}
+      phoneQuery={phoneQuery}
       phoneActions={props.mobileBarActions} drawerPanel={props.panel}
       navigation={compact => props.navItems.filter(item => item.loadSubItems).map(item =>
         <RailExpandable key={item.id} {...item} showLabel={!compact} activeSubIds={item.subActiveIds}

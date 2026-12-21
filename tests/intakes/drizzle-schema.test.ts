@@ -38,7 +38,7 @@ describe('createIntakeTables — WITH a workspace table', () => {
 
   it('applies id/payload defaults and a null completedAt on insert', async () => {
     const db = openDatabase([usersTable, workspacesTable, tables.userIntake, tables.projectIntake])
-    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u@example.com' })
     const [row] = await db.insert(tables.userIntake).values({ userId: 'u1', graphId: 'g1', payload: { graphId: 'g1', answers: {} } }).returning()
     expect(row!.id).toMatch(/^[0-9a-f]{32}$/)
     expect(row!.completedAt).toBeNull()
@@ -48,7 +48,7 @@ describe('createIntakeTables — WITH a workspace table', () => {
 
   it('enforces one user_intake per user (unique userId)', async () => {
     const db = openDatabase([usersTable, workspacesTable, tables.userIntake, tables.projectIntake])
-    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u@example.com' })
     await db.insert(tables.userIntake).values({ userId: 'u1', graphId: 'g1', payload: { graphId: 'g1', answers: {} } })
     await expect(
       db.insert(tables.userIntake).values({ userId: 'u1', graphId: 'g1', payload: { graphId: 'g1', answers: {} } }),
@@ -66,7 +66,7 @@ describe('createIntakeTables — WITH a workspace table', () => {
 
   it('cascades user_intake deletion when the user is deleted', async () => {
     const db = openDatabase([usersTable, workspacesTable, tables.userIntake, tables.projectIntake])
-    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u@example.com' })
     await db.insert(tables.userIntake).values({ userId: 'u1', graphId: 'g1', payload: { graphId: 'g1', answers: {} } })
     expect(await db.select().from(tables.userIntake)).toHaveLength(1)
     await db.delete(usersTable).where(eq(usersTable.id, 'u1'))
@@ -93,7 +93,7 @@ describe('createIntakeTables — WITHOUT a workspace table (single-user / non-wo
 
   it('per-user onboarding works with zero workspace concept', async () => {
     const db = openDatabase([usersTable, tables.userIntake])
-    await db.insert(usersTable).values({ id: 'solo', name: 'Solo', email: 'solo@x.com' })
+    await db.insert(usersTable).values({ id: 'solo', name: 'Solo', email: 'solo@example.com' })
     const [row] = await db.insert(tables.userIntake).values({ userId: 'solo', graphId: 'g1', payload: { graphId: 'g1', answers: { name: 'Solo' } } }).returning()
     expect(row!.userId).toBe('solo')
     expect(row!.payload).toEqual({ graphId: 'g1', answers: { name: 'Solo' } })
@@ -101,7 +101,7 @@ describe('createIntakeTables — WITHOUT a workspace table (single-user / non-wo
 
   it('still cascades on user delete', async () => {
     const db = openDatabase([usersTable, tables.userIntake])
-    await db.insert(usersTable).values({ id: 'solo', name: 'Solo', email: 'solo@x.com' })
+    await db.insert(usersTable).values({ id: 'solo', name: 'Solo', email: 'solo@example.com' })
     await db.insert(tables.userIntake).values({ userId: 'solo', graphId: 'g1', payload: { graphId: 'g1', answers: {} } })
     await db.delete(usersTable).where(eq(usersTable.id, 'solo'))
     expect(await db.select().from(tables.userIntake)).toHaveLength(0)

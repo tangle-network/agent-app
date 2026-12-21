@@ -27,7 +27,7 @@ const meta: Meta<typeof AppShell> = {
     sections: shellSections,
     activeSessionId: 'launch-poster',
     pendingApprovals: 0,
-    user: { name: 'Drew Stone', email: 'drew@tangle.tools' },
+    user: { name: 'Rowan Vale', email: 'rowan@example.com' },
     onToggleCollapse: () => console.log('toggle-collapse'),
     onOpenSettings: () => console.log('open-settings'),
   },

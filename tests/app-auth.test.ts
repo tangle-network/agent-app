@@ -64,7 +64,7 @@ function requestWithCookies(url: string, cookie: string): Request {
 describe('createAppAuth: sign-up/sign-in round-trip', () => {
   it('sign-up sets a session cookie that resolves through getSession and the guards', async () => {
     const appAuth = makeAppAuth()
-    const res = await signUp(appAuth, 'http://localhost:3000', 'ada@example.com')
+    const res = await signUp(appAuth, 'http://localhost:3000', 'rowan@example.com')
     expect(res.status).toBe(200)
 
     // Default cookiePrefix is the slugified appName ('My App' → 'my-app').
@@ -73,10 +73,10 @@ describe('createAppAuth: sign-up/sign-in round-trip', () => {
 
     const request = requestWithCookies('http://localhost:3000/app', cookieHeaderFrom(res))
     const session = await appAuth.getSession(request)
-    expect(session?.user.email).toBe('ada@example.com')
+    expect(session?.user.email).toBe('rowan@example.com')
 
     const viaGuard = await appAuth.requireApiUser(request)
-    expect(viaGuard.user.email).toBe('ada@example.com')
+    expect(viaGuard.user.email).toBe('rowan@example.com')
   })
 
   it('sign-in after sign-up round-trips through auth.api.getSession', async () => {
@@ -100,7 +100,7 @@ describe('createAppAuth: sign-up/sign-in round-trip', () => {
 
   it('https baseURL mints the __Secure--prefixed cookie', async () => {
     const appAuth = makeAppAuth({ baseURL: 'https://my.app', trustedOrigins: ['https://my.app'] })
-    const res = await signUp(appAuth, 'https://my.app', 'ada@example.com')
+    const res = await signUp(appAuth, 'https://my.app', 'rowan@example.com')
     expect(res.status).toBe(200)
     expect(res.headers.getSetCookie().some((c) => c.startsWith('__Secure-my-app.session_token='))).toBe(true)
   })
@@ -177,20 +177,20 @@ describe('createAppAuth: email wiring', () => {
   it('password reset sends through the product client with the reset link', async () => {
     const { sent, client } = captureClient()
     const appAuth = makeAppAuth({
-      email: { resend: client, from: 'My App <noreply@my.app>' },
+      email: { resend: client, from: 'My App <noreply@example.com>' },
     })
-    await signUp(appAuth, 'http://localhost:3000', 'ada@example.com')
+    await signUp(appAuth, 'http://localhost:3000', 'rowan@example.com')
 
     const res = await appAuth.auth.handler(
       new Request('http://localhost:3000/api/auth/request-password-reset', {
         method: 'POST',
         headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
-        body: JSON.stringify({ email: 'ada@example.com', redirectTo: '/reset' }),
+        body: JSON.stringify({ email: 'rowan@example.com', redirectTo: '/reset' }),
       }),
     )
     expect(res.status).toBe(200)
     expect(sent).toHaveLength(1)
-    expect(sent[0]).toMatchObject({ from: 'My App <noreply@my.app>', to: 'ada@example.com', subject: 'Reset your password — My App' })
+    expect(sent[0]).toMatchObject({ from: 'My App <noreply@example.com>', to: 'rowan@example.com', subject: 'Reset your password — My App' })
     expect(sent[0]!.html).toContain('http://localhost:3000/api/auth/reset-password/')
     expect(sent[0]!.text).toContain('Reset password: http://localhost:3000/api/auth/reset-password/')
     // The branded layout's header mark travels with the message as an inline image.
@@ -202,7 +202,7 @@ describe('createAppAuth: email wiring', () => {
   it('forwards password-reset session revocation with or without reset mail', () => {
     const { client } = captureClient()
     expect(makeAppAuth({
-      email: { resend: client, from: 'My App <noreply@my.app>' },
+      email: { resend: client, from: 'My App <noreply@example.com>' },
       revokeSessionsOnPasswordReset: true,
     }).auth.options.emailAndPassword).toMatchObject({ revokeSessionsOnPasswordReset: true })
     expect(makeAppAuth({ revokeSessionsOnPasswordReset: true }).auth.options.emailAndPassword)
@@ -214,12 +214,12 @@ describe('createAppAuth: email wiring', () => {
   it('verifyOnSignUp sends the verification email with the appName subject', async () => {
     const { sent, client } = captureClient()
     const appAuth = makeAppAuth({
-      email: { resend: client, from: 'My App <noreply@my.app>', verifyOnSignUp: true },
+      email: { resend: client, from: 'My App <noreply@example.com>', verifyOnSignUp: true },
     })
-    const res = await signUp(appAuth, 'http://localhost:3000', 'ada@example.com')
+    const res = await signUp(appAuth, 'http://localhost:3000', 'rowan@example.com')
     expect(res.status).toBe(200)
     const verification = sent.find((m) => m.subject === 'Verify your email — My App')
-    expect(verification?.text).toContain('Confirm ada@example.com to finish signing in to My App.')
+    expect(verification?.text).toContain('Confirm rowan@example.com to finish signing in to My App.')
     expect(verification?.attachments).toHaveLength(1)
   })
 
@@ -228,12 +228,12 @@ describe('createAppAuth: email wiring', () => {
     const appAuth = makeAppAuth({
       email: {
         resend: () => null,
-        from: 'My App <noreply@my.app>',
+        from: 'My App <noreply@example.com>',
         verifyOnSignUp: true,
         warn: (m) => warnings.push(m),
       },
     })
-    const res = await signUp(appAuth, 'http://localhost:3000', 'ada@example.com')
+    const res = await signUp(appAuth, 'http://localhost:3000', 'rowan@example.com')
     expect(res.status).toBe(200)
     expect(warnings.some((w) => w.includes('verification email not sent'))).toBe(true)
   })
@@ -242,7 +242,7 @@ describe('createAppAuth: email wiring', () => {
     const failing: AppAuthEmailClient = {
       emails: { send: async () => ({ data: null, error: { message: 'domain not verified' } }) },
     }
-    const appAuth = makeAppAuth({ email: { resend: failing, from: 'My App <noreply@my.app>' } })
+    const appAuth = makeAppAuth({ email: { resend: failing, from: 'My App <noreply@example.com>' } })
     const send = appAuth.auth.options.emailAndPassword?.sendResetPassword
     expect(send).toBeDefined()
     await expect(
@@ -250,7 +250,7 @@ describe('createAppAuth: email wiring', () => {
         {
           user: {
             id: 'u1',
-            email: 'ada@example.com',
+            email: 'rowan@example.com',
             name: 'Ada',
             emailVerified: true,
             createdAt: new Date(),
@@ -268,7 +268,7 @@ describe('createAppAuth: email wiring', () => {
 describe('createAppAuth: Tangle SSO wiring', () => {
   const ssoClient: TangleSsoAuthClient = {
     authorizeUrl: ({ state }) => `https://id.tangle.tools/cross-site/authorize?state=${encodeURIComponent(state)}`,
-    exchange: async () => ({ apiKey: 'sk-tan-key', emailVerified: true, user: { id: 'tu_1', email: 'ada@example.com', name: 'Ada' } }),
+    exchange: async () => ({ apiKey: 'sk-tan-key', emailVerified: true, user: { id: 'tu_1', email: 'rowan@example.com', name: 'Ada' } }),
   }
 
   /** Store persisting through better-auth's own adapter — the rows getSession
@@ -344,7 +344,7 @@ describe('createAppAuth: Tangle SSO wiring', () => {
     const session = await appAuth.getSession(
       requestWithCookies('https://my.app/app', cookieHeaderFrom(callbackRes)),
     )
-    expect(session?.user.email).toBe('ada@example.com')
+    expect(session?.user.email).toBe('rowan@example.com')
   })
 
   it('sso without a resolvable state secret fails loud at construction', () => {
@@ -465,14 +465,14 @@ describe('createAppAuth: drizzle db/schema path', () => {
     expect(() => provider.db.select).toThrow('D1 not initialized.')
 
     provider.setDatabase(sqliteDb())
-    const res = await signUp(appAuth, 'http://localhost:3000', 'ada@example.com')
+    const res = await signUp(appAuth, 'http://localhost:3000', 'rowan@example.com')
     expect(res.status).toBe(200)
     expect(res.headers.getSetCookie().some((c) => c.startsWith('legal-agent.session_token='))).toBe(true)
 
     const session = await appAuth.getSession(
       requestWithCookies('http://localhost:3000/app', cookieHeaderFrom(res)),
     )
-    expect(session?.user.email).toBe('ada@example.com')
+    expect(session?.user.email).toBe('rowan@example.com')
   })
 
   it('fails loud when neither database nor db+schema is provided', () => {

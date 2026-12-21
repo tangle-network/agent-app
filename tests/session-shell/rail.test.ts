@@ -22,6 +22,7 @@ import {
   railCollapsedCookie,
   resolveSessionUnread,
   sessionLabel,
+  shortSessionTime,
   type SessionRailSubItem,
   type SessionRowActions,
   type SessionSummary,
@@ -63,7 +64,7 @@ describe('rail item contract against sandbox-ui', () => {
     //     emitted key names are asserted directly, against the names read off
     //     the published `RailExpandableSubItem`.
     const emitted = Object.keys(item.subItems?.[0] ?? {})
-    expect(emitted.sort()).toEqual(['actions', 'href', 'id', 'isLoading', 'label', 'prefetch', 'unread'])
+    expect(emitted.sort()).toEqual(['actions', 'detail', 'href', 'id', 'isLoading', 'label', 'prefetch', 'unread', 'updatedAt'])
     expect(Object.keys(item.subItems?.[1] ?? {}).sort()).toEqual(['emphasis', 'href', 'id', 'label', 'prefetch'])
   })
 
@@ -129,17 +130,17 @@ describe('rail item contract against sandbox-ui', () => {
 })
 
 describe('row state and the grouped presentation', () => {
-  it('passes a row state through, with an attention reason as its detail', () => {
+  it('passes a row state through, with a reason as its detail', () => {
     const rows = buildSessionSubItems({
       sessions: [
         session('a', { status: 'attention', reason: 'Stopped at its $1 cap' }),
-        session('b', { status: 'running', reason: 'ignored while running' }),
+        session('b', { status: 'running', reason: 'Checking the readings' }),
         session('c'),
       ],
       hrefForSession: href,
     })
     expect(rows.map(row => [row.status, row.detail])).toEqual([
-      ['attention', 'Stopped at its $1 cap'], ['running', undefined], [undefined, undefined],
+      ['attention', 'Stopped at its $1 cap'], ['running', 'Checking the readings'], [undefined, undefined],
     ])
   })
 
@@ -154,6 +155,24 @@ describe('row state and the grouped presentation', () => {
     const plain = buildSessionNavItem<Icon>({ icon: HistoryIcon, href: '/history', hrefForSession: href, sessions: twins })
     expect(plain.presentation).toBeUndefined()
     expect(plain.subItems?.[0]?.detail).toMatch(/UTC/)
+  })
+})
+
+describe('short chat times', () => {
+  const now = new Date(2026, 11, 10, 12).getTime()
+
+  it('shows minutes and hours, then the weekday or date in local time', () => {
+    const times = [
+      now, now - 59999, now - 5 * 60000, now - 2 * 3600000,
+      new Date(2026, 11, 8, 12), new Date(2026, 11, 3, 12),
+    ]
+    expect(times.map(at => shortSessionTime(new Date(at).toISOString(), now)))
+      .toEqual(['now', 'now', '5m', '2h', 'Tue', '3 Dec'])
+  })
+
+  it('leaves a missing or invalid update time blank', () => {
+    expect(shortSessionTime(null, now)).toBeUndefined()
+    expect(shortSessionTime('unknown', now)).toBeUndefined()
   })
 })
 

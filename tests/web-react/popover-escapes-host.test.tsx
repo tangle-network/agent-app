@@ -114,7 +114,7 @@ const RECORD_GRID_ROWS: RecordGridRow[] = [
     values: { holder: 'Jane', shares: 100 },
     sources: {
       shares: {
-        quote: 'Jane Doe — 100 shares of Common Stock',
+        quote: 'Rowan Vale — 100 shares of Common Stock',
         label: 'stock-purchase-agreement.pdf',
         locator: 'p.3',
         href: 'https://vault/spa.pdf',

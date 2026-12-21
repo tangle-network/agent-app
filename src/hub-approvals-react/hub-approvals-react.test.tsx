@@ -21,8 +21,8 @@ const PROPOSE: HubApprovalItem = {
 }
 
 const EMAIL: HubApprovalItem = {
-  id: 'm1:call_2', actionPath: 'gmail.send', providerId: 'gmail', phase: 'waiting', account: 'ops@acme.com',
-  input: { to: ['ada@acme.com'], subject: 'Pilot terms', body: '<p>Hello <b>Ada</b></p>', html: true },
+  id: 'm1:call_2', actionPath: 'gmail.send', providerId: 'gmail', phase: 'waiting', account: 'ops@example.com',
+  input: { to: ['rowan@example.com'], subject: 'Pilot terms', body: '<p>Hello <b>Rowan</b></p>', html: true },
 }
 
 afterEach(() => vi.useRealTimers())
@@ -135,8 +135,8 @@ describe('HubApprovalDock', () => {
     expect(within(list).getByRole('heading', { name: 'Open PR: Fix the hero wrap on acme/site' })).toBeTruthy()
     // The open call is not listed twice.
     expect(within(list).queryByRole('button', { name: /Open PR: Fix the hero wrap/ })).toBeNull()
-    fireEvent.click(within(list).getByRole('button', { name: /Send email to ada@acme.com/ }))
-    expect(screen.getByRole('heading', { name: 'Send email to ada@acme.com' })).toBeTruthy()
+    fireEvent.click(within(list).getByRole('button', { name: /Send email to rowan@example.com/ }))
+    expect(screen.getByRole('heading', { name: 'Send email to rowan@example.com' })).toBeTruthy()
     expect(within(list).getByRole('button', { name: /Open PR: Fix the hero wrap/ })).toBeTruthy()
     rerender(<HubApprovalDock items={[PROPOSE, EMAIL]} onDecide={vi.fn()} focusId={PROPOSE.id} />)
     expect(screen.getByRole('heading', { name: 'Open PR: Fix the hero wrap on acme/site' })).toBeTruthy()
@@ -168,8 +168,8 @@ describe('HubApprovalsList', () => {
     expect(screen.getByText('1 request is waiting')).toBeTruthy()
     const waiting = screen.getByRole('region', { name: 'Waiting' })
     expect(within(waiting).getByText('Open PR: Fix the hero wrap on acme/site')).toBeTruthy()
-    expect(within(screen.getByRole('region', { name: 'Done' })).getByText('Sent email to ada@acme.com')).toBeTruthy()
-    expect(within(screen.getByRole('region', { name: 'Failed' })).getByText('Send email to ada@acme.com')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Done' })).getByText('Sent email to rowan@example.com')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Failed' })).getByText('Send email to rowan@example.com')).toBeTruthy()
     fireEvent.click(within(waiting).getByRole('button'))
     expect(onSelect).toHaveBeenCalledWith(PROPOSE)
   })
@@ -189,7 +189,7 @@ describe('receipts and rows', () => {
     />)
     expect(screen.getByText('You approved 1 action and denied 1 action')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Opened PR #7/ })).toBeTruthy()
-    expect(screen.getByText('Denied: Send email to ada@acme.com')).toBeTruthy()
+    expect(screen.getByText('Denied: Send email to rowan@example.com')).toBeTruthy()
     expect(screen.queryByText(/I decided the Hub actions/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Message sent to the agent' }))
     expect(screen.getByText(/I decided the Hub actions/)).toBeTruthy()

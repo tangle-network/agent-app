@@ -170,7 +170,7 @@ id: human-prose
 name: Write Like a Human
 description: "Removes the structural tells that make writing read as AI-generated."
 author:
-  name: Jane Doe
+  name: Rowan Vale
   url: https://example.com/jane
 source: https://example.com/skills/human-prose
 category: content
@@ -190,7 +190,7 @@ describe('parseSkillFrontmatter', () => {
       id: 'human-prose',
       name: 'Write Like a Human',
       description: 'Removes the structural tells that make writing read as AI-generated.',
-      author: { name: 'Jane Doe', url: 'https://example.com/jane' },
+      author: { name: 'Rowan Vale', url: 'https://example.com/jane' },
       source: 'https://example.com/skills/human-prose',
       category: 'content',
       tags: ['writing', 'editing'],

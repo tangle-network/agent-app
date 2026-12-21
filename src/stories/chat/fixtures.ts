@@ -188,8 +188,8 @@ export const reasoningToolThread: ChatUiMessage[] = [
 
 /** Participants of a thread a client, an attorney and the agent share. */
 export const multiPartyAuthors = {
-  client: { id: 'client-maria-lopez', name: 'Maria Lopez', role: 'Client' },
-  attorney: { id: 'attorney-jane-doe', name: 'Jane Doe', role: 'Attorney' },
+  client: { id: 'client-reader', name: 'Rowan Vale', role: 'Client' },
+  attorney: { id: 'attorney-reviewer', name: 'Sample counsel', role: 'Attorney' },
   agent: { id: 'agent-intake', name: 'Intake assistant', role: 'AI' },
 } as const
 
@@ -208,13 +208,13 @@ export const multiPartyThread: ChatUiMessage[] = [
     author: multiPartyAuthors.agent,
     modelUsed: 'anthropic/claude-opus-4',
     content:
-      'In California a landlord has 21 days after move-out to return the deposit or send an itemized statement of deductions. That window closed on September 21.\n\nThis looks like a case an attorney should review, so I have shared your summary with Jane Doe.',
+      'In California a landlord has 21 days after move-out to return the deposit or send an itemized statement of deductions. That window closed on September 21.\n\nThis looks like a case an attorney should review, so I have shared your summary with Sample counsel.',
   },
   {
     id: 'mp-3',
     role: 'user',
     author: multiPartyAuthors.attorney,
-    content: 'Hi Maria, I am Jane. Did you give the landlord a forwarding address in writing?',
+    content: 'Hi Rowan, I am your attorney. Did you give the landlord a forwarding address in writing?',
   },
   {
     id: 'mp-4',

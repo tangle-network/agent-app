@@ -37,7 +37,7 @@ describe('validateAnswer', () => {
   it('validates url and email', () => {
     expect(validateAnswer(q({ type: 'url' }), 'https://x.com').ok).toBe(true)
     expect(validateAnswer(q({ type: 'url' }), 'not a url').reason).toBe('invalid-url')
-    expect(validateAnswer(q({ type: 'email' }), 'a@b.com').ok).toBe(true)
+    expect(validateAnswer(q({ type: 'email' }), 'a@example.com').ok).toBe(true)
     expect(validateAnswer(q({ type: 'email' }), 'nope').reason).toBe('invalid-email')
   })
 

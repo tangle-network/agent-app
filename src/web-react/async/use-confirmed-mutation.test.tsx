@@ -301,7 +301,7 @@ describe('MutationStatus', () => {
 describe('AsyncView + useConfirmedMutation compose', () => {
   it('keeps a failed write out of the resource branches', async () => {
     function Panel() {
-      const members = useAsyncResource<string[]>({ load: async () => ['ada@example.test'] })
+      const members = useAsyncResource<string[]>({ load: async () => ['rowan@example.test'] })
       const remove = useConfirmedMutation<string, Response>({
         mutate: async () => confirmResponse(new Response('', { status: 403 })),
       })
@@ -325,12 +325,12 @@ describe('AsyncView + useConfirmedMutation compose', () => {
     }
 
     render(<Panel />)
-    await screen.findByText('ada@example.test')
+    await screen.findByText('rowan@example.test')
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await screen.findByRole('alert')
 
     // The list is still the list; the write failure is its own signal.
-    expect(screen.getByText('ada@example.test')).toBeDefined()
+    expect(screen.getByText('rowan@example.test')).toBeDefined()
     expect(screen.queryByText('No members yet')).toBeNull()
   })
 })

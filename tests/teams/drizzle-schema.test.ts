@@ -65,7 +65,7 @@ describe('createTeamTables — foreign keys reference the PASSED-IN tables', () 
 describe('createTeamTables — defaults, enums, and indexes at runtime', () => {
   it('applies id/kind/role defaults on insert', async () => {
     const db = openDatabase([usersTable, workspacesTable, tables.organizations, tables.organizationMembers, tables.workspaceMembers])
-    await db.insert(usersTable).values({ id: 'u1', name: 'User One', email: 'u1@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'User One', email: 'u1@example.com' })
 
     const [org] = await db.insert(tables.organizations).values({ name: "U's Org", slug: 'u-org', createdBy: 'u1' }).returning()
     expect(org!.id).toMatch(/^[0-9a-f]{32}$/)
@@ -76,7 +76,7 @@ describe('createTeamTables — defaults, enums, and indexes at runtime', () => {
     expect(member!.role).toBe('member')
 
     await db.insert(workspacesTable).values({ id: 'ws1', organizationId: org!.id, name: 'WS' })
-    const [wm] = await db.insert(tables.workspaceMembers).values({ workspaceId: 'ws1', inviteEmail: 'p@x.com', inviteToken: 'tok-aaaaaaaaaaaaaaaa' }).returning()
+    const [wm] = await db.insert(tables.workspaceMembers).values({ workspaceId: 'ws1', inviteEmail: 'p@example.com', inviteToken: 'tok-aaaaaaaaaaaaaaaa' }).returning()
     expect(wm!.role).toBe('editor')
     expect(wm!.acceptedAt).toBeNull()
     expect(wm!.organizationMemberId).toBeNull()
@@ -84,7 +84,7 @@ describe('createTeamTables — defaults, enums, and indexes at runtime', () => {
 
   it('enforces the unique (organization_id, user_id) member constraint', async () => {
     const db = openDatabase([usersTable, workspacesTable, tables.organizations, tables.organizationMembers, tables.workspaceMembers])
-    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u1@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u1@example.com' })
     const [org] = await db.insert(tables.organizations).values({ name: 'O', slug: 'o', createdBy: 'u1' }).returning()
     await db.insert(tables.organizationMembers).values({ organizationId: org!.id, userId: 'u1' })
     await expect(
@@ -94,7 +94,7 @@ describe('createTeamTables — defaults, enums, and indexes at runtime', () => {
 
   it('cascades workspace_member deletion when the referenced user is deleted', async () => {
     const db = openDatabase([usersTable, workspacesTable, tables.organizations, tables.organizationMembers, tables.workspaceMembers])
-    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u1@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u1@example.com' })
     const [org] = await db.insert(tables.organizations).values({ name: 'O', slug: 'o', createdBy: 'u1' }).returning()
     await db.insert(workspacesTable).values({ id: 'ws1', organizationId: org!.id, name: 'WS' })
     await db.insert(tables.workspaceMembers).values({ workspaceId: 'ws1', userId: 'u1', role: 'editor', inviteToken: 'tok-bbbbbbbbbbbbbbbb' })
@@ -108,10 +108,10 @@ describe('createTeamTables — defaults, enums, and indexes at runtime', () => {
 
   it('cascades workspace_member deletion when the parent workspace is deleted', async () => {
     const db = openDatabase([usersTable, workspacesTable, tables.organizations, tables.organizationMembers, tables.workspaceMembers])
-    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u1@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u1@example.com' })
     const [org] = await db.insert(tables.organizations).values({ name: 'O', slug: 'o', createdBy: 'u1' }).returning()
     await db.insert(workspacesTable).values({ id: 'ws1', organizationId: org!.id, name: 'WS' })
-    await db.insert(tables.workspaceMembers).values({ workspaceId: 'ws1', inviteEmail: 'p@x.com', inviteToken: 'tok-cccccccccccccccc' })
+    await db.insert(tables.workspaceMembers).values({ workspaceId: 'ws1', inviteEmail: 'p@example.com', inviteToken: 'tok-cccccccccccccccc' })
 
     expect(await db.select().from(tables.workspaceMembers)).toHaveLength(1)
     await db.delete(workspacesTable).where(eq(workspacesTable.id, 'ws1'))
