@@ -18,13 +18,14 @@ function sampleChats(): SessionSummary[] {
     { id: 'survey', title: 'Field survey', status: 'running', updatedAt: now.toISOString() },
     { id: 'brief', title: 'Review the brief', status: 'attention', reason: 'Choose a site', updatedAt: new Date(+now - 300000).toISOString() },
     { id: 'digest', title: 'Weekly digest', status: 'scheduled', updatedAt: yesterday.toISOString() },
+    { id: 'sites', title: 'Which monitoring sites need another visit this spring?', updatedAt: yesterday.toISOString() },
     { id: 'readings', title: 'Sync station readings', status: 'failed', updatedAt: new Date(+now - 3 * 86400000).toISOString() },
     { id: 'notes', title: 'Compare the field notes from every station along the eastern ridge', status: 'finished',
       lastWords: 'Checked', isPinned: true, updatedAt: new Date(+now - 18 * 86400000).toISOString() },
   ]
 }
 
-export function ChatWorkspace({ empty = false, compact = false, folders = false } = {}) {
+export function ChatWorkspace({ empty = false, compact = false, folders = false, singleLineSessionTitles = false } = {}) {
   const [open, onOpenChange] = useState(true)
   const [chats, setChats] = useState(sampleChats)
   const [collapsed, setCollapsed] = useState(compact)
@@ -45,6 +46,7 @@ export function ChatWorkspace({ empty = false, compact = false, folders = false 
   return <AgentWorkspaceLayout
     product={{ name: 'Observatory', mark: <Orbit aria-hidden />, href: '#' }}
     railCollapsed={collapsed} onRailCollapsedChange={setCollapsed}
+    singleLineSessionTitles={singleLineSessionTitles}
     navItems={[{ variant: 'primary', id: 'new', label: 'New chat', href: '#new', icon: SquarePen },
       { id: 'projects', label: 'Projects', icon: Layers, href: '#projects', ...(folders && {
         expandable: true, open, onOpenChange, subItems: [{ id: 'field', label: 'Field studies', href: '#field' }],
@@ -110,3 +112,4 @@ const openDrawer: Story['play'] = async ({ canvasElement }) => {
 
 export const DarkPhone: Story = { play: openDrawer, globals: { agentTheme: 'agent-dark', viewport: { value: 'phone' } } }
 export const LightPhone: Story = { play: openDrawer, globals: { agentTheme: 'agent-light', viewport: { value: 'phone' } } }
+export const SingleLineSessionTitles: Story = { args: { singleLineSessionTitles: true }, play: openDrawer }
