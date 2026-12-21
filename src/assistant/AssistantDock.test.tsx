@@ -3,8 +3,7 @@
  * Dock-level behavior the panel's own tests cannot cover: the composer's model
  * picker opens INSIDE the docked panel, Escape unwinds one layer at a time (an
  * open composer popover first, the panel second), and the panel toggle and
- * its ⌘E / Ctrl+E shortcut open and close the panel. jsdom has no matchMedia,
- * so the dock takes its docked (wide viewport) layout here.
+ * its ⌘E / Ctrl+E shortcut open and close the panel. The test viewport is wide enough for the docked layout.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { type ReactNode, useEffect } from "react";
@@ -77,15 +76,14 @@ describe("AssistantDock", () => {
     await screen.findByRole("complementary", { name: "Assistant" });
 
     const trigger = await screen.findByRole("button", { name: /Claude Sonnet/ });
-    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: "Enter" });
     expect(
-      await screen.findByPlaceholderText("Search models..."),
+      await screen.findByPlaceholderText("Find a model"),
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Browse all models" }));
-    fireEvent.click(screen.getByRole("button", { name: /GPT-5/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /GPT-5/ }));
     await waitFor(() =>
-      expect(screen.queryByPlaceholderText("Search models...")).toBeNull(),
+      expect(screen.queryByPlaceholderText("Find a model")).toBeNull(),
     );
     // The trigger now shows the picked model.
     expect(screen.getByRole("button", { name: /GPT-5/ })).toBeTruthy();
@@ -96,17 +94,17 @@ describe("AssistantDock", () => {
     await screen.findByRole("complementary", { name: "Assistant" });
 
     const trigger = await screen.findByRole("button", { name: /Claude Sonnet/ });
-    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: "Enter" });
     expect(
-      await screen.findByPlaceholderText("Search models..."),
+      await screen.findByPlaceholderText("Find a model"),
     ).toBeTruthy();
 
     // First Escape belongs to the popover: it closes; the panel stays open.
-    fireEvent.keyDown(screen.getByPlaceholderText("Search models..."), {
+    fireEvent.keyDown(screen.getByPlaceholderText("Find a model"), {
       key: "Escape",
     });
     await waitFor(() =>
-      expect(screen.queryByPlaceholderText("Search models...")).toBeNull(),
+      expect(screen.queryByPlaceholderText("Find a model")).toBeNull(),
     );
     const panel = screen.getByRole("complementary", { name: "Assistant" });
 

@@ -130,5 +130,5 @@ export * from './agent-setup-block'
 export * from './agent-settings-popover'
 export * from './workspace-switcher'
 
-export * from './agent-profile-choices'
+export { AgentProfileChoices, type AgentProfileChoicesProps } from './agent-profile-choices'
 export * from './composer-profile-pill'

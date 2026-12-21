@@ -199,13 +199,7 @@ export interface ChatComposerProps {
   /** Inline controls (e.g. `<ModelPicker/>` + `<EffortPicker/>` or
    *  `<AgentSessionControls/>`). */
   controls?: ReactNode
-  /**
-   * Where {@link controls} sit. `inline` (default) puts them on the card's own
-   * action row, beside attach and Send — the model a turn will use reads as
-   * part of the input rather than as a separate widget floating above it.
-   * `above` keeps them outside the card, for a host that wants the input to be
-   * nothing but the input.
-   */
+  /** @deprecated Controls always sit inside the composer. */
   controlsPlacement?: 'above' | 'inline'
 
   /** Attachments are opt-in: pass `onAttach` to show the attach button, accept

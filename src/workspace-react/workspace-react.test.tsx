@@ -31,7 +31,7 @@ describe('AgentWorkspaceLayout', () => {
     })
 
     expect(screen.getByRole('link', { name: 'New' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Collapse History' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /History/, expanded: true })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'View all chats' }).getAttribute('href')).toBe('/app/ws_1/history')
     expect(screen.getByRole('link', { name: 'Session a' }).getAttribute('href')).toBe('/app/ws_1/chat/a')
   })

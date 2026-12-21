@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { waitFor, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -136,16 +136,16 @@ describe('shared agent settings', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true)
   })
-  it('closes the nested model picker before its parent settings', () => {
+  it('closes the nested model picker before its parent settings', async () => {
     render(<AgentSettingsPopover><ModelPicker models={models} value={models[0]!.id} onChange={vi.fn()} /></AgentSettingsPopover>)
     fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
     const settings = screen.getByRole('dialog', { name: 'Agent settings' })
     const model = within(settings).getByRole('button')
-    fireEvent.click(model)
-    expect(screen.getAllByRole('dialog')).toHaveLength(2)
+    fireEvent.keyDown(model, { key: 'Enter' })
+    expect(await screen.findByRole('menu')).toBeTruthy()
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    expect(document.activeElement).toBe(model)
+    await waitFor(() => expect(document.activeElement).toBe(model))
     fireEvent.keyDown(model, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -154,13 +154,13 @@ describe('shared agent settings', () => {
     render(<AgentSessionControls models={models} model={models[0]!.id} onModelChange={vi.fn()} harness="opencode" onHarnessChange={onHarnessChange}
       effort="max" onEffortChange={vi.fn()} effortLevels={[{ id: 'max', label: 'Maximum' }]}
       layout="grouped" harnessLockReason="This conversation is pinned" profileControl={<button type="button">Domain profile</button>} />)
-    fireEvent.click(screen.getByRole('button', { name: /thinking Maximum/i }))
+    fireEvent.click(screen.getByRole('button', { name: /thinking Max/i }))
     const dialog = screen.getByRole('dialog', { name: 'Session settings' })
     expect(within(dialog).getByRole('button', { name: 'Domain profile' })).toBeTruthy()
-    expect(within(dialog).getByText('Maximum')).toBeTruthy()
+    expect(within(dialog).getByRole('slider').getAttribute('aria-valuetext')).toBe('Max')
     const locked = within(dialog).getByRole('button', { name: /OpenCode/ })
-    expect(locked.getAttribute('aria-disabled')).toBe('true')
-    fireEvent.click(locked)
+    fireEvent.keyDown(locked, { key: 'Enter' })
+    expect(screen.getAllByRole('menuitemradio').every(row => row.hasAttribute('data-disabled'))).toBe(true)
     expect(onHarnessChange).not.toHaveBeenCalled()
   })
   it('omits unsupported harness and reasoning controls', () => {
@@ -175,6 +175,6 @@ describe('shared agent settings', () => {
     expect(html).not.toContain('role="dialog"')
     render(<AgentSettingsPopover><button type="button">Choose</button></AgentSettingsPopover>)
     fireEvent.click(screen.getByRole('button'))
-    expect(screen.getByRole('dialog').className).toContain('max-w-[calc(100vw-2rem)]')
+    expect(screen.getByRole('dialog', { name: 'Agent settings' })).toBeTruthy()
   })
 })

@@ -29724,8 +29724,8 @@
         {
           "name": "AgentSettingsPopover",
           "kind": "function",
-          "signature": "({ label, summary, children, open: controlledOpen, onOpenChange, disabled, className, panelClassName, }: AgentSettingsP…",
-          "doc": "One settings surface for entry, docked and embedded composers."
+          "signature": "({ label, summary, children, open: controlled, onOpenChange, disabled, className, panelClassName, }: AgentSettingsPopov…",
+          "doc": null
         },
         {
           "name": "AgentSettingsPopoverProps",
@@ -30258,8 +30258,8 @@
         {
           "name": "ComposerProfilePill",
           "kind": "function",
-          "signature": "({ selection, locked, lockReason, onNewChat, capabilities, onCreate, onUpdate, onDelete, onEdit, onNew, side, placement…",
-          "doc": "The thread's agent profile as a composer control."
+          "signature": "({ selection, placement, className, ...props }: ComposerProfilePillProps) => Element",
+          "doc": null
         },
         {
           "name": "ComposerProfilePillProps",
@@ -30655,7 +30655,7 @@
           "name": "EffortMeter",
           "kind": "function",
           "signature": "({ fill, className }: { fill: number; className?: string | undefined; }) => Element",
-          "doc": "The thinking-strength meter: four 12px bars, filled count = level, filled opacity ramping 25→100% left to right (unfilled at a faint ghost)."
+          "doc": null
         },
         {
           "name": "effortMeterFill",
@@ -30666,8 +30666,8 @@
         {
           "name": "EffortPicker",
           "kind": "function",
-          "signature": "({ value, onChange, levels, label, fullWidth, variant, disabled, id, \"aria-describedby\": ariaDescribedBy }: EffortPicke…",
-          "doc": "Reasoning-effort selector pill, styled to match {@link ModelPicker }."
+          "signature": "({ value, onChange, levels, label, id, disabled, fullWidth, variant, \"aria-describedby\": describedBy }: EffortPickerPro…",
+          "doc": null
         },
         {
           "name": "EffortPickerProps",
@@ -30942,8 +30942,8 @@
         {
           "name": "HarnessPicker",
           "kind": "function",
-          "signature": "({ value, onChange, available, optionsOverride, defaultOption, variant, ...rest }: HarnessPickerProps) => Element",
-          "doc": "{@link ChoicePicker} over the harness set, each row its brand mark (from `./harness-glyphs`), name and qualifier."
+          "signature": "({ value, onChange, available, optionsOverride, defaultOption, variant, ...field }: HarnessPickerProps) => Element",
+          "doc": null
         },
         {
           "name": "HarnessPickerProps",
@@ -31542,8 +31542,8 @@
         {
           "name": "ModelPicker",
           "kind": "function",
-          "signature": "({ value, onChange, models, loading, error, onRetry, disabled, id, \"aria-label\": ariaLabel, \"aria-labelledby\": ariaLabe…",
-          "doc": "Canonical picker (docs/ui-picker-canon.md)."
+          "signature": "(props: ModelPickerProps) => Element",
+          "doc": null
         },
         {
           "name": "ModelPickerProps",
@@ -35284,7 +35284,7 @@
         {
           "name": "AgentRailIdentity",
           "kind": "function",
-          "signature": "({ product, workspace, hideBelow, LinkComponent }: AgentRailIdentityProps) => Element",
+          "signature": "({ product, workspace, LinkComponent }: AgentRailIdentityProps) => Element",
           "doc": "The top of every product's rail: which product, and which workspace."
         },
         {

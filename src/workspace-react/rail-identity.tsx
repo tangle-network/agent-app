@@ -1,4 +1,4 @@
-import { useSidebar, type SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
+import type { SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
 import { ChatAccountMenu, type ChatAccountMenuProps } from '@tangle-network/ui/chat'
 import { DropdownMenuItem, DropdownMenuLabel } from '@tangle-network/ui/primitives'
 import { LogOut, Settings } from 'lucide-react'
@@ -45,8 +45,6 @@ export interface AgentWorkspaceIdentity {
 /** The number of workspaces past which the switcher offers a search field. */
 const SEARCH_THRESHOLD = 7
 
-const HIDE_ON_RAIL: Record<'md' | 'lg', string> = { md: 'md:hidden', lg: 'lg:hidden' }
-
 function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase() + text.slice(1)
 }
@@ -64,7 +62,7 @@ export interface AgentRailIdentityProps {
   LinkComponent?: ComponentType<any>
 }
 
-function DefaultLink({ href, to, ...props }: { href?: string; to?: string; [key: string]: unknown }) {
+export function DefaultLink({ href, to, ...props }: { href?: string; to?: string; [key: string]: unknown }) {
   return <a href={href ?? to} {...props} />
 }
 
@@ -78,10 +76,10 @@ function DefaultLink({ href, to, ...props }: { href?: string; to?: string; [key:
  * button, the page beside the rail, or the height of the header row. It is a switcher only when
  * there is somewhere to switch to; a menu that lists one item is not offered.
  */
-export function AgentRailIdentity({ product, workspace, hideBelow = 'lg', LinkComponent }: AgentRailIdentityProps) {
+export function AgentRailIdentity({ product, workspace, LinkComponent }: AgentRailIdentityProps) {
   const Link = LinkComponent ?? DefaultLink
   const mobileMark = (
-    <span aria-hidden className={`flex h-7 w-7 shrink-0 items-center justify-center ${HIDE_ON_RAIL[hideBelow]}`}>
+    <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center">
       {product.mark}
     </span>
   )
@@ -245,12 +243,7 @@ function WorkspaceMenu({
 type AccountProps = Pick<SidebarLayoutProps,
   'user' | 'appearance' | 'onLogout' | 'onSettingsClick' | 'settingsHref' | 'profileMenuItems' | 'LinkComponent'> & { accountBalance?: ChatAccountMenuProps['balance'] }
 
-export function WorkspaceAccount({ account, compact, followRail }: {
-  account: AccountProps
-  compact?: boolean
-  followRail?: boolean
-}) {
-  const { railCollapsed } = useSidebar()
+export function WorkspaceAccount({ account }: { account: AccountProps }) {
   const { user, appearance, onLogout, onSettingsClick, settingsHref = '/dashboard/settings', profileMenuItems } = account
   const Link = account.LinkComponent ?? DefaultLink
   const name = user?.name || user?.email || 'Not signed in'
@@ -272,7 +265,6 @@ export function WorkspaceAccount({ account, compact, followRail }: {
       name={name}
       initials={initials.toUpperCase()}
       imageSrc={user?.avatarUrl}
-      compact={compact || (followRail && railCollapsed)}
       plan={user?.tier && `${capitalize(user.tier)} Plan`}
       balance={account.accountBalance}
       appearance={appearance}
@@ -282,19 +274,4 @@ export function WorkspaceAccount({ account, compact, followRail }: {
       {profileMenuItems}
     </ChatAccountMenu>
   )
-}
-
-/** The layout moves its single header slot between the phone bar and the drawer. */
-export function WorkspacePhoneHeader({ header, logo, href, LinkComponent, account }: {
-  header?: ReactNode
-  logo?: ReactNode
-  href?: string
-  LinkComponent?: SidebarLayoutProps['LinkComponent']
-  account: AccountProps
-}) {
-  const Link = LinkComponent ?? DefaultLink
-  return <>
-    {header ?? (logo != null && <Link href={href} to={href}>{logo}</Link>)}
-    <span className="workspace-phone-account"><WorkspaceAccount account={account} compact /></span>
-  </>
 }

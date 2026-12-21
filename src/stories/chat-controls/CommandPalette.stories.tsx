@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { SidebarLayout } from '@tangle-network/sandbox-ui/dashboard'
+import { AgentWorkspaceLayout } from '../../workspace-react'
+import { TangleKnot } from '../../brand'
 import { DropdownMenuItem } from '@tangle-network/ui/primitives'
 
 import { CommandPalette, type CommandPaletteItem } from '../../web-react'
@@ -132,9 +133,9 @@ export function NestedNavigationExample() {
   const returnTarget = useRef<HTMLElement | null>(null)
   return (
     <>
-      <SidebarLayout
+      <AgentWorkspaceLayout
         navItems={[]}
-        logo={<span>Palette example</span>}
+        product={{ name: 'Search', mark: <TangleKnot />, href: '#home' }}
         user={{ name: 'Example user', email: 'example@example.com' }}
         hideBelow="md"
         railLabels
@@ -150,13 +151,13 @@ export function NestedNavigationExample() {
           </DropdownMenuItem>
         }
       >
-        <main className="p-6">
+        <section className="p-6">
           <h1>Search from the account menu</h1>
           <p>On a phone, open navigation first. Escape returns to the account button without closing navigation.</p>
           <button type="button">Outside control</button>
           <p data-testid="last-selection">{last ?? 'Nothing selected'}</p>
-        </main>
-      </SidebarLayout>
+        </section>
+      </AgentWorkspaceLayout>
       <CommandPalette
         items={items}
         open={open}

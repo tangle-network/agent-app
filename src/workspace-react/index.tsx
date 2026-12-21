@@ -1,13 +1,13 @@
-import { SidebarLayout, type SidebarLayoutNavItem, type SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
-import type { ChatAccountMenuProps } from '@tangle-network/ui/chat'
-import { Clock3, Circle, MessageCircleMore } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { RailExpandable, SidebarProvider, useSidebar, type SidebarLayoutNavItem, type SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
+import { ChatSidebar, type ChatSidebarProps, type ChatSidebarEntry, type ChatAccountMenuProps } from '@tangle-network/ui/chat'
+import { Ellipsis, ExternalLink } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 
 import { useWorkspacePrewarm, WorkspacePrewarmContext, type UseWorkspacePrewarmOptions } from '../web-react/workspace-prewarm'
 
 import type { WorkspaceAppRecord } from '../workspace-apps'
-import { useMediaQuery } from '../web-react/media-query'
-import { AgentRailIdentity, WorkspaceAccount, WorkspacePhoneHeader, type AgentProductIdentity, type AgentWorkspaceIdentity } from './rail-identity'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@tangle-network/ui/primitives'
+import { AgentRailIdentity, WorkspaceAccount, DefaultLink, type AgentProductIdentity, type AgentWorkspaceIdentity } from './rail-identity'
 
 import {
   buildSessionNavItem,
@@ -19,18 +19,6 @@ import {
   type SessionRowActions,
   type SessionSummary,
 } from '../session-shell'
-
-function ScheduledMark() {
-  return <Clock3 role="img" aria-label="Scheduled" className="workspace-status size-4" />
-}
-
-function RunningMark() {
-  return <Circle role="img" aria-label="Running" className="workspace-status size-2 fill-current text-primary" />
-}
-
-function AttentionMark() {
-  return <MessageCircleMore role="img" aria-label="Needs a reply" className="workspace-status size-4 text-warning-strong" />
-}
 
 type WorkspaceIcon = SidebarLayoutNavItem['icon']
 
@@ -247,18 +235,7 @@ export function AgentWorkspaceLayout({
           defaultOpen: sessions.defaultOpen,
           presentation: sessions.presentation,
         })
-        // Use the layout's native disclosure on both the rail and drawer. Only
-        // the data builder needs the group presentation to omit date lines.
-        return {
-          ...group,
-          presentation: 'disclosure' as const,
-          subItems: group.subItems?.map(({ status, scheduled, ...item }) => ({
-            ...item,
-            icon: status === 'attention' ? AttentionMark
-              : status === 'running' || item.isLoading ? RunningMark
-              : scheduled ? ScheduledMark : undefined,
-          })),
-        }
+        return group
       })()
     : undefined
 
@@ -355,57 +332,83 @@ export function AgentWorkspaceLayout({
   ]
 
   const hideBelow = sidebarProps.hideBelow ?? 'lg'
-  const identityProps = product
-    ? {
-        logo: product.mark,
-        logoHref: product.href,
-        railHeaderContent: (
-          <AgentRailIdentity
-            product={product}
-            workspace={workspace}
-            hideBelow={hideBelow}
-            LinkComponent={sidebarProps.LinkComponent}
-          />
-        ),
-      }
-    : {}
-  const layoutProps = {
-    hideBelow,
-    railLabels: true,
-    ...identityProps,
-    ...sidebarProps,
+  const railLabels = sidebarProps.railLabels ?? true
+  const Link = sidebarProps.LinkComponent ?? DefaultLink
+  const header = sidebarProps.railHeaderContent ?? (product
+    ? <AgentRailIdentity product={product} workspace={workspace} hideBelow={hideBelow} LinkComponent={Link} />
+    : sidebarProps.logo && <Link href={sidebarProps.logoHref} to={sidebarProps.logoHref}>{sidebarProps.logo}</Link>)
+  return <WorkspacePrewarmContext.Provider value={prewarm ? prewarmHandle : null}>
+    <SidebarProvider labeledRail={railLabels} hasPanels={!!sidebarProps.panel}
+      panelOpen={sidebarProps.panelOpen} defaultPanelOpen={sidebarProps.defaultPanelOpen}
+      onPanelOpenChange={sidebarProps.onPanelOpenChange} railCollapsed={sidebarProps.railCollapsed}
+      defaultRailCollapsed={sidebarProps.defaultRailCollapsed} onRailCollapsedChange={sidebarProps.onRailCollapsedChange}>
+      <WorkspaceSidebar {...sidebarProps} header={header} accountBalance={accountBalance} railLabels={railLabels}
+        navItems={workspaceNavItems} activeId={resolvedActiveId} historyId={sessionNav?.id}>{children}</WorkspaceSidebar>
+    </SidebarProvider>
+  </WorkspacePrewarmContext.Provider>
+}
+
+function WorkspaceSidebar(props: SidebarLayoutProps & {
+  header: ReactNode; historyId?: string; accountBalance?: ChatAccountMenuProps['balance']
+}) {
+  const { railCollapsed, setRailCollapsed, panelOpen, setPanelOpen, togglePanel, hidden } = useSidebar()
+  const [phoneOpen, setPhoneOpen] = useState(false)
+  const [opened, setOpened] = useState<Record<string, boolean>>({})
+  const Link = props.LinkComponent
+  const link = (href: string, prefetch?: RailPrefetch, name?: string, current?: boolean) => {
+    const onClick = props.closePanelOnNavigate ? () => setPanelOpen(false) : undefined
+    const attrs = { href, onClick, 'aria-label': name, 'aria-current': current ? 'page' as const : undefined }
+    return Link ? <Link {...attrs} to={href} prefetch={prefetch} /> : <a {...attrs} />
   }
-
-  const desktop = useMediaQuery(hideBelow === 'md' ? '(min-width: 48rem)' : '(min-width: 64rem)')
-  const hasAccount = !sidebarProps.isLoading && (sidebarProps.user !== undefined ||
-    sidebarProps.onLogout !== undefined || sidebarProps.onSettingsClick !== undefined)
-  const account = { ...sidebarProps, accountBalance }
-  const accountSlots = hasAccount ? {
-    user: undefined,
-    onLogout: undefined,
-    onSettingsClick: undefined,
-    railFooter: <>{sidebarProps.railFooter}<WorkspaceAccount account={account}
-      compact={desktop && !layoutProps.railLabels} followRail={desktop} /></>,
-    ...(!desktop && {
-      railHeaderContent: <WorkspacePhoneHeader header={layoutProps.railHeaderContent}
-        logo={layoutProps.logo} href={layoutProps.logoHref} LinkComponent={layoutProps.LinkComponent} account={account} />,
-    }),
-  } : {}
-
-  return (
-    <WorkspacePrewarmContext.Provider value={prewarm ? prewarmHandle : null}>
-      <SidebarLayout
-        {...layoutProps}
-        {...accountSlots}
-        contentClassName={['agent-workspace-main', layoutProps.contentClassName].filter(Boolean).join(' ')}
-        sidebarClassName={['agent-workspace-sidebar', sidebarProps.sidebarClassName].filter(Boolean).join(' ')}
-        navItems={workspaceNavItems}
-        activeId={activeAppId ? appGroup?.id : resolvedActiveId}
-      >
-        {children}
-      </SidebarLayout>
-    </WorkspacePrewarmContext.Provider>
-  )
+  const sections: ChatSidebarProps['sections'] = props.navItems.filter(item => !item.loadSubItems).map(item => {
+    const group = !!(item.expandable || item.flyoutItems)
+    const active = item.id === props.activeId
+    const children = item.subItems ?? item.flyoutItems ?? []
+    const rows: ChatSidebarEntry[] = children.map(row => {
+      const session = row as NonNullable<SidebarLayoutNavItem['subItems']>[number] & { scheduled?: boolean }
+      const actions = session.actions
+      return { id: row.id, label: row.label, link: link(row.href, row.prefetch),
+        kind: item.id === props.historyId ? 'chat' : 'navigation',
+        icon: row.icon && <row.icon />, detail: session.detail, unread: session.unread,
+        selected: item.subActiveIds?.includes(row.id) || item.flyoutActiveIds?.includes(row.id),
+        status: session.isLoading || session.status === 'running' ? { kind: 'running' }
+          : session.status === 'attention' ? { kind: 'reply' }
+          : session.scheduled ? { kind: 'scheduled', text: 'Scheduled' } : undefined,
+        action: actions?.length ? <DropdownMenu><DropdownMenuTrigger asChild>
+          <button type="button" className="tangle-rail-button" aria-label={`Actions for ${row.label}`}><Ellipsis size={16} /></button>
+        </DropdownMenuTrigger><DropdownMenuContent>{actions.map(action =>
+          <DropdownMenuItem key={action.id} className={action.destructive ? 'text-destructive' : undefined} onSelect={action.onSelect}>{action.icon && <action.icon />}{action.label}</DropdownMenuItem>
+        )}</DropdownMenuContent></DropdownMenu> : undefined }
+    })
+    if (!group) {
+      const row = { id: item.id, label: item.label, detail: item.description, icon: <item.icon />, selected: active,
+        trailing: item.badge ? item.badgeLabel?.(item.badge) ?? item.badge : undefined }
+      rows.push(item.togglesPanel ? { ...row, onClick: togglePanel } : item.href ? { ...row, link: link(item.href, item.prefetch) } : { ...row, disabled: true })
+    }
+    return { id: item.id, label: item.label, icon: <item.icon />, count: rows.length, rows, standalone: !group,
+      empty: item.emptyLabel, open: opened[item.id] ?? item.defaultOpen ?? false,
+      action: group && item.href && (Link
+        ? <Link href={item.href} to={item.href} prefetch={item.prefetch} aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></Link>
+        : <a href={item.href} aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></a>),
+      onOpenChange: open => setOpened(previous => ({ ...previous, [item.id]: open })) }
+  })
+  const hasAccount = !props.isLoading && (props.user !== undefined || !!props.onLogout || !!props.onSettingsClick)
+  const main = <main className={['agent-workspace-main', props.contentClassName].filter(Boolean).join(' ')}>{props.children}</main>
+  if (hidden) return main
+  return <div className={props.className}>
+    <ChatSidebar label="Workspace navigation" header={props.header} sections={sections}
+      account={<>{props.railFooter}{hasAccount && <WorkspaceAccount account={props} />}</>}
+      collapsed={!props.railLabels || railCollapsed} onCollapsedChange={setRailCollapsed} collapsible={props.railLabels}
+      phoneOpen={phoneOpen} onPhoneOpenChange={setPhoneOpen} railClassName={['agent-workspace-sidebar', props.sidebarClassName].filter(Boolean).join(' ')}
+      phoneQuery={props.hideBelow === 'md' ? '(max-width: 47.999rem)' : '(max-width: 63.999rem)'}
+      phoneActions={props.mobileBarActions} drawerPanel={props.panel}
+      navigation={compact => props.navItems.filter(item => item.loadSubItems).map(item =>
+        <RailExpandable key={item.id} {...item} showLabel={!compact} activeSubIds={item.subActiveIds}
+          LinkComponent={Link} isActive={item.id === props.activeId} onNavigate={() => setPhoneOpen(false)} />)}>
+      {props.panel && panelOpen ? <div className="flex min-h-0"><aside className={props.hideBelow === 'md' ? 'hidden md:block' : 'hidden lg:block'}>{props.panel}</aside>
+        <div className="min-w-0 flex-1">{main}</div></div> : main}
+    </ChatSidebar>
+  </div>
 }
 
 export { AgentWorkspaceCompanion, createAgentWorkspaceCompanionTabs, type AgentWorkspaceCompanionHandle, type AgentWorkspaceCompanionProps, type AgentWorkspaceCompanionTab, type AgentWorkspaceCompanionTool, type AgentWorkspaceCompanionTools, type AgentWorkspaceCompanionNavigation } from './companion'

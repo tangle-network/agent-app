@@ -19,7 +19,7 @@ interface AgentProductIdentity
 `function` — The top of every product's rail: which product, and which workspace.
 
 ```ts
-({ product, workspace, hideBelow, LinkComponent }: AgentRailIdentityProps) => Element
+({ product, workspace, LinkComponent }: AgentRailIdentityProps) => Element
 ```
 
 ### `AgentRailIdentityProps`

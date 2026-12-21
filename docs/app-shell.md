@@ -1,5 +1,8 @@
 # One app shell for every product
 
+Chat workspaces use the shared chat sidebar and account menu. Products pass routes, chat history and account actions to `AgentWorkspaceLayout`. A full-height conversation should fill the space beneath the phone header with `h-full`.
+
+
 Every Tangle agent product wears the same shell. The rail's top line, the workspace switcher, the listing page, and the destructive-action pattern come from `@tangle-network/agent-app/workspace-react`. A product configures only these:
 
 | Product supplies | Example |

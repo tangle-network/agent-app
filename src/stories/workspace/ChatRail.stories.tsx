@@ -2,18 +2,16 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { Clock3, Layers, Orbit, SquarePen } from 'lucide-react'
 import { useState } from 'react'
 import type { Harness } from '../../harness'
-import { AgentSessionControls, ChoicePicker } from '../../web-react/agent-session-controls'
+import { AgentSessionControls } from '../../web-react/agent-session-controls'
 import { catalogModels, DEFAULT_MODEL_ID } from '../chat-controls/fixtures'
 import { AgentWorkspaceLayout } from '../../workspace-react'
 import { ChatComposer, type ComposerFile } from '../../web-react/chat-composer'
 
-function ChatWorkspace() {
+export function ChatWorkspace() {
   const [model, setModel] = useState(DEFAULT_MODEL_ID)
   const [agent, setAgent] = useState('Surveyor')
   const [harness, setHarness] = useState<Harness>('opencode')
   const [effort, setEffort] = useState('medium')
-  const profile = <ChoicePicker value={agent} onChange={setAgent} aria-label="Agent"
-    options={['Surveyor', 'Reviewer'].map(name => ({ value: name, label: name }))} />
   const [files, setFiles] = useState<ComposerFile[]>([])
   const [running, setRunning] = useState(false)
   const [theme, setTheme] = useState<'dark' | 'light' | 'system'>(() =>
@@ -41,8 +39,9 @@ function ChatWorkspace() {
     <section className="mx-auto flex min-h-[70vh] max-w-2xl flex-col justify-center gap-6 px-6">
       <h1 className="text-2xl font-semibold">Field survey</h1>
       <ChatComposer onSend={() => { setFiles([]); setRunning(true) }} isStreaming={running}
-        controls={<AgentSessionControls layout="grouped" variant="quiet" profileControl={profile}
-          settingsSummary={agent} model={model} onModelChange={setModel} models={catalogModels}
+        controls={<AgentSessionControls agents={{ value: agent, onChange: setAgent,
+          options: ['Surveyor', 'Reviewer'].map(label => ({ value: label, label })) }}
+          effortLevels={(model === DEFAULT_MODEL_ID ? ['low', 'medium', 'high'] : ['low', 'medium']).map(id => ({ id, label: id }))} model={model} onModelChange={setModel} models={catalogModels}
           harness={harness} onHarnessChange={setHarness} effort={effort} onEffortChange={setEffort} />}
         onCancel={() => setRunning(false)} pendingFiles={files}
         onAttach={picked => setFiles(current => [...current, ...Array.from(picked, file => ({
@@ -53,5 +52,5 @@ function ChatWorkspace() {
   </AgentWorkspaceLayout>
 }
 
-export default { title: 'Workspace/Chat rail', component: ChatWorkspace, parameters: { layout: 'fullscreen' } } satisfies Meta<typeof ChatWorkspace>
+export default { title: 'Workspace/Chat rail', component: ChatWorkspace, excludeStories: ['ChatWorkspace'], parameters: { layout: 'fullscreen' } } satisfies Meta<typeof ChatWorkspace>
 export const Workspace: StoryObj<typeof ChatWorkspace> = {}

@@ -44,7 +44,7 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
+  type KeyboardEvent, type ReactNode,
 } from 'react'
 
 import { ChatComposer as ComposerFrame, ComposerAttachMenu } from '@tangle-network/ui/chat'
@@ -56,7 +56,7 @@ import { useWorkspacePrewarmHandle } from './workspace-prewarm'
 import { useComposerCommands } from './use-composer-commands'
 import { useComposerFileIntake } from './use-composer-file-intake'
 import { useComposerSend } from './use-composer-send'
-import { SendGlyph, StopGlyph, ArrowUpGlyph, PaperclipGlyph, FolderGlyph, CloseGlyph, RetryGlyph, UploadGlyph, MicGlyph } from './composer-glyphs'
+import { StopGlyph, PaperclipGlyph, FolderGlyph, CloseGlyph, RetryGlyph, UploadGlyph, MicGlyph } from './composer-glyphs'
 import { appendDictatedText, type ChatComposerProps } from './chat-composer-types'
 
 
@@ -99,7 +99,6 @@ function useChatComposerViewState({
   seed,
   onSeedApplied,
   controls,
-  controlsPlacement = 'inline',
   onAttach,
   renderAttachButton,
   onAttachFolder,
@@ -335,36 +334,23 @@ function useChatComposerViewState({
 
   const folderChips = pendingFiles.filter((f) => f.kind === 'folder')
   const fileChips = pendingFiles.filter((f) => f.kind !== 'folder')
-  // `above` is the only placement that takes controls OUT of the card, so it is
-  // the only one matched exactly; everything else falls to inline. That keeps a
-  // retired value (this prop used to accept `footer` for the same placement) or a
-  // typo rendering the controls somewhere rather than nowhere — dropping them
-  // silently is the one outcome with no recovery for the reader.
-  const showAbove = controls != null && controlsPlacement === 'above'
-  const showInline = controls != null && !showAbove
-
-  // One floor for both input modes, so the mention editor and the textarea
-  // cannot disagree about the empty-composer height.
+  // The plain field and the mention editor's fallback share sizing, focus and paste behavior.
   const inputMinHeight = minRows * LINE_HEIGHT + TEXTAREA_PADDING_Y
-  // Keep one basic input for textarea mode and the rich editor's loading
-  // state. A slow or hung lazy chunk must not leave a visible dead composer.
-  // The controlled draft transfers into the rich editor when it loads.
-  // Both input modes share the frame’s focus indicator.
+  const inputProps = {
+    ref: textareaRef,
+    onKeyDown: handleKeyDown,
+    onPaste: onAttach ? handlePaste : undefined,
+    disabled,
+    autoFocus,
+    rows: minRows,
+    style: { minHeight: inputMinHeight, maxHeight },
+    'aria-label': 'Message input',
+    'data-composer-input': true,
+    className: 'w-full resize-none bg-transparent px-1.5 py-1 text-[length:var(--type-composer,20px)] leading-7 text-foreground placeholder:text-muted-foreground disabled:opacity-50',
+  }
   const textareaInput = (
-    <textarea
-      ref={textareaRef}
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={handleKeyDown}
-      onPaste={onAttach ? handlePaste : undefined}
+    <textarea {...inputProps} value={text} onChange={(e) => setText(e.target.value)}
       placeholder={placeholder}
-      disabled={disabled}
-      autoFocus={autoFocus}
-      rows={minRows}
-      style={{ minHeight: inputMinHeight, maxHeight }}
-      aria-label="Message input"
-      data-composer-input
-      className="w-full resize-none bg-transparent px-1.5 py-1 text-[length:var(--type-composer,20px)] leading-7 text-foreground placeholder:text-muted-foreground disabled:opacity-50"
     />
   )
   const openFilePicker = () => {
@@ -393,13 +379,13 @@ function useChatComposerViewState({
   </>
 
   return { className, focusWithin, onAttach, handleDragEnter, handleDragLeave, handleDragOver,
-    handleDrop, dragOver, dropTitle, dropDescription, showAbove, controls, dictateError,
+    handleDrop, dragOver, dropTitle, dropDescription, controls, dictateError,
     setDictateError, failedSend, setFailedSend, retryFailedSend, sendBlockedByStream, disabled,
     selectedSkillId, eligibleSkills, onSelectedSkillChange, contextItems, pendingFiles, folderChips,
-    fileChips, onRetryFile, onRemoveFile, cardRef, floating, mention, textareaInput, MentionEditor,
+    fileChips, onRetryFile, onRemoveFile, cardRef, floating, mention, inputProps, textareaInput, MentionEditor,
     text, setText, send, placeholder, autoFocus, inputMinHeight, maxHeight, registerRichFocus,
     handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered,
-    slashActiveIndex, ingestPastedFiles, filePicker, showInline, trailing, dictation, isStreaming,
+    slashActiveIndex, ingestPastedFiles, filePicker, trailing, dictation, isStreaming,
     sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
     hasSkills, setSlashActive, pickSlash, steering, stopAndSend, canStopAndSend,
     showStopAndSend: steering && Boolean(onStopAndSend) }
@@ -415,11 +401,11 @@ export function ChatComposer(props: ChatComposerProps) {
 function ChatComposerView(view: ChatComposerViewState) {
   const {
     className, focusWithin, onAttach, handleDragEnter, handleDragLeave, handleDragOver, handleDrop,
-    dragOver, dropTitle, dropDescription, showAbove, controls, dictateError, setDictateError,
+    dragOver, dropTitle, dropDescription, controls, dictateError, setDictateError,
     failedSend, setFailedSend, retryFailedSend, sendBlockedByStream, disabled, selectedSkillId,
     eligibleSkills, onSelectedSkillChange, contextItems, pendingFiles, folderChips, fileChips,
     onRetryFile, onRemoveFile, cardRef, floating, mention, text, setText, send, filePicker,
-    showInline, isStreaming, onCancel, canSend, slashOpen, slashListId, slashActiveIndex,
+    isStreaming, onCancel, canSend, slashOpen, slashListId, slashActiveIndex,
     slashFiltered, textareaRef, slashPanelRef, skillQuery, hasSkills, setSlashActive, pickSlash,
   } = view
   const frameProps = { ref: cardRef, className: floating ? 'shadow-raised' : undefined, 'data-testid': 'composer-card' }
@@ -444,7 +430,7 @@ function ChatComposerView(view: ChatComposerViewState) {
         </div>
       )}
 
-      {showAbove && <div className="mb-1.5 flex flex-wrap items-center gap-1.5 px-1">{controls}</div>}
+
 
       {dictateError && (
         <div
@@ -506,24 +492,6 @@ function ChatComposerView(view: ChatComposerViewState) {
         </div>
       )}
 
-      {selectedSkillId && (
-        <div aria-label="Selected skill" className="mb-2 flex min-w-0 flex-wrap gap-1.5">
-          <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs text-primary">
-            <span className="min-w-0 truncate">Skill: {eligibleSkills.find((skill) => skill.id === selectedSkillId)?.name ?? selectedSkillId}</span>
-            {onSelectedSkillChange && (
-              <button
-                type="button"
-                aria-label="Remove selected skill"
-                onClick={() => onSelectedSkillChange(null)}
-                className="shrink-0 rounded p-0.5 text-primary/70 transition hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <CloseGlyph className="h-3 w-3" />
-              </button>
-            )}
-          </span>
-        </div>
-      )}
-
       {contextItems.length > 0 && (
         <div aria-label="Message context" className="mb-2 flex min-w-0 flex-wrap gap-1.5">
           {contextItems.map((item) => (
@@ -554,15 +522,36 @@ function ChatComposerView(view: ChatComposerViewState) {
 
       <ComposerFrame value={text} onValueChange={setText} onSend={send} canSend={canSend}
         rootProps={frameProps}
-        editor={<ComposerEditor {...view} />}
+        placeholder={view.placeholder} inputProps={view.inputProps}
+        editor={mention && <ComposerEditor {...view} />}
         running={isStreaming ? { status: 'Responding', onStop: () => onCancel?.() } : undefined}
         attachMenu={filePicker}
-        attachments={pendingFiles.length > 0 && <ComposerPendingFileChips folderChips={folderChips}
-          fileChips={fileChips} onRetryFile={onRetryFile} onRemoveFile={onRemoveFile} />}
-        controls={<div data-testid="composer-controls" className="composer-controls flex min-w-min flex-1 flex-wrap items-center gap-1.5">
-          {showInline && controls}
+        attachments={(selectedSkillId || pendingFiles.length > 0) ? <>
+          {selectedSkillId && (
+            <div aria-label="Selected skill" className="mb-2 flex min-w-0 flex-wrap gap-1.5">
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs text-primary">
+                <span className="min-w-0 truncate">Skill: {eligibleSkills.find((skill) => skill.id === selectedSkillId)?.name ?? selectedSkillId}</span>
+                {onSelectedSkillChange && (
+                  <button
+                    type="button"
+                    aria-label="Remove selected skill"
+                    onClick={() => onSelectedSkillChange(null)}
+                    className="shrink-0 rounded p-0.5 text-primary/70 transition hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <CloseGlyph className="h-3 w-3" />
+                  </button>
+                )}
+              </span>
+            </div>
+          )}
+          {pendingFiles.length > 0 && <ComposerPendingFileChips folderChips={folderChips}
+            fileChips={fileChips} onRetryFile={onRetryFile} onRemoveFile={onRemoveFile} />}
+        </> : undefined}
+        controls={<div data-testid="composer-controls" className="composer-controls flex min-w-min has-[.tc-control]:min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          {controls}
         </div>}
-        actions={<ComposerActions {...view} />}
+        actionLabel={view.sendLabel} stopLabel="Stop response" actionTone={view.sendTone} showActionLabel={view.sendVariant === 'pill'}
+        actions={primary => <ComposerActions {...view} primary={primary} />}
       />
 
       {/* The slash menu ports through PopoverSurface like every canonical
@@ -708,9 +697,9 @@ function ComposerEditor({ mention, textareaInput, MentionEditor, text, setText, 
   )
 }
 
-function ComposerActions({ trailing, dictation, disabled, isStreaming, sendVariant, onCancel,
-  showStopAndSend, stopAndSend, canStopAndSend, steering, send, canSend, sendLabel,
-  sendTone }: ChatComposerViewState) {
+function ComposerActions({ trailing, dictation, disabled, isStreaming, primary,
+  showStopAndSend, stopAndSend, canStopAndSend, steering, send, canSend, sendLabel
+}: ChatComposerViewState & { primary: ReactNode }) {
   return (
     <div data-testid="composer-actions" className="ml-auto flex min-w-0 max-w-full flex-wrap items-end justify-end gap-2">
       {trailing && (
@@ -776,13 +765,7 @@ function ComposerActions({ trailing, dictation, disabled, isStreaming, sendVaria
         )
       ) : null}
 
-      {isStreaming && (
-        <button type="button" onClick={onCancel} aria-label="Stop response" title="Stop"
-          className={sendVariant === 'pill' ? 'tc-send composer-submit gap-1.5 px-3.5' : 'tc-send'}>
-          <StopGlyph className="size-4" />
-          {sendVariant === 'pill' && <span>Stop</span>}
-        </button>
-      )}
+      {primary}
       {showStopAndSend ? (
         <button
           type="button"
@@ -795,14 +778,8 @@ function ComposerActions({ trailing, dictation, disabled, isStreaming, sendVaria
           Stop and send
         </button>
       ) : null}
-      {(!isStreaming || steering) && (
-        <button type="button" onClick={send} disabled={!canSend} aria-label={sendLabel} title={sendLabel}
-          data-send-tone={sendTone}
-          className={sendVariant === 'pill' ? 'tc-send composer-submit shrink-0 gap-1.5 px-3.5' : 'tc-send shrink-0'}>
-          {sendVariant === 'pill'
-            ? <><SendGlyph className="size-4" /><span>{sendLabel}</span></>
-            : <ArrowUpGlyph className="size-5" />}
-        </button>
+      {isStreaming && steering && (
+        <button type="button" onClick={send} aria-label={sendLabel} disabled={!canSend} className="tc-control">{sendLabel}</button>
       )}
     </div>
   )

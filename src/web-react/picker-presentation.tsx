@@ -16,7 +16,7 @@ import { fieldPresentation, fieldSizes, fieldTouchText } from '@tangle-network/u
  */
 export const POPOVER_OPTION_FOCUS = 'focus-visible:[outline-offset:-2px]'
 
-/** Primary labels and supporting text inside the model, harness, and effort menus. */
+/** Primary labels and supporting text in the generic choice menu. */
 export const PICKER_OPTION_LABEL = 'text-base font-medium leading-5'
 export const PICKER_OPTION_DETAIL = 'text-sm font-normal leading-5 text-muted-foreground'
 

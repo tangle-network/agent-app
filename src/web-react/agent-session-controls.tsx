@@ -1,39 +1,3 @@
-/**
- * `AgentSessionControls` — the CANONICAL model + harness + reasoning-effort
- * cluster a chat composer docks (see "UI chrome ownership (picker canon)" in
- * AGENTS.md). One component so every product's two composers (and every
- * product) share the same control surface and harness↔model coherence policy.
- *
- * PICKER CANON. The model menu below IS `/web-react`'s `ModelPicker` and the
- * thinking-budget pill IS `EffortPicker` — the canonical ecosystem pickers.
- * sandbox-ui's `dashboard/ModelPicker` and the model menu inside sandbox-ui's
- * `chat/AgentSessionControls` are legacy (deprecated, frozen, removed at
- * sandbox-ui's next major), and the `/chat-react` `ComposerAgentControls`
- * adapter that rendered sandbox-ui's strip is REMOVED — a surface that still
- * renders the sandbox-ui strip is showing the old design; migrate it
- * (props mapping in `docs/ui-picker-canon.md`).
- *
- * Two layouts, additive — the default preserves the prior hand-rolled behavior:
- *  - `layout="inline"` (default): model, harness, and effort sit side by side as
- *    pills. This is the original arrangement; existing call sites that mounted
- *    `ModelPicker` + a harness picker + `EffortPicker` in a row get the same UI.
- *  - `layout="compact"`: the model picker stays inline and visible; the
- *    harness and reasoning-effort controls — settings a user rarely needs —
- *    tuck behind a single gear popover with plain-English copy.
- *
- * Two trigger treatments, also additive (`variant`, see `PickerVariant` in
- * `./controls`): `chip` (default) is the bordered pill every child draws
- * today; `quiet` is the borderless text button, for a composer whose card
- * already draws the border. The variant reaches every child in both layouts.
- *
- * Harness ↔ model coherence is identical in both layouts, via the substrate's
- * snap helpers (`@tangle-network/agent-app/harness`): changing the harness snaps
- * an incompatible model to that harness's best catalog option; changing the
- * model switches to the model's native harness. Catalog model ids are canonical
- * ("provider/model"), which is exactly what the snap helpers expect — no id
- * translation is needed here.
- */
-
 import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   isHarness,
@@ -43,15 +7,17 @@ import {
   type Harness,
 } from '../harness'
 import type { CatalogModel } from '../runtime/model-catalog'
-import { ModelPicker, EffortPicker, CheckGlyph, fieldPickerTriggerClass, OVERLAY_SHADOW, pickerRootClass, PopoverSurface, quietPickerTriggerClass, useBrowserLayoutEffect, usePopover } from './controls'
+import { ModelPicker, CheckGlyph, fieldPickerTriggerClass, OVERLAY_SHADOW, pickerRootClass, PopoverSurface, quietPickerTriggerClass, useBrowserLayoutEffect, usePopover } from './controls'
 import type { EffortLevel, ModelPickerProps, PickerVariant } from './controls'
 import { PickerTrigger, PICKER_OPTION_LABEL, PICKER_OPTION_DETAIL } from './picker-presentation'
 import { HarnessGlyph } from './harness-glyphs'
 import { HARNESS_BRAND } from '@tangle-network/sandbox-ui/dashboard'
-import { ComposerControls } from '@tangle-network/ui/chat'
-import { effortLevelLabel } from './effort-picker'
-import { Input } from '@tangle-network/ui/primitives'
-import { Search } from 'lucide-react'
+import { ComposerAgentTiles, ComposerControls, ComposerModelPicker, type ComposerChoice, type ComposerThinking } from '@tangle-network/ui/chat'
+import { withAgentPicture } from './agent-profile-choices'
+import { reconcileEffortLevels } from './effort-picker'
+import { composerModelOptions } from './model-picker'
+import { Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@tangle-network/ui/primitives'
+import { Lock, Search } from 'lucide-react'
 
 /** Each harness's name, which the trigger shows, and the qualifier its menu row
  *  adds beneath it. Unknown ids fall back to the raw value so a new backend
@@ -77,57 +43,6 @@ const legacyLabels: Partial<Record<Harness, string>> = {
 }
 const harnessLabel = (h: Harness): string => HARNESS_LABELS[h]?.[0] ?? HARNESS_BRAND[h]?.label ?? legacyLabels[h] ?? h
 
-/** lucide `lock` — the closed padlock on a pinned harness trigger. */
-function LockGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-    </svg>
-  )
-}
-
-function GearGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
-    </svg>
-  )
-}
-
-/**
- * A single-choice picker: the shared `PickerTrigger` and a menu of rows, each a
- * label over an optional one-line muted description that ends in an ellipsis
- * when it does not fit (the row's `title` carries the full text). `HarnessPicker`
- * is this picker over the harness set.
- *
- * The chip is the shared `PickerTrigger` (a `Chip`), not `rounded-lg` at whatever
- * height the padding gives: this pill sits beside `ModelPicker` and
- * `EffortPicker` in both layouts, all three the same Chip. A single odd-shaped control
- * is what made the compact popover read as a pile of unrelated widgets rather
- * than one selector stack. The `quiet` variant holds the same rule the other
- * way: its 28px text-button geometry comes from the one
- * `quietPickerTriggerClass` the other two triggers use.
- *
- * `fullWidth` is opt-in and means what it means on `EffortPicker` — see
- * {@link pickerRootClass}.
- *
- * `lockReason` PINS the control: it keeps its selector shape and keeps
- * reporting the harness the thread is on, opens nothing, and explains itself
- * on hover AND on keyboard focus. Three deliberate choices there:
- *
- *  - `aria-disabled`, never the native `disabled` attribute. A disabled button
- *    is removed from the tab order and fires no pointer events in most
- *    browsers, so the one control that has something to explain would become
- *    the one control that can never be asked.
- *  - the reason rides a permanent visually-hidden node that `aria-describedby`
- *    points at, so assistive tech has it whether or not the floating hint is
- *    up; the floating copy is `aria-hidden` so nothing is announced twice.
- *  - the hint is a {@link PopoverSurface}, not an absolutely-positioned div —
- *    the compact panel is an `overflow-y-auto` box, which clips a positioned
- *    descendant, and that surface is this package's answer to exactly that.
- */
 /** `description` is one muted line under the label, truncated with an ellipsis; the row's title carries the full text. */
 export interface ChoiceOption { value: string; label: string; description?: string; icon?: ReactNode; /** A row that cannot be chosen; its description says why. */ disabled?: boolean }
 
@@ -251,7 +166,7 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
   }
   return (
     <div ref={containerRef} className={pickerRootClass(fullWidth || field)} data-session-picker="choice" onKeyDown={navigate}>
-      <PickerTrigger variant={caret ? 'quiet' : variant} icon={selected?.icon} trailing={locked ? <LockGlyph className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : undefined}
+      <PickerTrigger variant={caret ? 'quiet' : variant} icon={selected?.icon} trailing={locked ? <Lock aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : undefined}
         {...triggerProps}
         id={id}
         disabled={disabled}
@@ -366,15 +281,34 @@ export type HarnessPickerProps = Omit<ChoicePickerProps, 'value' | 'onChange' | 
   defaultOption?: { label: string }
 }
 
-/** {@link ChoicePicker} over the harness set, each row its brand mark (from `./harness-glyphs`), name and qualifier. */
-export function HarnessPicker({ value, onChange, available, optionsOverride, defaultOption, variant = 'chip', ...rest }: HarnessPickerProps) {
-  const glyph = (h: Harness) => <HarnessGlyph harness={h} className="h-5 w-5" />
-  const ids = (available ?? (Object.keys(HARNESS_LABELS) as Harness[])).filter(isHarness)
-  const options = [
-    ...(defaultOption ? [{ value: '', label: defaultOption.label, icon: <GearGlyph className="h-4 w-4 shrink-0 text-muted-foreground" /> }] : []),
-    ...(isHarness(value) && !ids.includes(value) ? [value, ...ids] : ids).map((h) => ({ value: h, label: harnessLabel(h), description: HARNESS_LABELS[h]?.[1], icon: glyph(h), ...optionsOverride?.[h] })),
-  ]
-  return <ChoicePicker {...rest} variant={variant} value={value} onChange={(v) => onChange(v as Harness | '')} options={options} placeholder={rest.lockReason !== undefined && value ? harnessLabel(value) : 'Select harness'} title="Harness" />
+/** @deprecated The composer supplies harnesses to ComposerControls. This field serves profile forms. */
+export function HarnessPicker({ value, onChange, available, optionsOverride, defaultOption, variant, ...field }: HarnessPickerProps) {
+  const ids = new Set(available ?? Object.keys(HARNESS_LABELS).filter(isHarness))
+  if (value) ids.add(value)
+  const options = [...ids].map(id => ({
+    value: id, label: harnessLabel(id), description: HARNESS_LABELS[id]?.[1],
+    icon: <HarnessGlyph harness={id} className="h-5 w-5" />, ...optionsOverride?.[id],
+  }))
+  const selected = options.find(row => row.value === value)
+  if (field.lockReason !== undefined) {
+    return <ChoicePicker {...field} variant={variant} value={value} onChange={() => {}} options={options}
+      placeholder={defaultOption?.label ?? 'Choose a harness'} title="Harness" />
+  }
+  return <Select value={value || (defaultOption ? 'default' : '')} disabled={field.disabled}
+    defaultOpen={field.defaultOpen} onOpenChange={field.onOpenChange}
+    onValueChange={next => { if (next === 'default' || isHarness(next)) onChange(next === 'default' ? '' : next) }}>
+    <SelectTrigger title="Harness" size="sm" id={field.id} autoFocus={field.autoFocus}
+      aria-label={field['aria-label']} aria-describedby={field['aria-describedby']}
+      className={field.fullWidth || variant === 'field' ? 'w-full' : 'w-auto'}>
+      {selected?.icon}<SelectValue placeholder="Choose a harness">{selected?.label ?? defaultOption?.label}</SelectValue>
+    </SelectTrigger>
+    <SelectContent>
+      {defaultOption && <SelectItem value="default">{defaultOption.label}</SelectItem>}
+      {options.map(row => <SelectItem key={row.value} value={row.value} disabled={row.disabled}>
+        {row.icon}{row.label}{row.description && <small>{row.description}</small>}
+      </SelectItem>)}
+    </SelectContent>
+  </Select>
 }
 
 export interface AgentSessionControlsProps {
@@ -399,30 +333,12 @@ export interface AgentSessionControlsProps {
    *  `supportsReasoning`, matching `EffortPicker`'s guidance. */
   effort: string
   onEffortChange(effort: string): void
-  /**
-   * Levels to offer, forwarded verbatim to {@link EffortPicker}. Omit for the
-   * default vocabulary.
-   *
-   * A product whose backend applies only a SUBSET of the levels for the
-   * selected harness/model passes that subset here. Without it the strip
-   * offers every level and the backend silently ignores the ones it does not
-   * apply — a control that reports a choice the system never made.
-   *
-   * This is the COMPLETE renderable set, not an allow-list layered over a
-   * default one — the removed `ComposerAgentControls`' `available` list was the
-   * latter, and its picker injected the `auto` sentinel itself. A list that
-   * omits the current {@link effort} is still safe: `EffortPicker` reconciles
-   * the selected value into the rendered list under its own name rather than
-   * resolving it to a different entry (`reconcileEffortLevels`). Build the list
-   * from engine ids with `effortLevelsFromIds`; the migration is in
-   * `docs/ui-picker-canon.md`.
-   */
+  /** Accepted thinking levels for the selected model and harness, in order. */
   effortLevels?: readonly EffortLevel[]
-  /**
-   * `inline` (default): model, harness, effort side by side — the prior
-   * behavior. `compact`: model inline, harness + effort behind a gear popover.
-   * `grouped`: one named settings dialog containing the same controlled pickers.
-   */
+  /** A saved preference is separate from the effective value sent to the session. */
+  thinking?: Omit<ComposerThinking, 'stops'>
+  agents?: { options: readonly ComposerChoice[]; value: string; onChange(value: string): void; onNew?(): void }
+  /** @deprecated All layouts use one settings control. */
   layout?: 'inline' | 'compact' | 'grouped'
   /** Optional host-owned profile selector inside the grouped settings surface. */
   profileControl?: ReactNode
@@ -447,10 +363,7 @@ export interface AgentSessionControlsProps {
    * {@link useCoherentHandlers}.
    */
   harnessLockReason?: string
-  /**
-   * Trigger treatment for every child — `chip` (default) is the bordered pill,
-   * `quiet` the borderless text button. See `PickerVariant` in `./controls`.
-   */
+  /** @deprecated The shared composer owns its trigger style. */
   variant?: PickerVariant
   renderProviderBadge?: (provider: string) => ReactNode
   /** Named sections of the model list, such as one per connection; forwarded to {@link ModelPicker}. */
@@ -464,7 +377,7 @@ export interface AgentSessionControlsProps {
 
 /**
  * Apply the harness↔model coherence policy and emit the resulting change(s).
- * Returned from a hook-free helper so both layouts share one implementation.
+ * The host owns the selected IDs and any account-specific restrictions.
  *
  * A LOCKED harness ({@link AgentSessionControlsProps.harnessLockReason}) is
  * authoritative over the snap: picking a model whose native backend differs
@@ -500,141 +413,38 @@ function useCoherentHandlers(props: AgentSessionControlsProps) {
 }
 
 export function AgentSessionControls(props: AgentSessionControlsProps) {
-  const {
-    models,
-    modelsLoading,
-    model,
-    harness,
-    availableHarnesses,
-    harnessOffer,
-    effort,
-    onEffortChange,
-    effortLevels,
-    layout = 'inline',
-    showHarness = true,
-    harnessLockReason,
-    variant = 'chip',
-    renderProviderBadge,
-    className,
-    profileControl,
-    settingsSummary,
-    modelGroups,
-    modelFooter,
-    onModelPickerOpenChange,
-  } = props
+  const { models, model, harness, harnessOffer, harnessLockReason, agents, thinking } = props
   const { onModel, onHarness } = useCoherentHandlers(props)
-  const [open, setOpen] = useState(false)
-  const { containerRef: popoverRef, triggerRef, panelRef, triggerProps } = usePopover(open, setOpen)
-  const panelId = useId()
-
-  // Apply local model compatibility only to canonical ids. A source-aware host
-  // has already resolved its opaque catalog keys and owns the compatible pairs.
-  const offeredHarnesses = harnessOffer
-    ? Object.keys(harnessOffer).filter(isHarness)
-    : (availableHarnesses ?? (Object.keys(HARNESS_LABELS) as Harness[]))
-        .filter((h) => isHarness(h) && (h === harness || isModelCompatibleWithHarness(h, model)))
-  const harnessRows = harnessOffer && Object.fromEntries(offeredHarnesses.map(h => {
-    const reason = harnessOffer[h]?.unavailableReason
-    return [h, { disabled: !!reason, description: reason }]
+  const selected = models.find(row => row.id === model)
+  const available = harnessOffer ? Object.keys(harnessOffer).filter(isHarness)
+    : (props.availableHarnesses ?? Object.keys(HARNESS_LABELS).filter(isHarness))
+      .filter(id => id === harness || isModelCompatibleWithHarness(id, model))
+  const harnesses = Array.from(new Set([harness, ...available])).map(value => ({
+    value, label: harnessLabel(value),
+    description: harnessLockReason ?? harnessOffer?.[value]?.unavailableReason ?? HARNESS_LABELS[value]?.[1],
+    disabled: harnessLockReason !== undefined || (harnessOffer && !harnessOffer[value]) || !!harnessOffer?.[value]?.unavailableReason,
   }))
-
-  const harnessPicker = (fullWidth = false) => (
-    <HarnessPicker value={harness} onChange={next => { if (next) onHarness(next) }}
-      available={offeredHarnesses} optionsOverride={harnessRows}
-      lockReason={harnessLockReason} fullWidth={fullWidth} variant={variant} />
-  )
-
-  const selectedModel = models.find((m) => m.id === model)
-  const showEffort = selectedModel?.supportsReasoning ?? true
-
-  const modelPicker = (
-    <ModelPicker
-      value={model}
-      onChange={onModel}
-      models={models}
-      loading={modelsLoading}
-      renderProviderBadge={renderProviderBadge}
-      variant={variant}
-      groups={modelGroups}
-      footer={modelFooter}
-      onOpenChange={onModelPickerOpenChange}
+  const options = useMemo(() => composerModelOptions(models, model, props.renderProviderBadge), [models, model, props.renderProviderBadge])
+  // Some hosts load their catalogue on opening and supply account actions.
+  const agentOptions = useMemo(() => agents?.options.map(withAgentPicture), [agents?.options])
+  const hostMenu = props.modelFooter || props.modelGroups || props.onModelPickerOpenChange || props.modelsLoading
+  return <div className={['ml-auto min-w-0', props.className].filter(Boolean).join(' ')}>
+    <ComposerControls agent={agentOptions?.find(option => option.value === agents?.value)}
+      settingsSummary={props.settingsSummary} modelLabel={selected?.name ?? model} modelProvider={selected?.provider}
+      agentPicker={agents ? <ComposerAgentTiles agents={agentOptions!.filter(option => !option.disabled)}
+        value={agents.value} onChange={agents.onChange} onNew={agents.onNew} /> : props.profileControl}
+      modelPicker={hostMenu ? <ModelPicker models={models} value={model} onChange={onModel}
+        groups={props.modelGroups} footer={props.modelFooter} loading={props.modelsLoading}
+        onOpenChange={props.onModelPickerOpenChange} renderProviderBadge={props.renderProviderBadge} />
+        : <ComposerModelPicker {...options} value={model} onChange={onModel} />}
+      harness={props.showHarness === false ? undefined : { value: harness, options: harnesses,
+        onChange: value => { if (isHarness(value)) onHarness(value) } }}
+      thinking={{ defaultWish: props.effort, ...thinking,
+        stops: selected?.supportsReasoning === false ? [] : (props.effortLevels ?? reconcileEffortLevels(props.effort)).map(level => level.id),
+        onChange: effective => {
+          thinking?.onChange?.(effective)
+          if (effective !== undefined && effective !== props.effort) props.onEffortChange(effective)
+        } }}
     />
-  )
-
-  if (layout === 'grouped') {
-    const effortLabel = effortLevels?.find(level => level.id === effort)?.label ?? effortLevelLabel(effort)
-    return <div className={className}>
-      <ComposerControls
-        settingsSummary={settingsSummary}
-        modelLabel={selectedModel?.name ?? model}
-        agentPicker={profileControl}
-        modelPicker={modelPicker}
-        runsOnPicker={showHarness ? harnessPicker(true) : undefined}
-        effortLabel={showEffort ? effortLabel : undefined}
-        effortPicker={showEffort
-          ? <EffortPicker value={effort} onChange={onEffortChange} levels={effortLevels} fullWidth variant={variant} />
-          : null}
-      />
-    </div>
-  }
-
-  if (layout === 'inline') {
-    // The composer keeps this strip on one line and sizes its labels to the available space.
-    return (
-      <div className={`inline-session-pickers flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 ${className ?? ''}`}>
-        {modelPicker}
-        {showHarness && harnessPicker()}
-        {showEffort && <EffortPicker value={effort} onChange={onEffortChange} levels={effortLevels} variant={variant} />}
-      </div>
-    )
-  }
-
-  // compact: model inline; harness + effort behind a gear popover.
-  const hasAdvanced = showHarness || showEffort
-  return (
-    <div className={`flex items-center gap-1.5 ${className ?? ''}`}>
-      {modelPicker}
-      {hasAdvanced && (
-        <div ref={popoverRef} className="relative inline-flex">
-          <button
-            type="button"
-            {...triggerProps}
-            aria-controls={open ? panelId : undefined}
-            onClick={() => setOpen(!open)}
-            title="Model settings"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted"
-            data-state={open ? 'open' : 'closed'}
-          >
-            <GearGlyph className="h-4 w-4" />
-          </button>
-          <PopoverSurface
-            open={open}
-            id={panelId}
-            triggerRef={triggerRef}
-            panelRef={panelRef}
-            className={`w-72 space-y-3 overflow-y-auto rounded-xl border border-card-edge bg-popover p-3 ${OVERLAY_SHADOW}`}
-          >
-              {showHarness && (
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-foreground">Harness</p>
-                  {harnessPicker(true)}
-                  <p className="text-xs leading-snug text-muted-foreground">
-                    The engine that runs the agent. Switching it keeps your model choice compatible.
-                  </p>
-                </div>
-              )}
-              {showEffort && (
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-foreground">Reasoning effort</p>
-                  <EffortPicker value={effort} onChange={onEffortChange} levels={effortLevels} label="" fullWidth variant={variant} />
-                  <p className="text-xs leading-snug text-muted-foreground">
-                    How hard the agent thinks before answering. Higher is slower but more thorough.
-                  </p>
-                </div>
-              )}
-          </PopoverSurface>
-        </div>
-      )}
-    </div>
-  )
+  </div>
 }

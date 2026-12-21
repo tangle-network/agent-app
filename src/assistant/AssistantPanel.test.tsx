@@ -611,7 +611,7 @@ describe("AssistantPanel model selection display", () => {
     renderWithModels(makeChat(), priced);
     // Open the picker from its trigger; the row renders the compact "$3/M" that
     // the sandbox surface used to drop by stripping the catalog price.
-    fireEvent.click(await screen.findByRole("button", { name: /GPT-5\.4/ }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: /GPT-5\.4/ }), { key: "Enter" });
     expect(await screen.findByText("$3/M")).toBeTruthy();
   });
 });
