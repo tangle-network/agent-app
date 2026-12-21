@@ -16,10 +16,10 @@ it('shows the same shared artwork in the harness menu and the selected control',
   const trigger = screen.getByTitle('Harness')
   fireEvent.keyDown(trigger, { key: 'Enter' })
   for (const [id, mark] of marks) {
-    const row = screen.getAllByRole('option').find(el => within(el).queryByRole('img', { name: id }))
+    const row = screen.getAllByRole('menuitemradio').find(el => within(el).queryByRole('img', { name: id }))
     expect(row?.querySelector(`[data-product-mark="${mark}"]`)).toBeTruthy()
   }
-  const selectedRow = screen.getAllByRole('option').find(el => within(el).queryByRole('img', { name: selected }))
+  const selectedRow = screen.getAllByRole('menuitemradio').find(el => within(el).queryByRole('img', { name: selected }))
   for (const container of [trigger, selectedRow]) {
     expect(container?.querySelector('img[src]')).toBeTruthy()
     expect(container?.querySelector('[data-product-mark="fallback"]')).toBeNull()

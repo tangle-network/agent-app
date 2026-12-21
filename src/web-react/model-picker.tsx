@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ComposerModelPicker, type ComposerChoice } from '@tangle-network/ui/chat'
-import { Command } from '@tangle-network/ui/primitives'
+import { Command, StatusPill } from '@tangle-network/ui/primitives'
 import { MAX_RECOMMENDED_MODELS, sortModelsByFreshness, type CatalogModel } from '../runtime/model-catalog'
 import { fieldPickerTriggerClass, OVERLAY_SHADOW, PickerTrigger, pickerRootClass, quietPickerTriggerClass, type PickerVariant } from './picker-presentation'
 import { PopoverSurface, usePopover } from './popover-surface'
@@ -44,6 +44,8 @@ export interface ModelPickerProps {
   /** The panel's last rows, below the list: the product's own actions and notices, such as "Add a model or key".
    *  Interactive elements here join the picker's arrow-key navigation when they are buttons. */
   footer?: ReactNode
+  /** What the list says when a search matches nothing, such as a hint to add a key for that model. Receives the trimmed search. */
+  noMatches?: (query: string) => ReactNode
   /** Called when the panel opens or closes, so a host can load what the list needs only when it is shown. */
   onOpenChange?: (open: boolean) => void
   /** Trigger treatment — see {@link PickerVariant}. Default `chip`. */
@@ -99,16 +101,25 @@ export function composerModelOptions(models: readonly CatalogModel[], value: str
   return { options, olderModels: sorted.filter(row => !current.has(row.id)).map(choice) }
 }
 
+/** Words in any order, ignoring case and punctuation: "sonnet claude" finds Claude Sonnet 4.5. */
+export function matchesModelSearch(text: string, search: string): boolean {
+  const fold = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const haystack = fold(text)
+  return fold(search).split(' ').filter(Boolean).every(term => haystack.includes(term))
+}
+
 /** @deprecated Use ComposerModelPicker for chat. The form adapter also accepts host-owned groups and actions. */
 export function ModelPicker(props: ModelPickerProps) {
   const { models, value, onChange, disabled, loading, error, onRetry, defaultOption, renderProviderBadge } = props
   const [open, setOpen] = useState(false)
   const search = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState('')
   const descriptionId = useId()
+  const panelId = useId()
   const options = composerModelOptions(models, value, renderProviderBadge)
   const selected = models.find(row => row.id === value)
   const current = selected?.name ?? (value || defaultOption?.label || 'Choose a model')
-  const changeOpen = (next: boolean) => { setOpen(next); props.onOpenChange?.(next) }
+  const changeOpen = (next: boolean) => { setOpen(next); if (!next) setQuery(''); props.onOpenChange?.(next) }
   useEffect(() => {
     if (disabled && open) { setOpen(false); props.onOpenChange?.(false) }
   }, [disabled, open, props.onOpenChange])
@@ -120,7 +131,7 @@ export function ModelPicker(props: ModelPickerProps) {
   useEffect(() => { if (shown) search.current?.focus({ preventScroll: true }) }, [shown])
   // Remeasure the surface when the catalogue arrives or fails; a fresh object every render would remeasure for ever.
   const contentKey = useMemo(() => ({ loading, error, models, value }), [loading, error, models, value])
-  if (!props.id && !props.variant && !props.triggerContent && !props.groups && !props.footer &&
+  if (!props.id && !props.variant && !props.triggerContent && !props.groups && !props.footer && !props.noMatches &&
       !props.priorityGroup && !props.recommendedLabel && !props.onOpenChange && !defaultOption &&
       !disabled && !loading && error == null && !props['aria-label'] && !props['aria-labelledby'] && !props['aria-describedby'] &&
       (!value || selected)) {
@@ -141,7 +152,7 @@ export function ModelPicker(props: ModelPickerProps) {
     props.recommendedLabel ?? 'Recommended', ...groups.keys()])]
   const field = props.variant === 'field'
   return <div ref={containerRef} className={pickerRootClass(field)} data-session-picker="model">
-    <PickerTrigger variant={props.variant} {...triggerProps} aria-haspopup="dialog" id={props.id} disabled={disabled}
+    <PickerTrigger variant={props.variant} {...triggerProps} aria-haspopup="dialog" aria-controls={shown ? panelId : undefined} id={props.id} disabled={disabled}
       data-state={shown ? 'open' : 'closed'}
       className={field ? fieldPickerTriggerClass({ interactive: !disabled })
         : props.variant === 'quiet' ? quietPickerTriggerClass({ interactive: !disabled }) : undefined}
@@ -149,11 +160,11 @@ export function ModelPicker(props: ModelPickerProps) {
       aria-describedby={[props['aria-describedby'], descriptionId].filter(Boolean).join(' ')}
       onClick={() => changeOpen(!open)} title={current}>{props.triggerContent ?? <span className="min-w-0 truncate">{current}</span>}</PickerTrigger>
     <span id={descriptionId} className="sr-only">{current}</span>
-    <PopoverSurface open={shown} role="dialog" aria-label="Choose a model" triggerRef={triggerRef} panelRef={panelRef}
+    <PopoverSurface open={shown} id={panelId} role="dialog" aria-label="Choose a model" triggerRef={triggerRef} panelRef={panelRef}
       contentKey={contentKey} matchTriggerWidth={field} side={field ? 'below' : undefined}
       className={`w-80 max-w-[calc(100vw-1rem)] rounded-xl border border-card-edge bg-popover p-1 text-foreground ${OVERLAY_SHADOW}`}>
-      <Command label="Choose a model">
-        <Command.Input ref={search} aria-label="Search models" placeholder="Find a model" className="w-full rounded-md bg-muted px-3 py-2" />
+      <Command label="Choose a model" filter={(item, words, keywords) => matchesModelSearch([item, ...keywords ?? []].join(' '), words) ? 1 : 0}>
+        <Command.Input ref={search} value={query} onValueChange={setQuery} aria-label="Search models" placeholder="Find a model" className="w-full rounded-md bg-muted px-3 py-2" />
         {value && !selected && <p className="py-2 text-sm">Saved model: {value}</p>}
         {/* Clearing a saved model needs no catalogue, so the default stays while it loads or has failed. */}
         {defaultOption && (loading || error != null) && <Command.List>
@@ -162,13 +173,14 @@ export function ModelPicker(props: ModelPickerProps) {
         {loading ? <p role="status">Loading models…</p> : error != null ? <div role="alert">
           {error || 'Could not load models.'} {onRetry && <button type="button" onClick={() => { search.current?.focus(); onRetry() }}>Retry</button>}
         </div> : <Command.List className="max-h-72 overflow-auto">
-          <Command.Empty>{models.length ? 'No models match your search' : 'No models available'}</Command.Empty>
+          <Command.Empty>{models.length ? props.noMatches?.(query.trim()) ?? 'No models match your search' : 'No models available'}</Command.Empty>
           {defaultOption && <Command.Item value="default" onSelect={() => choose('')}>{defaultOption.label}</Command.Item>}
           {labels.map(label => label && groups.has(label) && <Command.Group key={label} heading={label}>
             {groups.get(label)!.map(row => <Command.Item key={row.id} value={'model:' + row.id}
-              keywords={[row.name, row.provider, row.description ?? '', row.maker ?? '', row.servedBy ?? '']}
-              onSelect={() => choose(row.id)} className="flex items-center gap-2 rounded-md p-2 data-[selected=true]:bg-accent">
-              {renderProviderBadge?.(row.provider)}{row.name}<small className="ml-auto">{formatModelPrice(row)}</small>
+              keywords={[row.name, row.provider, row.description ?? '', row.maker ?? '', row.servedBy ?? '', row.capability ?? '', row.statusReason ?? '']}
+              onSelect={() => choose(row.id)} title={`${row.name} (${row.id})`} className="flex items-center gap-2 rounded-md p-2 data-[selected=true]:bg-accent">
+              {renderProviderBadge?.(row.provider)}<ModelRowText row={row} />
+              <small className="ml-auto shrink-0" data-model-price>{formatModelPrice(row)}</small>
             </Command.Item>)}
           </Command.Group>)}
         </Command.List>}
@@ -176,4 +188,16 @@ export function ModelPicker(props: ModelPickerProps) {
       {props.footer}
     </PopoverSurface>
   </div>
+}
+
+/** A row's name, its status when it is limited or unavailable, and one line on what it is for or why it is flagged. */
+function ModelRowText({ row }: { row: CatalogModel }) {
+  const flagged = row.status === 'unavailable' || row.status === 'limited'
+  const detail = row.capability ?? (flagged ? row.statusReason : undefined)
+  return <span className="min-w-0 flex-1">
+    <span className={`block break-words${row.status === 'unavailable' ? ' text-muted-foreground' : ''}`}>{row.name}</span>
+    {flagged && <StatusPill tone="warning" size="sm" title={row.statusReason} data-model-status={row.status}>
+      {row.status === 'unavailable' ? 'Unavailable' : 'Limited'}</StatusPill>}
+    {detail && <span className="mt-0.5 block break-words text-sm text-muted-foreground" data-model-capability>{detail}</span>}
+  </span>
 }

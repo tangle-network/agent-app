@@ -29,8 +29,9 @@ describe('composer session wiring', () => {
     const props = session()
     render(<AgentSessionControls {...props} harnessLockReason="This chat uses OpenCode" />)
     fireEvent.click(screen.getByRole('button', { name: /model Large/ }))
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Model Large' }), { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('menuitemradio', { name: /Small/ }))
+    // The model list is part of the one settings menu; each row names the runner it would use.
+    expect(screen.getByRole('radio', { name: 'Small' }).getAttribute('aria-describedby')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('radio', { name: 'Small' }))
     expect(props.onModelChange).toHaveBeenCalledExactlyOnceWith('small')
     expect(props.onHarnessChange).not.toHaveBeenCalled()
   })
@@ -41,10 +42,13 @@ describe('composer session wiring', () => {
     render(<AgentSessionControls {...props} model={model} models={[{ ...models[0]!, id: model }]}
       harnessOffer={{ opencode: {}, codex: {}, 'claude-code': { unavailableReason: 'Connect an account first' } }} />)
     fireEvent.click(screen.getByRole('button', { name: /model Large/ }))
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Runs on OpenCode' }), { key: 'Enter' })
-    const unavailable = await screen.findByRole('menuitemradio', { name: /Connect an account first/ })
-    expect(unavailable.hasAttribute('data-disabled')).toBe(true)
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Codex/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Runs on OpenCode' }))
+    const runners = await screen.findByRole('radiogroup', { name: 'Runs on' })
+    const unavailable = screen.getByRole('radio', { name: 'Claude Code' })
+    expect(runners.contains(unavailable)).toBe(true)
+    expect(unavailable.hasAttribute('disabled')).toBe(true)
+    expect(unavailable.getAttribute('title')).toBe('Connect an account first')
+    fireEvent.click(screen.getByRole('radio', { name: 'Codex' }))
     expect(props.onHarnessChange).toHaveBeenCalledExactlyOnceWith('codex')
     expect(props.onModelChange).not.toHaveBeenCalled()
   })
@@ -60,4 +64,13 @@ describe('composer session wiring', () => {
     expect(screen.queryByRole('slider')).toBeNull()
   })
 
+})
+
+describe('model search', () => {
+  it('matches words in any order and ignores punctuation', async () => {
+    const { matchesModelSearch } = await import('./model-picker')
+    expect(matchesModelSearch('Claude Sonnet 4.5 anthropic', 'sonnet claude')).toBe(true)
+    expect(matchesModelSearch('GPT-5.2 openai', 'gpt 5.2')).toBe(true)
+    expect(matchesModelSearch('GPT-5.2 openai', 'gpt sonnet')).toBe(false)
+  })
 })
