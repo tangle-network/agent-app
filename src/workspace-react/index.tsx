@@ -352,6 +352,9 @@ export function AgentWorkspaceLayout({
 
 type WorkspaceRow = SessionRailSubItem<WorkspaceIcon> & { icon?: WorkspaceIcon }
 
+/** On a touch screen every link and button in the menu, the shared Close and row actions included, is at least 44 px square. */
+const TOUCH_TARGETS = 'pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_a]:min-w-11 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11'
+
 /** The shared sidebar's own phone test, which also tolerates a host without `matchMedia`. */
 function useMediaMatch(query: string) {
   return useSyncExternalStore(notify => {
@@ -429,8 +432,8 @@ function WorkspaceSidebar(props: SidebarLayoutProps & {
       presentation: item.presentation,
       empty: item.emptyLabel, open: opened[item.id] ?? item.defaultOpen ?? false,
       action: group && item.href && (Link
-        ? <Link href={item.href} to={item.href} prefetch={item.prefetch} aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></Link>
-        : <a href={item.href} aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></a>),
+        ? <Link href={item.href} to={item.href} prefetch={item.prefetch} className="inline-grid place-items-center" aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></Link>
+        : <a href={item.href} className="inline-grid place-items-center" aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></a>),
       onOpenChange: open => setOpened(previous => ({ ...previous, [item.id]: open })) }
     if (item.kind === 'chat' && item.presentation === 'group') {
       const days = groupChats(children, now)
@@ -449,7 +452,7 @@ function WorkspaceSidebar(props: SidebarLayoutProps & {
     <ChatSidebar label="Workspace navigation" header={props.header} sections={sections}
       account={<>{props.railFooter}{hasAccount && <WorkspaceAccount account={props} />}</>}
       collapsed={!props.railLabels || railCollapsed} onCollapsedChange={setRailCollapsed} collapsible={props.railLabels}
-      phoneOpen={phoneOpen} onPhoneOpenChange={setPhoneOpen} railClassName={['agent-workspace-sidebar', props.sidebarClassName].filter(Boolean).join(' ')}
+      phoneOpen={phoneOpen} onPhoneOpenChange={setPhoneOpen} railClassName={['agent-workspace-sidebar', TOUCH_TARGETS, props.sidebarClassName].filter(Boolean).join(' ')}
       phoneQuery={phoneQuery}
       phoneActions={props.mobileBarActions} drawerPanel={props.panel}
       navigation={compact => props.navItems.filter(item => item.loadSubItems).map(item =>
