@@ -59,7 +59,7 @@ export function callSpan(calls: readonly ResolvedCall[]): { start?: number; end?
 export const ROW = `group/row flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-left ${TRANSCRIPT_TEXT}`
 export const SLOT = 'relative z-[1] flex size-[1.375rem] shrink-0 items-center justify-center rounded-full bg-background [&_svg]:size-[1.125em]'
 /** Cards and error lines start under the sentence, past the glyph slot. */
-export const ROW_INDENT = 'ml-[2.375rem]'
+const ROW_INDENT = 'ml-[2.375rem]'
 
 function objectsOf(summary: ToolSummary) {
   return summary.object ? (Array.isArray(summary.object) ? summary.object : [summary.object]) : []
