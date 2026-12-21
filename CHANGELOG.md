@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.195
+
+- Let workspaces keep chat titles on one line (#1801)
+
 ## 4.0.194
 
 - Restore coding agent search and available counts in chat (#1800)
