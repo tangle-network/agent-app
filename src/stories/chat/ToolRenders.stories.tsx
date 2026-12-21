@@ -120,6 +120,12 @@ type Story = StoryObj<typeof ChatMessages>
 /** The settled turn: one fold line with what happened in words; the failed fetch stays in view. */
 export const SettledTurn: Story = {}
 
+/** Split workspace with the transcript size set explicitly. */
+export const NarrowSummary: Story = {
+  decorators: [(Story) => <div className="w-[480px] max-w-full"><Story /></div>],
+  args: { messageSize: 'large' },
+}
+
 /** The turn while it runs: every step as it happens, the running search shimmering with its hairline, and thinking
  *  streaming into a four-line window. */
 export const LiveTurn: Story = { args: { messages: live, loading: true } }
