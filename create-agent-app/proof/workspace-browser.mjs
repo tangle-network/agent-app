@@ -347,8 +347,9 @@ async function runProof() {
   assert.equal((await saved.json()).thread.id, thread.id)
   await page.setViewportSize({ width: 390, height: 844 })
   markPhase('mobile-navigation')
-  await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
-  const drawer = page.getByRole('dialog', { name: 'Navigation', exact: true })
+  // The shared workspace menu (since @tangle-network/ui 12.0.8) names its phone opener and drawer itself.
+  await page.getByRole('button', { name: 'Open sidebar', exact: true }).click()
+  const drawer = page.getByRole('dialog', { name: 'Workspace navigation', exact: true })
   await drawer.getByRole('link', { name: 'New thread', exact: true }).waitFor()
   await drawer.evaluate(async (element) => {
     await Promise.allSettled(element.getAnimations({ subtree: true }).map((animation) => animation.finished))
