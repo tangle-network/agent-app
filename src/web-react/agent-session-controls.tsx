@@ -126,8 +126,16 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
   // A portaled menu is outside the form's tab order. Enter it after placement
   // and put Tab back on the trigger so the browser advances to the next field.
   const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (locked || disabled || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return
+    if (locked || disabled || event.altKey || event.metaKey || event.ctrlKey) return
     const { key } = event
+    // usePopover reserves Escape during capture in a dialog. Clear this filter before dismissing the popup.
+    if (open && key === 'Escape' && filter && event.target === find.current) {
+      event.preventDefault()
+      event.stopPropagation()
+      setFilter('')
+      return
+    }
+    if (event.defaultPrevented) return
     if (open && key === 'Tab') {
       triggerRef.current?.focus({ preventScroll: true })
       setOpen(false)
@@ -146,7 +154,6 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
       return
     }
     if (event.target === find.current && !direction) {
-      if (key === 'Escape' && filter) { event.preventDefault(); event.stopPropagation(); setFilter(''); return }
       if (key === 'Enter' && !event.nativeEvent.isComposing) {
         event.preventDefault()
         const rows = choices()
