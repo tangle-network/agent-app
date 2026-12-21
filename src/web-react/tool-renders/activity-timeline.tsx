@@ -84,7 +84,6 @@ export function WorkSummary({ steps, ctx, mark, children }: { steps: Step[]; ctx
   const refused = rows.reduce((n, r) => n + r.calls.filter((c) => c.status === 'error').length, 0)
   const ms = spanOf(steps)
   const head = ms !== undefined && ms >= 1000 ? `Worked for ${formatDuration(ms)}` : 'Worked'
-  const facts = [plural(steps.length, 'step'), refused ? `${refused} refused, recovered` : ''].filter(Boolean).join(' · ')
   const strip = [...byKey.values()].slice(0, 8)
   const showSentence = sentence && !open
   return (
@@ -99,7 +98,9 @@ export function WorkSummary({ steps, ctx, mark, children }: { steps: Step[]; ctx
         <span className="min-w-0 flex-1 text-muted-foreground">
           <span className="flex items-center gap-2">
             <span className="min-w-0 flex-1">
-              <span className="font-medium text-foreground">{head}</span> · {facts}
+              <span className="font-medium text-foreground">{head}</span>{' '}
+              <span className="inline-block">· {plural(steps.length, 'step')}</span>
+              {refused > 0 && <span className="inline-block"> · {refused} refused, recovered</span>}
             </span>
             <span aria-hidden className="hidden shrink-0 items-center gap-1.5 @xs:flex [&_svg]:size-[1.125em]">
               {strip.map(({ renderer }, i) => <span key={i} className={i < 4 ? 'flex' : 'hidden @xl:flex'}>{renderer.icon}</span>)}
