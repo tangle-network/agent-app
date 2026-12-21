@@ -17,7 +17,7 @@ function setup() {
 
 describe('createUserIntakeStore (per-user onboarding)', () => {
   async function store(db: ReturnType<typeof setup>['db']) {
-    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u@example.com' })
     return createUserIntakeStore({ db, table: tables.userIntake, graph: onboardingGraph, userId: 'u1' })
   }
 
@@ -70,8 +70,8 @@ describe('createUserIntakeStore (per-user onboarding)', () => {
   it('two users keep separate onboarding payloads', async () => {
     const { db } = setup()
     await db.insert(usersTable).values([
-      { id: 'u1', name: 'One', email: 'one@x.com' },
-      { id: 'u2', name: 'Two', email: 'two@x.com' },
+      { id: 'u1', name: 'One', email: 'one@example.com' },
+      { id: 'u2', name: 'Two', email: 'two@example.com' },
     ])
     const s1 = createUserIntakeStore({ db, table: tables.userIntake, graph: onboardingGraph, userId: 'u1' })
     const s2 = createUserIntakeStore({ db, table: tables.userIntake, graph: onboardingGraph, userId: 'u2' })

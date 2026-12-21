@@ -86,7 +86,7 @@ function harness(overrides: Partial<WorkProductToolConfig> = {}) {
   return { store, dispatch, texts }
 }
 
-const SCOPE = 'return:whitfield:2025'
+const SCOPE = 'return:vale:2025'
 
 async function onlyRecord(store: ReturnType<typeof createInMemoryWorkProductStore>): Promise<WorkProductRecord> {
   const rows = await store.listByWorkspace('ws')
@@ -366,7 +366,7 @@ describe('upsert_evidence — span citation', () => {
 describe('submit_work_product — what the recorded checks say', () => {
   const ARTIFACT = {
     kind: 'return_package',
-    title: 'Whitfield 2025 federal return',
+    title: 'Vale 2025 federal return',
     fields: { line_1a: 128_450, line_25a: 17_908 },
   }
 

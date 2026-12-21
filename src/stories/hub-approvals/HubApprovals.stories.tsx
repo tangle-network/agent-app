@@ -14,10 +14,10 @@ const later = new Date(Date.now() + 22 * 60 * 60 * 1000).toISOString()
 const earlier = new Date(Date.now() - 4 * 60 * 1000).toISOString()
 
 const PULL_REQUEST: HubApprovalItem = {
-  id: 'm1:pr', actionPath: 'github.pulls.propose', providerId: 'github', account: 'drewstone', phase: 'waiting',
+  id: 'm1:pr', actionPath: 'github.pulls.propose', providerId: 'github', account: 'example-team', phase: 'waiting',
   requestedAt: earlier, expiresAt: later,
   input: {
-    owner: 'tangle-network', repo: 'tangle-website', base: 'main', branch: 'gtm-agent/hero-wrap',
+    owner: 'example-team', repo: 'website', base: 'main', branch: 'gtm-agent/hero-wrap',
     title: 'Keep the hero headline on two lines at 390 px',
     body: 'The hero headline wraps to four lines on a 390 px phone, pushing the primary call to action below the fold. This shortens the headline and lets it balance.',
     files: [
@@ -32,46 +32,46 @@ const PULL_REQUEST: HubApprovalItem = {
 }
 
 const EMAIL: HubApprovalItem = {
-  id: 'm1:email', actionPath: 'gmail.send', providerId: 'gmail', account: 'drew@tangle.tools', phase: 'waiting',
+  id: 'm1:email', actionPath: 'gmail.send', providerId: 'gmail', account: 'rowan@example.com', phase: 'waiting',
   requestedAt: earlier, expiresAt: later,
   input: {
-    to: ['ada@northwind.dev'], cc: ['ops@tangle.tools'], subject: 'Sandbox pilot: two dates for a setup call',
-    body: 'Hi Ada,\n\nThanks for the questions about isolation. Each agent runs in its own sandbox with its own filesystem and network policy.\n\nWould Tuesday 10:00 or Wednesday 15:00 work for a 30 minute setup call?\n\nDrew',
+    to: ['reviewer@example.com'], cc: ['ops@example.com'], subject: 'Sandbox pilot: two dates for a setup call',
+    body: 'Hello,\n\nThanks for the questions about isolation. Each agent runs in its own sandbox with its own filesystem and network policy.\n\nWould Tuesday 10:00 or Wednesday 15:00 work for a 30 minute setup call?\n\nRowan',
   },
 }
 
 const X_POST: HubApprovalItem = {
-  id: 'm1:x', actionPath: 'twitter.tweets.create', providerId: 'twitter', account: 'tangle_tools', phase: 'waiting',
+  id: 'm1:x', actionPath: 'twitter.tweets.create', providerId: 'twitter', account: 'example-team', phase: 'waiting',
   requestedAt: earlier, expiresAt: later,
   input: { text: 'Agents that open real pull requests now ask once per change, not once per git object. One approval, the full diff, then the PR link.' },
 }
 
 const LINKEDIN: HubApprovalItem = {
-  id: 'm1:li', actionPath: 'linkedin.posts.create', providerId: 'linkedin', account: 'Drew Stone', phase: 'waiting',
+  id: 'm1:li', actionPath: 'linkedin.posts.create', providerId: 'linkedin', account: 'Rowan Vale', phase: 'waiting',
   requestedAt: earlier, expiresAt: later,
   input: { author: 'urn:li:person:abc', commentary: 'We rebuilt how agents ask for permission.\n\nEvery action now shows exactly what it will do, where, and as which account, before anything runs.' },
 }
 
 const STRIPE: HubApprovalItem = {
-  id: 'm1:stripe', actionPath: 'stripe.payment-intents.create', providerId: 'stripe', account: 'Tangle Network', phase: 'waiting',
+  id: 'm1:stripe', actionPath: 'stripe.payment-intents.create', providerId: 'stripe', account: 'Example team', phase: 'waiting',
   requestedAt: earlier, expiresAt: later,
   input: { amount: 49000, currency: 'usd', customerId: 'cus_Q8x2LmVt0', metadata: { plan: 'team' } },
 }
 
 const SPEECH: HubApprovalItem = {
-  id: 'm1:speech', actionPath: 'phony.synthesize_speech', providerId: 'phony', account: 'ph0ny', phase: 'waiting',
+  id: 'm1:speech', actionPath: 'phony.synthesize_speech', providerId: 'phony', account: 'sample-voice', phase: 'waiting',
   requestedAt: earlier, expiresAt: later,
   input: { text: 'Hi, this is Quinn from Tangle. I am calling to confirm your sandbox pilot starts Monday.', voiceId: 'quinn' },
 }
 
 const EVENT: HubApprovalItem = {
-  id: 'm1:event', actionPath: 'google-calendar.create_event', providerId: 'google-calendar', account: 'drew@tangle.tools', phase: 'waiting',
+  id: 'm1:event', actionPath: 'google-calendar.create_event', providerId: 'google-calendar', account: 'rowan@example.com', phase: 'waiting',
   requestedAt: earlier, expiresAt: later,
-  input: { summary: 'Sandbox pilot setup', start: '2026-10-14T17:00:00Z', end: '2026-10-14T17:30:00Z', location: 'Google Meet', attendees: ['ada@northwind.dev', 'drew@tangle.tools'] },
+  input: { summary: 'Sandbox pilot setup', start: '2026-10-14T17:00:00Z', end: '2026-10-14T17:30:00Z', location: 'Google Meet', attendees: ['reviewer@example.com', 'rowan@example.com'] },
 }
 
 const GENERIC: HubApprovalItem = {
-  id: 'm1:notion', actionPath: 'notion.pages.create', providerId: 'notion', account: 'Tangle', phase: 'waiting',
+  id: 'm1:notion', actionPath: 'notion.pages.create', providerId: 'notion', account: 'Example team', phase: 'waiting',
   requestedAt: earlier, expiresAt: later,
   input: { parentId: 'launch-notes', title: 'Pilot follow-ups', icon: 'memo' },
 }
@@ -79,9 +79,9 @@ const GENERIC: HubApprovalItem = {
 const PR_DONE: HubApprovalItem = {
   ...PULL_REQUEST, id: 'm1:pr-done', phase: 'done',
   result: {
-    pullRequest: { number: 214, url: 'https://github.com/tangle-network/tangle-website/pull/214', title: 'Keep the hero headline on two lines at 390 px', state: 'open', draft: true },
-    repository: 'tangle-network/tangle-website', base: 'main', branch: 'gtm-agent/hero-wrap',
-    commit: { sha: '60568543335bbaf23bce528e7a6092fae10d1974', url: 'https://github.com/tangle-network/tangle-website/commit/6056854' },
+    pullRequest: { number: 214, url: 'https://github.com/example-team/website/pull/214', title: 'Keep the hero headline on two lines at 390 px', state: 'open', draft: true },
+    repository: 'example-team/website', base: 'main', branch: 'gtm-agent/hero-wrap',
+    commit: { sha: '60568543335bbaf23bce528e7a6092fae10d1974', url: 'https://github.com/example-team/website/commit/6056854' },
     files: [
       { path: 'src/routes/_index.tsx', status: 'modified', additions: 6, deletions: 4 },
       { path: 'src/styles/hero.css', status: 'modified', additions: 3, deletions: 1 },
@@ -165,7 +165,7 @@ export const MayHaveRun: Story = {
   ),
 }
 export const Failed: Story = {
-  render: () => <Conversation items={[{ ...PULL_REQUEST, phase: 'failed', error: 'Branch gtm-agent/hero-wrap already exists in tangle-network/tangle-website; name a new branch.' }]} />,
+  render: () => <Conversation items={[{ ...PULL_REQUEST, phase: 'failed', error: 'Branch gtm-agent/hero-wrap already exists in example-team/website; name a new branch.' }]} />,
 }
 
 export const ApprovalsList: Story = {
@@ -188,7 +188,7 @@ export const Receipts: Story = {
 export const DryRunEmailFeedback: Story = {
   render: function PreviewFeedbackStory() {
     const [item, setItem] = useState<HubApprovalItem>({ ...EMAIL, executionMode: 'dry-run', input: {
-      from: 'Taylor <taylor@example.invalid>', fromName: 'Taylor', to: ['Alex <alex@example.invalid>'],
+      from: 'Rowan Vale <rowan@example.com>', fromName: 'Rowan Vale', to: ['Reviewer <reviewer@example.com>'],
       subject: 'A sandbox for your next prototype', previewText: 'A working environment without a setup afternoon.',
       body: '<p>Hi Alex,</p><p>Your prototype should start with code. Here is the <a href="https://example.invalid/sandbox">walkthrough</a>.</p><p>Taylor<br>Example team</p>', html: true,
     } })
@@ -241,8 +241,8 @@ function InboxStory({ state = 'mixed' }: { state?: 'mixed' | 'readonly' | 'error
       canReview: state !== 'readonly', input: { content: 'Explain the setup problem with a concrete example.' } },
     { id: 'email', revision: 1, title: 'Email for Alex', kind: 'dry-run email', createdAt: 2000,
       canReview: state !== 'readonly', approveLabel: 'Approve preview',
-      input: { from: 'Taylor <taylor@example.invalid>', to: ['alex@example.invalid'], subject: 'A smaller setup', body: 'Hi Alex, would a smaller sandbox setup help?', html: false },
-      preview: { kind: 'email', from: 'Taylor <taylor@example.invalid>', to: ['alex@example.invalid'], cc: [], bcc: [],
+      input: { from: 'Rowan Vale <rowan@example.com>', to: ['alex@example.invalid'], subject: 'A smaller setup', body: 'Hi Alex, would a smaller sandbox setup help?', html: false },
+      preview: { kind: 'email', from: 'Rowan Vale <rowan@example.com>', to: ['alex@example.invalid'], cc: [], bcc: [],
         subject: 'A smaller setup', body: 'Hi Alex, would a smaller sandbox setup help?', html: false, reply: false } },
     { id: 'asset', revision: 1, title: 'Campaign carousel', kind: 'asset', createdAt: 3000,
       canReview: state !== 'readonly', input: { caption: 'Start with the prototype.' },

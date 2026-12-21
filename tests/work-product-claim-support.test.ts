@@ -9,12 +9,8 @@
  * nothing — real slices of the right documents, landing on the payer line ~200
  * characters above the figure claimed.
  *
- * `PROD_*` below are those three documents, reconstructed so that the spans
- * production actually stored slice to the bytes production actually stored.
- * `production row 7256ef49 — the fixture is the real row` asserts that
- * character-for-character, so this suite cannot drift into measuring a
- * convenient invention: if the fixture stops matching the production evidence,
- * the fixture test fails first.
+ * The example documents use a sample name. The original offsets still point
+ * to payer details instead of the amounts. The tests check each quoted slice.
  *
  * The value lines came from the same session's `document_citations` rows, which
  * `submit_tax_citation` wrote by SEARCHING each document — 37 valid, and all 4
@@ -47,7 +43,7 @@ const PROD_W2 = [
   'Form W-2  Wage and Tax Statement - Tax Year 2025',
   '----------------',
   'Employer: Meridian Robotics LLC   EIN 84-2213907',
-  'Employee: Dana R. Whitfield   SSN ***-**-4417',
+  'Employee: Rowan Vale   SSN ***-**-4417',
   '------------------------------------------------------------',
   'Box 1   Wages, tips, other compensation ......... 128,450.00',
   'Box 2   Federal income tax withheld .............  18,900.00',
@@ -60,7 +56,7 @@ const PROD_1099INT = [
   'Form 1099-INT  Interest Income - Tax Year 2025',
   '------------------',
   'Payer: Harbor Point Savings Bank   TIN 22-5510983',
-  'Recipient: Dana R. Whitfield',
+  'Recipient: Rowan Vale',
   '------------------------------------------------------------',
   'Box 1   Interest income .........................     812.44',
   '',
@@ -70,7 +66,7 @@ const PROD_1099DIV = [
   'Form 1099-DIV  Dividends and Distributions - TY2025',
   '----------',
   'Payer: Northbridge Index Fund Trust   TIN 47-3320115',
-  'Recipient: Dana R. Whitfield',
+  'Recipient: Rowan Vale',
   '------------------------------------------------------------',
   'Box 1a  Total ordinary dividends ................   2,204.18',
   'Box 1b  Qualified dividends .....................   1,955.02',
@@ -81,13 +77,12 @@ const W2_REF = '077af74e-5af4-4357-9764-15b48481eec8'
 const INT_REF = '2833812f-8fc0-42ce-9dbc-fef9c2a8f3bd'
 const DIV_REF = '1b2e31a2-a091-471e-943b-dbcdcb394a9c'
 
-/** The four evidence entries persisted on production row `7256ef49`, verbatim
- *  from the row's `evidence` JSON. */
+/** The four evidence entries persisted on production row `7256ef49`, with the sample name in each quote. */
 const PROD_ROW_7256EF49 = [
   {
     id: 'wages_line1',
     sourceRef: W2_REF,
-    locator: { span: { start: 89, end: 129 }, quote: 'tics LLC   EIN 84-2213907\nEmployee: Dana', quoteBasis: 'span' },
+    locator: { span: { start: 89, end: 129 }, quote: 'tics LLC   EIN 84-2213907\nEmployee: Rowa', quoteBasis: 'span' },
     target: 'f1040.line_1',
     claim: '128450.00',
   },
@@ -108,7 +103,7 @@ const PROD_ROW_7256EF49 = [
   {
     id: 'qualified_dividends_line3a',
     sourceRef: DIV_REF,
-    locator: { span: { start: 120, end: 157 }, quote: 'pient: Dana R. Whitfield\n------------', quoteBasis: 'span' },
+    locator: { span: { start: 120, end: 157 }, quote: 'pient: Rowan Vale\n-------------------', quoteBasis: 'span' },
     target: 'f1040.line_3a',
     claim: '1955.02',
   },
@@ -148,7 +143,7 @@ function harness(overrides: Partial<WorkProductToolConfig> = {}) {
   return { store, dispatch }
 }
 
-const SCOPE = 'return:whitfield:2025'
+const SCOPE = 'return:vale:2025'
 
 async function onlyRecord(store: ReturnType<typeof createInMemoryWorkProductStore>): Promise<WorkProductRecord> {
   const rows = await store.listByWorkspace('ws')
@@ -156,10 +151,10 @@ async function onlyRecord(store: ReturnType<typeof createInMemoryWorkProductStor
   return rows[0]!
 }
 
-// ── the fixture is the real row ─────────────────────────────────────────────
+// ── the sample preserves the offsets ─────────────────────────────────────────────
 
-describe('production row 7256ef49 — the fixture is the real row', () => {
-  it('every span production stored slices to the text production stored', () => {
+describe('production row 7256ef49 — the sample preserves the offsets', () => {
+  it('every span production stored slices to the expected sample text', () => {
     for (const entry of PROD_ROW_7256EF49) {
       const text = PROD_TEXTS[entry.sourceRef]!
       expect(text.slice(entry.locator.span.start, entry.locator.span.end)).toBe(entry.locator.quote)
@@ -225,7 +220,7 @@ describe('claimValues — strict on figures, silent on everything else', () => {
     // selects for one. Each of these is a legitimate non-numeric citation.
     for (const claim of [
       'Married Filing Jointly',
-      'Dana R. Whitfield',
+      'Rowan Vale',
       'filed on 2025-04-15',
       'EIN 84-2213907',
       'reported on Form 1040 line 13 for tax year 2025',
@@ -304,7 +299,7 @@ describe('row 7256ef49 replayed through upsert_evidence', () => {
     expect(Object.keys(refusals)).toHaveLength(4)
     // The refusal names the figure, the text that was cited, and both exits.
     expect(refusals.wages_line1).toContain('does not contain 128450')
-    expect(refusals.wages_line1).toContain('tics LLC EIN 84-2213907 Employee: Dana')
+    expect(refusals.wages_line1).toContain('tics LLC EIN 84-2213907 Employee: Rowa')
     expect(refusals.wages_line1).toContain('locator.find')
     expect(refusals.wages_line1).toContain('COMPUTED')
     // Nothing persisted: a refused batch leaves no half-written row.
@@ -361,12 +356,12 @@ describe('the gate stays satisfiable', () => {
     const result = await dispatch('upsert_evidence', {
       scopeKey: SCOPE,
       entries: [
-        { id: 'name', sourceRef: W2_REF, locator: { find: 'Dana R. Whitfield' }, target: 'f1040.taxpayer_name', claim: 'Dana R. Whitfield' },
+        { id: 'name', sourceRef: W2_REF, locator: { find: 'Rowan Vale' }, target: 'f1040.taxpayer_name', claim: 'Rowan Vale' },
       ],
     })
     expect(result.ok).toBe(true)
     const record = await onlyRecord(store)
-    expect(record.evidence[0]!.locator.quote).toBe('Employee: Dana R. Whitfield   SSN ***-**-4417')
+    expect(record.evidence[0]!.locator.quote).toBe('Employee: Rowan Vale   SSN ***-**-4417')
   })
 
   it('a COMPUTED value with no locator is accepted — computed lines cite their computation', async () => {
@@ -406,7 +401,7 @@ describe('the gate stays satisfiable', () => {
       entries: [{ id: 'wages_line1', sourceRef: W2_REF, locator: { span: { start: 89, end: 129 } }, target: 'f1040.line_1', claim: '128450.00' }],
     })
     expect(result.ok).toBe(true)
-    expect((await onlyRecord(store)).evidence[0]!.locator.quote).toBe('tics LLC   EIN 84-2213907\nEmployee: Dana')
+    expect((await onlyRecord(store)).evidence[0]!.locator.quote).toBe('tics LLC   EIN 84-2213907\nEmployee: Rowa')
   })
 })
 

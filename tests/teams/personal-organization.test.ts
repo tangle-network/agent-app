@@ -16,11 +16,11 @@ function setup() {
 describe('ensurePersonalOrganization', () => {
   it('creates one personal org with the user as owner', async () => {
     const { db, ensurePersonalOrganization } = setup()
-    await db.insert(usersTable).values({ id: 'u1', name: 'Ada Lovelace', email: 'ada@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'Rowan Vale', email: 'rowan@example.com' })
 
-    const result = await ensurePersonalOrganization({ id: 'u1', name: 'Ada Lovelace', email: 'ada@x.com' })
+    const result = await ensurePersonalOrganization({ id: 'u1', name: 'Rowan Vale', email: 'rowan@example.com' })
     expect(result.organization.kind).toBe('personal')
-    expect(result.organization.name).toBe("Ada Lovelace's Organization")
+    expect(result.organization.name).toBe("Rowan Vale's Organization")
     expect(result.organization.slug).toBe('personal-u1')
     expect(result.role).toBe('owner')
     expect(result.member.role).toBe('owner')
@@ -31,10 +31,10 @@ describe('ensurePersonalOrganization', () => {
 
   it('is idempotent — a second call returns the same org, no duplicates', async () => {
     const { db, ensurePersonalOrganization } = setup()
-    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'U', email: 'u@example.com' })
 
-    const first = await ensurePersonalOrganization({ id: 'u1', email: 'u@x.com' })
-    const second = await ensurePersonalOrganization({ id: 'u1', email: 'u@x.com' })
+    const first = await ensurePersonalOrganization({ id: 'u1', email: 'u@example.com' })
+    const second = await ensurePersonalOrganization({ id: 'u1', email: 'u@example.com' })
     expect(second.organization.id).toBe(first.organization.id)
 
     expect(await db.select().from(tables.organizations)).toHaveLength(1)
@@ -43,15 +43,15 @@ describe('ensurePersonalOrganization', () => {
 
   it('falls back to the email local-part when name is missing', async () => {
     const { db, ensurePersonalOrganization } = setup()
-    await db.insert(usersTable).values({ id: 'u1', name: 'x', email: 'founder@x.com' })
-    const result = await ensurePersonalOrganization({ id: 'u1', email: 'founder@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'x', email: 'founder@example.com' })
+    const result = await ensurePersonalOrganization({ id: 'u1', email: 'founder@example.com' })
     expect(result.organization.name).toBe("founder's Organization")
   })
 
   it('makes solo-user adoption work: the personal org gives owner access to its workspaces', async () => {
     const { db, ensurePersonalOrganization } = setup()
-    await db.insert(usersTable).values({ id: 'u1', name: 'Solo', email: 'solo@x.com' })
-    const { organization } = await ensurePersonalOrganization({ id: 'u1', email: 'solo@x.com' })
+    await db.insert(usersTable).values({ id: 'u1', name: 'Solo', email: 'solo@example.com' })
+    const { organization } = await ensurePersonalOrganization({ id: 'u1', email: 'solo@example.com' })
     await db.insert(workspacesTable).values({ id: 'ws-1', organizationId: organization.id, name: 'My Workspace' })
 
     const access = createWorkspaceAccess({ db, tables, workspaceTable: workspacesTable })
@@ -67,11 +67,11 @@ describe('ensurePersonalOrganization', () => {
   it('two different users each get their own personal org', async () => {
     const { db, ensurePersonalOrganization } = setup()
     await db.insert(usersTable).values([
-      { id: 'u1', name: 'One', email: 'one@x.com' },
-      { id: 'u2', name: 'Two', email: 'two@x.com' },
+      { id: 'u1', name: 'One', email: 'one@example.com' },
+      { id: 'u2', name: 'Two', email: 'two@example.com' },
     ])
-    const a = await ensurePersonalOrganization({ id: 'u1', email: 'one@x.com' })
-    const b = await ensurePersonalOrganization({ id: 'u2', email: 'two@x.com' })
+    const a = await ensurePersonalOrganization({ id: 'u1', email: 'one@example.com' })
+    const b = await ensurePersonalOrganization({ id: 'u2', email: 'two@example.com' })
     expect(a.organization.id).not.toBe(b.organization.id)
     const memberRows = await db.select().from(tables.organizationMembers).where(eq(tables.organizationMembers.userId, 'u1'))
     expect(memberRows).toHaveLength(1)

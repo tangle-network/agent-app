@@ -45,7 +45,7 @@ const samples: Record<string, EmailMessage> = {
   'approval-digest': approvalDigestEmail(product, {
     actions: [
       { summary: 'Post on X “Ship notes”', detail: 'X · open until Oct 9, 3:40 PM UTC', conversation: 'Launch week', url: '/app/ws_1/chat/thr_1#msg-m1', approveUrl: '/approval/act_a?t=sig_a', denyUrl: '/approval/act_d?t=sig_d' },
-      { summary: 'Send email to ada@acme.com', detail: 'Gmail', conversation: 'Launch week', approveUrl: '/approval/act_b?t=sig_b', denyUrl: '/approval/act_e?t=sig_e' },
+      { summary: 'Send email to rowan@example.com', detail: 'Gmail', conversation: 'Launch week', approveUrl: '/approval/act_b?t=sig_b', denyUrl: '/approval/act_e?t=sig_e' },
       { summary: 'Start outbound call to +15555550100', detail: 'ph0ny', conversation: 'Follow-ups', approveUrl: '/approval/act_c?t=sig_c', denyUrl: '/approval/act_f?t=sig_f' },
     ],
     reviewUrl: '/app/ws_1/review',
@@ -53,7 +53,7 @@ const samples: Record<string, EmailMessage> = {
   }),
   invite: inviteEmail(product, {
     workspaceName: 'Tangle Growth',
-    inviter: 'drew@tangle.tools',
+    inviter: 'rowan@example.com',
     role: 'editor',
     acceptUrl: '/invite/inv_1',
     expiresAt: new Date('2026-10-15T12:00:00Z'),
@@ -76,7 +76,7 @@ const samples: Record<string, EmailMessage> = {
   notice: noticeEmail(product, {
     subject: 'Reset your password',
     title: 'Reset your password',
-    body: 'Someone asked to reset the password for ada@example.com.',
+    body: 'Someone asked to reset the password for rowan@example.com.',
     action: { label: 'Reset password', url: 'https://gtm.tangle.tools/api/auth/reset-password/tok?callbackURL=%2Freset&x=1' },
     showLink: true,
     note: 'This link expires in 1 hour.',
@@ -104,7 +104,7 @@ describe('email templates', () => {
     expect(subject).toBe('Approve: 3 requests are waiting — GTM Agent')
     expect(text).toContain('Launch week')
     expect(text).toContain('Follow-ups')
-    expect(text.indexOf('Send email to ada@acme.com')).toBeLessThan(text.indexOf('Follow-ups'))
+    expect(text.indexOf('Send email to rowan@example.com')).toBeLessThan(text.indexOf('Follow-ups'))
     for (const id of ['act_a', 'act_b', 'act_c', 'act_d', 'act_e', 'act_f']) expect(html).toContain(`/approval/${id}?t=`)
     expect(html).toContain('href="https://gtm.tangle.tools/app/ws_1/review"')
     expect(() => approvalDigestEmail(product, { actions: [], reviewUrl: '/r', footer })).toThrow(TypeError)
@@ -170,15 +170,15 @@ describe('email templates', () => {
   it('escapes product data in HTML and keeps it readable in text', () => {
     const message = inviteEmail(product, {
       workspaceName: '<script>alert(1)</script>',
-      inviter: 'a&b@x.com',
+      inviter: 'a&b@example.com',
       role: 'viewer',
       acceptUrl: '/invite/inv_1',
       expiresAt: new Date('2026-10-15T00:00:00Z'),
     })
     expect(message.html).not.toContain('<script>')
     expect(message.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
-    expect(message.html).toContain('a&amp;b@x.com')
-    expect(message.text).toContain('a&b@x.com invited you to <script>alert(1)</script> on GTM Agent as a viewer.')
+    expect(message.html).toContain('a&amp;b@example.com')
+    expect(message.text).toContain('a&b@example.com invited you to <script>alert(1)</script> on GTM Agent as a viewer.')
   })
 
   it('refuses links that are not http(s) and approvals with nothing to approve', () => {
@@ -226,8 +226,8 @@ describe('digest sections and unsubscribe', () => {
 
 describe('emailSender', () => {
   it('leads with the product and ties it to Tangle', () => {
-    expect(emailSender('GTM Agent', 'noreply@tangle.tools')).toBe('GTM Agent · Tangle <noreply@tangle.tools>')
-    expect(emailSender('Tangle Sandbox', 'noreply@tangle.tools')).toBe('Tangle Sandbox <noreply@tangle.tools>')
+    expect(emailSender('GTM Agent', 'noreply@example.com')).toBe('GTM Agent · Tangle <noreply@example.com>')
+    expect(emailSender('Tangle Sandbox', 'noreply@example.com')).toBe('Tangle Sandbox <noreply@example.com>')
     expect(() => emailSender('GTM Agent', 'not-an-address')).toThrow()
   })
 })

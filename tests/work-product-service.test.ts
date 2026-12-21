@@ -155,7 +155,7 @@ describe('work-product status machine', () => {
       checks: [],
       provenance: stampProvenance(PROVENANCE),
     })
-    await service.applyVerdict(v1.record.id, { verdict: 'approve', reviewedBy: 'drew' })
+    await service.applyVerdict(v1.record.id, { verdict: 'approve', reviewedBy: 'rowan' })
     // v2 draft -> ready -> approved.
     const v2 = await service.create({
       workspaceId: 'ws',
@@ -170,7 +170,7 @@ describe('work-product status machine', () => {
       checks: [],
       provenance: stampProvenance(PROVENANCE),
     })
-    const approved = await service.applyVerdict(v2.id, { verdict: 'approve', reviewedBy: 'drew' })
+    const approved = await service.applyVerdict(v2.id, { verdict: 'approve', reviewedBy: 'rowan' })
     expect(approved.succeeded).toBe(true)
 
     const v1After = await store.load(v1.record.id)
@@ -188,14 +188,14 @@ describe('work-product status machine', () => {
     })
     const verdict = await service.applyVerdict(record.id, {
       verdict: 'request_changes',
-      reviewedBy: 'drew',
+      reviewedBy: 'rowan',
       note: 'Line 9 lacks the 1099 amount',
     })
     expect(verdict.succeeded && verdict.value.status).toBe('changes_requested')
     if (!verdict.succeeded) return
     expect(verdict.value.history.at(-1)).toMatchObject({
       status: 'changes_requested',
-      reviewedBy: 'drew',
+      reviewedBy: 'rowan',
       reviewNote: 'Line 9 lacks the 1099 amount',
     })
 
@@ -206,7 +206,7 @@ describe('work-product status machine', () => {
 
   it('rejects a verdict on a non-ready record (deterministic, not a conflict)', async () => {
     const { service, record } = await makeDraft()
-    const outcome = await service.applyVerdict(record.id, { verdict: 'approve', reviewedBy: 'drew' })
+    const outcome = await service.applyVerdict(record.id, { verdict: 'approve', reviewedBy: 'rowan' })
     expect(outcome.succeeded).toBe(false)
     if (outcome.succeeded) return
     expect(outcome.conflict).toBe(false)

@@ -468,7 +468,7 @@ export const approvedDurablePlan: ChatPlan = {
   ...pendingDurablePlan,
   status: 'approved',
   decidedAt: '2026-06-20T14:10:00Z',
-  decidedBy: 'drew',
+  decidedBy: 'rowan',
 }
 
 export const rejectedDurablePlan: ChatPlan = {
@@ -476,7 +476,7 @@ export const rejectedDurablePlan: ChatPlan = {
   status: 'rejected',
   decidedAt: '2026-06-20T14:06:00Z',
   feedback: 'Move the newsletter to Wednesday and re-submit.',
-  decidedBy: 'drew',
+  decidedBy: 'rowan',
 }
 
 export const withdrawnDurablePlan: ChatPlan = {

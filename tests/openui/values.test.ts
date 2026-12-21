@@ -22,7 +22,7 @@ const FORM: OpenUIFormSpec = {
 describe('validateOpenUIFormValues', () => {
   it('accepts a well-formed submission and returns only declared fields', () => {
     const result = validateOpenUIFormValues(FORM, {
-      name: 'Drew',
+      name: 'Rowan',
       amount: 1200.5,
       rate: 0.3,
       itemize: false,
@@ -31,12 +31,12 @@ describe('validateOpenUIFormValues', () => {
     })
     expect(result).toEqual({
       ok: true,
-      values: { name: 'Drew', amount: 1200.5, rate: 0.3, itemize: false, state: 'ny', tags: ['a', 'b'] },
+      values: { name: 'Rowan', amount: 1200.5, rate: 0.3, itemize: false, state: 'ny', tags: ['a', 'b'] },
     })
   })
 
   it('rejects a value for a field the form never declared', () => {
-    const result = validateOpenUIFormValues(FORM, { name: 'Drew', ssn: '123' })
+    const result = validateOpenUIFormValues(FORM, { name: 'Rowan', ssn: '123' })
     expect(result.ok).toBe(false)
     if (result.ok) throw new Error('expected rejection')
     expect(result.issues).toContainEqual({
@@ -59,15 +59,15 @@ describe('validateOpenUIFormValues', () => {
   })
 
   it('rejects a value of the wrong kind', () => {
-    const result = validateOpenUIFormValues(FORM, { name: 'Drew', amount: '1200' })
+    const result = validateOpenUIFormValues(FORM, { name: 'Rowan', amount: '1200' })
     expect(result.ok).toBe(false)
     if (result.ok) throw new Error('expected rejection')
     expect(result.issues).toContainEqual({ fieldId: 'amount', code: 'type', message: 'amount must be a number' })
   })
 
   it('enforces min and max', () => {
-    const low = validateOpenUIFormValues(FORM, { name: 'Drew', amount: -1 })
-    const high = validateOpenUIFormValues(FORM, { name: 'Drew', amount: 10_001 })
+    const low = validateOpenUIFormValues(FORM, { name: 'Rowan', amount: -1 })
+    const high = validateOpenUIFormValues(FORM, { name: 'Rowan', amount: 10_001 })
     expect(low.ok).toBe(false)
     expect(high.ok).toBe(false)
     if (low.ok || high.ok) throw new Error('expected rejection')
@@ -76,16 +76,16 @@ describe('validateOpenUIFormValues', () => {
   })
 
   it('enforces step without tripping on float arithmetic', () => {
-    expect(validateOpenUIFormValues(FORM, { name: 'Drew', rate: 0.3 }).ok).toBe(true)
-    const offGrid = validateOpenUIFormValues(FORM, { name: 'Drew', rate: 0.35 })
+    expect(validateOpenUIFormValues(FORM, { name: 'Rowan', rate: 0.3 }).ok).toBe(true)
+    const offGrid = validateOpenUIFormValues(FORM, { name: 'Rowan', rate: 0.35 })
     expect(offGrid.ok).toBe(false)
     if (offGrid.ok) throw new Error('expected rejection')
     expect(offGrid.issues[0]?.code).toBe('step')
   })
 
   it('rejects a choice the select does not offer', () => {
-    const single = validateOpenUIFormValues(FORM, { name: 'Drew', state: 'tx' })
-    const multi = validateOpenUIFormValues(FORM, { name: 'Drew', tags: ['a', 'z'] })
+    const single = validateOpenUIFormValues(FORM, { name: 'Rowan', state: 'tx' })
+    const multi = validateOpenUIFormValues(FORM, { name: 'Rowan', tags: ['a', 'z'] })
     expect(single.ok).toBe(false)
     expect(multi.ok).toBe(false)
     if (single.ok || multi.ok) throw new Error('expected rejection')
@@ -94,7 +94,7 @@ describe('validateOpenUIFormValues', () => {
   })
 
   it('rejects a single-choice value sent as a list', () => {
-    const result = validateOpenUIFormValues(FORM, { name: 'Drew', state: ['ny'] })
+    const result = validateOpenUIFormValues(FORM, { name: 'Rowan', state: ['ny'] })
     expect(result.ok).toBe(false)
     if (result.ok) throw new Error('expected rejection')
     expect(result.issues[0]?.code).toBe('type')

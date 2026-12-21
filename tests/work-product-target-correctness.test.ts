@@ -53,7 +53,7 @@ const PROD_W2 = [
   'Form W-2  Wage and Tax Statement - Tax Year 2025',
   '----------------',
   'Employer: Meridian Robotics LLC   EIN 84-2213907',
-  'Employee: Dana R. Whitfield   SSN ***-**-4417',
+  'Employee: Rowan Vale   SSN ***-**-4417',
   '------------------------------------------------------------',
   'Box 1   Wages, tips, other compensation ......... 128,450.00',
   'Box 2   Federal income tax withheld .............  17,908.00',
@@ -64,7 +64,7 @@ const PROD_1099INT = [
   'Form 1099-INT  Interest Income - Tax Year 2025',
   '------------------',
   'Payer: Harbor Point Savings Bank   TIN 22-5510983',
-  'Recipient: Dana R. Whitfield',
+  'Recipient: Rowan Vale',
   '------------------------------------------------------------',
   'Box 1   Interest income .........................     812.44',
   '',
@@ -74,7 +74,7 @@ const PROD_1099DIV = [
   'Form 1099-DIV  Dividends and Distributions - TY2025',
   '----------',
   'Payer: Northbridge Index Fund Trust   TIN 47-3320115',
-  'Recipient: Dana R. Whitfield',
+  'Recipient: Rowan Vale',
   '------------------------------------------------------------',
   'Box 1a  Total ordinary dividends ................   2,204.18',
   'Box 1b  Qualified dividends .....................   1,955.02',
@@ -355,7 +355,7 @@ describe('verifyArtifactAgreement', () => {
 
   it('is not applicable with no field, no figure, or a non-numeric field', () => {
     expect(verifyArtifactAgreement('f1040.line_8', '0', values)).toEqual({ status: 'not_applicable' })
-    expect(verifyArtifactAgreement('f1040.line_1a', 'Dana R. Whitfield', values)).toEqual({ status: 'not_applicable' })
+    expect(verifyArtifactAgreement('f1040.line_1a', 'Rowan Vale', values)).toEqual({ status: 'not_applicable' })
     expect(indexArtifactValues({ 'f1040.filing_status': 'Single' }).size).toBe(0)
   })
 })
@@ -492,7 +492,7 @@ describe('submit_work_product', () => {
     return ungated
   }
 
-  const ARTIFACT = { kind: 'return_package', title: '2025 Form 1040 — Whitfield', fields: PROD_ARTIFACT_FIELDS }
+  const ARTIFACT = { kind: 'return_package', title: '2025 Form 1040 — Vale', fields: PROD_ARTIFACT_FIELDS }
 
   it('REFUSES the crossed pair at submit even when it was written before the gate existed', async () => {
     const legacy = await persistLegacyRow(PROD_ROW_95105C8A)
@@ -643,7 +643,7 @@ describe('submit_work_product', () => {
     const { dispatch, store } = harness()
     await dispatch('upsert_evidence', {
       scopeKey: SCOPE,
-      entries: [{ id: 'name', sourceRef: W2_REF, target: 'facts.taxpayer_name', claim: 'Dana R. Whitfield' }],
+      entries: [{ id: 'name', sourceRef: W2_REF, target: 'facts.taxpayer_name', claim: 'Rowan Vale' }],
     })
     const result = await dispatch('submit_work_product', {
       scopeKey: SCOPE,

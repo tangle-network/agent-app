@@ -41,7 +41,7 @@ describe('redactForIngestion (one-way) — unchanged behavior', () => {
     expect(redactForIngestion('12-3456789')).toBe('[REDACTED:ein]')
     expect(redactForIngestion('hello')).toBe('hello')
     expect(redactForIngestion(42)).toBe(42)
-    expect(redactForIngestion({ email: 'a@b.com', note: 'ok', n: 1 })).toEqual({
+    expect(redactForIngestion({ email: 'a@example.com', note: 'ok', n: 1 })).toEqual({
       email: '[REDACTED:field]',
       note: 'ok',
       n: 1,
@@ -146,7 +146,7 @@ describe('redactErrorMessage', () => {
     )
     expect(redactErrorMessage('AWS_SECRET_ACCESS_KEY=abc/def+ghi=')).toBe('[REDACTED:credential]')
     expect(redactErrorMessage('token=abc123\nstack trace')).toBe('[REDACTED:credential]\nstack trace')
-    expect(redactErrorMessage('failed for drew@example.com')).toBe('failed for [REDACTED:email]')
+    expect(redactErrorMessage('failed for rowan@example.com')).toBe('failed for [REDACTED:email]')
   })
 
   it('sanitizes PII and Cloudflare/S3 credential fields in backend text', () => {

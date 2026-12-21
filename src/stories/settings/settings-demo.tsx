@@ -67,7 +67,7 @@ function DemoLink({ href, onClick, children, ...rest }: SettingsLinkProps) {
   )
 }
 
-const OWNER = 'Priya'
+const OWNER = 'Rowan'
 const ownerOnly = (what: string) => `Only ${OWNER}, the owner, can ${what}.`
 
 type Patch = Partial<DemoWorkspace>
@@ -363,7 +363,7 @@ function TeamSection({ members, invitations, send, viewer, delivery }: SectionPr
         description="4 of 5 seats used"
         members={members}
         currentRole={role}
-        currentUserId={viewer === 'owner' ? 'u-priya' : 'u-jonas'}
+        currentUserId={viewer === 'owner' ? 'u-owner' : 'u-admin'}
         onChangeRole={({ memberId, role: next }) => send('PATCH', `/api/members/${memberId}`, { role: next })}
         onRemove={({ memberId }) => send('DELETE', `/api/members/${memberId}`)}
         onInvite={(input) => send('POST', '/api/invitations', input)}

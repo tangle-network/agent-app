@@ -148,11 +148,11 @@ export const speechGenerationPlayable = makeGeneration({
 })
 
 const TRANSCRIPT_TEXT = [
-  '[00:00:00] Drew: Welcome to the launch rehearsal. Quick run-through of the teaser beats.',
-  '[00:00:07] Priya: Beat one is the product reveal — slow push-in, then the logo bloom.',
-  '[00:00:15] Drew: Note for edit: the hero music swell lands a half-second late.',
-  '[00:00:23] Priya: Agreed. Beat three needs the caption card to hold for two full seconds.',
-  '[00:00:31] Drew: That’s a wrap on dailies — cut list goes to the vault tonight.',
+  '[00:00:00] Rowan: Welcome to the launch rehearsal. Quick run-through of the teaser beats.',
+  '[00:00:07] Editor: Beat one is the product reveal — slow push-in, then the logo bloom.',
+  '[00:00:15] Rowan: Note for edit: the hero music swell lands a half-second late.',
+  '[00:00:23] Editor: Agreed. Beat three needs the caption card to hold for two full seconds.',
+  '[00:00:31] Rowan: That’s a wrap on dailies — cut list goes to the vault tonight.',
 ].join('\n')
 
 export const transcriptionGeneration = makeGeneration({

@@ -88,7 +88,7 @@ function harness(overrides: Partial<WorkProductToolConfig> = {}) {
   return { store, dispatch }
 }
 
-const SCOPE = 'return:whitfield:2025'
+const SCOPE = 'return:vale:2025'
 
 describe('sourceContainsQuote — verbatim, tolerant only of representation', () => {
   it('accepts an exact substring', () => {
@@ -156,11 +156,11 @@ describe('upsert_evidence — the quote gate', () => {
       scopeKey: SCOPE,
       entries: [
         {
-          id: 'ev_w2_daniel_wages_box1',
+          id: 'ev_w2_taxpayer_wages_box1',
           sourceRef: 'vault/w2.pdf',
           locator: { range: 'Box 1', quote: 'Box 1 Wages, tips, other compensation: $128,450.00' },
           target: 'line_1a',
-          claim: 'Daniel R. Whitfield Form W-2 Box 1 wages $128,450.00',
+          claim: 'Rowan Vale Form W-2 Box 1 wages $128,450.00',
         },
       ],
     })
@@ -294,7 +294,7 @@ describe('upsert_evidence — the quote gate', () => {
 describe('submit_work_product — the persisted-quote re-check', () => {
   const ARTIFACT = {
     kind: 'return_package',
-    title: '2025 Form 1040 — Whitfield',
+    title: '2025 Form 1040 — Vale',
     content: '# Return package',
     fields: { line_1a: '128450.00' },
   }
@@ -357,7 +357,7 @@ describe('submit_work_product — the persisted-quote re-check', () => {
       scopeKey: SCOPE,
       entries: [
         {
-          id: 'ev_w2_daniel_wages_box1',
+          id: 'ev_w2_taxpayer_wages_box1',
           sourceRef: 'vault/w2.pdf',
           locator: { quote: 'Box 1 Wages, tips, other compensation: $128,450.00' },
           target: 'line_1a',
@@ -372,13 +372,13 @@ describe('submit_work_product — the persisted-quote re-check', () => {
     expect(outcome.ok).toBe(false)
     if (outcome.ok) throw new Error('unreachable')
     expect(outcome.code).toBe('quote_verification_failed')
-    expect(outcome.message).toContain('ev_w2_daniel_wages_box1')
+    expect(outcome.message).toContain('ev_w2_taxpayer_wages_box1')
 
     // The failing check is RECORDED on the row, and the row never reaches ready.
     const [row] = await store.listByWorkspace('ws')
     expect(row?.status).not.toBe('ready')
     const check = row?.checks.find((entry) => entry.name === 'quote_verification')
     expect(check?.passed).toBe(false)
-    expect(check?.detail).toContain('ev_w2_daniel_wages_box1')
+    expect(check?.detail).toContain('ev_w2_taxpayer_wages_box1')
   })
 })
