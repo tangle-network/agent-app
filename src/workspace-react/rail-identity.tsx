@@ -2,7 +2,7 @@ import type { SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
 import { ChatAccountMenu, type ChatAccountMenuProps } from '@tangle-network/ui/chat'
 import { DropdownMenuItem, DropdownMenuLabel } from '@tangle-network/ui/primitives'
 import { LogOut, Settings } from 'lucide-react'
-import { useCallback, useState, type ComponentType, type ReactNode } from 'react'
+import { useCallback, useState, type ComponentType, type ReactElement, type ReactNode } from 'react'
 
 import { CheckGlyph, OVERLAY_SHADOW, PopoverSurface } from '../web-react/controls'
 import { usePopoverDialog } from '../web-react/popover-dialog'
@@ -240,8 +240,15 @@ function WorkspaceMenu({
   )
 }
 
-type AccountProps = Pick<SidebarLayoutProps,
-  'user' | 'appearance' | 'onLogout' | 'onSettingsClick' | 'settingsHref' | 'profileMenuItems' | 'LinkComponent'> & { accountBalance?: ChatAccountMenuProps['balance'] }
+export interface WorkspaceAccountOptions {
+  /** Formatted account balance from the product's billing data. */
+  accountBalance?: ChatAccountMenuProps['balance']
+  /** Product links keep their router and href. The menu owns selection and keyboard focus. */
+  profileMenuLinks?: readonly ReactElement[]
+}
+
+type AccountProps = WorkspaceAccountOptions & Pick<SidebarLayoutProps,
+  'user' | 'appearance' | 'onLogout' | 'onSettingsClick' | 'settingsHref' | 'profileMenuItems' | 'LinkComponent'>
 
 export function WorkspaceAccount({ account }: { account: AccountProps }) {
   const { user, appearance, onLogout, onSettingsClick, settingsHref = '/dashboard/settings', profileMenuItems } = account
@@ -271,6 +278,9 @@ export function WorkspaceAccount({ account }: { account: AccountProps }) {
       footer={footer}
     >
       {user?.name && user.email && <DropdownMenuLabel className="text-sm font-normal text-muted-foreground">{user.email}</DropdownMenuLabel>}
+      {account.profileMenuLinks?.map((link, index) => (
+        <DropdownMenuItem key={link.key ?? index} asChild>{link}</DropdownMenuItem>
+      ))}
       {profileMenuItems}
     </ChatAccountMenu>
   )

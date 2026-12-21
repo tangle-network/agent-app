@@ -1,5 +1,5 @@
 import { RailExpandable, SidebarProvider, useSidebar, type SidebarLayoutNavItem, type SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
-import { ChatSidebar, type ChatSidebarProps, type ChatSidebarEntry, type ChatAccountMenuProps } from '@tangle-network/ui/chat'
+import { ChatSidebar, type ChatSidebarProps, type ChatSidebarEntry } from '@tangle-network/ui/chat'
 import { useLiveTime } from '@tangle-network/ui/hooks'
 import { Ellipsis, ExternalLink, MessagesSquare } from 'lucide-react'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
@@ -8,7 +8,7 @@ import { useWorkspacePrewarm, WorkspacePrewarmContext, type UseWorkspacePrewarmO
 
 import type { WorkspaceAppRecord } from '../workspace-apps'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@tangle-network/ui/primitives'
-import { AgentRailIdentity, WorkspaceAccount, DefaultLink, type AgentProductIdentity, type AgentWorkspaceIdentity } from './rail-identity'
+import { AgentRailIdentity, WorkspaceAccount, DefaultLink, type AgentProductIdentity, type AgentWorkspaceIdentity, type WorkspaceAccountOptions } from './rail-identity'
 
 import {
   buildSessionNavItem,
@@ -150,7 +150,7 @@ type WorkspaceNavItem = SidebarLayoutNavItem & {
 }
 
 export interface AgentWorkspaceLayoutProps
-  extends Omit<SidebarLayoutProps, 'activeId' | 'children' | 'navItems' | 'hideBelow' | 'railLabels'> {
+  extends WorkspaceAccountOptions, Omit<SidebarLayoutProps, 'activeId' | 'children' | 'navItems' | 'hideBelow' | 'railLabels'> {
   children: ReactNode
   /**
    * The product's name, mark, and home. With it the shell draws the canonical
@@ -160,8 +160,6 @@ export interface AgentWorkspaceLayoutProps
   product?: AgentProductIdentity
   /** The open workspace and where else this person can go. Omit on the listing. */
   workspace?: AgentWorkspaceIdentity | null
-  /** Formatted account balance from the product's billing data. */
-  accountBalance?: ChatAccountMenuProps['balance']
   /** Product-owned destinations. Shared Apps and History rows follow them. */
   navItems: WorkspaceNavItem[]
   /** Omit for a workflow-only shell with no conversational session rail. */
@@ -392,9 +390,7 @@ function groupChats(rows: WorkspaceRow[], now: number) {
   return visible
 }
 
-function WorkspaceSidebar(props: SidebarLayoutProps & {
-  header: ReactNode; accountBalance?: ChatAccountMenuProps['balance']
-}) {
+function WorkspaceSidebar(props: SidebarLayoutProps & WorkspaceAccountOptions & { header: ReactNode }) {
   const { railCollapsed, setRailCollapsed, panelOpen, setPanelOpen, togglePanel, hidden } = useSidebar()
   const [phoneOpen, setPhoneOpen] = useState(false)
   const [opened, setOpened] = useState<Record<string, boolean>>({})
