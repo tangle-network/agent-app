@@ -109,7 +109,7 @@ _159 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./sequences`](api/sequences.md) | 113 | `tools`, `web` |
 | [`./sequences-react`](api/sequences-react.md) | 106 | `sequences`, `web-react` |
 | [`./sequences/drizzle`](api/sequences-drizzle.md) | 13 | `tools`, `web` |
-| [`./session-shell`](api/session-shell.md) | 61 | — |
+| [`./session-shell`](api/session-shell.md) | 62 | — |
 | [`./settings-react`](api/settings-react.md) | 48 | `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export` |
 | [`./signoff`](api/signoff.md) | 89 | `launch-invariants` |
 | [`./signoff/cli`](api/signoff-cli.md) | 1 | `launch-invariants` |
@@ -1124,9 +1124,9 @@ Depends on: `tools`, `web`
 
 ## `./session-shell`
 
-Source: `src/session-shell/index.ts` · 61 exports
+Source: `src/session-shell/index.ts` · 62 exports
 
-`activeSessionIdFromPath`, `ActiveSessionIdOptions`, `assertNavHrefsRegistered`, `buildCommandPaletteItems`, `BuildCommandPaletteItemsOptions`, `buildSessionNavItem`, `BuildSessionNavItemOptions`, `buildSessionSubItems`, `BuildSessionSubItemsOptions`, `checkNavHrefs`, `COMMAND_PALETTE_ACTIONS_GROUP`, `COMMAND_PALETTE_SESSIONS_GROUP`, `CommandPaletteAction`, `CommandPaletteGroup`, `CommandPaletteItem`, `ComposedSidebarSessions`, `composeSidebarSessions`, `ComposeSidebarSessionsOptions`, `DEFAULT_RAIL_COOKIE_NAME`, `filterCommandPaletteItems`, `flattenRouteTable`, `groupCommandPaletteItems`, `mergeSessionPages`, `NavDestination`, `NavHrefCheckOptions`, `NavHrefItem`, `NavHrefProblem`, `NavHrefProblemReason`, `NavHrefReport`, `NavRouteDef`, `NavRouteTable`, `NavScope`, `NavScopeBases`, `railCollapsedCookie`, `RailCookieOptions`, `RailPrefetch`, `readRailCollapsedCookie`, `RegisteredRoute`, `resolveActiveNavId`, `ResolveActiveNavIdOptions`, `ResolvedNavDestination`, `resolveNavDestinations`, `resolveNavHref`, `resolveScopedActiveNavId`, `ResolveScopedActiveNavIdOptions`, `resolveSessionUnread`, `ResolveSessionUnreadOptions`, `scoreCommandPaletteItem`, `sessionLabel`, `SessionPage`, `SessionRailAction`, `SessionRailNavItem`, `SessionRailPresentation`, `SessionRailSubItem`, `SessionRowActions`, `sessionRowDetails`, `SessionRowStatus`, `SessionSort`, `SessionSummary`, `UNTITLED_SESSION_LABEL`, `writeRailCollapsedCookie`
+`activeSessionIdFromPath`, `ActiveSessionIdOptions`, `assertNavHrefsRegistered`, `buildCommandPaletteItems`, `BuildCommandPaletteItemsOptions`, `buildSessionNavItem`, `BuildSessionNavItemOptions`, `buildSessionSubItems`, `BuildSessionSubItemsOptions`, `checkNavHrefs`, `COMMAND_PALETTE_ACTIONS_GROUP`, `COMMAND_PALETTE_SESSIONS_GROUP`, `CommandPaletteAction`, `CommandPaletteGroup`, `CommandPaletteItem`, `ComposedSidebarSessions`, `composeSidebarSessions`, `ComposeSidebarSessionsOptions`, `DEFAULT_RAIL_COOKIE_NAME`, `filterCommandPaletteItems`, `flattenRouteTable`, `groupCommandPaletteItems`, `mergeSessionPages`, `NavDestination`, `NavHrefCheckOptions`, `NavHrefItem`, `NavHrefProblem`, `NavHrefProblemReason`, `NavHrefReport`, `NavRouteDef`, `NavRouteTable`, `NavScope`, `NavScopeBases`, `railCollapsedCookie`, `RailCookieOptions`, `RailPrefetch`, `readRailCollapsedCookie`, `RegisteredRoute`, `resolveActiveNavId`, `ResolveActiveNavIdOptions`, `ResolvedNavDestination`, `resolveNavDestinations`, `resolveNavHref`, `resolveScopedActiveNavId`, `ResolveScopedActiveNavIdOptions`, `resolveSessionUnread`, `ResolveSessionUnreadOptions`, `scoreCommandPaletteItem`, `sessionLabel`, `SessionPage`, `SessionRailAction`, `SessionRailNavItem`, `SessionRailPresentation`, `SessionRailSubItem`, `SessionRowActions`, `sessionRowDetails`, `SessionRowStatus`, `SessionSort`, `SessionSummary`, `shortSessionTime`, `UNTITLED_SESSION_LABEL`, `writeRailCollapsedCookie`
 
 [Full API →](api/session-shell.md)
 
