@@ -93,6 +93,9 @@ export interface SandboxRunTool {
 }
 
 const DEFAULT_TIMEOUT_MS = 5 * 60_000
+/** The runner is handed the call's remaining time, so its own stream timer and the cap share one deadline and either
+ *  may notice it first; a run that ends this close to the cap was stopped by it. */
+const CAP_SKEW_MS = 50
 const TASK_LIMIT = 20_000
 /** What a failed or capped call returns of the box's output: its latest part, inside the Router engine's 12,000-character view. */
 const PRODUCED_OUTPUT_LIMIT = 8_000
@@ -199,8 +202,12 @@ export function createSandboxRunTool(options: SandboxRunToolOptions): SandboxRun
         // However the run ended, what the box produced reaches the model: a run that fails after fetching and
         // extracting pages hands over what it extracted, so the model does not report that nothing was read.
         const output = producedOutput(produced)
-        if (error instanceof SandboxRunError) return fail(error.code, error.message, error.cause, output)
-        const timedOut = signal.aborted && !options.signal?.aborted && !context?.signal?.aborted
+        const timedOut = !options.signal?.aborted && !context?.signal?.aborted
+          && (signal.aborted || Date.now() - started >= timeoutMs - CAP_SKEW_MS)
+        // A stream the runner lost at the deadline is the cap stop; any other account the runner gives is kept.
+        if (error instanceof SandboxRunError && !(timedOut && error.code === 'sandbox_unconfirmed')) {
+          return fail(error.code, error.message, error.cause, output)
+        }
         if (!timedOut) return fail('sandbox_unconfirmed', 'The computer step failed to return an answer. Its completion could not be confirmed.', error, output)
         return fail('sandbox_unconfirmed', output
           ? `The computer step stopped at its ${Math.round(timeoutMs / 1000)} s cap before it finished. Its completion could not be confirmed.`

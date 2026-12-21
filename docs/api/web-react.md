@@ -4,7 +4,7 @@
 
 Source: `src/web-react/index.tsx`
 
-668 exports.
+669 exports.
 
 ### `acceptRejectionReason`
 
@@ -894,6 +894,14 @@ interface ChoiceOption
 interface ChoicePickerProps
 ```
 
+### `clipboardProse`
+
+`function` — Some file managers put the local paths or names in the plain-text flavor.
+
+```ts
+(data: DataTransfer) => { text: string; native: boolean; }
+```
+
 ### `CodeLanguage`
 
 `type`
@@ -1779,7 +1787,7 @@ interface FileMention
 `function` — Splits a batch into what the `accept` list admits and what it refuses.
 
 ```ts
-(files: File[] | FileList, accept?: string | undefined) => { accepted: File[]; rejected: ComposerFileRejection[]; }
+(files: FileList | File[], accept?: string | undefined) => { accepted: File[]; rejected: ComposerFileRejection[]; }
 ```
 
 ### `firstUnansweredRequiredField`

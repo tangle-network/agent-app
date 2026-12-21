@@ -90,8 +90,6 @@ export const catalogModels: CatalogModel[] = [
 ]
 
 export const DEFAULT_MODEL_ID = catalogModels[0]?.id ?? 'claude-fable-5-1'
-/** A model with `supportsReasoning: false` — the effort picker hides for it. */
-export const NON_REASONING_MODEL_ID = 'deepseek/deepseek-chat'
 
 // ── composer ────────────────────────────────────────────────────────────────
 
