@@ -8,7 +8,10 @@ import { useWorkspacePrewarm, WorkspacePrewarmContext, type UseWorkspacePrewarmO
 
 import type { WorkspaceAppRecord } from '../workspace-apps'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@tangle-network/ui/primitives'
-import { AgentRailIdentity, WorkspaceAccount, DefaultLink, type AgentProductIdentity, type AgentWorkspaceIdentity, type WorkspaceAccountOptions } from './rail-identity'
+import {
+  AgentRailIdentity, WorkspaceAccount, DefaultLink,
+  type AgentProductIdentity, type AgentWorkspaceIdentity, type WorkspaceAccountOptions,
+} from './rail-identity'
 
 import {
   buildSessionNavItem,
