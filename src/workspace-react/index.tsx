@@ -143,6 +143,12 @@ export interface AgentWorkspaceActiveRoute {
   claimsNothing?: string[]
 }
 
+type WorkspaceNavItem = SidebarLayoutNavItem & {
+  /** Control one disclosure across the labeled sidebar and the phone drawer. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+}
+
 export interface AgentWorkspaceLayoutProps
   extends Omit<SidebarLayoutProps, 'activeId' | 'children' | 'navItems' | 'hideBelow' | 'railLabels'> {
   children: ReactNode
@@ -157,7 +163,7 @@ export interface AgentWorkspaceLayoutProps
   /** Formatted account balance from the product's billing data. */
   accountBalance?: ChatAccountMenuProps['balance']
   /** Product-owned destinations. Shared Apps and History rows follow them. */
-  navItems: SidebarLayoutNavItem[]
+  navItems: WorkspaceNavItem[]
   /** Omit for a workflow-only shell with no conversational session rail. */
   sessions?: AgentWorkspaceSessionConfig
   /** Authorized app destinations, in the product's persisted order. */
@@ -326,7 +332,7 @@ export function AgentWorkspaceLayout({
         subActiveIds: activeAgentId ? [activeAgentId] : undefined,
       }
     : undefined
-  const workspaceNavItems: SidebarLayoutNavItem[] = [
+  const workspaceNavItems: WorkspaceNavItem[] = [
     ...navItems,
     ...(agentGroup ? [agentGroup] : []),
     ...(appGroup ? [appGroup] : []),
@@ -402,7 +408,7 @@ function WorkspaceSidebar(props: SidebarLayoutProps & {
   const phoneQuery = props.hideBelow === 'md' ? '(max-width: 47.999rem)' : '(max-width: 63.999rem)'
   // The icon rail draws each section as its icon, so day headings there would be a column of identical clocks.
   const compact = !useMediaMatch(phoneQuery) && (!props.railLabels || railCollapsed)
-  const sections = props.navItems.filter(item => !item.loadSubItems).flatMap((item: SidebarLayoutNavItem & { kind?: 'chat' }): MenuSection[] => {
+  const sections = props.navItems.filter(item => !item.loadSubItems).flatMap((item: WorkspaceNavItem & { kind?: 'chat' }): MenuSection[] => {
     const group = !!(item.expandable || item.flyoutItems)
     const active = item.id === props.activeId
     const children: WorkspaceRow[] = item.subItems ?? item.flyoutItems ?? []
@@ -430,11 +436,14 @@ function WorkspaceSidebar(props: SidebarLayoutProps & {
     }
     const section: MenuSection = { id: item.id, label: item.label, icon: <item.icon />, count: children.length, rows, standalone: !group,
       presentation: item.presentation,
-      empty: item.emptyLabel, open: opened[item.id] ?? item.defaultOpen ?? false,
+      empty: item.emptyLabel, open: item.open ?? opened[item.id] ?? item.defaultOpen ?? false,
       action: group && item.href && (Link
         ? <Link href={item.href} to={item.href} prefetch={item.prefetch} className="inline-grid place-items-center" aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></Link>
         : <a href={item.href} className="inline-grid place-items-center" aria-label={item.label} aria-current={active ? 'page' : undefined}><ExternalLink size={16} /></a>),
-      onOpenChange: open => setOpened(previous => ({ ...previous, [item.id]: open })) }
+      onOpenChange: open => {
+        if (item.open === undefined) setOpened(previous => ({ ...previous, [item.id]: open }))
+        item.onOpenChange?.(open)
+      } }
     if (item.kind === 'chat' && item.presentation === 'group') {
       const days = groupChats(children, now)
       // Folded to icons, the day groups become one Chats button whose flyout lists every chat, running work first.
