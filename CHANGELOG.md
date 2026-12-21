@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.188
+
+- Record the brand 1.31.30 theme source so the package build passes (#1789)
+- Keep a one-line chat draft on the same row as the Send button (#1787)
+
 ## 4.0.187
 
 - Show each chat's state, time and last words in the workspace menu (#1786)
