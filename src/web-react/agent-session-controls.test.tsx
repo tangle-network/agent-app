@@ -35,16 +35,25 @@ describe('composer session wiring', () => {
     expect(props.onHarnessChange).not.toHaveBeenCalled()
   })
 
-  it('switches an offered harness without rewriting the account model ID', async () => {
+  it('counts and filters offered harnesses without rewriting the account model ID', async () => {
     const props = session()
     const model = 'account:example:large'
     render(<AgentSessionControls {...props} model={model} models={[{ ...models[0]!, id: model }]}
-      harnessOffer={{ opencode: {}, codex: {}, 'claude-code': { unavailableReason: 'Connect an account first' } }} />)
+      harnessOffer={{ opencode: {}, codex: {}, 'kimi-code': {}, pi: {}, prime: {}, exo: {},
+        'claude-code': { unavailableReason: 'Connect an account first' } }} />)
     fireEvent.click(screen.getByRole('button', { name: /model Large/ }))
     fireEvent.keyDown(screen.getByRole('button', { name: 'Runs on OpenCode' }), { key: 'Enter' })
-    const unavailable = await screen.findByRole('menuitemradio', { name: /Connect an account first/ })
-    expect(unavailable.hasAttribute('data-disabled')).toBe(true)
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /Codex/ }))
+    const search = await screen.findByRole('textbox', { description: '6 of 7 available' })
+    fireEvent.change(search, { target: { value: 'Claude' } })
+    expect(screen.queryByText('6 of 7 available')).toBeNull()
+    const unavailable = screen.getByRole('menuitemradio', { name: /Connect an account first/ })
+    expect(unavailable.hasAttribute('disabled')).toBe(true)
+    fireEvent.keyDown(search, { key: 'Enter' })
+    expect(props.onHarnessChange).not.toHaveBeenCalled()
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect(screen.getByText('6 of 7 available')).toBeTruthy()
+    fireEvent.change(search, { target: { value: 'Codex' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
     expect(props.onHarnessChange).toHaveBeenCalledExactlyOnceWith('codex')
     expect(props.onModelChange).not.toHaveBeenCalled()
   })

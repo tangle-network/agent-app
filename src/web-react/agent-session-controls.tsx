@@ -420,7 +420,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
     : (props.availableHarnesses ?? Object.keys(HARNESS_LABELS).filter(isHarness))
       .filter(id => id === harness || isModelCompatibleWithHarness(id, model))
   const harnesses = Array.from(new Set([harness, ...available])).map(value => ({
-    value, label: harnessLabel(value),
+    value, label: harnessLabel(value), icon: <HarnessGlyph harness={value} className="h-5 w-5" />,
     description: harnessLockReason ?? harnessOffer?.[value]?.unavailableReason ?? HARNESS_LABELS[value]?.[1],
     disabled: harnessLockReason !== undefined || (harnessOffer && !harnessOffer[value]) || !!harnessOffer?.[value]?.unavailableReason,
   }))
@@ -437,8 +437,9 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
         groups={props.modelGroups} footer={props.modelFooter} loading={props.modelsLoading}
         onOpenChange={props.onModelPickerOpenChange} renderProviderBadge={props.renderProviderBadge} />
         : <ComposerModelPicker {...options} value={model} onChange={onModel} />}
-      harness={props.showHarness === false ? undefined : { value: harness, options: harnesses,
-        onChange: value => { if (isHarness(value)) onHarness(value) } }}
+      runsOnPicker={props.showHarness === false ? undefined : <ChoicePicker aria-label={`Runs on ${harnessLabel(harness)}`}
+        variant={props.variant ?? 'quiet'} lockReason={harnessLockReason} value={harness} options={harnesses}
+        onChange={value => { if (isHarness(value)) onHarness(value) }} />}
       thinking={{ defaultWish: props.effort, ...thinking,
         stops: selected?.supportsReasoning === false ? [] : (props.effortLevels ?? reconcileEffortLevels(props.effort)).map(level => level.id),
         onChange: effective => {
