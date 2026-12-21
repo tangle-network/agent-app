@@ -72,6 +72,22 @@ describe('AgentWorkspaceLayout', () => {
     }
   })
 
+  it('keeps one chats icon in the collapsed rail, running work first', () => {
+    const now = new Date(2026, 11, 21, 12)
+    vi.spyOn(Date, 'now').mockReturnValue(+now)
+    try {
+      renderWorkspace({ railLabels: false, sessions: config({ presentation: 'group', respondingSessionIds: new Set(['live']), sessions: [
+        session('today', { updatedAt: now.toISOString() }),
+        session('live', { updatedAt: new Date(2026, 11, 19).toISOString() }),
+      ] }) })
+      expect(screen.queryAllByRole('heading').map(heading => heading.textContent)).not.toContain('Today')
+      expect(screen.getAllByRole('link', { name: /^Session (live|today)/ }).map(link => link.getAttribute('href')))
+        .toEqual(['/app/ws_1/chat/live', '/app/ws_1/chat/today'])
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
   it('updates the time while the menu stays open', () => {
     vi.useFakeTimers()
     try {

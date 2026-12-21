@@ -2,7 +2,7 @@ import { RailExpandable, SidebarProvider, useSidebar, type SidebarLayoutNavItem,
 import { ChatSidebar, type ChatSidebarProps, type ChatSidebarEntry, type ChatAccountMenuProps } from '@tangle-network/ui/chat'
 import { useLiveTime } from '@tangle-network/ui/hooks'
 import { Ellipsis, ExternalLink } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import { useWorkspacePrewarm, WorkspacePrewarmContext, type UseWorkspacePrewarmOptions } from '../web-react/workspace-prewarm'
 
@@ -351,6 +351,16 @@ export function AgentWorkspaceLayout({
 }
 
 type WorkspaceRow = SessionRailSubItem<WorkspaceIcon> & { icon?: WorkspaceIcon }
+
+/** The shared sidebar's own phone test, which also tolerates a host without `matchMedia`. */
+function useMediaMatch(query: string) {
+  return useSyncExternalStore(notify => {
+    const media = window.matchMedia?.(query)
+    media?.addEventListener('change', notify)
+    return () => media?.removeEventListener('change', notify)
+  }, () => !!window.matchMedia?.(query).matches, () => false)
+}
+
 type MenuSection = ChatSidebarProps['sections'][number]
 
 function groupChats(rows: WorkspaceRow[], now: number) {
@@ -386,6 +396,9 @@ function WorkspaceSidebar(props: SidebarLayoutProps & {
     return Link ? <Link {...attrs} to={href} prefetch={prefetch} /> : <a {...attrs} />
   }
   const now = useLiveTime(60000)
+  const phoneQuery = props.hideBelow === 'md' ? '(max-width: 47.999rem)' : '(max-width: 63.999rem)'
+  // The icon rail draws each section as its icon, so day headings there would be a column of identical clocks.
+  const compact = !useMediaMatch(phoneQuery) && (!props.railLabels || railCollapsed)
   const sections = props.navItems.filter(item => !item.loadSubItems).flatMap((item: SidebarLayoutNavItem & { kind?: 'chat' }): MenuSection[] => {
     const group = !!(item.expandable || item.flyoutItems)
     const active = item.id === props.activeId
@@ -421,6 +434,7 @@ function WorkspaceSidebar(props: SidebarLayoutProps & {
       onOpenChange: open => setOpened(previous => ({ ...previous, [item.id]: open })) }
     if (item.kind === 'chat' && item.presentation === 'group') {
       const days = groupChats(children, now)
+      if (compact) return [{ ...section, rows: days.flatMap(([, chats]) => chats).map(entry) }]
       if (days.length) return days.map(([label, chats], index) => ({
         ...section, id: `${item.id}/${label}`, label, rows: chats.map(entry),
         count: chats.length, action: index === 0 ? section.action : undefined,
@@ -436,7 +450,7 @@ function WorkspaceSidebar(props: SidebarLayoutProps & {
       account={<>{props.railFooter}{hasAccount && <WorkspaceAccount account={props} />}</>}
       collapsed={!props.railLabels || railCollapsed} onCollapsedChange={setRailCollapsed} collapsible={props.railLabels}
       phoneOpen={phoneOpen} onPhoneOpenChange={setPhoneOpen} railClassName={['agent-workspace-sidebar', props.sidebarClassName].filter(Boolean).join(' ')}
-      phoneQuery={props.hideBelow === 'md' ? '(max-width: 47.999rem)' : '(max-width: 63.999rem)'}
+      phoneQuery={phoneQuery}
       phoneActions={props.mobileBarActions} drawerPanel={props.panel}
       navigation={compact => props.navItems.filter(item => item.loadSubItems).map(item =>
         <RailExpandable key={item.id} {...item} showLabel={!compact} activeSubIds={item.subActiveIds}
