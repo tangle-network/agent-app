@@ -110,7 +110,8 @@ const live: ChatUiMessage[] = [
 const meta: Meta<typeof ChatMessages> = {
   title: 'Chat/ToolRenders',
   component: ChatMessages,
-  decorators: [(Story) => <div className="w-[760px] max-w-full bg-background p-4 text-foreground"><Story /></div>],
+  parameters: { layout: 'fullscreen' },
+  decorators: [(Story) => <div className="mx-auto w-[760px] max-w-full bg-background p-4 text-foreground"><Story /></div>],
   args: { messages: settled, tools: registry, models: [], chrome: 'quiet' },
 }
 export default meta
@@ -119,6 +120,12 @@ type Story = StoryObj<typeof ChatMessages>
 
 /** The settled turn: one fold line with what happened in words; the failed fetch stays in view. */
 export const SettledTurn: Story = {}
+
+/** Split workspace with the transcript size set explicitly. */
+export const NarrowSummary: Story = {
+  decorators: [(Story) => <div className="mx-auto w-[480px] max-w-full"><Story /></div>],
+  args: { messageSize: 'large' },
+}
 
 /** The turn while it runs: every step as it happens, the running search shimmering with its hairline, and thinking
  *  streaming into a four-line window. */
@@ -141,6 +148,6 @@ export const EachKindOpen: Story = {
 
 /** A phone-width column: chips shorten, meta stays whole, score reasons sit under their bars. */
 export const Phone: Story = {
-  decorators: [(Story) => <div className="w-[390px] bg-background p-2 text-foreground"><Story /></div>],
+  decorators: [(Story) => <div className="mx-auto w-[390px] max-w-full bg-background p-2 text-foreground"><Story /></div>],
   render: EachKindOpen.render,
 }

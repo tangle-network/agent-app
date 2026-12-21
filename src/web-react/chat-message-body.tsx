@@ -107,7 +107,7 @@ export function SegmentedBody({
       ? [...segments, ...leftoverToolCalls.map((call): ChatMessageSegment => ({ kind: 'tool', call }))]
       : segments
     return (
-      <div className="flex flex-col gap-2">
+      <div className={`flex flex-col gap-2 ${messageClassName}`}>
         <ActivityTimeline
           segments={all}
           streaming={streaming}
