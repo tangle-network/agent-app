@@ -18,6 +18,9 @@ on:
       release-timeout-minutes: {type: number, default: 40}
       suites-timeout-minutes: {type: number, default: 45}
       suites-shards: {type: number, default: 1}
+      # A commit to release instead of the event's own: github.sha or one of its ancestors on the default branch, such as
+      # the newest commit the caller found proven. Empty releases github.sha.
+      source-sha: {type: string, default: ''}
     secrets:
       CLOUDFLARE_API_TOKEN: {required: false}
       CLOUDFLARE_ACCOUNT_ID: {required: false}
@@ -50,6 +53,10 @@ on:
       recovery: {value: '${{ jobs.release.outputs.recovery }}'}
 permissions:
   contents: read
+# The one commit every job below checks out, validates, releases, tests and reports. The preflight, release and suites
+# commands read it from their environment; GITHUB_SHA stays the event's commit.
+env:
+  RELEASE_SOURCE_SHA: ${{ inputs.source-sha || github.sha }}
 jobs:
   release:
     runs-on: ${{ fromJSON(inputs.release-runs-on) }}
@@ -65,7 +72,7 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     outputs:
-      source-sha: ${{ github.sha }}
+      source-sha: ${{ env.RELEASE_SOURCE_SHA }}
       source-validated: ${{ steps.source.outputs.validated }}
       result: ${{ steps.summary.outputs.result }}
       deployed: ${{ steps.native.outputs.deployed }}
@@ -74,13 +81,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.RELEASE_SOURCE_SHA }}
           fetch-depth: 0
           persist-credentials: false
       - name: Require immutable merged source and production event
         id: source
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ env.RELEASE_SOURCE_SHA }}
+          EVENT_SHA: ${{ github.sha }}
           SOURCE_REF: ${{ github.ref }}
           SOURCE_EVENT: ${{ github.event_name }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -95,6 +103,8 @@ jobs:
           # checkout fetch-depth:0 already populated this private tracking ref.
           # Native release owns its authenticated fresh-source/non-rewind barrier.
           git merge-base --is-ancestor HEAD "refs/remotes/origin/$DEFAULT_BRANCH"
+          # A caller's source-sha is the event's commit or behind it, never beside or ahead of it.
+          git merge-base --is-ancestor HEAD "$EVENT_SHA"
           test -z "$(git status --porcelain)"
           echo "validated=true" >> "$GITHUB_OUTPUT"
       - uses: tangle-network/agent-app/.github/actions/setup-release@98b7f153b784493d43d04ab2a8ceebe9173158d2
@@ -117,7 +127,7 @@ jobs:
         env:
           SIGNOFF_REPORT: ${{ inputs.signoff-report }}
           SOURCE_ROOT: ${{ github.workspace }}
-          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_SHA: ${{ env.RELEASE_SOURCE_SHA }}
         shell: bash
         run: |
           node --input-type=module <<'NODE'
@@ -211,7 +221,7 @@ jobs:
         id: qualified
         env:
           DEPLOYED: ${{ steps.native.outputs.deployed }}
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ env.RELEASE_SOURCE_SHA }}
           NATIVE_QUALIFIED_SHA: ${{ steps.native.outputs.qualified-served-sha }}
         shell: bash
         run: |
@@ -230,7 +240,7 @@ jobs:
         id: summary
         if: always()
         env:
-          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_SHA: ${{ env.RELEASE_SOURCE_SHA }}
           RELEASE_RESULT: ${{ job.status }}
           DEPLOYED: ${{ steps.native.outputs.deployed }}
           QUALIFIED_SERVED: ${{ steps.qualified.outputs.served }}
@@ -242,7 +252,7 @@ jobs:
         if: always()
         env:
           RECEIPT_PATH: ${{ runner.temp }}/agent-app-release.json
-          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_SHA: ${{ env.RELEASE_SOURCE_SHA }}
           RELEASE_RESULT: ${{ job.status }}
           DEPLOYED: ${{ steps.native.outputs.deployed }}
           QUALIFIED_SERVED: ${{ steps.qualified.outputs.served }}
@@ -294,7 +304,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.RELEASE_SOURCE_SHA }}
           fetch-depth: 0
           persist-credentials: false
       - uses: tangle-network/agent-app/.github/actions/setup-release@98b7f153b784493d43d04ab2a8ceebe9173158d2
@@ -334,7 +344,7 @@ jobs:
           script: |
             const title = 'Post-merge safety net is red on ' + context.payload.repository.default_branch
             const body = [
-              `Source: ${context.sha}`,
+              `Source: ${process.env.RELEASE_SOURCE_SHA}`,
               `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
               `Release: ${process.env.RELEASE_RESULT}; suites: ${process.env.SUITES_RESULT}.`,
               `Deployed: ${process.env.DEPLOYED || 'unknown'}; qualified served: ${process.env.QUALIFIED_SERVED || 'unknown'}.`,
