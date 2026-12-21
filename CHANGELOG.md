@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.186
+
+- Hold a turn's admission lease only while its request forwards it, so an orphaned answer lands at the next poll (#1784)
+
 ## 4.0.185
 
 - Choose the agent, model and thinking level inside the composer (#1785)
