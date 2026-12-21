@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ComposerModelPicker, type ComposerChoice } from '@tangle-network/ui/chat'
-import { Command, Popover, PopoverContent, PopoverTrigger } from '@tangle-network/ui/primitives'
+import { Command } from '@tangle-network/ui/primitives'
 import { MAX_RECOMMENDED_MODELS, sortModelsByFreshness, type CatalogModel } from '../runtime/model-catalog'
-import { PickerTrigger, type PickerVariant } from './picker-presentation'
+import { OVERLAY_SHADOW, PickerTrigger, pickerRootClass, type PickerVariant } from './picker-presentation'
+import { PopoverSurface, usePopover } from './popover-surface'
 
 export interface ModelPickerProps {
   /** Controlled, opaque saved id. Never replaced merely because the catalogue omits it. */
@@ -112,6 +113,13 @@ export function ModelPicker(props: ModelPickerProps) {
     if (disabled && open) { setOpen(false); props.onOpenChange?.(false) }
   }, [disabled, open, props.onOpenChange])
   const choose = (id: string) => { changeOpen(false); onChange(id) }
+  // The form adapter opens on this package's own surface. It portals into an owning dialog, and an owning popover
+  // still counts a click on a model row as inside itself.
+  const shown = !disabled && open
+  const { containerRef, triggerRef, panelRef, triggerProps } = usePopover(shown, changeOpen)
+  useEffect(() => { if (shown) search.current?.focus({ preventScroll: true }) }, [shown])
+  // Remeasure the surface when the catalogue arrives or fails; a fresh object every render would remeasure for ever.
+  const contentKey = useMemo(() => ({ loading, error, models, value }), [loading, error, models, value])
   if (!props.id && !props.variant && !props.triggerContent && !props.groups && !props.footer &&
       !props.priorityGroup && !props.recommendedLabel && !props.onOpenChange && !defaultOption &&
       !disabled && !loading && error == null && !props['aria-label'] && !props['aria-labelledby'] && !props['aria-describedby'] &&
@@ -131,17 +139,23 @@ export function ModelPicker(props: ModelPickerProps) {
   }
   const labels = [...new Set([props.priorityGroup?.label, ...(props.groups ?? []).map(group => group.label),
     props.recommendedLabel ?? 'Recommended', ...groups.keys()])]
-  return <Popover open={!disabled && open} onOpenChange={changeOpen}>
-    <PopoverTrigger asChild><PickerTrigger variant={props.variant} id={props.id} disabled={disabled}
+  const field = props.variant === 'field'
+  return <div ref={containerRef} className={pickerRootClass(field)} data-session-picker="model">
+    <PickerTrigger variant={props.variant} {...triggerProps} aria-haspopup="dialog" id={props.id} disabled={disabled}
       aria-label={props['aria-label']} aria-labelledby={props['aria-labelledby']}
       aria-describedby={[props['aria-describedby'], descriptionId].filter(Boolean).join(' ')}
-      title={current}>{props.triggerContent ?? current}</PickerTrigger></PopoverTrigger>
+      onClick={() => changeOpen(!open)} title={current}>{props.triggerContent ?? current}</PickerTrigger>
     <span id={descriptionId} className="sr-only">{current}</span>
-    <PopoverContent align="start" collisionPadding={8} aria-label="Choose a model" className="w-80 max-w-[calc(100vw-1rem)]"
-      onOpenAutoFocus={event => { event.preventDefault(); search.current?.focus() }}>
+    <PopoverSurface open={shown} role="dialog" aria-label="Choose a model" triggerRef={triggerRef} panelRef={panelRef}
+      contentKey={contentKey} matchTriggerWidth={field} side={field ? 'below' : undefined}
+      className={`w-80 max-w-[calc(100vw-1rem)] rounded-xl border border-card-edge bg-popover p-1 text-foreground ${OVERLAY_SHADOW}`}>
       <Command label="Choose a model">
         <Command.Input ref={search} aria-label="Search models" placeholder="Find a model" className="w-full rounded-md bg-muted px-3 py-2" />
         {value && !selected && <p className="py-2 text-sm">Saved model: {value}</p>}
+        {/* Clearing a saved model needs no catalogue, so the default stays while it loads or has failed. */}
+        {defaultOption && (loading || error != null) && <Command.List>
+          <Command.Item value="default" onSelect={() => choose('')}>{defaultOption.label}</Command.Item>
+        </Command.List>}
         {loading ? <p role="status">Loading models…</p> : error != null ? <div role="alert">
           {error || 'Could not load models.'} {onRetry && <button type="button" onClick={() => { search.current?.focus(); onRetry() }}>Retry</button>}
         </div> : <Command.List className="max-h-72 overflow-auto">
@@ -157,6 +171,6 @@ export function ModelPicker(props: ModelPickerProps) {
         </Command.List>}
       </Command>
       {props.footer}
-    </PopoverContent>
-  </Popover>
+    </PopoverSurface>
+  </div>
 }

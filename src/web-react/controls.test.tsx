@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 
 import {
   ModelPicker,
+  POPOVER_SURFACE_ATTR,
   effortMeterFill,
   effortLevelLabel,
   effortLevelsFromIds,
@@ -37,6 +38,26 @@ describe('model catalogue fields', () => {
     expect(screen.getByText('Team account')).toBeTruthy()
     fireEvent.click(await screen.findByRole('option', { name: /Team model/ }))
     expect(onChange).toHaveBeenCalledExactlyOnceWith('account:live')
+  })
+})
+
+describe('model catalogue field surface', () => {
+  it('opens its list on the shared popover surface, so an owning popover or dialog keeps it', () => {
+    render(<ModelPicker value="" models={[model('openai/a')]} onChange={() => {}} aria-label="Model" />)
+    openPicker()
+    expect(screen.getByRole('dialog', { name: 'Choose a model' }).hasAttribute(POPOVER_SURFACE_ATTR)).toBe(true)
+  })
+
+  it('offers the product default while the catalogue is loading or has failed', () => {
+    const onChange = vi.fn()
+    const props = { value: 'account:stale', models: [], onChange, defaultOption: { label: 'Use the product default' } }
+    const { rerender } = render(<ModelPicker {...props} loading />)
+    openPicker()
+    expect(screen.getByText('Loading models…')).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Use the product default' })).toBeTruthy()
+    rerender(<ModelPicker {...props} error="Could not reach the catalogue" />)
+    fireEvent.click(screen.getByRole('option', { name: 'Use the product default' }))
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('')
   })
 })
 
