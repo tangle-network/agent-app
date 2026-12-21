@@ -64,7 +64,12 @@ describe('AgentWorkspaceLayout', () => {
       const done = group('Earlier').getByRole('link', { name: /Session done/ })
       expect(within(done).getByText('Finished')).toBeTruthy()
       expect(within(done).getByText('All checked')).toBeTruthy()
-      expect(within(done).getByLabelText('Pinned')).toBeTruthy()
+      // A row is named by its title; its pin, state, last words and time are its description.
+      const described = (link: HTMLElement) => (link.getAttribute('aria-describedby') ?? '').split(' ')
+        .map(id => document.getElementById(id)?.textContent).join(' ')
+      expect(described(done)).toContain('Pinned')
+      expect(described(reply)).toBe('Needs you Choose a site 5m')
+      expect(group('Earlier').getByRole('link', { name: 'Session done' })).toBe(done)
       expect(group('Earlier').getByRole('link', { name: 'Session quiet' }).textContent?.trim()).toBe('Session quiet')
       expect(screen.getAllByRole('link').at(-1)?.getAttribute('href')).toBe('/app/ws_1/history')
     } finally {
