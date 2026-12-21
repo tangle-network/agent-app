@@ -1,0 +1,24 @@
+[
+ {
+  "theme": "dark",
+  "coarse": true,
+  "count": 17,
+  "small": []
+ },
+ {
+  "theme": "light",
+  "coarse": true,
+  "count": 17,
+  "small": []
+ },
+ {
+  "compactButtons": [
+   "Expand sidebar",
+   "Recent",
+   "Account for Rowan Vale",
+   "Add to chat",
+   "Agent Surveyor, model Claude Fable 5.1, thinking Standard",
+   "Send"
+  ]
+ }
+]
