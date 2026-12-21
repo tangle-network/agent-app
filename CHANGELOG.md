@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.192
+
+- Let apps add links to the shared account menu (#1798)
+
 ## 4.0.191
 
 - Let workspace hosts remember each sidebar disclosure (#1796)
