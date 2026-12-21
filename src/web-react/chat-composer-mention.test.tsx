@@ -120,6 +120,21 @@ describe('ChatComposer — mention path', () => {
     expect(files[0]?.name).toBe('pasted-image-1.png')
   })
 
+  it('keeps mixed paste prose in the mention editor and omits the clipboard path and HTML', async () => {
+    const onAttach = vi.fn()
+    const { editor, onSend } = await renderMentionComposer({ onAttach })
+    const dt = new DataTransfer()
+    dt.items.add(new File(['plan'], 'sheet.pdf', { type: 'application/pdf' }))
+    dt.setData('text/plain', 'file:///tmp/sheet.pdf\nWhat changed?')
+    dt.setData('text/html', '<p>Other clipboard representation</p>')
+    fireEvent.paste(editor, { clipboardData: dt })
+    expect(onAttach).toHaveBeenCalledTimes(1)
+    expect(editor.textContent).toBe('What changed?')
+    expect(onSend).not.toHaveBeenCalled()
+    fireEvent.keyDown(editor, { key: 'Enter' })
+    expect(onSend).toHaveBeenCalledExactlyOnceWith('What changed?')
+  })
+
   it('opens the popover outside the card and queries fetchItems when the trigger is typed', async () => {
     const fetchItems = vi.fn(async () => FILES)
     const user = userEvent.setup()
