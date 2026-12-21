@@ -6,7 +6,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AgentSettingsPopover } from './agent-settings-popover'
 import { AgentSessionControls } from './agent-session-controls'
 import { WorkspaceInitial, WorkspaceSwitcher } from './workspace-switcher'
-import { TONE_CLASSES, toneFor } from '@tangle-network/ui/primitives'
 import { ModelPicker } from './controls'
 import type { CatalogModel } from '../runtime/model-catalog'
 
@@ -18,16 +17,19 @@ function Switcher({ onChange = () => {} }: { onChange?: (id: string) => void }) 
 }
 
 describe('workspace identity mark', () => {
-  it('renders two initials on the categorical tone derived from the name', () => {
+  it('draws the shared seeded mark for the workspace name', () => {
     const { container } = render(<WorkspaceInitial name="Acme Holdings" size="lg" />)
     const tile = container.firstElementChild as HTMLElement
-    expect(tile.textContent).toBe('AH')
     expect(tile.getAttribute('aria-hidden')).toBe('true')
-    for (const cls of TONE_CLASSES[toneFor('Acme Holdings')].surface.split(' ')) expect(tile.className).toContain(cls)
+    expect(tile.querySelector('[data-product-mark="fallback"] svg')).not.toBeNull()
+    const again = render(<WorkspaceInitial name="Acme Holdings" size="lg" />).container.firstElementChild as HTMLElement
+    const other = render(<WorkspaceInitial name="Beta Labs" size="lg" />).container.firstElementChild as HTMLElement
+    expect(again.innerHTML).toBe(tile.innerHTML)
+    expect(other.innerHTML).not.toBe(tile.innerHTML)
   })
-  it('falls back to a question mark for a blank name', () => {
+  it('still draws a mark for a blank name', () => {
     const { container } = render(<WorkspaceInitial name="   " />)
-    expect(container.firstElementChild?.textContent).toBe('?')
+    expect(container.querySelector('[data-product-mark="fallback"] svg')).not.toBeNull()
   })
 })
 
