@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.194
+
+- Restore coding agent search and available counts in chat (#1800)
+
 ## 4.0.193
 
 - Give work summaries the same type scale as the conversation (#1799)
