@@ -77,7 +77,7 @@ describe('AgentWorkspaceLayout', () => {
     }
   })
 
-  it('keeps one chats icon in the collapsed rail instead of one per day', () => {
+  it('keeps one Chats button in the collapsed rail instead of one per day', () => {
     const now = new Date(2026, 11, 21, 12)
     vi.spyOn(Date, 'now').mockReturnValue(+now)
     try {
@@ -85,7 +85,8 @@ describe('AgentWorkspaceLayout', () => {
         session('today', { updatedAt: now.toISOString() }),
         session('live', { updatedAt: new Date(2026, 11, 19).toISOString() }),
       ] }) })
-      expect(screen.getAllByRole('button', { name: 'History' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: 'Chats' })).toHaveLength(1)
+      expect(screen.queryByRole('button', { name: 'History' })).toBeNull()
       for (const day of ['Running now', 'Today']) expect(screen.queryByRole('button', { name: day })).toBeNull()
     } finally {
       vi.restoreAllMocks()
