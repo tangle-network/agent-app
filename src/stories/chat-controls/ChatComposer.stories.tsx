@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@tangle-network/sandbox-ui/primitives'
-import { Paperclip, Plus, Trash2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Paperclip, Plus, Trash2, X } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import type { Harness } from '../../harness'
 
-import { AgentSessionControls, ChatComposer, ComposerModeControls, ModelPicker, type MentionItem } from '../../web-react'
+import { AgentSessionControls, ChatComposer, ComposerModeControls, ModelPicker, type ComposerFile, type MentionItem } from '../../web-react'
 import {
   catalogModels,
   DEFAULT_MODEL_ID,
@@ -205,6 +205,47 @@ export const WithImageAttachments: Story = {
       trailing={<span className="text-xs text-muted-foreground">4.2k</span>}
     />
   ),
+}
+
+/** A host can preview local pictures before sending without uploading them. */
+export const LocalPreviews: Story = {
+  name: 'Paste a picture and a question',
+  render: function LocalPreviews() {
+    const [files, setFiles] = useState<File[]>([])
+    const [queue, setQueue] = useState<ComposerFile[]>([])
+    useEffect(() => {
+      const previews = files.map<ComposerFile>((file, index) => ({
+        id: String(index), name: file.name, kind: 'file', status: 'ready', previewUrl: URL.createObjectURL(file),
+      }))
+      setQueue(previews)
+      return () => previews.forEach(file => URL.revokeObjectURL(file.previewUrl!))
+    }, [files])
+    return (
+      <ChatComposer
+        accept="image/png,image/jpeg,image/webp"
+        placeholder="Paste a picture and a question…"
+        onSend={() => setFiles([])}
+        onAttach={picked => {
+          const next = Array.from(picked)
+          setFiles(current => [...current, ...next])
+        }}
+        pendingFiles={queue}
+        renderPendingFiles={pending => (
+          <ul aria-label="Selected pictures" className="mb-2 flex flex-wrap gap-2">
+            {pending.map(file => (
+              <li key={file.id} className="relative">
+                <img src={file.previewUrl} alt={file.name} className="size-24 rounded-xl border border-border object-cover" />
+                <Button type="button" size="icon" variant="outline" className="absolute right-1 top-1 rounded-full bg-background"
+                  aria-label={`Remove ${file.name}`} onClick={() => setFiles(current => current.filter((_, index) => String(index) !== file.id))}>
+                  <X className="size-4" aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      />
+    )
+  },
 }
 
 const MENTION_FILES: MentionItem[] = [

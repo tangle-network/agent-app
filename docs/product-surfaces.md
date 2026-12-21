@@ -58,6 +58,8 @@ When one job or project can have several chats, show the scope in the `ChatCompo
 
 Use the default paperclip for files alone. To put files and other tools behind one button, pass `onAttach` and `renderAttachButton`. Call `openFilePicker` directly from the menu selection and honor `disabled`. The composer owns the file input and applies the same acceptance rules to picks, drops and pastes. Try the [one-menu story](../src/stories/chat-controls/ChatComposer.stories.tsx) with a keyboard and with a long scope name at phone width.
 
+When a pasted picture comes with a question, keep the question at the cursor. The textarea and mention editor discard file-manager placeholders. To replace the default chips, pass `renderPendingFiles` and show each file’s status and relevant actions. The host owns local preview URLs and releases them when the file leaves the queue. See the [local previews story](../src/stories/chat-controls/ChatComposer.stories.tsx).
+
 ## Open a worker or artifact from chat
 
 Keep the director conversation in the maintained workspace. A recorded assignment opens the worker who received it, and a file opens the version the producer saved. Keep the parent mounted so the reader can return to the same message and keyboard target.

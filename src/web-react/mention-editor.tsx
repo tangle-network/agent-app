@@ -14,6 +14,7 @@
  */
 
 import type { MentionOptions } from '@tiptap/extension-mention'
+import { clipboardProse } from './composer-file-accept'
 import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion'
 import type * as TiptapCore from '@tiptap/core'
 import type * as TiptapExtensionMention from '@tiptap/extension-mention'
@@ -115,9 +116,8 @@ export interface MentionEditorProps {
   slashListId?: string
   slashActiveId?: string
   /**
-   * Clipboard files pulled off a paste. Returns true when consumed so the
-   * editor suppresses its default text paste — the same funnel the textarea
-   * path routes through to `onAttach`.
+   * Returns true when files were handled. The editor still inserts any
+   * accompanying plain text through its normal paste transaction.
    */
   onPasteFiles?: (files: FileList) => boolean
 }
@@ -338,12 +338,14 @@ function createMentionEditor(tiptap: TiptapModules): ComponentType<MentionEditor
             onSubmitRef.current()
             return true
           },
-          handlePaste: (_view, event) => {
-            const files = event.clipboardData?.files
-            if (files && files.length > 0 && onPasteFilesRef.current) {
-              return onPasteFilesRef.current(files)
-            }
-            return false
+          handlePaste: (view, event) => {
+            const data = event.clipboardData
+            if (!data?.files.length || !onPasteFilesRef.current?.(data.files)) return false
+            // Paste through the editor's plain-text transaction. No clipboard
+            // HTML, duplicate file handling, or replacement of mention pills.
+            const { text } = clipboardProse(data)
+            if (text) view.pasteText(text)
+            return true
           },
         },
         onUpdate: ({ editor }) => {

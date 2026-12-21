@@ -1,6 +1,6 @@
 /** One accepted-file path for file pickers, clipboard pastes, and drops. */
 import { useCallback, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent } from 'react'
-import { filterAcceptedFiles, renamePastedImages } from './composer-file-accept'
+import { clipboardProse, filterAcceptedFiles, renamePastedImages } from './composer-file-accept'
 import type { ChatComposerProps } from './chat-composer-types'
 
 type ComposerFileIntakeOptions = Pick<ChatComposerProps, 'onAttach' | 'onAttachFolder' | 'accept' | 'onRejectFiles'> & {
@@ -47,9 +47,7 @@ export function useComposerFileIntake({ onAttach, onAttachFolder, accept, onReje
     e.target.value = ''
   }
 
-  // One paste core for both input modes. Returns true when files were the
-  // payload — the caller then suppresses the default text paste even when
-  // every file is refused, so a rejection never half-pastes stray text.
+  // Both input modes handle the file and plain-text flavors independently.
   // The staged names go in alongside the count: the queue is the host's and
   // can outlive this mount, so the count alone could hand the next paste a
   // name the queue already holds.
@@ -66,9 +64,20 @@ export function useComposerFileIntake({ onAttach, onAttachFolder, accept, onReje
   }
 
   const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    const clipboardFiles = e.clipboardData?.files
-    if (!clipboardFiles || clipboardFiles.length === 0) return
-    if (ingestPastedFiles(clipboardFiles)) e.preventDefault()
+    const data = e.clipboardData
+    if (!data?.files.length || !ingestPastedFiles(data.files)) return
+    const { text, native } = clipboardProse(data)
+    // Let the browser own selection replacement, undo and the input event.
+    if (native) return
+    e.preventDefault()
+    if (!text) return
+    const field = e.currentTarget
+    const doc = field.ownerDocument
+    // A mixed clipboard containing path lines needs a filtered edit. Use the
+    // native undo stack where available, with a plain textarea fallback.
+    if (doc.activeElement === field && doc.execCommand?.('insertText', false, text)) return
+    field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end')
+    field.dispatchEvent(new Event('input', { bubbles: true }))
   }
 
   const handleFolderChange = (e: ChangeEvent<HTMLInputElement>) => {
