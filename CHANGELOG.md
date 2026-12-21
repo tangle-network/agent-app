@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.189
+
+- Preserve questions pasted with files and support custom composer previews (#1792)
+
 ## 4.0.188
 
 - Record the brand 1.31.30 theme source so the package build passes (#1789)
