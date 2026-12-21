@@ -226,12 +226,13 @@ function useChatComposerViewState({
   // reruns when the bounds move: `rows` is what `scrollHeight` resolves the
   // measurement against, so a changed `minRows` that did not re-measure would
   // strand the previous inline height.
-  useEffect(() => {
+  const fitInputHeight = useCallback(() => {
     const el = textareaRef.current
     if (!el) return
     el.style.height = 'auto'
     el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`
-  }, [text, maxHeight, minRows])
+  }, [maxHeight])
+  useEffect(fitInputHeight, [text, fitInputHeight, minRows])
 
   // Adopt a one-shot seed. Applies only when the `seed` PROP transitions to a
   // new string (host sets it → consumed here → host clears it via
@@ -321,6 +322,15 @@ function useChatComposerViewState({
   }, [focusShortcut, disabled, mentionEnabled])
 
   const { cardRef, slashPanelRef, slashListId, setMentionSuggestionOpen, slashActiveIndex, slashOpen, slashFiltered, skillQuery, hasSkills, setSlashActive, pickSlash, handleSlashKeyDown } = useComposerCommands({ text, textRef, setText, mention, slashCommands, eligibleSkills, onSelectedSkillChange })
+  // The shared frame puts a one-line draft on the buttons' row and a longer one above them, with
+  // different padding and wrapping, so the height is fitted again whenever it switches.
+  useEffect(() => {
+    const card = cardRef.current
+    if (!card || typeof MutationObserver === 'undefined') return
+    const observer = new MutationObserver(fitInputHeight)
+    observer.observe(card, { attributes: true, attributeFilter: ['data-expanded'] })
+    return () => observer.disconnect()
+  }, [cardRef, fitInputHeight])
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // Respect IME composition — Enter commits the candidate, it doesn't send.
@@ -343,7 +353,8 @@ function useChatComposerViewState({
     disabled,
     autoFocus,
     rows: minRows,
-    style: { minHeight: inputMinHeight, maxHeight },
+    // One row needs no floor: the shared frame sizes a single line so its text sits on the buttons' centre line.
+    style: minRows > 1 ? { minHeight: inputMinHeight, maxHeight } : { maxHeight },
     'aria-label': 'Message input',
     'data-composer-input': true,
     className: 'w-full resize-none bg-transparent px-1.5 py-1 text-[length:var(--type-composer,20px)] leading-7 text-foreground placeholder:text-muted-foreground disabled:opacity-50',

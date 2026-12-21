@@ -85,6 +85,36 @@ export const KeyboardFocus: Story = {
   ),
 }
 
+/** One line — a draft that fits shares the row with the plus, the model pill and Send, its text level with their
+ *  centre. Typing past the row moves the text above the buttons; Typed shows that wrapped state. */
+export const OneLine: Story = {
+  name: 'One line',
+  render: () => (
+    <ChatComposer
+      onSend={(message) => console.log('send', message)}
+      placeholder="Message the agent…"
+      controls={useModelPill()}
+      onAttach={(files) => console.log('attach', files.length)}
+      initialValue="Ship it"
+    />
+  ),
+}
+
+/** One line at phone width — with only the plus and Send beside it, a short draft keeps the row on a phone too. */
+export const OneLinePhone: Story = {
+  name: 'One line at phone width',
+  render: () => (
+    <div className="w-[358px] max-w-full">
+      <ChatComposer
+        onSend={(message) => console.log('send', message)}
+        placeholder="Message the agent…"
+        onAttach={(files) => console.log('attach', files.length)}
+        initialValue="Ship it"
+      />
+    </div>
+  ),
+}
+
 /** Typed — Send enabled. */
 export const Typed: Story = {
   render: () => (
