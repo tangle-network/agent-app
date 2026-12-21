@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.191
+
+- Let workspace hosts remember each sidebar disclosure (#1796)
+
 ## 4.0.190
 
 - Release a caller-selected commit at or behind the event's (#1791)
