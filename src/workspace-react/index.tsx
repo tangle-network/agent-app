@@ -167,6 +167,8 @@ export interface AgentWorkspaceLayoutProps
   navItems: WorkspaceNavItem[]
   /** Omit for a workflow-only shell with no conversational session rail. */
   sessions?: AgentWorkspaceSessionConfig
+  /** Keep chat titles on one line in the sidebar and phone drawer. By default titles can wrap. */
+  singleLineSessionTitles?: boolean
   /** Authorized app destinations, in the product's persisted order. */
   apps?: AgentWorkspaceAppsConfig
   /** The workspace's agents, each opening its own thread. */
@@ -393,7 +395,8 @@ function groupChats(rows: WorkspaceRow[], now: number) {
   return visible
 }
 
-function WorkspaceSidebar(props: SidebarLayoutProps & WorkspaceAccountOptions & { header: ReactNode }) {
+function WorkspaceSidebar(props: SidebarLayoutProps & WorkspaceAccountOptions &
+  Pick<AgentWorkspaceLayoutProps, 'singleLineSessionTitles'> & { header: ReactNode }) {
   const { railCollapsed, setRailCollapsed, panelOpen, setPanelOpen, togglePanel, hidden } = useSidebar()
   const [phoneOpen, setPhoneOpen] = useState(false)
   const [opened, setOpened] = useState<Record<string, boolean>>({})
@@ -415,6 +418,7 @@ function WorkspaceSidebar(props: SidebarLayoutProps & WorkspaceAccountOptions & 
       const actions = row.actions
       return { id: row.id, label: row.label, link: link(row.href, row.prefetch),
         kind: item.kind ?? 'navigation', time: shortSessionTime(row.updatedAt, now), pinned: row.isPinned,
+        ...(item.kind === 'chat' && !row.emphasis && props.singleLineSessionTitles && { singleLine: true }),
         icon: row.icon && <row.icon />, detail: row.detail, unread: row.unread,
         selected: item.subActiveIds?.includes(row.id) || item.flyoutActiveIds?.includes(row.id),
         status: row.isLoading || row.status === 'running' ? { kind: 'running' }

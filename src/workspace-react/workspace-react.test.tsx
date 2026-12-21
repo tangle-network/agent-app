@@ -33,7 +33,22 @@ describe('AgentWorkspaceLayout', () => {
     expect(screen.getByRole('link', { name: 'New' })).toBeTruthy()
     expect(screen.getByRole('button', { name: /History/, expanded: true })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'View all chats' }).getAttribute('href')).toBe('/app/ws_1/history')
-    expect(screen.getByRole('link', { name: /^Session a/ }).getAttribute('href')).toBe('/app/ws_1/chat/a')
+    const chat = screen.getByRole('link', { name: 'Session a' })
+    expect(chat.getAttribute('href')).toBe('/app/ws_1/chat/a')
+    expect(chat.dataset.singleLine).not.toBe('true')
+  })
+
+  it('limits only session titles to one line when requested', () => {
+    renderWorkspace({
+      singleLineSessionTitles: true,
+      sessions: config({ presentation: 'group', limit: 1 }),
+      navItems: [{ id: 'projects', label: 'Projects', icon: HistoryIcon, expandable: true, defaultOpen: true,
+        subItems: [{ id: 'field', label: 'Field studies', href: '/field' }] }],
+    })
+    const row = (name: string) => screen.getByRole('link', { name }).dataset.singleLine
+    expect(row('Session a')).toBe('true')
+    expect(row('Field studies')).not.toBe('true')
+    expect(row('View all chats')).not.toBe('true')
   })
 
   it('groups chats by their local update day with running work first', () => {
