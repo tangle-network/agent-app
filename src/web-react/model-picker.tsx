@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { ComposerModelPicker, type ComposerChoice } from '@tangle-network/ui/chat'
 import { Command } from '@tangle-network/ui/primitives'
 import { MAX_RECOMMENDED_MODELS, sortModelsByFreshness, type CatalogModel } from '../runtime/model-catalog'
-import { OVERLAY_SHADOW, PickerTrigger, pickerRootClass, type PickerVariant } from './picker-presentation'
+import { fieldPickerTriggerClass, OVERLAY_SHADOW, PickerTrigger, pickerRootClass, quietPickerTriggerClass, type PickerVariant } from './picker-presentation'
 import { PopoverSurface, usePopover } from './popover-surface'
 
 export interface ModelPickerProps {
@@ -142,9 +142,12 @@ export function ModelPicker(props: ModelPickerProps) {
   const field = props.variant === 'field'
   return <div ref={containerRef} className={pickerRootClass(field)} data-session-picker="model">
     <PickerTrigger variant={props.variant} {...triggerProps} aria-haspopup="dialog" id={props.id} disabled={disabled}
+      data-state={shown ? 'open' : 'closed'}
+      className={field ? fieldPickerTriggerClass({ interactive: !disabled })
+        : props.variant === 'quiet' ? quietPickerTriggerClass({ interactive: !disabled }) : undefined}
       aria-label={props['aria-label']} aria-labelledby={props['aria-labelledby']}
       aria-describedby={[props['aria-describedby'], descriptionId].filter(Boolean).join(' ')}
-      onClick={() => changeOpen(!open)} title={current}>{props.triggerContent ?? current}</PickerTrigger>
+      onClick={() => changeOpen(!open)} title={current}>{props.triggerContent ?? <span className="min-w-0 truncate">{current}</span>}</PickerTrigger>
     <span id={descriptionId} className="sr-only">{current}</span>
     <PopoverSurface open={shown} role="dialog" aria-label="Choose a model" triggerRef={triggerRef} panelRef={panelRef}
       contentKey={contentKey} matchTriggerWidth={field} side={field ? 'below' : undefined}

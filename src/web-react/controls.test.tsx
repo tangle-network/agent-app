@@ -48,6 +48,13 @@ describe('model catalogue field surface', () => {
     expect(screen.getByRole('dialog', { name: 'Choose a model' }).hasAttribute(POPOVER_SURFACE_ATTR)).toBe(true)
   })
 
+  it('draws the field variant as a form field', () => {
+    render(<ModelPicker value="" models={[model('openai/a')]} onChange={() => {}} variant="field" aria-label="Model" />)
+    const trigger = screen.getByRole('button', { name: 'Model' })
+    expect(trigger.className).toContain('border')
+    expect(trigger.getAttribute('data-state')).toBe('closed')
+  })
+
   it('offers the product default while the catalogue is loading or has failed', () => {
     const onChange = vi.fn()
     const props = { value: 'account:stale', models: [], onChange, defaultOption: { label: 'Use the product default' } }
