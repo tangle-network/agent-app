@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   aggregateNativeCompletionReceipts,
   boundNativeCompletionReceipt,
+  createChatTurnRoutes,
   NATIVE_COMPLETION_RECEIPT_MAX_BYTES,
   NATIVE_DISPATCH_REFUSED_ERROR,
   nativeCompletionTranscriptParts,
@@ -9,12 +10,18 @@ import {
   observeNativeCompletion,
   RUNTIME_RESTARTED_ERROR,
   TOOL_ABORTED_ERROR,
+  type ChatTurnProduceArgs,
   type NativeCompletionAdmission,
   type NativeCompletionAdmissionStore,
   type NativeCompletionSessionSource,
   type NativeCompletionTurnReceipt,
 } from '../../src/chat-routes/index'
 import { ANSWER_NOT_ARRIVED_TEXT, FAILED_TURN_TEXT } from '../../src/chat-routes/failure-wording'
+import { holdProjectionLease } from '../../src/chat-routes/turn-event-stream'
+import { createChatTables } from '../../src/chat-store/schema'
+import { createChatStore, type ChatDatabase } from '../../src/chat-store/store'
+import { createMemoryTurnEventStore } from '../../src/stream/index'
+import { openDatabase } from '../teams/db-helper'
 
 const usageKeys = [
   'inputTokens',
@@ -507,5 +514,64 @@ describe('a failed native turn reads in plain words and says whether it offers T
       .toEqual({ kind: 'interrupted', retryable: true, text: FAILED_TURN_TEXT })
     expect(nativeFailureView('Native Sandbox execution ledger is missing the admitted turn', '  ')).toMatchObject({ kind: 'not_arrived' })
     expect(nativeFailureView('Execution cancelled by the user', 'Here is the first half.')).toMatchObject({ kind: 'stopped', retryable: false })
+  })
+})
+
+describe('a handed-off turn\'s projection lease on the chat route', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('renews the lease on each event and while the stream is quiet, and never once the stream has ended', async () => {
+    vi.useFakeTimers()
+    let renewals = 0
+    let resume!: () => void
+    const quiet = new Promise<void>(resolve => { resume = resolve })
+    const source = (async function* () {
+      yield { type: 'text', text: 'First' }
+      await quiet
+      yield { type: 'text', text: 'Second' }
+    })()
+    const seen: unknown[] = []
+    const drained = (async () => {
+      for await (const event of holdProjectionLease(source, () => ({ renew: async () => { renewals += 1 } }), 5_000, () => {})) seen.push(event)
+    })()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(renewals).toBe(1)
+    // The box is quiet for 12 s, as during a long tool call: two keepalive renewals.
+    await vi.advanceTimersByTimeAsync(12_000)
+    expect(renewals).toBe(3)
+    resume()
+    await drained
+    expect(seen).toHaveLength(2)
+    expect(renewals).toBe(4)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(renewals).toBe(4)
+  })
+
+  it('renews the lease the owner hands it while it forwards the turn, then ends it when its stream ends', async () => {
+    const lease: string[] = []
+    const tables = createChatTables()
+    const store = createChatStore(openDatabase([tables.threads, tables.messages]) as unknown as ChatDatabase, tables)
+    await store.createThread({ id: 'thread', workspaceId: 'workspace' })
+    const produce = async (args: ChatTurnProduceArgs<Record<string, never>>) => {
+      // What preset-cloudflare's owner passes when the product forwards its `handoffCompletion` options.
+      await args.handoffCompletion!({ projection: {
+        renew: async () => { lease.push('renew') },
+        end: async () => { lease.push('end') },
+      } })
+      return { finalText: () => 'Answer', stream: (async function* () {
+        yield { type: 'reasoning', text: 'Considering' }
+        yield { type: 'text', text: 'Answer' }
+      })() }
+    }
+    const pending: Promise<unknown>[] = []
+    const response = await createChatTurnRoutes({
+      projectId: 'projection-lease', store, turnStore: createMemoryTurnEventStore(), turnTrace: false, log: () => {}, produce,
+      authorize: async () => ({ ok: true as const, tenantId: 'workspace', userId: 'member', context: {} }),
+    }).turn(new Request('http://app.test/chat', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ threadId: 'thread', content: 'Continue' }) }), { waitUntil: promise => { pending.push(promise) } })
+    expect(response.status).toBe(200)
+    await response.text()
+    for (let at = 0; at < pending.length; at++) await pending[at]
+    expect(lease).toEqual(['renew', 'renew', 'end'])
   })
 })

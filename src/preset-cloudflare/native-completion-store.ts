@@ -52,6 +52,16 @@ interface StoredRow {
   vault_reconciled_at: number | null
 }
 
+/**
+ * How long the projection lease lasts after the request last renewed it. The lease means a request still projects the turn:
+ * the request renews it while it forwards the turn's events, and nothing else does. When the request dies (a closed tab,
+ * a drain Cloudflare ends 30 s after its response), its lease lapses within this time, and the Workflow writes the
+ * answer at its next poll after the work ends.
+ */
+export const NATIVE_COMPLETION_PROJECTION_LEASE_MS = 20_000
+
+const changed = (result: unknown) => (result as { meta?: { changes?: number } }).meta?.changes === 1
+
 export function createD1NativeCompletionStore<TPayload extends NativeCompletionPayload>(db: D1Like, table: string) {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table)) throw new Error('Invalid native completion table')
   const read = async (executionId: string) => {
@@ -69,22 +79,27 @@ export function createD1NativeCompletionStore<TPayload extends NativeCompletionP
     ...(row.checkpoint.dispatchRefusal?.turnId === row.payload.nativeExecutionId
       ? { dispatchRefusal: row.checkpoint.dispatchRefusal.error } : {}),
   } : null
+  /** Close an open admission whose lease has passed. True only for the call that closed it. */
+  const closeExpired = async (id: string, now: Date) => changed(await db.prepare(`UPDATE ${table}
+      SET state = 'closed', closed_at = ?, updated_at = ? WHERE execution_id = ? AND state = 'open' AND owner_lease_until <= ?`)
+    .bind(now.getTime(), now.getTime(), id, now.getTime()).run())
   const admissionStore: NativeCompletionAdmissionStore = {
     read: async id => admission(await read(id)),
-    async renew(id, now) {
-      await db.prepare(`UPDATE ${table} SET owner_lease_until = ?, updated_at = ?
-        WHERE execution_id = ? AND state = 'open'`).bind(now.getTime() + 120_000, now.getTime(), id).run()
-      return admission(await read(id))
-    },
+    // Seeing the work live does not renew the lease: only the projecting request does (`renewProjection`). When the
+    // observer renewed it for 120 s, a turn whose request died was written about 120 s after its work ended (Disco #1015).
+    renew: async id => admission(await read(id)),
     async closeExpired(id, now) {
-      await db.prepare(`UPDATE ${table} SET state = 'closed', closed_at = ?, updated_at = ?
-        WHERE execution_id = ? AND state = 'open' AND owner_lease_until <= ?`)
-        .bind(now.getTime(), now.getTime(), id, now.getTime()).run()
+      await closeExpired(id, now)
       return admission(await read(id))
     },
   }
   return {
-    read, admissionStore,
+    read, admissionStore, closeExpired,
+    /** The projecting request still forwards this turn: hold its lease for another `NATIVE_COMPLETION_PROJECTION_LEASE_MS`. */
+    async renewProjection(executionId: string) {
+      await db.prepare(`UPDATE ${table} SET owner_lease_until = max(owner_lease_until, ?)
+        WHERE execution_id = ? AND state = 'open'`).bind(Date.now() + NATIVE_COMPLETION_PROJECTION_LEASE_MS, executionId).run()
+    },
     async projectionEnded(executionId: string) {
       // This relinquishes only the request's admission lease. The observer
       // still requires the exact native ledger to be terminal before closing.
@@ -95,7 +110,7 @@ export function createD1NativeCompletionStore<TPayload extends NativeCompletionP
       await db.prepare(`INSERT INTO ${table}
         (execution_id, payload, checkpoint, owner_lease_until, updated_at) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(execution_id) DO NOTHING`).bind(payload.executionId, JSON.stringify(payload),
-          JSON.stringify(checkpoint), payload.registeredAt + 120_000, payload.registeredAt).run()
+          JSON.stringify(checkpoint), payload.registeredAt + NATIVE_COMPLETION_PROJECTION_LEASE_MS, payload.registeredAt).run()
       const retained = await read(payload.executionId)
       if (!retained || retained.payload.workspaceId !== payload.workspaceId
         || retained.payload.threadId !== payload.threadId || retained.payload.userId !== payload.userId
@@ -107,9 +122,9 @@ export function createD1NativeCompletionStore<TPayload extends NativeCompletionP
       // its live owner can move the exact native observation to a new attempt.
       const updated = await db.prepare(`UPDATE ${table} SET payload = ?, checkpoint = ?,
         owner_lease_until = ?, updated_at = ? WHERE execution_id = ? AND state = 'open'`)
-        .bind(JSON.stringify(payload), JSON.stringify(checkpoint), Date.now() + 120_000,
+        .bind(JSON.stringify(payload), JSON.stringify(checkpoint), Date.now() + NATIVE_COMPLETION_PROJECTION_LEASE_MS,
           Date.now(), payload.executionId).run()
-      if ((updated as { meta?: { changes?: number } }).meta?.changes !== 1) throw new Error('Native completion admission closed before dispatch')
+      if (!changed(updated)) throw new Error('Native completion admission closed before dispatch')
     },
     async checkpoint(executionId: string, value: NativeCompletionCheckpoint) {
       // Only two event transitions write after registration: first visible and
@@ -129,7 +144,7 @@ export function createD1NativeCompletionStore<TPayload extends NativeCompletionP
           checkpoint = json_set(checkpoint, '$.dispatchRefusal', json(?))
         WHERE execution_id = ? AND finalized_at IS NULL AND json_extract(payload, '$.nativeExecutionId') = ?`)
         .bind(now, now, JSON.stringify({ error, turnId, at: now }), executionId, turnId).run()
-      return (refused as { meta?: { changes?: number } }).meta?.changes === 1
+      return changed(refused)
     },
     async vaultReconciled(executionId: string) {
       await db.prepare(`UPDATE ${table} SET vault_reconciled_at = ?

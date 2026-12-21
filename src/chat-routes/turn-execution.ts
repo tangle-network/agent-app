@@ -11,7 +11,9 @@ import {
 } from '../stream/index'
 import type { TurnTraceSink, TurnTraceSnapshot } from '../turn-trace/recorder'
 import { traceProducerStream } from './producer-trace'
-import { createNativeTimingTransfer, type NativeTimingTransfer } from './native-turn-timing'
+import {
+  createNativeTimingTransfer, NATIVE_PROJECTION_RENEW_INTERVAL_MS, type NativeCompletionProjection, type NativeTimingTransfer,
+} from './native-turn-timing'
 import { createChatTurnOwnership } from './turn-ownership'
 import {
   assistantRowIdForTurn,
@@ -25,8 +27,8 @@ import { dispatchFirstFor, selectTurnProducer } from './dispatch-first'
 import { observeTurnCancellation } from './cancellation'
 import { admissionServerTiming, errorResponse, userPartsWithFiles, type AdmittedTurn, type TurnProgressCallback } from './turn-admission'
 import {
-  abortOnSignal, concatStreams, failureCodeOf, failureReasonOf, isVisibleOutput, isVisibleText, serverFailureData, tapRawEvents,
-  withStreamHeartbeat,
+  abortOnSignal, concatStreams, failureCodeOf, failureReasonOf, holdProjectionLease, isVisibleOutput, isVisibleText,
+  serverFailureData, tapRawEvents, withStreamHeartbeat,
 } from './turn-event-stream'
 import type {
   ChatTurnLifecycleComplete,
@@ -352,6 +354,7 @@ export interface AdmittedTurnState<TContext> {
   draft: AssistantDraftWriter | undefined
   tap: BufferedTurnTap | undefined
   nativeTiming: NativeTimingTransfer | undefined
+  projection?: NativeCompletionProjection
   completionHandoff: boolean
   completionHandoffPromise: Promise<void> | undefined
   lockAcquired: boolean
@@ -564,6 +567,8 @@ function createTurnEngine<TContext, TResource>(
           if (options.onRawEvent) {
             source = tapRawEvents(source, (event) => options.onRawEvent!(event, context), log)
           }
+          // A handed-off turn's owner writes its answer once this request stops forwarding it (`projection`).
+          source = holdProjectionLease(source, () => state.projection, NATIVE_PROJECTION_RENEW_INTERVAL_MS, log)
           if (options.heartbeat) {
             source = withStreamHeartbeat(source, options.heartbeat.intervalMs, options.heartbeat.event)
           }
@@ -748,7 +753,9 @@ function startTurnDrain<TContext>(
       // observation stop, never a terminal verdict for that owner. The
       // trace is this request's own record, so it ends here.
       endTrace(failed, drainError)
-      await Promise.all([state.tap!.detach(), state.nativeTiming?.flush(), exportTrace()])
+      await Promise.all([state.tap!.detach(), state.nativeTiming?.flush(), exportTrace(),
+        state.projection?.end().catch((err: unknown) => log('[chat-routes] projection lease end failed', {
+          turnId: turnStreamId, error: err instanceof Error ? err.message : String(err) }))])
       return
     }
     const finalize = trace.start('persist.finalize', 'persist')

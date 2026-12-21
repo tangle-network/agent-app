@@ -4,7 +4,7 @@
 
 Source: `src/chat-routes/index.ts`
 
-361 exports.
+362 exports.
 
 ### `AbortAttachmentWriteFn`
 
@@ -1732,6 +1732,14 @@ type NativeCompletionObservation
 
 ```ts
 interface NativeCompletionObservationOptions
+```
+
+### `NativeCompletionProjection`
+
+`interface` — A lease that says a request still projects a handed-off turn.
+
+```ts
+interface NativeCompletionProjection
 ```
 
 ### `NativeCompletionReceipt`

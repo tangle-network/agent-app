@@ -1,9 +1,18 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   runNativeCompletionWorkflow,
   type NativeCompletionWorkflowPayload,
 } from './native-completion-workflow'
 import type { CloudflareWorkflowStepLike } from './detached-turn-workflow'
+import { createNativeCompletionOwner } from './native-completion-owner'
+import { NATIVE_COMPLETION_PROJECTION_LEASE_MS, type NativeCompletionPayload } from './native-completion-store'
+import type { NativeCompletionSessionSource } from '../chat-routes/native-completion'
+import type { NativeCompletionHandoffOptions } from '../chat-routes/native-turn-timing'
+import type { ChatTurnMessageStore } from '../chat-routes/turn-route-contracts'
+import { TURN_EVENTS_MIGRATION_SQL } from '../stream/turn-buffer'
+import { createMemoryTurnStreamHarness, MEMORY_TURN_STREAM_AUTH_SECRET } from '../turn-stream/memory'
+import { createTurnTrace } from '../turn-trace/recorder'
+import { sqliteD1 } from '../../tests/launch-invariants/sqlite-d1'
 
 function workflowStep(): { step: CloudflareWorkflowStepLike; calls: string[] } {
   const calls: string[] = []
@@ -299,5 +308,157 @@ describe('runNativeCompletionWorkflow', () => {
     expect(sleeps.at(-1)).toBe(30)
     // A fixed 5 s wait would take 8,640 steps here; Cloudflare allows 10,000.
     expect(steps).toBeLessThan(1_700)
+  })
+})
+
+/** The Workflow's first two minutes of polls are 5 s apart. */
+const POLL_MS = 5_000
+
+/**
+ * The shipped owner on a migrated SQLite D1, its Workflow and the TurnStreamDO lock, observing one box run that is live
+ * until `endWork`. Only `Date` is faked: each Workflow sleep moves the clock by its own duration.
+ */
+async function projectionHarness() {
+  const db = sqliteD1(`${TURN_EVENTS_MIGRATION_SQL};
+    CREATE TABLE message(id TEXT PRIMARY KEY, thread TEXT, role TEXT, content TEXT, parts TEXT);
+    CREATE TABLE native_completion (execution_id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL, checkpoint TEXT NOT NULL,
+      state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'closed')), owner_lease_until INTEGER NOT NULL,
+      closed_at INTEGER, updated_at INTEGER NOT NULL, finalized_at INTEGER, vault_reconciled_at INTEGER)`)
+  const messages: ChatTurnMessageStore = {
+    async listMessages(thread) {
+      return db.sqlite.prepare<[string], { id: string; role: 'user' | 'assistant'; content: string; parts: string }>(
+        'SELECT id, role, content, parts FROM message WHERE thread = ? ORDER BY rowid').all(thread).map(row => ({ ...row, parts: JSON.parse(row.parts) }))
+    },
+    async appendMessage(input) {
+      const id = input.id ?? crypto.randomUUID()
+      db.sqlite.prepare('INSERT INTO message VALUES (?, ?, ?, ?, ?)').run(id, input.threadId, input.role, input.content, JSON.stringify(input.parts ?? []))
+      return { id }
+    },
+    async updateMessage(id, patch) {
+      if (patch.content !== undefined) db.sqlite.prepare('UPDATE message SET content = ? WHERE id = ?').run(patch.content, id)
+      return { id }
+    },
+  }
+  const owner = createNativeCompletionOwner<NativeCompletionPayload, NativeCompletionSessionSource>({
+    database: db.d1, table: 'native_completion', messages, model: () => 'native/model',
+    lock: { namespace: createMemoryTurnStreamHarness().namespace, auth: { secret: MEMORY_TURN_STREAM_AUTH_SECRET } },
+    workflow: { prefix: 'projection', binding: {
+      create: async () => ({ status: async () => ({ status: 'queued' }) }),
+      get: async () => { throw new Error('Each registration creates its own Workflow') },
+    } },
+    reconcile: async () => true,
+  })
+  let workEndsAt = Infinity
+  const live = () => Date.now() < workEndsAt
+  const source = {
+    findCompletedTurn: async () => live() ? null
+      : { turnId: 'native-1', sessionId: 'session-1', completedAt: new Date().toISOString(), result: { text: 'The answer', success: true } },
+    session: () => ({
+      status: async () => ({ id: 'session-1', status: live() ? 'running' : 'idle' }),
+      runs: async () => [{ executionId: 'native-1', sessionId: 'session-1', status: live() ? 'active' : 'completed',
+        startedAt: 1, eventCount: 1, lastEventId: '1' }],
+      messages: async () => [],
+    }),
+  } as unknown as NativeCompletionSessionSource
+  const registeredAt = Date.now()
+  const payload: NativeCompletionPayload = {
+    executionId: 'turn-1', nativeExecutionId: 'native-1', turnId: 'native-1', sessionId: 'session-1', workspaceId: 'workspace',
+    threadId: 'thread', userId: 'member', turnStreamId: 'stream-1', registeredAt,
+    lock: { workspaceId: 'workspace', threadId: 'thread', scope: 'workspace', executionId: 'turn-1', lockId: 'lock-1' },
+  }
+  const trace = createTurnTrace({ startedAt: registeredAt, executionId: 'turn-1' })
+  let handoff: NativeCompletionHandoffOptions | undefined
+  const registration = await owner.register({ payload, trace, turnStartedAt: registeredAt, source,
+    timing: { startedAt: registeredAt, phases: () => ({}), concurrent: () => ({}), queries: () => ({}) },
+    handoffCompletion: async options => { handoff = options } })
+  const closedAt = () => db.sqlite.prepare<[], { closed_at: number | null }>('SELECT closed_at FROM native_completion').get()!.closed_at
+  return {
+    owner, payload, source, registeredAt, registration,
+    projection: () => handoff!.projection!,
+    endWork: (afterMs: number) => { workEndsAt = registeredAt + afterMs; return workEndsAt },
+    closedAt,
+    answer: () => db.sqlite.prepare<[], { content: string }>("SELECT content FROM message WHERE role = 'assistant'").get()?.content,
+    status: () => db.sqlite.prepare<[], { status: string }>('SELECT status FROM turn_status').get()?.status,
+    /** Run the owner's Workflow to its end; `beforeEachPoll` runs at each observation's clock. */
+    workflow: (beforeEachPoll: () => void | Promise<void> = () => {}) => runNativeCompletionWorkflow(owner.workflow({
+      event: { payload }, initialize: () => {}, source: async () => source,
+      step: {
+        do: async <T>(name: string, callback: (context: unknown) => Promise<T>) => {
+          if (name.includes(':observe:drive:')) await beforeEachPoll()
+          return callback(undefined)
+        },
+        sleep: async (_name: string, duration) => {
+          vi.setSystemTime(Date.now() + (typeof duration === 'number' ? duration : Number(duration.split(' ')[0]) * 1_000))
+        },
+      },
+      settle: async () => {}, timing: async () => {}, exportTrace: async () => {},
+    })),
+  }
+}
+
+describe('native completion projection lease', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  // Disco #1015: the operator API's request died 33 s in, the box finished at 35 s and the answer was written at 159 s,
+  // because each observation of the live run renewed the lease for 120 s.
+  it.each<[string, number]>([
+    ['inside the lease its registration took', 12_000],
+    ['after that lease lapsed', 35_000],
+  ])('writes the answer of a turn whose request stopped projecting within one lease and one poll when its work ends %s', async (_case, workMs) => {
+    const peer = await projectionHarness()
+    const workEndedAt = peer.endWork(workMs)
+
+    const receipt = await peer.workflow()
+
+    expect(receipt).toMatchObject({ state: 'completed', text: 'The answer' })
+    expect(peer.answer()).toBe('The answer')
+    expect(peer.status()).toBe('complete')
+    expect(peer.closedAt()! - workEndedAt).toBeLessThanOrEqual(NATIVE_COMPLETION_PROJECTION_LEASE_MS + POLL_MS)
+    // Until the lease lapsed, the request could still have released the turn early: the Workflow left it alone.
+    expect(peer.closedAt()).toBeGreaterThanOrEqual(peer.registeredAt + NATIVE_COMPLETION_PROJECTION_LEASE_MS)
+  })
+
+  it('never closes the admission under a request that keeps projecting, and takes it over once the request lets go', async () => {
+    const peer = await projectionHarness()
+    peer.endWork(35_000)
+    let letGoAt: number | undefined
+
+    // The route's keepalive, here once per poll: 5 s apart for two minutes, then 15 s.
+    await peer.workflow(async () => {
+      if (Date.now() - peer.registeredAt < 200_000) return peer.projection().renew()
+      if (letGoAt !== undefined) return
+      letGoAt = Date.now()
+      await peer.projection().end()
+    })
+
+    expect(letGoAt).toBeDefined()
+    expect(peer.closedAt()).toBeGreaterThanOrEqual(letGoAt!)
+    expect(peer.closedAt()! - letGoAt!).toBeLessThanOrEqual(POLL_MS)
+    expect(peer.answer()).toBe('The answer')
+  })
+
+  it("writes the answer in the request's early release only when the request closed the admission itself", async () => {
+    // The request sees the turn finish while it projects: its early release writes the answer at once.
+    const first = await projectionHarness()
+    first.endWork(10_000)
+    vi.setSystemTime(first.registeredAt + 10_000)
+    await first.registration.projectionEnded(true)
+    expect(first.answer()).toBe('The answer')
+    expect(first.status()).toBe('complete')
+
+    // The request stopped renewing; the Workflow closed the admission and owns the answer. A late early release writes nothing.
+    vi.setSystemTime(new Date('2026-12-20T13:00:00Z'))
+    const late = await projectionHarness()
+    late.endWork(30_000)
+    vi.setSystemTime(late.registeredAt + 30_000)
+    expect(await late.owner.observe(late.payload, late.source)).toMatchObject({ state: 'completed' })
+    expect(late.closedAt()).toBe(late.registeredAt + 30_000)
+    await late.registration.projectionEnded(true)
+    expect(late.answer()).toBeUndefined()
+    expect(late.status()).toBe('running')
   })
 })
