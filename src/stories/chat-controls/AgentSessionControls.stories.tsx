@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { AgentSessionControls, ChoicePicker } from '../../web-react/agent-session-controls'
-import { AutoClick } from './fixtures'
+import { AutoClick, catalogModels, DEFAULT_MODEL_ID } from './fixtures'
+import type { Harness } from '../../harness'
 import { Button } from '@tangle-network/ui/primitives'
 import { ChatWorkspace } from '../workspace/ChatRail.stories'
 
@@ -9,6 +10,19 @@ export default { title: 'Chat controls/Session settings', component: AgentSessio
 type Story = StoryObj
 // The workspace fills the page; under the default centred layout it shrank to the width of its sidebar.
 export const InChat: Story = { parameters: { layout: 'fullscreen' }, render: () => <ChatWorkspace /> }
+
+/** Open session settings, find Claude Code to see why it is unavailable, then choose Pi. */
+function SearchableHarnesses() {
+  const [harness, choose] = useState<Harness>('opencode')
+  const [model, select] = useState(DEFAULT_MODEL_ID)
+  const [effort, setEffort] = useState('medium')
+  return <AgentSessionControls models={catalogModels} model={model} onModelChange={select}
+    harness={harness} onHarnessChange={choose} effort={effort} onEffortChange={setEffort}
+    harnessOffer={{ opencode: {}, codex: {}, 'kimi-code': {}, pi: {}, prime: {}, exo: {},
+      'claude-code': { unavailableReason: 'Connect an account first' } }} />
+}
+export const FindCodingAgent: Story = { render: () => <SearchableHarnesses /> }
+
 const collections = ['Drafts', 'Saved'] as const
 const documents = {
   Drafts: ['Workshop notes', 'Budget proposal', 'Design review'],

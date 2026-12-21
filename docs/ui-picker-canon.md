@@ -8,7 +8,7 @@ Pass the model catalogue, saved model ID, current harness and their change handl
 
 For each model and harness, supply the ordered list of supported IDs in `effortLevels`. Use an empty list for a model without thinking. The shared control uses the nearest allowed level and explains the change. It remembers the person's preferred level across model changes. To save that preference across visits, pass `thinking.wish` and `thinking.onWishChange`. Pass `thinking.order` for a product-specific ladder. `thinking.onChange` reports the level to run, including `undefined` when the model has no levels.
 
-Model IDs can identify a particular account. A product with this kind of catalogue supplies `harnessOffer` and resolves the pair itself. Supply `harnessLockReason` when the current chat must stay on the same backend. A model change respects that lock.
+Model IDs can identify a particular account. A product with this kind of catalogue supplies `harnessOffer` and resolves the pair itself. Supply `harnessLockReason` when the current chat must stay on the same backend. A model change respects that lock. The coding agent menu uses `ChoicePicker` in the composer’s `runsOnPicker` slot. Long lists show how many agents can run. Search includes unavailable rows so people can see the reason.
 
 ## Forms and other settings
 

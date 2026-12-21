@@ -126,8 +126,16 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
   // A portaled menu is outside the form's tab order. Enter it after placement
   // and put Tab back on the trigger so the browser advances to the next field.
   const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (locked || disabled || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return
+    if (locked || disabled || event.altKey || event.metaKey || event.ctrlKey) return
     const { key } = event
+    // usePopover reserves Escape during capture in a dialog. Clear this filter before dismissing the popup.
+    if (open && key === 'Escape' && filter && event.target === find.current) {
+      event.preventDefault()
+      event.stopPropagation()
+      setFilter('')
+      return
+    }
+    if (event.defaultPrevented) return
     if (open && key === 'Tab') {
       triggerRef.current?.focus({ preventScroll: true })
       setOpen(false)
@@ -146,7 +154,6 @@ export function ChoicePicker({ value, onChange, options, placeholder = '', fullW
       return
     }
     if (event.target === find.current && !direction) {
-      if (key === 'Escape' && filter) { event.preventDefault(); event.stopPropagation(); setFilter(''); return }
       if (key === 'Enter' && !event.nativeEvent.isComposing) {
         event.preventDefault()
         const rows = choices()
@@ -420,7 +427,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
     : (props.availableHarnesses ?? Object.keys(HARNESS_LABELS).filter(isHarness))
       .filter(id => id === harness || isModelCompatibleWithHarness(id, model))
   const harnesses = Array.from(new Set([harness, ...available])).map(value => ({
-    value, label: harnessLabel(value),
+    value, label: harnessLabel(value), icon: <HarnessGlyph harness={value} className="h-5 w-5" />,
     description: harnessLockReason ?? harnessOffer?.[value]?.unavailableReason ?? HARNESS_LABELS[value]?.[1],
     disabled: harnessLockReason !== undefined || (harnessOffer && !harnessOffer[value]) || !!harnessOffer?.[value]?.unavailableReason,
   }))
@@ -437,8 +444,9 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
         groups={props.modelGroups} footer={props.modelFooter} loading={props.modelsLoading}
         onOpenChange={props.onModelPickerOpenChange} renderProviderBadge={props.renderProviderBadge} />
         : <ComposerModelPicker {...options} value={model} onChange={onModel} />}
-      harness={props.showHarness === false ? undefined : { value: harness, options: harnesses,
-        onChange: value => { if (isHarness(value)) onHarness(value) } }}
+      runsOnPicker={props.showHarness === false ? undefined : <ChoicePicker aria-label={`Runs on ${harnessLabel(harness)}`}
+        variant={props.variant ?? 'quiet'} lockReason={harnessLockReason} value={harness} options={harnesses}
+        onChange={value => { if (isHarness(value)) onHarness(value) }} />}
       thinking={{ defaultWish: props.effort, ...thinking,
         stops: selected?.supportsReasoning === false ? [] : (props.effortLevels ?? reconcileEffortLevels(props.effort)).map(level => level.id),
         onChange: effective => {
