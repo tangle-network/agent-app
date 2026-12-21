@@ -127,7 +127,14 @@ describe('ChatComposer — mention path', () => {
     dt.items.add(new File(['plan'], 'sheet.pdf', { type: 'application/pdf' }))
     dt.setData('text/plain', 'file:///tmp/sheet.pdf\nWhat changed?')
     dt.setData('text/html', '<p>Other clipboard representation</p>')
-    fireEvent.paste(editor, { clipboardData: dt })
+    // ProseMirror constructs a second, empty ClipboardEvent for pasteText.
+    // jsdom lacks that constructor. The outer paste still has the actual data.
+    vi.stubGlobal('ClipboardEvent', Event)
+    try {
+      fireEvent.paste(editor, { clipboardData: dt })
+    } finally {
+      vi.unstubAllGlobals()
+    }
     expect(onAttach).toHaveBeenCalledTimes(1)
     expect(editor.textContent).toBe('What changed?')
     expect(onSend).not.toHaveBeenCalled()

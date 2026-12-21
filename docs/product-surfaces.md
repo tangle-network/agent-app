@@ -60,6 +60,8 @@ Use the default paperclip for files alone. To put files and other tools behind o
 
 When a pasted picture comes with a question, keep the question at the cursor. The textarea and mention editor discard file-manager placeholders. To replace the default chips, pass `renderPendingFiles` and show each file’s status and relevant actions. The host owns local preview URLs and releases them when the file leaves the queue. See the [local previews story](../src/stories/chat-controls/ChatComposer.stories.tsx).
 
+If a host handles a folder paste before it reaches the composer, read `clipboardProse(event.clipboardData)` from `@tangle-network/agent-app/web-react` synchronously. Stop propagation for files the host consumes. Leave the textarea’s default paste alone when `native` is true. Otherwise prevent it and insert any nonempty `text` at the selection.
+
 ## Open a worker or artifact from chat
 
 Keep the director conversation in the maintained workspace. A recorded assignment opens the worker who received it, and a file opens the version the producer saved. Keep the parent mounted so the reader can return to the same message and keyboard target.
