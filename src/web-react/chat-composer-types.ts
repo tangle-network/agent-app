@@ -212,6 +212,9 @@ export interface ChatComposerProps {
   renderAttachButton?: (picker: { openFilePicker: () => void; disabled: boolean }) => ReactNode
   onAttachFolder?: (files: FileList) => void
   pendingFiles?: ComposerFile[]
+  /** Replace the built-in chips for a nonempty queue. The host renders remove,
+   * retry and status affordances. Staging and send readiness are unchanged. */
+  renderPendingFiles?: (files: readonly ComposerFile[]) => ReactNode
   onRemoveFile?: (id: string) => void
   /** Pass it and a chip with `status: 'error'` gains a retry button. */
   onRetryFile?: (id: string) => void

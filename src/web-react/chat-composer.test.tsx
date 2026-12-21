@@ -645,6 +645,63 @@ function pickerInput(container: HTMLElement): HTMLInputElement {
 }
 
 describe('ChatComposer file ingress', () => {
+  it('attaches once and leaves real prose to native paste, including when the file is refused', () => {
+    const onAttach = vi.fn()
+    const onRejectFiles = vi.fn()
+    const onSend = vi.fn()
+    render(<ChatComposer onSend={onSend} onAttach={onAttach} accept="image/*" onRejectFiles={onRejectFiles} />)
+    const input = screen.getByLabelText('Message input')
+    const board = new DataTransfer()
+    board.items.add(makeFile('image.png', 'image/png'))
+    board.setData('text/plain', 'Does this match the drawing?')
+    expect(fireEvent.paste(input, { clipboardData: board })).toBe(true)
+    expect(onAttach).toHaveBeenCalledTimes(1)
+    expect(onAttach.mock.calls[0]![0][0].name).toBe('pasted-image-1.png')
+    const refused = new DataTransfer()
+    refused.items.add(makeFile('notes.pdf', 'application/pdf'))
+    refused.setData('text/plain', 'Keep this question too.')
+    expect(fireEvent.paste(input, { clipboardData: refused })).toBe(true)
+    expect(onRejectFiles).toHaveBeenCalledTimes(1)
+    expect(onAttach).toHaveBeenCalledTimes(1)
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('suppresses file-manager names and paths, never the accompanying question', () => {
+    const onAttach = vi.fn()
+    render(<ChatComposer onSend={vi.fn()} onAttach={onAttach} initialValue="Check this." />)
+    const input = screen.getByLabelText('Message input') as HTMLTextAreaElement
+    const board = new DataTransfer()
+    board.items.add(makeFile('Room 3.pdf', 'application/pdf'))
+    for (const placeholder of ['Room 3.pdf', '/tmp/Room 3.pdf', 'file:///tmp/Room%203.pdf', 'C:\\Files\\Room 3.pdf', '\uFFFC']) {
+      board.setData('text/plain', placeholder)
+      expect(fireEvent.paste(input, { clipboardData: board })).toBe(false)
+    }
+    input.focus()
+    input.setSelectionRange(6, 10)
+    board.setData('text/plain', 'file:///tmp/Room%203.pdf\r\nthe finish')
+    expect(fireEvent.paste(input, { clipboardData: board })).toBe(false)
+    expect(input.value).toBe('Check the finish.')
+    expect(input.selectionStart).toBe(16)
+    expect(onAttach).toHaveBeenCalledTimes(6)
+  })
+
+  it('lets a host render the queue without changing which files are ready to send', () => {
+    const onSend = vi.fn()
+    const pending = { id: 'one', name: 'door.png', kind: 'file', status: 'uploading' } as const
+    const preview = vi.fn((files: readonly { name: string }[]) => <div>Preview of {files[0]!.name}</div>)
+    const { rerender } = render(<ChatComposer onSend={onSend} renderPendingFiles={preview} />)
+    expect(preview).not.toHaveBeenCalled()
+    rerender(<ChatComposer onSend={onSend} renderPendingFiles={preview} pendingFiles={[pending]} />)
+    expect(screen.getByText('Preview of door.png')).toBeTruthy()
+    expect(screen.queryByText('door.png')).toBeNull()
+    const send = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement
+    expect(send.disabled).toBe(true)
+    rerender(<ChatComposer onSend={onSend} renderPendingFiles={preview} pendingFiles={[{ ...pending, status: 'ready' }]} />)
+    expect(send.disabled).toBe(false)
+    fireEvent.click(send)
+    expect(onSend).toHaveBeenCalledTimes(1)
+  })
+
   it('lets one tools menu open the same native picker without a second attach button', () => {
     const onAttach = vi.fn()
     const renderAttachButton = vi.fn(({ openFilePicker, disabled }: { openFilePicker: () => void; disabled: boolean }) =>
