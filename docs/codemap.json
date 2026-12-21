@@ -30178,6 +30178,12 @@
           "doc": null
         },
         {
+          "name": "clipboardProse",
+          "kind": "function",
+          "signature": "(data: DataTransfer) => { text: string; native: boolean; }",
+          "doc": "Some file managers put the local paths or names in the plain-text flavor."
+        },
+        {
           "name": "CodeLanguage",
           "kind": "type",
           "signature": "type CodeLanguage",
@@ -30840,7 +30846,7 @@
         {
           "name": "filterAcceptedFiles",
           "kind": "function",
-          "signature": "(files: File[] | FileList, accept?: string | undefined) => { accepted: File[]; rejected: ComposerFileRejection[]; }",
+          "signature": "(files: FileList | File[], accept?: string | undefined) => { accepted: File[]; rejected: ComposerFileRejection[]; }",
           "doc": "Splits a batch into what the `accept` list admits and what it refuses."
         },
         {
