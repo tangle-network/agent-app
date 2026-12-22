@@ -25534,6 +25534,275 @@
       ]
     },
     {
+      "id": "./tasks",
+      "source": "src/tasks/index.ts",
+      "dependsOn": [
+        "crypto",
+        "record"
+      ],
+      "error": null,
+      "exports": [
+        {
+          "name": "createD1TaskStore",
+          "kind": "function",
+          "signature": "<Statement extends TaskD1Statement>(db: TaskD1Database<Statement>) => TaskStore",
+          "doc": "{@link TaskStore} over D1, using the tables in {@link TASKS_D1_SCHEMA_SQL}."
+        },
+        {
+          "name": "createInMemoryTaskStore",
+          "kind": "function",
+          "signature": "() => TaskStore",
+          "doc": "{@link TaskStore} for tests and evaluation shells."
+        },
+        {
+          "name": "CreateTaskInput",
+          "kind": "interface",
+          "signature": "interface CreateTaskInput",
+          "doc": null
+        },
+        {
+          "name": "createTaskService",
+          "kind": "function",
+          "signature": "(options: TaskServiceOptions) => TaskService",
+          "doc": "The engine over a store."
+        },
+        {
+          "name": "defineTaskKind",
+          "kind": "function",
+          "signature": "(input: TaskKindInput) => TaskKind",
+          "doc": "Check a task kind when the app loads, so a misspelled state or action fails there and not days into a customer's task."
+        },
+        {
+          "name": "DispatchTaskInput",
+          "kind": "interface",
+          "signature": "interface DispatchTaskInput",
+          "doc": null
+        },
+        {
+          "name": "isOpenTask",
+          "kind": "function",
+          "signature": "(task: Pick<TaskRecord, \"completedAt\">) => boolean",
+          "doc": null
+        },
+        {
+          "name": "TaskActionContext",
+          "kind": "interface",
+          "signature": "interface TaskActionContext",
+          "doc": null
+        },
+        {
+          "name": "TaskActionDone",
+          "kind": "interface",
+          "signature": "interface TaskActionDone",
+          "doc": null
+        },
+        {
+          "name": "TaskActionHandler",
+          "kind": "interface",
+          "signature": "interface TaskActionHandler",
+          "doc": null
+        },
+        {
+          "name": "TaskActionHandlers",
+          "kind": "type",
+          "signature": "type TaskActionHandlers",
+          "doc": null
+        },
+        {
+          "name": "TaskActionNotStarted",
+          "kind": "class",
+          "signature": "class TaskActionNotStarted",
+          "doc": "Throw from an external action when its effect certainly did not happen, so it can be retried."
+        },
+        {
+          "name": "TaskActionPending",
+          "kind": "interface",
+          "signature": "interface TaskActionPending",
+          "doc": "The work continues elsewhere."
+        },
+        {
+          "name": "TaskActionResult",
+          "kind": "type",
+          "signature": "type TaskActionResult",
+          "doc": null
+        },
+        {
+          "name": "TaskActionSpec",
+          "kind": "interface",
+          "signature": "interface TaskActionSpec",
+          "doc": null
+        },
+        {
+          "name": "TaskActor",
+          "kind": "interface",
+          "signature": "interface TaskActor",
+          "doc": "Who acted."
+        },
+        {
+          "name": "taskBrief",
+          "kind": "function",
+          "signature": "(task: TaskRecord, history: readonly TaskEvent[], kind: TaskKind, step?: { action?: string | undefined; trigger?: { eve…",
+          "doc": "The prompt for the agent doing a task's next step."
+        },
+        {
+          "name": "TaskCallResult",
+          "kind": "type",
+          "signature": "type TaskCallResult",
+          "doc": "Callers must check `succeeded`."
+        },
+        {
+          "name": "TaskD1Database",
+          "kind": "interface",
+          "signature": "interface TaskD1Database",
+          "doc": null
+        },
+        {
+          "name": "TaskD1Statement",
+          "kind": "interface",
+          "signature": "interface TaskD1Statement",
+          "doc": "Structural subset of Cloudflare D1; `batch` must be one transaction, as D1's is."
+        },
+        {
+          "name": "TaskEvent",
+          "kind": "interface",
+          "signature": "interface TaskEvent",
+          "doc": "One line of the append-only timeline, ordered by `revision` then `index`."
+        },
+        {
+          "name": "TaskEventType",
+          "kind": "type",
+          "signature": "type TaskEventType",
+          "doc": null
+        },
+        {
+          "name": "TaskEvidence",
+          "kind": "interface",
+          "signature": "interface TaskEvidence",
+          "doc": null
+        },
+        {
+          "name": "TaskKind",
+          "kind": "interface",
+          "signature": "interface TaskKind",
+          "doc": "A checked definition from {@link defineTaskKind }."
+        },
+        {
+          "name": "TaskKindInput",
+          "kind": "interface",
+          "signature": "interface TaskKindInput",
+          "doc": null
+        },
+        {
+          "name": "TaskListFilter",
+          "kind": "interface",
+          "signature": "interface TaskListFilter",
+          "doc": null
+        },
+        {
+          "name": "TaskNeed",
+          "kind": "type",
+          "signature": "type TaskNeed",
+          "doc": "One thing only a person can do."
+        },
+        {
+          "name": "taskNeeds",
+          "kind": "function",
+          "signature": "(task: TaskRecord) => TaskNeed[]",
+          "doc": "What a task is waiting on a person for, for an inbox or a badge."
+        },
+        {
+          "name": "TaskRecord",
+          "kind": "interface",
+          "signature": "interface TaskRecord",
+          "doc": null
+        },
+        {
+          "name": "TaskRefusalCode",
+          "kind": "type",
+          "signature": "type TaskRefusalCode",
+          "doc": null
+        },
+        {
+          "name": "TaskRun",
+          "kind": "interface",
+          "signature": "interface TaskRun",
+          "doc": "One open action on a task."
+        },
+        {
+          "name": "TaskRunStatus",
+          "kind": "type",
+          "signature": "type TaskRunStatus",
+          "doc": null
+        },
+        {
+          "name": "TASKS_D1_SCHEMA_SQL",
+          "kind": "const",
+          "signature": "\"\\nCREATE TABLE agent_task (\\n id TEXT PRIMARY KEY,\\n workspace_id TEXT NOT NULL,\\n kind TEXT NOT NULL,\\n state TEXT NO…",
+          "doc": "Apply once through the app's migration runner."
+        },
+        {
+          "name": "TaskService",
+          "kind": "interface",
+          "signature": "interface TaskService",
+          "doc": null
+        },
+        {
+          "name": "TaskServiceOptions",
+          "kind": "interface",
+          "signature": "interface TaskServiceOptions",
+          "doc": null
+        },
+        {
+          "name": "TaskStateSpec",
+          "kind": "interface",
+          "signature": "interface TaskStateSpec",
+          "doc": null
+        },
+        {
+          "name": "TaskStore",
+          "kind": "interface",
+          "signature": "interface TaskStore",
+          "doc": "Persistence."
+        },
+        {
+          "name": "TaskTerminal",
+          "kind": "type",
+          "signature": "type TaskTerminal",
+          "doc": "How a task can end."
+        },
+        {
+          "name": "TaskTimer",
+          "kind": "interface",
+          "signature": "interface TaskTimer",
+          "doc": "A time trigger, counted from entering the state."
+        },
+        {
+          "name": "TaskVerdict",
+          "kind": "interface",
+          "signature": "interface TaskVerdict",
+          "doc": "The result of checking an outcome."
+        },
+        {
+          "name": "TaskVerifySpec",
+          "kind": "interface",
+          "signature": "interface TaskVerifySpec",
+          "doc": null
+        },
+        {
+          "name": "TickInput",
+          "kind": "interface",
+          "signature": "interface TickInput",
+          "doc": null
+        },
+        {
+          "name": "TickReport",
+          "kind": "interface",
+          "signature": "interface TickReport",
+          "doc": null
+        }
+      ]
+    },
+    {
       "id": "./teams",
       "source": "src/teams/index.ts",
       "dependsOn": [],

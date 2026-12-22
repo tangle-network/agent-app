@@ -25,7 +25,7 @@ navigable and is the seam a future package split would cut along.
   L1  Core mechanism      tools · runtime · sandbox · eval · trace · platform · config
       (substrate peers)    knowledge-loop · profile · run · preset-cloudflare · missions·*
         │  depends on ▼
-  L0  Foundation          crypto · web · stream · redact · harness · missions · store
+  L0  Foundation          crypto · web · stream · redact · harness · missions · tasks · store
       (zero peers)         prompt · model-resolution · policy-filters · tangle · delegation · skills · knowledge
                            toolbelt · integrations · interactions · billing · eval-campaign · assets
                            brand-extraction · studio · work-product · email
@@ -40,7 +40,8 @@ L1 `trace` and L3 `web-react`, so it's drawn spanning the boundary.)
 Pure mechanism behind callback seams. Import nothing from the package; safe
 anywhere. `crypto` (AES-GCM fields) · `web` (request/body/rate-limit utils) ·
 `stream` (SSE normalize + resumable turn buffer) · `redact` (PII) · `harness` ·
-`missions` (durable step machine over a storage port) · `store` · `prompt` ·
+`missions` (durable step machine over a storage port) · `tasks` *(an outcome
+kept moving over days: app-defined states, timers, approvals, verification)* · `store` · `prompt` ·
 `model-resolution` · `policy-filters` *(typed product admission policy over
 models: predicates + combinators, fail-closed checks, and a
 browser-safe catalog filter for pickers; metadata is product data — see
@@ -101,6 +102,7 @@ consumer of L0/L1 installs none of them): `konva`/`react-konva` → only
 | A new structured agent→app tool (proposal/citation/custom) | `tools` — `defineAppTool` + a dispatch case |
 | A bounded turn tool-loop or model/stream adapter | `runtime` |
 | Durable multi-step work (gates, budgets, schedules) | `missions` |
+| An outcome that waits on people for days and must be verified (follow-ups, replies, sign-off) | `tasks` |
 | Per-turn sandbox streaming / question detection | `sandbox` — `streamSandboxPrompt` and `driveSandboxTurn` accept one server-resolved `profile`; both share profile selection, validation, limits, and fingerprinting |
 | A value computed once and read by every isolate in a data center until it expires (a connected-tool catalog, a billing verdict) | `sandbox` — `createWarmCache(namespace, { isolate?, env? })`: isolate `Map`, then the Workers cache; `forget` drops both. `isolate: false` when a refusal must end it in every isolate of the data center at once (the Workers cache is per data center) |
 | Preventing two requests from provisioning the same workspace box | `sandbox` — `runForegroundSandboxSingleFlight` over an inspectable claim store |
