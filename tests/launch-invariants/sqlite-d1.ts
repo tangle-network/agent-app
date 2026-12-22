@@ -8,15 +8,19 @@ export interface SqliteD1 {
   sqlite: Database.Database
   d1: {
     prepare(sql: string): SqliteStatement
-    batch(statements: SqliteStatement[]): Promise<unknown[]>
+    batch(statements: SqliteStatement[]): Promise<StatementResult[]>
   }
 }
+
+interface StatementResult { success: true; meta: { changes: number; rows_read: number } }
 
 interface SqliteStatement {
   bind(...values: unknown[]): SqliteStatement
   all<T = Record<string, unknown>>(): Promise<{ results: T[]; meta: { rows_read: number } }>
   first<T = Record<string, unknown>>(): Promise<T | null>
-  run(): Promise<{ success: true; meta: { changes: number; rows_read: number } }>
+  run(): Promise<StatementResult>
+  /** `run` without the promise, so a batch cannot interleave with another caller. */
+  runSync(): StatementResult
   raw(): Promise<unknown[][]>
 }
 
@@ -60,8 +64,11 @@ export function sqliteD1(schema = ''): SqliteD1 {
         return (sqlite.prepare(sql).get(...values) as T | undefined) ?? null
       },
       async run() {
+        return this.runSync()
+      },
+      runSync() {
         const info = sqlite.prepare(sql).run(...values)
-        return { success: true as const, meta: { changes: info.changes, rows_read: 0 } }
+        return { success: true, meta: { changes: info.changes, rows_read: 0 } }
       },
       async raw() {
         return sqlite.prepare(sql).raw().all(...values) as unknown[][]
@@ -73,7 +80,8 @@ export function sqliteD1(schema = ''): SqliteD1 {
     d1: {
       prepare: (sql) => statement(sql),
       async batch(statements) {
-        return Promise.all(statements.map((stmt) => stmt.run()))
+        // One transaction, as in D1: a failing statement undoes the whole batch.
+        return sqlite.transaction(() => statements.map((stmt) => stmt.runSync()))()
       },
     },
   }

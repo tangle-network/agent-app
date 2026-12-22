@@ -14,6 +14,7 @@ Run durability belongs to the sandbox runtime: turn admission, its execution led
 Name what kind of workflow you mean:
 - A platform workflow is the Tangle platform's workflow engine (definitions, triggers, steps, runs), owned by agent-container.
 - A routine is business work an agent app completes for its customer, recurring or triggered, such as a daily brief, an outreach cadence or a guest job. It is product configuration and runs on platform workflows or AgentGraph runs, never on app-local orchestration.
+- A task (`/tasks`) is an app's durable record of one outcome: its state, timers, approvals and evidence. It holds no execution; its actions start agent runs, routines or platform workflows and record what came back.
 - An AgentGraph is an agent-runtime graph of roles, routes and gates for multi-agent work.
 - Cloudflare Workflows and Durable Objects are not job runners for this package or a product, and GitHub workflows are only CI and release.
 A missing guarantee is fixed in agent-container.

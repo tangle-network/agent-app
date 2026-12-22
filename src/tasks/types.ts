@@ -22,7 +22,8 @@ export interface TaskStateSpec {
   terminal?: TaskTerminal
   /**
    * Event name to next state. Besides the app's own events the engine raises
-   * `<action>:done`, `<action>:failed` and `<action>:rejected`.
+   * `<action>:done`, `<action>:failed` and `<action>:rejected`. A failure no
+   * state handles stops the task for a person.
    */
   on?: Readonly<Record<string, string>>
   /** Actions queued each time the state is entered. */
@@ -109,6 +110,8 @@ export type TaskRunStatus =
   | 'running'
   /** Ended without a recorded result; a person says whether it happened. */
   | 'uncertain'
+  /** Out of attempts; waits for `resume`. */
+  | 'failed'
 
 /** One open action on a task. A settled run leaves the record and stays in the history. */
 export interface TaskRun {
@@ -191,6 +194,7 @@ export type TaskEventType =
   | 'verify.unmet'
   | 'signoff.accepted'
   | 'signoff.declined'
+  | 'task.resumed'
 
 /** One line of the append-only timeline, ordered by `revision` then `index`. */
 export interface TaskEvent {
@@ -343,6 +347,8 @@ export interface TaskService {
   resolve(taskId: string, runId: string, input: { happened: boolean; note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
   /** Accept or decline a verified outcome. A decline needs a note, which becomes the gap. */
   signOff(taskId: string, input: { accept: boolean; note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
+  /** Clear `attention`: retry the failed actions, or enter the current state again when none failed. */
+  resume(taskId: string, input: { note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
   cancel(taskId: string, input: { reason: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
   get(taskId: string): Promise<TaskRecord | null>
   list(filter: TaskListFilter): Promise<TaskRecord[]>
