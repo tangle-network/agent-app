@@ -120,8 +120,13 @@ describe.each(stores)('tasks on the %s store', (_, makeStore) => {
     const h = app(makeStore())
     const { id } = await h.create()
     await h.pass(0); await h.approveOnly(id); await h.pass(0)
-    for (const wait of [5 * DAY, 2 * DAY, 2 * DAY]) {
-      await h.pass(wait)
+    await h.pass(5 * DAY - 1)
+    await h.approveOnly(id)
+    await h.pass(0)
+    for (let reminder = 2; reminder <= 3; reminder++) {
+      await h.pass(2 * DAY - 1)
+      expect((await h.read(id)).runs).toHaveLength(0)
+      await h.pass(1)
       expect((await h.read(id)).runs).toHaveLength(1)
       await h.approveOnly(id)
       await h.pass(0)
@@ -265,10 +270,10 @@ describe.each(stores)('tasks on the %s store', (_, makeStore) => {
         actions: { ...discrepancy.actions, read: { label: 'Read the drawings', leaseMs: 1_000 } },
       },
       actions: {
-        read: async ({ ref, attempt }) => {
-          seen.push(ref)
-          if (!ref) return { status: 'pending', ref: 'session-1', afterMs: HOUR }
-          if (attempt === 1) { await new Promise<void>((resolve) => { release = resolve }); return { data: { from: 'stale' } } }
+        read: async ({ ref }) => {
+          const call = seen.push(ref)
+          if (call === 1 || call === 3) return { status: 'pending', ref: 'session-1', afterMs: HOUR }
+          if (call === 2) { await new Promise<void>((resolve) => { release = resolve }); return { data: { from: 'stale' } } }
           return { data: { from: 'fresh' } }
         },
       },
@@ -282,7 +287,9 @@ describe.each(stores)('tasks on the %s store', (_, makeStore) => {
     await h.pass(2_000)
     release()
     await slow
-    expect(seen).toEqual([undefined, 'session-1', 'session-1'])
+    expect(await h.read(id)).toMatchObject({ state: 'reading', data: {} })
+    await h.pass(HOUR)
+    expect(seen).toEqual([undefined, 'session-1', 'session-1', 'session-1'])
     expect(await h.read(id)).toMatchObject({ state: 'asking', data: { from: 'fresh' } })
   })
 
