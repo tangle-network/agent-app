@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.196
+
+- Keep a task moving for days until its outcome is verified (#1803)
+- Keep the activity row indent private to its component [skip release] (#1802)
+
 ## 4.0.195
 
 - Let workspaces keep chat titles on one line (#1801)
