@@ -376,6 +376,27 @@ describe.each(stores)('tasks on the %s store', (_, makeStore) => {
     expect(await h.tasks.list({ workspaceId: 'ws', open: false, kind: 'drawing-discrepancy' })).toHaveLength(1)
   })
 
+  it('reaches one workspace\'s due work behind a longer queue from others, and touches nothing else', async () => {
+    const h = app(makeStore())
+    const others = []
+    for (let i = 0; i < 4; i++) others.push(await h.create({ workspaceId: 'busy' }))
+    const mine = await h.create({ workspaceId: 'quiet' })
+    const quiet = createTaskService({ ...h.options, workspaceId: 'quiet' })
+    expect((await quiet.tick({ limit: 2 })).steps).toEqual([{ taskId: mine.id, step: 'ran send_request' }])
+    expect((await h.read(others[0]!.id)).runs[0]!.status).toBe('queued')
+  })
+
+  it('lets a running timer lapse when a newer definition drops its target', async () => {
+    const h = app(makeStore())
+    const { id } = await h.create()
+    await h.pass(0); await h.approveOnly(id); await h.pass(0)
+    const shorter = { ...discrepancy, states: { ...discrepancy.states, waiting: { label: 'Waiting', on: { reply: 'closed' }, after: [{ ms: DAY, action: 'follow_up', max: 1 }] } } }
+    for (let i = 0; i < 2; i++) { await h.pass(2 * DAY); await h.approveOnly(id); await h.pass(0) }
+    const next = createTaskService({ ...h.options, kinds: [defineTaskKind(shorter)] })
+    expect((await next.tick({ now: START + 30 * DAY })).errors).toEqual([])
+    expect(await h.read(id)).toMatchObject({ state: 'waiting', nextWakeAt: null })
+  })
+
   it('writes no timeline lines for a write that lost its race', async () => {
     const store = makeStore()
     const h = app(store)

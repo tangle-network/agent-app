@@ -92,9 +92,15 @@ export function createD1TaskStore<Statement extends TaskD1Statement>(db: TaskD1D
       if (filter.open !== undefined) where.push(`completed_at IS ${filter.open ? '' : 'NOT '}NULL`)
       return records(`SELECT record FROM agent_task WHERE ${where.join(' AND ')} ORDER BY updated_at DESC, id LIMIT ?`, ...values, filter.limit ?? 100)
     },
-    due({ now, limit, kinds, taskId }) {
-      return records(`SELECT record FROM agent_task WHERE next_wake_at <= ? AND kind IN (SELECT value FROM json_each(?))
-        ${taskId ? 'AND id = ?' : ''} ORDER BY next_wake_at LIMIT ?`, now, JSON.stringify(kinds), ...(taskId ? [taskId] : []), limit)
+    due({ now, limit, kinds, workspaceId, taskId }) {
+      const where = ['next_wake_at <= ?', 'kind IN (SELECT value FROM json_each(?))']
+      const values: (string | number)[] = [now, JSON.stringify(kinds)]
+      for (const [column, value] of [['workspace_id', workspaceId], ['id', taskId]] as const) {
+        if (value === undefined) continue
+        where.push(`${column} = ?`)
+        values.push(value)
+      }
+      return records(`SELECT record FROM agent_task WHERE ${where.join(' AND ')} ORDER BY next_wake_at LIMIT ?`, ...values, limit)
     },
   }
 }

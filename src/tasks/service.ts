@@ -177,8 +177,11 @@ class Draft {
           this.queue(spec.action, 'action', SYSTEM, { event: 'timer', payload: { afterMs: spec.ms, count: timer.fired } })
         }
         timer.dueAt = timer.fired < max || spec.goto ? now + spec.ms : null
+      } else if (!spec.goto) {
+        // A newer definition dropped the target this timer was waiting for.
+        timer.dueAt = null
       } else {
-        this.move(spec.goto!, SYSTEM, `after ${spec.ms} ms`, { event: 'timer', payload: { afterMs: spec.ms } })
+        this.move(spec.goto, SYSTEM, `after ${spec.ms} ms`, { event: 'timer', payload: { afterMs: spec.ms } })
       }
       return true
     }
@@ -628,9 +631,10 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       const skip = new Set<string>()
       while (report.steps.length < limit) {
         const due = await store.due({
-          now: now(), limit: limit - report.steps.length + skip.size, kinds: [...kinds.keys()], ...(input.taskId ? { taskId: input.taskId } : {}),
+          now: now(), limit: limit - report.steps.length + skip.size, kinds: [...kinds.keys()],
+          ...(workspaceId !== undefined ? { workspaceId } : {}), ...(input.taskId !== undefined ? { taskId: input.taskId } : {}),
         })
-        const ready = due.filter((task) => !skip.has(task.id) && (workspaceId === undefined || task.workspaceId === workspaceId))
+        const ready = due.filter((task) => !skip.has(task.id))
         if (!ready.length) break
         for (const { id } of ready) {
           if (report.steps.length >= limit) break

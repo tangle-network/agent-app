@@ -41,9 +41,10 @@ export function createInMemoryTaskStore(): TaskStore {
       return structuredClone([...tasks.values()].filter((task) => matches(task, filter))
         .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)).slice(0, filter.limit ?? 100))
     },
-    async due({ now, limit, kinds, taskId }) {
+    async due({ now, limit, kinds, workspaceId, taskId }) {
       return structuredClone([...tasks.values()]
-        .filter((task) => task.nextWakeAt !== null && task.nextWakeAt <= now && kinds.includes(task.kind) && (!taskId || task.id === taskId))
+        .filter((task) => task.nextWakeAt !== null && task.nextWakeAt <= now && kinds.includes(task.kind)
+          && (workspaceId === undefined || task.workspaceId === workspaceId) && (taskId === undefined || task.id === taskId))
         .sort((a, b) => a.nextWakeAt! - b.nextWakeAt!).slice(0, limit))
     },
   }

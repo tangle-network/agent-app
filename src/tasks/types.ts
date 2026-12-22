@@ -369,8 +369,8 @@ export interface TaskStore {
   eventByKey(taskId: string, idempotencyKey: string): Promise<TaskEvent | null>
   history(taskId: string): Promise<TaskEvent[]>
   list(filter: TaskListFilter): Promise<TaskRecord[]>
-  /** Tasks of these kinds with `nextWakeAt <= now`, earliest first. */
-  due(query: { now: number; limit: number; kinds: string[]; taskId?: string }): Promise<TaskRecord[]>
+  /** Tasks of these kinds with `nextWakeAt <= now`, earliest first, within one workspace when given. */
+  due(query: { now: number; limit: number; kinds: string[]; workspaceId?: string; taskId?: string }): Promise<TaskRecord[]>
 }
 
 export interface TaskServiceOptions {
