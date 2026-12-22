@@ -102,7 +102,8 @@ describe.each(stores)('tasks on the %s store', (_, makeStore) => {
     await h.pass(0)
     value(await h.tasks.dispatch(id, 'reply', { idempotencyKey: 'mail-2', actor: inbox }))
     await h.pass(0)
-    expect(h.check.mock.calls[1]![0].brief).toContain('No evidence for: The shaft carries a fire rating')
+    const { brief } = h.check.mock.calls[1]![0]
+    for (const known of ['No evidence for: The shaft carries a fire rating', 'rev2.pdf', 'Missing fire-rated shaft #0', 'Compare the new drawing']) expect(brief).toContain(known)
     const waiting = await h.read(id)
     expect(waiting).toMatchObject({ state: 'waiting', nextWakeAt: null, closing: { phase: 'signoff' } })
     expect(taskNeeds(waiting)).toEqual([{ type: 'signoff', target: 'closed' }])
@@ -326,6 +327,28 @@ describe.each(stores)('tasks on the %s store', (_, makeStore) => {
     await h.approveOnly(id)
     await h.pass(0)
     expect(h.sent).toHaveLength(1)
+  })
+
+  it('lets a person ask for an action, decline it with a reason, and steer the next one', async () => {
+    const h = app(makeStore())
+    const { id } = await h.create()
+    await h.pass(0); await h.approveOnly(id); await h.pass(0)
+    const ask = { action: 'follow_up', payload: { text: 'Any news?' }, actor: gc, idempotencyKey: 'click-1' }
+    value(await h.tasks.propose(id, ask))
+    value(await h.tasks.propose(id, ask))
+    const { runs } = await h.read(id)
+    expect(runs).toMatchObject([{ status: 'awaiting_approval', payload: { text: 'Any news?' } }])
+    expect(await h.tasks.reject(id, runs[0]!.id, { actor: agent })).toMatchObject({ code: 'person_required' })
+    value(await h.tasks.reject(id, runs[0]!.id, { note: 'He is on site today', actor: gc }))
+    value(await h.tasks.steer(id, 'Call the office instead', { actor: gc }))
+    expect(await h.read(id)).toMatchObject({ runs: [], attention: null, state: 'waiting' })
+    value(await h.tasks.dispatch(id, 'reply', { idempotencyKey: 'mail-1', actor: inbox }))
+    await h.pass(0)
+    expect(h.sent).toHaveLength(1)
+    const { brief } = h.check.mock.calls[0]![0]
+    expect(brief).toContain('He is on site today')
+    expect(brief).toContain('Call the office instead')
+    expect(await h.tasks.propose(id, { action: 'check', actor: gc })).toMatchObject({ code: 'invalid' })
   })
 
   it('keeps tenants apart, creates once per id and cancels with nothing left to run', async () => {

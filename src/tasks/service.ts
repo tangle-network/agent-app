@@ -3,6 +3,7 @@ import { canonicalRecordJson } from '../record/model'
 import { taskBrief } from './brief'
 import { DEFAULT_LEASE_MS, DEFAULT_MAX_ATTEMPTS, DEFAULT_MAX_UNMET } from './define'
 import { isOpenTask } from './needs'
+import { TaskActionNotStarted } from './types'
 import type {
   TaskActionContext, TaskActionDone, TaskActionHandler, TaskActionResult, TaskActor, TaskCallResult, TaskEvent,
   TaskEventType, TaskKind, TaskRecord, TaskRefusalCode, TaskRun, TaskService, TaskServiceOptions, TaskVerdict,
@@ -359,7 +360,9 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
     const preparing = spec.external === true && run.payloadHash === undefined
     let outcome: { prepared: Prepared } | { result: TaskActionResult; proposals: (Prepared | undefined)[]; invalid: string | null } | { error: unknown }
     try {
-      if (run.payloadHash !== undefined && (await freeze(run.payload)).payloadHash !== run.payloadHash) throw new Error('The stored content does not match its hash.')
+      if (run.payloadHash !== undefined && (await freeze(run.payload)).payloadHash !== run.payloadHash) {
+        throw new TaskActionNotStarted('The stored content does not match its hash.')
+      }
       const history = await store.history(task.id)
       const context: TaskActionContext = {
         task: structuredClone(task), kind, history, payload: run.payload, runId: run.id, attempt: run.attempts,
@@ -416,7 +419,11 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       draft.drop(live)
       if (result.data) Object.assign(draft.task.data, JSON.parse(JSON.stringify(result.data)))
       const isCurrent = draft.current(live)
-      draft.log('run.done', result.summary ?? `Done: ${spec.label}`, SYSTEM, { runId: run.id, action: run.action, ...(isCurrent ? {} : { late: true }) })
+      draft.log('run.done', result.summary ?? `Done: ${spec.label}`, SYSTEM, {
+        runId: run.id, action: run.action, ...(isCurrent ? {} : { late: true }),
+        // What actually went out belongs on the timeline.
+        ...(spec.external ? { payload: live.payload } : {}),
+      })
       if (!isCurrent) return
       if (invalid) return draft.stop(invalid)
       if (run.purpose === 'verify') {
@@ -539,7 +546,9 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       const refused = person(actor)
       if (refused) return refused
       const run = findRun(draft, runId)
-      if (!run || run.ref !== undefined || (run.status !== 'awaiting_approval' && run.status !== 'queued')) return new Refusal('not_found', 'This action is no longer waiting.')
+      if (!run || run.ref !== undefined || (run.status !== 'awaiting_approval' && run.status !== 'queued')) {
+        return new Refusal('not_found', 'This action is no longer waiting.')
+      }
       const current = draft.current(run)
       const label = draft.label(run.action)
       draft.drop(run)
@@ -555,7 +564,8 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       const run = findRun(draft, runId)
       if (run?.status !== 'uncertain') return new Refusal('not_found', 'This action is not in question.')
       const current = draft.current(run)
-      draft.log('run.resolved', `${happened ? 'It happened' : 'It did not happen'}: ${draft.label(run.action)}${note ? ` (${note})` : ''}`, actor, { runId, action: run.action, happened, note: note ?? null })
+      const answer = `${happened ? 'It happened' : 'It did not happen'}: ${draft.label(run.action)}${note ? ` (${note})` : ''}`
+      draft.log('run.resolved', answer, actor, { runId, action: run.action, happened, note: note ?? null, ...(happened ? { payload: run.payload } : {}) })
       if (!happened && current) {
         Object.assign(run, { status: 'queued', attempts: 0, notBefore: draft.now })
         delete run.leaseId

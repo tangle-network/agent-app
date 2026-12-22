@@ -37,7 +37,7 @@ export function taskBrief(
   section('Guidance from the people running this', history.filter((event) => event.type === 'task.steered')
     .slice(-20).map((event) => `- ${at(event.at)}: ${clip(String(event.data.note ?? ''), 2_000)}`))
   section('What has happened', history.filter((event) => TIMELINE.has(event.type))
-    .slice(-30).map((event) => `- ${at(event.at)}: ${clip(event.message, 500)}`))
+    .slice(-30).map((event) => `- ${at(event.at)}: ${clip(event.message, 500)}${event.data.payload == null ? '' : ` ${clip(JSON.stringify(event.data.payload), 1_500)}`}`))
   if (step.trigger) section('What prompted this step', [`Event "${step.trigger.event}":`, '```json', quoted(step.trigger.payload, 12_000), '```'])
   section('Task data', Object.keys(task.data).length ? ['```json', quoted(task.data, 12_000), '```'] : [])
   section('Actions you may propose', Object.entries(kind.actions).filter(([name]) => name !== kind.verify?.action && name !== step.action)
