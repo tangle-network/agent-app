@@ -1,5 +1,5 @@
 /* GENERATED from @tangle-network/brand/styles/legacy-light.css
- * SHA-256: 2c591716dc42c4a8eb65e3119ea67c56df8245e5c731ffe44a882971e29dcf6e
+ * SHA-256: e9d9635ececc290f7a6923e38094a08de3ccce2deb52478e0deb3b8c9ad4b17b
  * Run node src/theme/build.mjs --write; do not edit colors or ratios here. */
 :where(:root),
 [data-sandbox-ui],

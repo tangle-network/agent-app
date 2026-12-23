@@ -151,15 +151,15 @@ describe('shared agent settings', () => {
     fireEvent.keyDown(model, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
-  it('grouped controls retain the complete provided effort ladder and pinned harness', () => {
+  it('grouped controls name the host's levels as the agent does and keep the pinned harness', () => {
     const onHarnessChange = vi.fn()
     render(<AgentSessionControls models={models} model={models[0]!.id} onModelChange={vi.fn()} harness="opencode" onHarnessChange={onHarnessChange}
-      effort="max" onEffortChange={vi.fn()} effortLevels={[{ id: 'max', label: 'Maximum' }]}
+      effort="high" onEffortChange={vi.fn()} effortLevels={[{ id: 'high', label: 'Deep' }]}
       layout="grouped" harnessLockReason="This conversation is pinned" profileControl={<button type="button">Domain profile</button>} />)
-    fireEvent.click(screen.getByRole('button', { name: /thinking Max/i }))
+    fireEvent.click(screen.getByRole('button', { name: /thinking High/i }))
     const dialog = screen.getByRole('dialog', { name: 'Session settings' })
     expect(within(dialog).getByRole('button', { name: 'Domain profile' })).toBeTruthy()
-    expect(within(dialog).getByRole('slider').getAttribute('aria-valuetext')).toBe('Max')
+    expect(within(dialog).getByRole('slider').getAttribute('aria-valuetext')).toBe('High')
     const locked = within(dialog).getByRole('button', { name: 'Runs on OpenCode', description: 'This conversation is pinned' })
     expect(locked.getAttribute('aria-disabled')).toBe('true')
     fireEvent.focus(locked)
@@ -169,10 +169,11 @@ describe('shared agent settings', () => {
     expect(screen.queryByRole('menuitemradio')).toBeNull()
     expect(onHarnessChange).not.toHaveBeenCalled()
   })
-  it('omits unsupported harness and reasoning controls', () => {
+  it('says a model has no thinking levels and omits the hidden harness control', () => {
     render(<AgentSessionControls models={[{ ...models[0]!, supportsReasoning: false }]} model={models[0]!.id} onModelChange={vi.fn()} harness="opencode" onHarnessChange={vi.fn()} effort="auto" onEffortChange={vi.fn()} layout="grouped" showHarness={false} />)
     fireEvent.click(screen.getByRole('button'))
-    expect(screen.queryByText('Thinking')).toBeNull()
+    expect(screen.queryByRole('slider')).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe('Test model has no thinking levels.')
     expect(screen.queryByText('Agent backend')).toBeNull()
   })
   it('keeps a narrow panel inside the viewport and SSR does not read browser storage', () => {
