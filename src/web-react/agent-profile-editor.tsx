@@ -374,7 +374,7 @@ function useAgentProfileEditorViewState({ value, onChange, disabled = false, cla
   const toolNames = Object.keys(value.tools ?? {})
   return { className, error, jsonDirty, unsupportedResources, value, constrainedEntryCount,
     invalidMcpCount, show, config, id, editingDisabled, emit, prompt, moreOpen, setMoreOpen,
-    modelField, harness, changeHarness, catalog, thinkingStops, model, modelNotice, countLabel,
+    modelField, harness, changeHarness, catalog, selectedModel, thinkingStops, model, modelNotice, countLabel,
     toolNames, showAllTools, setShowAllTools, newTool, setNewTool, setError, skills, panel, refList,
     addButtons, registry, skillIssue, resources, toolFiles, publicHttpsMcpOnly, setMcpPending, files,
     fileIssue, rowActions, github, githubEditor, inlineEditor, workspaceFilePrefix, openPanel,
@@ -390,7 +390,7 @@ export function AgentProfileEditor(props: AgentProfileEditorProps) {
 
 function AgentProfileEditorView({ className, error, jsonDirty, unsupportedResources, value,
   constrainedEntryCount, invalidMcpCount, show, config, id, editingDisabled, emit, prompt, moreOpen,
-  setMoreOpen, modelField, harness, changeHarness, catalog, thinkingStops, model, modelNotice,
+  setMoreOpen, modelField, harness, changeHarness, catalog, selectedModel, thinkingStops, model, modelNotice,
   countLabel, toolNames, showAllTools, setShowAllTools, newTool, setNewTool, setError, skills, panel,
   refList, addButtons, registry, skillIssue, resources, toolFiles, publicHttpsMcpOnly, setMcpPending,
   files, fileIssue, rowActions, github, githubEditor, inlineEditor, workspaceFilePrefix, openPanel,
