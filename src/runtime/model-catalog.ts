@@ -144,17 +144,17 @@ export function isModelAvailable(model: Pick<CatalogModel, 'status'>): boolean {
   return model.status !== 'unavailable'
 }
 
-/** What a customer reads beside a model the router lists and cannot serve now, from the router's stable reason codes. */
+/** What a customer reads beside a model the router lists and cannot serve now, from the router's stable reason codes. One menu line each. */
 function unavailableReason(model: RouterModel): string | undefined {
   if (!isHeld(model)) return undefined
   switch (model.availability?.reason) {
     case 'provider_quota_exhausted':
-      return 'Unavailable now: Tangle has used up its capacity with this provider.'
+      return 'Out of capacity right now'
     case 'provider_key_invalid':
     case 'provider_account_suspended':
-      return 'Unavailable now: Tangle’s connection to this provider is down.'
+      return 'Provider connection down right now'
     default:
-      return 'Unavailable now: the provider is not answering.'
+      return 'Not answering right now'
   }
 }
 
