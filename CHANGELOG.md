@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.206
+
+- Join a cut reply only when the model shows where it goes on (#1817)
+- Finish a chat reply that ran out of length (#1816)
+
 ## 4.0.205
 
 - Default hosted agents to a model that answers (#1812)
