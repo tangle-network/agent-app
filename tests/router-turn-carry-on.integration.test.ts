@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, it } from 'vitest'
 import { createRouterTurnProducer } from '../src/chat-routes/router-producer'
+import { carryOnWhenCut } from '../src/runtime/carry-on'
 import type { RouterTurnEvent, RouterTurnOptions, RouterTurnOutcome } from '../src/runtime/router-turn'
 import { createTurnTrace } from '../src/turn-trace/index'
 
@@ -90,9 +91,11 @@ async function chat(api: Api, script: Reply[], options: Partial<RouterTurnOption
 
 const START = ['Six wall cabinets ', 'at $415.']
 const WHOLE = 'Six wall cabinets at $415.00 each come to $2,490.00.'
+/** The words the first part stopped at, which the model is shown and copies. */
+const COPY = 'wall cabinets at $415.'
 
 it.each(['chat', 'responses', 'buffered'] as const)('carries a cut reply on to its end, and counts both calls: %s', async api => {
-  const turn = await chat(api, [{ think: 'Six times 415.', say: START, cut: true }, { say: ['00 each ', 'come to $2,490.00.'] }])
+  const turn = await chat(api, [{ think: 'Six times 415.', say: START, cut: true }, { say: [COPY, '00 each ', 'come to $2,490.00.'] }])
   expect(turn.finalText).toBe(WHOLE)
   // The person sees one reply, in the order it was written, and the transcript keeps it as one part.
   expect(turn.shown.join('')).toBe(WHOLE)
@@ -114,46 +117,70 @@ it.each(['chat', 'responses', 'buffered'] as const)('carries a cut reply on to i
 })
 
 it.each([
-  ['its last characters', ['415.', '00 each ', 'come to $2,490.00.'], WHOLE],
-  ['part of its last number', ['15.', '00 each come to $2,490.00.'], WHOLE],
-  ['its last words, in pieces', ['cabinets', ' at $4', '15.00', ' each come to $2,490.00.'], WHOLE],
+  ['the words it was shown, in pieces', ['wall cabinets', ' at $4', '15.00', ' each come to $2,490.00.'], WHOLE],
   ['the whole reply so far', [...START, '00 each come to $2,490.00.'], WHOLE],
-  ['nothing, though it starts with a word the reply used', [' at', ' most.'], 'Six wall cabinets at $415. at most.'],
-])('joins the rest without a repeat when the model writes again %s', async (_name, say, whole) => {
+  ['the words it was shown and nothing more, since the reply was whole', [COPY], START.join('')],
+])('joins the rest when the model copies %s', async (_name, say, whole) => {
   const turn = await chat('chat', [{ say: START, cut: true }, { say }])
   expect(turn.finalText).toBe(whole)
   expect(turn.shown.join('')).toBe(whole)
+  expect(turn.outcome.cut).toBeUndefined()
+})
+
+// DeepSeek V4.1 Flash skipped the start of the next line, and "$480" and "24." read as $48,024.
+it.each([
+  ['nothing', ['00 each come to $2,490.00.']],
+  ['only a few characters', ['415.', '00 each come to $2,490.00.']],
+  ['words from somewhere else', ['Six', ' doors come to $900.']],
+  ['nothing and stops', []],
+])('adds nothing and says the reply is cut when the model copies %s', async (_name, say) => {
+  const turn = await chat('chat', [{ say: START, cut: true }, { say }])
+  expect(turn.shown.join('')).toBe(START.join(''))
+  expect(turn.finalText).toBe(START.join(''))
+  expect(turn.outcome.cut).toBe(true)
+  expect(turn.outcome.failure).toBeUndefined()
+  expect(turn.outcome.usage.modelCalls).toBe(2)
 })
 
 it.each([
-  ['the rest of a number', 'The budget is $1,000', ',000 a year.'],
-  ['the next cell of a table rule', '| Item | Cost |\n| --- |', ' --- |\n| Door | $90 |'],
-])('keeps new text that only looks like a repeat: %s', async (_name, start, rest) => {
-  expect((await chat('chat', [{ say: [start], cut: true }, { say: [rest] }])).finalText).toBe(start + rest)
-})
-
-// DeepSeek V4.1 Flash left out the line break between two items, and "$480" and "24." read as $48,024.
-it.each([
-  ['a price and the next item', '23. Lights - $480', '24. Outlets - $90', '23. Lights - $480 24. Outlets - $90'],
-  ['two words', 'It is good for', 'thirty days.', 'It is good for thirty days.'],
-])('never runs together %s when the model copies nothing', async (_name, start, rest, whole) => {
+  ['the rest of a number', 'The budget is $1,000', 'budget is $1,000,000 a year.', 'The budget is $1,000,000 a year.'],
+  ['the next cell of a table rule', '| Item | Cost |\n| --- |', 'Item | Cost |\n| --- | --- |\n| Door | $90 |', '| Item | Cost |\n| --- | --- |\n| Door | $90 |'],
+  ['a different gap after the copied words', '1. Door - $90\n\n', 'Door - $90\n2. Sink - $40', '1. Door - $90\n\n2. Sink - $40'],
+])('keeps %s', async (_name, start, rest, whole) => {
   expect((await chat('chat', [{ say: [start], cut: true }, { say: [rest] }])).finalText).toBe(whole)
 })
 
-it('drops the copied words when the model leaves a different gap after them', async () => {
-  const turn = await chat('chat', [{ say: ['1. Door - $90\n\n'], cut: true }, { say: ['1. Door', ' - $90', '\n2. Sink - $40'] }])
-  expect(turn.finalText).toBe('1. Door - $90\n\n2. Sink - $40')
-})
-
-it('keeps the last words when the model service reports no usage after them', async () => {
-  const turn = await chat('chat', [{ say: ['Six cabinets, then'], cut: true }, { say: ['cabinets'], noUsage: true }])
-  expect(turn.finalText).toBe('Six cabinets, then cabinets')
+it('never changes an amount, wherever the reply is cut and however the model goes on', async () => {
+  const whole = 'Bid 1: $228.62 for 9 days.\n2. Wall cabinets - $480\n24. Outlets, $1,000,000 in all, or $22,862.40 less $415.415 per unit.'
+  const amounts = (text: string) => text.match(/\$[\d,.]*\d/g) ?? []
+  const changed: string[] = []
+  let finished = 0
+  for (let at = 1; at < whole.length; at++) {
+    const before = whole.slice(0, at)
+    const word = before.search(/\S*$/)
+    const line = before.lastIndexOf('\n') + 1
+    for (const from of [0, line, word, Math.max(0, at - 3), at, Math.min(whole.length, at + 1)]) {
+      const parts = (text: string, finishReason: string) => async function* () {
+        for (const piece of text.match(/[^]{1,4}/g) ?? []) yield { type: 'text' as const, text: piece }
+        yield { type: 'usage' as const, usage: { promptTokens: 1, completionTokens: 1 }, finishReason }
+      }
+      let cut = false
+      let shown = ''
+      for await (const event of carryOnWhenCut(parts(before, 'length'), () => parts(whole.slice(from), 'stop'),
+        { endsAt: Date.now() + 10_000, signal: undefined, trace: undefined, ended: ended => { cut = ended } })([])) if (event.type === 'text') shown += event.text
+      if (shown === whole) finished++
+      // Left cut, it is exactly what the person already had, and the app is told.
+      else if (!(cut && shown === before)) changed.push(`${at} from ${from}: ${amounts(shown)}`)
+    }
+  }
+  expect(changed).toEqual([])
+  expect(finished).toBeGreaterThan(whole.length)
 })
 
 it('shows the first part as it arrives, before asking for the rest', async () => {
   let seen = ''
   const seenAtRequest: string[] = []
-  await chat('chat', [{ say: START, cut: true }, { say: ['00 each.'] }], {},
+  await chat('chat', [{ say: START, cut: true }, { say: [COPY, '00 each.'] }], {},
     event => { if (event.type === 'text') seen += event.delta }, () => { seenAtRequest.push(seen) })
   expect(seenAtRequest).toEqual(['', START.join('')])
 })
@@ -167,15 +194,16 @@ it.each(['chat', 'responses'] as const)('leaves a tool call that was cut off alo
 })
 
 it('carries on an answer that may only be written, still with no tool to run', async () => {
-  const turn = await chat('chat', [{ tool: 'read_file' }, {}, { say: START, cut: true }, { say: ['00 each come to $2,490.00.'] }])
+  const turn = await chat('chat', [{ tool: 'read_file' }, {}, { say: START, cut: true }, { say: [COPY, '00 each come to $2,490.00.'] }])
   expect(turn.finalText).toBe(WHOLE)
   expect(turn.requests.map(request => request.tool_choice)).toEqual([undefined, undefined, 'none', 'none'])
   expect(turn.ran).toEqual(['read_file'])
 })
 
 it('asks at most twice, and not again once the model adds nothing', async () => {
-  const long = await chat('chat', [{ say: ['One. '], cut: true }, { say: ['Two. '], cut: true }, { say: ['Three. '], cut: true }, { say: ['Four.'] }])
+  const long = await chat('chat', [{ say: ['One. '], cut: true }, { say: ['One. Two. '], cut: true }, { say: ['Two. Three. '], cut: true }, { say: ['Four.'] }])
   expect(long.finalText).toBe('One. Two. Three.')
+  expect(long.outcome.cut).toBe(true)
   expect(long.requests).toHaveLength(3)
   expect(long.outcome.usage.modelCalls).toBe(3)
   const stuck = await chat('chat', [{ say: START, cut: true }, { think: 'Hm.', cut: true }])
@@ -191,7 +219,7 @@ it.each([400, 500])('keeps the cut reply when the request for the rest is answer
 })
 
 it('ends at the turn budget with everything written by then', async () => {
-  const turn = await chat('chat', [{ say: START, cut: true }, { say: ['00 each '], hang: true }], { budgetMs: 500 })
+  const turn = await chat('chat', [{ say: START, cut: true }, { say: [COPY, '00 each '], hang: true }], { budgetMs: 500 })
   expect(turn.outcome.failure).toBeUndefined()
   expect(turn.finalText).toBe('Six wall cabinets at $415.00 each')
   expect(turn.requests).toHaveLength(2)
@@ -211,7 +239,7 @@ it('stops when the person cancels, and keeps what was written', async () => {
 })
 
 it.each([{ repeat: false }, { carryOn: false }])('sends no further call when the caller turned it off: %j', async options => {
-  const turn = await chat('chat', [{ say: START, cut: true }, { say: ['00 each.'] }], options)
+  const turn = await chat('chat', [{ say: START, cut: true }, { say: [COPY, '00 each.'] }], options)
   expect(turn.finalText).toBe(START.join(''))
   expect(turn.requests).toHaveLength(1)
 })
