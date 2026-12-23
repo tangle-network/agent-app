@@ -12,7 +12,8 @@
  * Every failure is an outcome, never a throw. A durable turn owner retries
  * thrown errors, and a retry after a tool ran would repeat that tool's effect
  * ("never re-run a turn automatically", docs/agent-app-lessons.md). The only
- * automatic repeat is one model call that failed before any word or tool.
+ * automatic repeat is one model call that failed before any word or tool, and
+ * the only call added after a tool ran is one that can write but not act.
  *
  * Bounded paid lanes run this same engine inside a protected Router model grant
  * (`runProtectedRouterTurn` in `./protected-router-turn`, outside this entry so a
@@ -116,7 +117,7 @@ export interface RouterTurnOutcome {
   /**
    * The turn's answer: `text` without its narration, the text a round wrote before calling a tool marked
    * `effect: 'lookup'`. Text before any other tool stays. When everything written was narration, the answer
-   * is `text`, so narration that is the turn's only text is still shown. It covers this hop only:
+   * is `text`, so it is still shown, and the outcome carries the failure `model_empty`. It covers this hop only:
    * `continueFrom.text` from earlier hops is in `text`, never in `answer`.
    */
   answer: string
@@ -230,8 +231,9 @@ export interface RouterTurnOptions {
    *  outcome carries `turn_aborted`. Effects of tools that already ran are kept. */
   signal?: AbortSignal
   /** Default true: one repeat of a model call that failed before any word or tool, and of a blank
-   *  answer. Pass false when a second billable call needs the caller's own decision; the failure is
-   *  then returned as it happened. */
+   *  answer. When the model stops after a tool without answering, it is asked once more to write the answer from
+   *  the results it has; no tool can run in that call. Pass false when a second billable call needs the caller's
+   *  own decision; the failure is then returned as it happened. */
   repeat?: boolean
   /** Default true. False takes each model call as one buffered completion instead of a stream. */
   stream?: boolean
@@ -613,6 +615,9 @@ export async function runRouterTurn(options: RouterTurnOptions): Promise<RouterT
     return fallback
   }
 
+  // Whether the turn has said anything but narration. Earlier hops do not say which of their text narrated.
+  const answered = () => Boolean(options.continueFrom?.text.trim()) ||
+    segments.some((part, index) => part.trim() && !narrated.has(index))
   let placementFailure: RouterTurnFailure | undefined
   const run = async (model: string): Promise<ToolLoopStopReason | 'tool_limit' | 'placement_refused'> => {
     // A safe model retry still cannot change execution tier after this turn began.
@@ -627,11 +632,23 @@ export async function runRouterTurn(options: RouterTurnOptions): Promise<RouterT
     transportState.currentModel = model
     const lowerEffort = Boolean(options.toolRoundEffort) && options.stream !== false
     const answerBy = answerDeadline(options.answerByMs, hopStart, trace)
-    const streamTurn = lowerEffort || answerBy
-      ? afterToolRounds(streamTurnFor(model), answerOnlyCall((body, stop, listTools) => streamTurnFor(model, body, undefined, stop, listTools),
-        { endsAt: deadline, signal, trace }),
+    let answerAsked = false
+    const writeAnswer: StreamTurn = messages => {
+      answerAsked = true
+      return answerOnlyCall((body, stop, listTools) => streamTurnFor(model, body, undefined, stop, listTools),
+        { endsAt: deadline, signal, trace })(messages)
+    }
+    const rounds = lowerEffort || answerBy
+      ? afterToolRounds(streamTurnFor(model), writeAnswer,
         (sent, stop) => streamTurnFor(model, lowerEffort ? { reasoning_effort: options.toolRoundEffort } : {}, sent, stop), lowerEffort, answerBy)
       : streamTurnFor(model)
+    const streamTurn = options.repeat === false ? rounds : answerAfterBlank(rounds, writeAnswer, () => {
+      if (answerAsked || answered() || signal?.aborted || Date.now() >= deadline) return false
+      const now = Date.now()
+      trace?.record('turn.answer_call', 'other', now, now, { 'tangle.turn.answer_call': 'blank_finish' })
+      emit({ type: 'repeat', model })
+      return true
+    })
     for await (const step of streamAppToolLoop<LoopEvent>({
       systemPrompt: options.systemPrompt,
       ...(options.continueFrom
@@ -796,16 +813,17 @@ export async function runRouterTurn(options: RouterTurnOptions): Promise<RouterT
   if (stop !== 'completed') return outcome({ code: `turn_${stop}`, message: 'The reply was stopped before it finished.' })
   // A model can end its turn with neither a word nor a tool call (gemini-2.5-flash did on 8 of
   // 53 "remember" turns). Nothing was said and nothing ran, so one repeat is safe;
-  // an answer still blank is a typed failure, never a successful empty reply.
-  if (!segments.some(part => part.trim()) && !options.continueFrom?.text.trim()) {
+  // an answer still blank is a typed failure, never a successful empty reply. Narration alone ("Let me check your
+  // files") is blank too: the text stays in the outcome, beside the failure.
+  if (!answered()) {
     const next = repeats.shift()
-    if (toolsRan === 0 && next !== undefined) {
+    if (toolsRan === 0 && next !== undefined && !segments.some(part => part.trim())) {
       emit({ type: 'repeat', model: next })
       try { stop = await run(next) } catch { stop = 'completed' }
       if (placementFailure) return outcome(placementFailure)
       if (stop !== 'completed') return outcome({ code: `turn_${stop}`, message: 'The reply was stopped before it finished.' })
     }
-    if (!segments.some(part => part.trim())) {
+    if (!answered()) {
       return outcome({ code: 'model_empty', message: 'The model finished without writing a reply.' })
     }
   }
@@ -818,6 +836,22 @@ type AnswerBy = { at: number; fired: (how: 'round' | 'cut' | 'calls') => void }
 const LATE = Symbol('late')
 /** Marks the text a post-round call wrote before tool calls `answerByMs` dropped: narration, not the answer. */
 const SUPERSEDED = Symbol('superseded')
+
+/**
+ * `turn`, and when a call after a tool round ends with neither a word nor a tool call, `write` in its place if
+ * `mayAsk` allows. Models do stop there, and the tools have already run, so the turn cannot be repeated; `write` only
+ * writes, from the results already in `messages`.
+ */
+function answerAfterBlank(turn: StreamTurn, write: StreamTurn, mayAsk: () => boolean): StreamTurn {
+  return async function* (messages) {
+    let responded = false
+    for await (const event of turn(messages)) {
+      responded ||= event.type === 'tool_call' || (event.type === 'text' && Boolean(event.text.trim()))
+      yield event
+    }
+    if (!responded && messages.at(-1)?.role === 'tool' && mayAsk()) yield* write(messages)
+  }
+}
 
 function answerDeadline(ms: number | undefined, start: number, trace: TurnTrace | undefined): AnswerBy | undefined {
   return ms === undefined ? undefined : { at: start + ms, fired: how => {
