@@ -10,7 +10,7 @@ type Reply = { text?: string; tool?: 'read_file' | 'save_note' }
 type RequestBody = { tool_choice?: unknown; tools?: unknown[] }
 
 /** Each model call answers with the next scripted reply; the last one repeats. */
-async function chat(script: Reply[], options: Partial<RouterTurnOptions> = {}, onTool?: () => void) {
+async function chat(script: Reply[], options: Partial<RouterTurnOptions> = {}, onRequest?: (count: number) => void) {
   const requests: RequestBody[] = []
   const ran: string[] = []
   const server = createServer(async (request, response) => {
@@ -18,6 +18,7 @@ async function chat(script: Reply[], options: Partial<RouterTurnOptions> = {}, o
     for await (const chunk of request) raw += chunk
     const reply = script[Math.min(requests.length, script.length - 1)]!
     requests.push(JSON.parse(raw) as RequestBody)
+    onRequest?.(requests.length)
     const message = { ...(reply.text ? { content: reply.text } : {}),
       ...(reply.tool ? { tool_calls: [{ index: 0, id: `call-${requests.length}`, type: 'function', function: { name: reply.tool, arguments: '{}' } }] } : {}) }
     const finish_reason = reply.tool ? 'tool_calls' : 'stop'
@@ -32,7 +33,7 @@ async function chat(script: Reply[], options: Partial<RouterTurnOptions> = {}, o
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const tool = (name: string) => ({ name, description: name, inputSchema: { type: 'object' },
-    run: async () => { ran.push(name); onTool?.(); return { ok: true, pages: 3 } } })
+    run: async () => { ran.push(name); return { ok: true, pages: 3 } } })
   try {
     const trace = createTurnTrace({ executionId: 'blank-finish-fixture' })
     let outcome: RouterTurnOutcome | undefined
@@ -99,6 +100,8 @@ it('sends no further call when the caller turned repeats off, and still reports 
 
 it('sends no further call once the turn is cancelled', async () => {
   const stop = new AbortController()
-  const turn = chat([{ text: NARRATION, tool: 'read_file' }, {}], { signal: stop.signal }, () => { stop.abort(new Error('The member left')) })
-  await expect(turn).rejects.toThrow('The member left')
+  const turn = await chat([{ text: NARRATION, tool: 'read_file' }, {}], { signal: stop.signal },
+    count => { if (count === 2) stop.abort(new Error('The member left')) })
+  expect(turn.outcome.failure?.code).toBe('turn_aborted')
+  expect(turn.requests).toHaveLength(2)
 })
