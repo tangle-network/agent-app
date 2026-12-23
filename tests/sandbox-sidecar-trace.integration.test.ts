@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { traceSandboxPromptEvents } from '../src/sandbox/prompt-trace'
 import { buildTurnTraceOtelSpans, createIntelligenceTurnTraceSink, createTurnTrace } from '../src/turn-trace/index'
 
@@ -87,5 +87,62 @@ it('gives a box tool call the duration the box reported, though OpenCode sends t
   } finally {
     server.closeAllConnections()
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+  }
+})
+
+it('ends a tool the stream never closed at the last moment this side saw it, keeping the unclosed mark', async () => {
+  // A tool call whose result never arrives: the span must end where this side last heard of the tool, not at the
+  // stream's close, so the turn waterfall does not report a phantom long call. Explicit times, no sleeping.
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(1_000)
+    const trace = createTurnTrace({ executionId: 'sidecar-tool-unclosed' })
+    async function* source() {
+      yield { type: 'tool_call', data: { id: 'call-1', name: 'bash' } }
+      vi.setSystemTime(1_200)
+      yield { type: 'message.part.updated', data: { part: { type: 'tool', id: 'call-1', tool: 'bash', state: { status: 'running' } } } }
+      vi.setSystemTime(1_500)
+      yield { type: 'message.part.updated', data: { part: { type: 'text', text: 'Still here.' } } }
+    }
+    for await (const _event of traceSandboxPromptEvents(source(), { trace })) { /* pass through */ }
+    const snapshot = trace.finish()
+    const prompt = snapshot.spans.find(span => span.name === 'sandbox.prompt')!
+    const tool = snapshot.spans.find(span => span.name === 'tool.call')!
+    expect(tool.attrs['tool.unclosed']).toBe(true)
+    expect(tool.attrs['gen_ai.tool.name']).toBe('bash')
+    // It ran to the running part this side saw, so it stops before the stream closed.
+    expect(tool.endMs - tool.startMs).toBe(200)
+    expect(prompt.endMs - tool.endMs).toBe(300)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('keeps a tool span that is still open when the trace finishes first', async () => {
+  // A handed-off turn ends the trace while the box still holds the tool open. The span must survive, marked unfinished,
+  // and end where this side last saw the tool rather than stretching to the trace's end.
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(1_000)
+    const trace = createTurnTrace({ executionId: 'sidecar-tool-open-at-finish' })
+    async function* source() {
+      yield { type: 'tool_call', data: { id: 'call-1', name: 'bash' } }
+    }
+    const stream = traceSandboxPromptEvents(source(), { trace })
+    await stream.next()
+    // The stream is still open; the turn's trace ends now.
+    vi.setSystemTime(61_000)
+    const snapshot = trace.finish()
+    const tool = snapshot.spans.find(span => span.name === 'tool.call')!
+    expect(tool).toBeDefined()
+    expect(tool.unfinished).toBe(true)
+    expect(tool.attrs['gen_ai.tool.name']).toBe('bash')
+    // The last moment this side saw the tool is its call, so no phantom 60 s stretch.
+    expect(tool.endMs - tool.startMs).toBe(0)
+    // The stream's later end is refused, so the finished snapshot does not move.
+    await stream.return(undefined)
+    expect(snapshot.spans.find(span => span.name === 'tool.call')!.endMs).toBe(tool.endMs)
+  } finally {
+    vi.useRealTimers()
   }
 })
