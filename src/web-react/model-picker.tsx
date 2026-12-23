@@ -93,8 +93,8 @@ export function composerModelOptions(models: readonly CatalogModel[], value: str
   current.add(value)
   const choice = (row: CatalogModel) => ({ value: row.id, label: row.name, provider: row.maker ?? row.provider,
     makerLabel: row.maker ?? row.provider, icon: badge?.(row.provider), price: formatModelPrice(row),
-    // A model that cannot run says why in place of its description.
-    description: row.statusReason ?? row.description, disabled: !isModelAvailable(row) })
+    // A row is a name and a price. Its only note is why a model cannot run: the catalogue's paragraph filled the menu.
+    description: row.statusReason, disabled: !isModelAvailable(row) })
   const options: ComposerChoice[] = sorted.filter(row => current.has(row.id)).map(choice)
   if (value && !options.some(row => row.value === value)) {
     options.unshift({ value, label: value, disabled: true })

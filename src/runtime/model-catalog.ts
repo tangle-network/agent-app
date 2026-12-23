@@ -144,8 +144,9 @@ export function isModelAvailable(model: Pick<CatalogModel, 'status'>): boolean {
   return model.status !== 'unavailable'
 }
 
-/** What a customer reads beside a model the router lists and cannot serve now, from the router's stable reason codes. One menu line each. */
+/** What a customer reads beside a model the router cannot serve now or that keeps refusing, from the router's stable reason codes. One menu line each. */
 function unavailableReason(model: RouterModel): string | undefined {
+  if (model.availability?.status === 'degraded' && model.availability.reason === 'provider_rate_limit') return 'Busy right now, may refuse'
   if (!isHeld(model)) return undefined
   switch (model.availability?.reason) {
     case 'provider_quota_exhausted':
