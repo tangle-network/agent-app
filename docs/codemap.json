@@ -22407,6 +22407,18 @@
           "doc": "- `idle`: the control shows the saved value."
         },
         {
+          "name": "SettingsDialog",
+          "kind": "function",
+          "signature": "({ open, onOpenChange, returnFocusTo, ...layoutProps }: SettingsDialogProps) => Element",
+          "doc": "The routed settings page in a modal: full-screen on phones, bounded on desktop."
+        },
+        {
+          "name": "SettingsDialogProps",
+          "kind": "interface",
+          "signature": "interface SettingsDialogProps",
+          "doc": null
+        },
+        {
           "name": "SettingsIcon",
           "kind": "type",
           "signature": "type SettingsIcon",
