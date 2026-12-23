@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.204
+
+- Never tell a program its approval expired as the owner approves it (#1814)
+
 ## 4.0.203
 
 - Leave models with no chat endpoint out of the chat list (#1813)
