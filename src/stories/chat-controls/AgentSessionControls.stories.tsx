@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { AgentSessionControls, ChoicePicker } from '../../web-react/agent-session-controls'
 import { AutoClick, catalogModels, DEFAULT_MODEL_ID } from './fixtures'
 import type { Harness } from '../../harness'
+import { buildCatalog } from '../../runtime/model-catalog'
 import { Button } from '@tangle-network/ui/primitives'
 import { ChatWorkspace } from '../workspace/ChatRail.stories'
 
@@ -22,6 +23,26 @@ function SearchableHarnesses() {
       'claude-code': { unavailableReason: 'Connect an account first' } }} />
 }
 export const FindCodingAgent: Story = { render: () => <SearchableHarnesses /> }
+
+/** The router's rows while its OpenAI and Anthropic accounts are out of credit (tangle-router#1294). */
+const held = { status: 'unavailable', reason: 'provider_quota_exhausted' }
+const heldCatalog = buildCatalog([
+  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', _provider: 'anthropic', availability: held },
+  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', _provider: 'anthropic', availability: held },
+  { id: 'gpt-6.1-sol', name: 'GPT 6.1 Sol', _provider: 'openai', availability: held },
+  { id: 'gpt-5.6-luna', name: 'GPT 5.6 Luna', _provider: 'openai', availability: held },
+  { id: 'gemini-3.7-flash', name: 'Gemini 3.7 Flash', _provider: 'google', supported_parameters: ['tools', 'reasoning'] },
+  { id: 'glm-5.3', name: 'GLM 5.3', _provider: 'zai', supported_parameters: ['tools', 'reasoning'] },
+])
+
+function UnavailableModels() {
+  const [model, select] = useState(heldCatalog.defaultModelId ?? '')
+  const [effort, setEffort] = useState('medium')
+  return <AgentSessionControls models={heldCatalog.models} model={model} onModelChange={select}
+    harness="opencode" onHarnessChange={() => {}} effort={effort} onEffortChange={setEffort} />
+}
+/** Open the model list: models that can run come first, and the rest say why they cannot. */
+export const ModelsOutOfCapacity: Story = { render: () => <UnavailableModels /> }
 
 const collections = ['Drafts', 'Saved'] as const
 const documents = {

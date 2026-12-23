@@ -4,7 +4,9 @@ Use `AgentSessionControls` inside the chat composer. Pass it to `EntryComposer.a
 
 ## Session choices
 
-Pass the model catalogue, saved model ID, current harness and their change handlers. Pass agent profiles through `agents` with their IDs, display names and selection callback. A product can also provide pictures and a new-agent action. Omit choices the product cannot change. The assistant dock and media composer offer a model menu because their requests only take a model.
+Pass the model catalogue whole. A model the router cannot serve right now carries `status: 'unavailable'` and a `statusReason`; the menu lists it after the models that can run, shows the reason and does not let it be chosen. A default or a fallback the product picks for itself uses `isModelAvailable`.
+
+Pass the saved model ID, current harness and their change handlers. Pass agent profiles through `agents` with their IDs, display names and selection callback. A product can also provide pictures and a new-agent action. Omit choices the product cannot change. The assistant dock and media composer offer a model menu because their requests only take a model.
 
 The harness and the model decide the thinking levels, and the control names each level the way that agent does: Max on Claude Code, Ultra on Codex, On and Off for Kimi. Pass both and no list. Pass `effortLevels` only when the product's server admits fewer levels than the agent takes. When a pair does not take the preferred level, the control uses the nearest one and says so. It remembers the preferred level across agent and model changes. To save that preference across visits, pass `thinking.wish` and `thinking.onWishChange`. Pass `thinking.order` for a product-specific ladder. `thinking.onChange` reports the level to run, including `undefined` when the model has no levels.
 

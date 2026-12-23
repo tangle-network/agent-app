@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ComposerModelPicker, type ComposerChoice } from '@tangle-network/ui/chat'
 import { Command } from '@tangle-network/ui/primitives'
-import { MAX_RECOMMENDED_MODELS, sortModelsByFreshness, type CatalogModel } from '../runtime/model-catalog'
+import { isModelAvailable, MAX_RECOMMENDED_MODELS, sortModelsByFreshness, type CatalogModel } from '../runtime/model-catalog'
 import { fieldPickerTriggerClass, OVERLAY_SHADOW, PickerTrigger, pickerRootClass, quietPickerTriggerClass, type PickerVariant } from './picker-presentation'
 import { PopoverSurface, usePopover } from './popover-surface'
 
@@ -86,12 +86,15 @@ export function formatModelPrice(model: Pick<CatalogModel, 'pricing' | 'outputPr
 
 /** Project the host catalogue into the shared menu without rewriting its saved ID. */
 export function composerModelOptions(models: readonly CatalogModel[], value: string, badge?: ModelPickerProps['renderProviderBadge']) {
-  const sorted = sortModelsByFreshness(models)
+  // Models that can run come first; the rest follow with their reasons.
+  const sorted = sortModelsByFreshness(models).sort((a, b) => Number(isModelAvailable(b)) - Number(isModelAvailable(a)))
   const featured = sorted.filter(row => row.featured).slice(0, MAX_RECOMMENDED_MODELS)
   const current = new Set((featured.length ? featured : sorted.slice(0, MAX_RECOMMENDED_MODELS)).map(row => row.id))
   current.add(value)
   const choice = (row: CatalogModel) => ({ value: row.id, label: row.name, provider: row.maker ?? row.provider,
-    makerLabel: row.maker ?? row.provider, icon: badge?.(row.provider), price: formatModelPrice(row), description: row.description })
+    makerLabel: row.maker ?? row.provider, icon: badge?.(row.provider), price: formatModelPrice(row),
+    // A model that cannot run says why in place of its description.
+    description: row.statusReason ?? row.description, disabled: !isModelAvailable(row) })
   const options: ComposerChoice[] = sorted.filter(row => current.has(row.id)).map(choice)
   if (value && !options.some(row => row.value === value)) {
     options.unshift({ value, label: value, disabled: true })
@@ -166,9 +169,11 @@ export function ModelPicker(props: ModelPickerProps) {
           {defaultOption && <Command.Item value="default" onSelect={() => choose('')}>{defaultOption.label}</Command.Item>}
           {labels.map(label => label && groups.has(label) && <Command.Group key={label} heading={label}>
             {groups.get(label)!.map(row => <Command.Item key={row.id} value={'model:' + row.id}
-              keywords={[row.name, row.provider, row.description ?? '', row.maker ?? '', row.servedBy ?? '']}
+              keywords={[row.name, row.provider, row.description ?? '', row.maker ?? '', row.servedBy ?? '', row.statusReason ?? '']}
               onSelect={() => choose(row.id)} className="flex items-center gap-2 rounded-md p-2 data-[selected=true]:bg-accent">
-              {renderProviderBadge?.(row.provider)}{row.name}<small className="ml-auto">{formatModelPrice(row)}</small>
+              {renderProviderBadge?.(row.provider)}<span className="min-w-0">{row.name}
+                {row.statusReason && <small className="block text-muted-foreground">{row.statusReason}</small>}</span>
+              <small className="ml-auto shrink-0">{formatModelPrice(row)}</small>
             </Command.Item>)}
           </Command.Group>)}
         </Command.List>}

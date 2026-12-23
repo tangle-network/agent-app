@@ -6,7 +6,7 @@ import {
   snapModelToHarness,
   type Harness,
 } from '../harness'
-import type { CatalogModel } from '../runtime/model-catalog'
+import { isModelAvailable, type CatalogModel } from '../runtime/model-catalog'
 import { ModelPicker, CheckGlyph, fieldPickerTriggerClass, OVERLAY_SHADOW, pickerRootClass, PopoverSurface, quietPickerTriggerClass, useBrowserLayoutEffect, usePopover } from './controls'
 import type { EffortLevel, ModelPickerProps, PickerVariant } from './controls'
 import { PickerTrigger, PICKER_OPTION_LABEL, PICKER_OPTION_DETAIL } from './picker-presentation'
@@ -394,7 +394,8 @@ export interface AgentSessionControlsProps {
  */
 function useCoherentHandlers(props: AgentSessionControlsProps) {
   const { model, models, harness, onModelChange, onHarnessChange, harnessLockReason } = props
-  const canonicalIds = useMemo(() => models.map((m) => m.id), [models])
+  // A harness switch never lands on a model that cannot be served.
+  const canonicalIds = useMemo(() => models.filter(isModelAvailable).map((m) => m.id), [models])
   const harnessLocked = harnessLockReason !== undefined
 
   const onModel = (next: string) => {

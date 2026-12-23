@@ -4,7 +4,7 @@
 
 Source: `src/runtime/index.ts`
 
-112 exports.
+113 exports.
 
 ### `AnySurfaceKind`
 
@@ -211,7 +211,7 @@ number
 `function` — Fetch the router model list and build the catalogue, with an in-isolate cache (TTL 5 min).
 
 ```ts
-(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string | undefined; }) => Promise<ModelCatalog>
+(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string | undefined; waitUntil?: ((task: Promise<unknown>) =…
 ```
 
 ### `isChatCapableModel`
@@ -220,6 +220,14 @@ number
 
 ```ts
 (m: RouterModel) => boolean
+```
+
+### `isModelAvailable`
+
+`function` — Whether a turn can use the model now.
+
+```ts
+(model: Pick<CatalogModel, "status">) => boolean
 ```
 
 ### `isOpenAIResponsesModel`
