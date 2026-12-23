@@ -2377,7 +2377,7 @@
         {
           "name": "fetchModelCatalog",
           "kind": "function",
-          "signature": "(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string | undefined; }) => Promise<ModelCatalog>",
+          "signature": "(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string | undefined; waitUntil?: ((task: Promise<unknown>) =…",
           "doc": "Fetch the router model list and build the catalogue, with an in-isolate cache (TTL 5 min)."
         },
         {
@@ -2385,6 +2385,12 @@
           "kind": "function",
           "signature": "(m: RouterModel) => boolean",
           "doc": "Can this router entry serve a text chat turn?"
+        },
+        {
+          "name": "isModelAvailable",
+          "kind": "function",
+          "signature": "(model: Pick<CatalogModel, \"status\">) => boolean",
+          "doc": "Whether a turn can use the model now."
         },
         {
           "name": "ModelCatalog",
@@ -17693,7 +17699,7 @@
         {
           "name": "fetchModelCatalog",
           "kind": "function",
-          "signature": "(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string | undefined; }) => Promise<ModelCatalog>",
+          "signature": "(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string | undefined; waitUntil?: ((task: Promise<unknown>) =…",
           "doc": "Fetch the router model list and build the catalogue, with an in-isolate cache (TTL 5 min)."
         },
         {
@@ -17701,6 +17707,12 @@
           "kind": "function",
           "signature": "(m: RouterModel) => boolean",
           "doc": "Can this router entry serve a text chat turn?"
+        },
+        {
+          "name": "isModelAvailable",
+          "kind": "function",
+          "signature": "(model: Pick<CatalogModel, \"status\">) => boolean",
+          "doc": "Whether a turn can use the model now."
         },
         {
           "name": "isOpenAIResponsesModel",
