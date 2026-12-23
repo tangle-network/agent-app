@@ -7,7 +7,10 @@ type StreamTurn = (messages: LoopMessage[]) => AsyncIterable<LoopEvent>
 const CUT = new Set(['length', 'max_output_tokens'])
 /** How many times one reply is carried on, so a model that never finishes is not paid for without end. */
 const MOST = 2
-const ASK = 'Your reply was cut off there. Carry on from exactly that point. Repeat nothing and do not mention this.'
+/** The model starts by copying the words it stopped at, so the join can be found. Told only to carry on, DeepSeek V4.1
+ *  Flash left out what came between: "$480" and the next line's "24." were joined as "$48024.". */
+const ask = (before: string) =>
+  `Your reply was cut off there. Its last characters are:\n${before.trimEnd().slice(-60).replace(/^\S*\s+(?=\S)/, '')}\nStart your reply with exactly those characters, then carry on from there. Do not mention this.`
 
 /**
  * `call`, and when its reply ends at the length limit partway through its words, `more` in turn, joined to it as one
@@ -32,7 +35,7 @@ export function carryOnWhenCut(
       hop.trace?.record('turn.carry_on', 'other', now, now)
       try {
         yield* noted(withoutRepeat(before, more(AbortSignal.timeout(Math.min(hop.endsAt - now, 2 ** 31 - 1)))(
-          [...messages, { role: 'assistant', content: before }, { role: 'user', content: ASK }])), reply)
+          [...messages, { role: 'assistant', content: before }, { role: 'user', content: ask(before) }])), reply)
       } catch (error) {
         if (hop.signal?.aborted) throw error
         return
@@ -66,10 +69,21 @@ async function* withoutRepeat(before: string, events: AsyncIterable<LoopEvent>):
       if (before.includes(held)) continue
     }
     joined = true
-    const text = held.slice(repeated(before, held))
+    const text = joinedTo(before, held)
     if (text) yield { type: 'text', text }
     if (event.type !== 'text') yield event
   }
+  const rest = joined ? '' : joinedTo(before, held)
+  if (rest) yield { type: 'text', text: rest }
+}
+
+/** What `next` adds after `before`. Words or numbers that nothing shows to be one are kept apart. */
+function joinedTo(before: string, next: string): string {
+  // The model may copy the words it stopped at and leave a different gap after them.
+  const loose = repeated(before, next) ? 0 : repeated(before.trimEnd(), next)
+  if (loose && before !== before.trimEnd()) return next.slice(loose).trimStart()
+  const text = next.slice(repeated(before, next))
+  return text === next && /[\p{L}\p{N}]$/u.test(before) && /^[\p{L}\p{N}]/u.test(next) ? ` ${text}` : text
 }
 
 /**

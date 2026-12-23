@@ -8,7 +8,7 @@ import { createTurnTrace } from '../src/turn-trace/index'
 
 type Api = 'chat' | 'responses' | 'buffered'
 /** One model call: the pieces it writes, then how it ends. `cut` ends it at the length limit. */
-type Reply = { say?: string[]; think?: string; tool?: string; cut?: boolean; status?: number; hang?: boolean; afterMs?: number }
+type Reply = { say?: string[]; think?: string; tool?: string; cut?: boolean; status?: number; hang?: boolean; afterMs?: number; noUsage?: boolean }
 type Message = { type?: string; role?: string; content?: unknown }
 type RequestBody = { messages?: Message[]; input?: Message[]; reasoning_effort?: string; reasoning?: { effort?: string }; tools?: unknown[]; tool_choice?: unknown }
 
@@ -39,7 +39,7 @@ function frames(api: Api, reply: Reply, id: string): { body: string[]; end: stri
       ...(reply.think ? [sse({ choices: [{ index: 0, delta: { reasoning_content: reply.think } }] })] : []),
       ...(reply.say ?? []).map(content => sse({ choices: [{ index: 0, delta: { content } }] })),
     ],
-    end: sse({ choices: [{ index: 0, delta: reply.tool ? { tool_calls: toolCalls(id, args) } : {}, finish_reason }], usage }) + 'data: [DONE]\n\n',
+    end: sse({ choices: [{ index: 0, delta: reply.tool ? { tool_calls: toolCalls(id, args) } : {}, finish_reason }], ...(reply.noUsage ? {} : { usage }) }) + 'data: [DONE]\n\n',
   }
 }
 
@@ -105,7 +105,8 @@ it.each(['chat', 'responses', 'buffered'] as const)('carries a cut reply on to i
   const said = (request: RequestBody) => request.messages ?? request.input ?? []
   expect(said(second).slice(0, -2)).toEqual(said(first))
   expect(said(second).at(-2)).toMatchObject({ role: 'assistant', content: START.join('') })
-  expect(said(second).at(-1)).toMatchObject({ role: 'user' })
+  // It is shown the words it stopped at, and starts by copying them, so the join can be found.
+  expect(said(second).at(-1)).toMatchObject({ role: 'user', content: expect.stringContaining('\nwall cabinets at $415.\n') })
   expect(second.tools).toEqual(first.tools)
   expect(turn.outcome.usage).toMatchObject({ promptTokens: 200, completionTokens: 40, modelCalls: 2 })
   expect(turn.usage).toMatchObject({ inputTokens: 200, outputTokens: 40 })
@@ -129,6 +130,24 @@ it.each([
   ['the next cell of a table rule', '| Item | Cost |\n| --- |', ' --- |\n| Door | $90 |'],
 ])('keeps new text that only looks like a repeat: %s', async (_name, start, rest) => {
   expect((await chat('chat', [{ say: [start], cut: true }, { say: [rest] }])).finalText).toBe(start + rest)
+})
+
+// DeepSeek V4.1 Flash left out the line break between two items, and "$480" and "24." read as $48,024.
+it.each([
+  ['a price and the next item', '23. Lights - $480', '24. Outlets - $90', '23. Lights - $480 24. Outlets - $90'],
+  ['two words', 'It is good for', 'thirty days.', 'It is good for thirty days.'],
+])('never runs together %s when the model copies nothing', async (_name, start, rest, whole) => {
+  expect((await chat('chat', [{ say: [start], cut: true }, { say: [rest] }])).finalText).toBe(whole)
+})
+
+it('drops the copied words when the model leaves a different gap after them', async () => {
+  const turn = await chat('chat', [{ say: ['1. Door - $90\n\n'], cut: true }, { say: ['1. Door', ' - $90', '\n2. Sink - $40'] }])
+  expect(turn.finalText).toBe('1. Door - $90\n\n2. Sink - $40')
+})
+
+it('keeps the last words when the model service reports no usage after them', async () => {
+  const turn = await chat('chat', [{ say: ['Six cabinets, then'], cut: true }, { say: ['cabinets'], noUsage: true }])
+  expect(turn.finalText).toBe('Six cabinets, then cabinets')
 })
 
 it('shows the first part as it arrives, before asking for the rest', async () => {
