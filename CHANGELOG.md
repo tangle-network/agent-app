@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.205
+
+- Default hosted agents to a model that answers (#1812)
+
 ## 4.0.204
 
 - Never tell a program its approval expired as the owner approves it (#1814)
