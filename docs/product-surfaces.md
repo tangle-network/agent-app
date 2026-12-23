@@ -303,7 +303,7 @@ them.
 
 ## Chat — the agent conversation surface
 
-*Route `/chat` · components `ChatMessages`, `ModelPicker`, `EffortPicker`*
+*Route `/chat` · components `ChatMessages`, `AgentSessionControls`*
 
 **Purpose.** The place a person works *with* the agent: they ask, the agent
 streams back reasoning and tool activity, and when the agent wants to do
@@ -428,13 +428,12 @@ The ruler, track lanes, and time grid make timing visible before playback.
 
 ## Feature families (same lens, shorter)
 
-### Model & Effort pickers (`ModelPicker`, `EffortPicker`)
+### Model and thinking pickers (`ModelPicker`, `ThinkingPicker`)
 - **Purpose / goal:** let the user choose *how capable* and *how hard-thinking*
   the agent is for this turn, without leaving the input row.
 - **First impression we want:** "I can see which model is active and switch it in
-  one tap." It's well-built (popover, search, ARIA) — the gap is naming: "Effort"
-  is internal. Use **"Thinking: Standard / Extended"** and show the active
-  model's name, not just a logo. Verify that the popover fits on a phone.
+  one tap." Call the setting **Thinking**, use the agent's own level names, and
+  show the active model's name, not just a logo. Verify that the popover fits on a phone.
 
 ### Agent activity / Mission lane (`MissionActivityLane`, `AgentActivityPanel`, `mission-activity`)
 - **Purpose / goal:** make a long, multi-step autonomous run *legible* — what step
@@ -811,8 +810,8 @@ The form uses one type size (14px; section titles 16px), one control height (`--
 8px/16px spacing. Labels name the setting in the person's words; help that explains a setting sits in an
 info tip, and a short sentence appears only when the person needs it to fill the field in. Schema paths
 and implementation notes do not appear in the form. Copy specific to one source, such as GitHub,
-appears only while that source is selected. Model, harness, and thinking fields reuse `ModelPicker`,
-`HarnessPicker`, and `EffortPicker` with `variant="field"`; they are never text inputs.
+appears only while that source is selected. Model, harness, and thinking fields reuse `ModelPicker`
+and `HarnessPicker` with `variant="field"`, and `ThinkingPicker` from `@tangle-network/ui/chat`; they are never text inputs.
 
 The viewer shows model hints, instructions, tool policy, MCP aliases, and declared resources.
 It does not claim that a resource loaded or a model served a request.

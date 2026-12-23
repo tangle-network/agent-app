@@ -63,8 +63,7 @@ function ShellScene({ args, messages, streaming = false, approval, emptyState, q
   const [effort, setEffort] = useState('high')
   const composerControls = <AgentSessionControls models={shellModels} model={model} onModelChange={setModel}
     agents={{ value: agent, onChange: setAgent, options: [{ value: 'editor', label: 'Editor' }, { value: 'review', label: 'Reviewer' }] }}
-    harness={harness} onHarnessChange={setHarness} effort={effort} onEffortChange={setEffort}
-    effortLevels={(model === shellModels[0]!.id ? ['low', 'medium', 'high'] : ['low', 'medium']).map(id => ({ id, label: id }))} />
+    harness={harness} onHarnessChange={setHarness} effort={effort} onEffortChange={setEffort} />
   return (
     <AppShell
       {...args}

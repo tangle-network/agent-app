@@ -1,19 +1,20 @@
 import { useState } from 'react'
-import { ChatMessages, ModelPicker, EffortPicker } from '@tangle-network/agent-app/web-react'
+import { AgentSessionControls, ChatMessages } from '@tangle-network/agent-app/web-react'
+import type { Harness } from '@tangle-network/agent-app/harness'
 import { makeModels, makeMessages } from '../fixtures'
 
 /**
  * The chat shell: ChatMessages (user msg, assistant msg with reasoning + tool
  * cards including a proposal-awaiting-approval and an errored tool call), plus a
- * top-level stream error row with Retry, and the ModelPicker / EffortPicker
- * popovers over a small fixture catalog.
+ * top-level stream error row with Retry, and the agent,
+ * model and thinking control over a small fixture catalog.
  */
 export function ChatRoute() {
   const models = makeModels()
   const messages = makeMessages()
   const [modelId, setModelId] = useState(models[0]!.id)
   const [effort, setEffort] = useState('medium')
-  const selected = models.find((m) => m.id === modelId)
+  const [harness, setHarness] = useState<Harness>('opencode')
 
   return (
     <div className="flex h-full w-full flex-col bg-background">
@@ -31,8 +32,8 @@ export function ChatRoute() {
       </div>
       <div className="border-t border-border bg-card/40 px-6 py-3">
         <div className="mx-auto flex max-w-3xl items-center gap-2">
-          <ModelPicker value={modelId} onChange={setModelId} models={models} />
-          {selected?.supportsReasoning && <EffortPicker value={effort} onChange={setEffort} />}
+          <AgentSessionControls models={models} model={modelId} onModelChange={setModelId}
+            harness={harness} onHarnessChange={setHarness} effort={effort} onEffortChange={setEffort} />
           <div className="flex-1" />
           <input
             type="text"

@@ -73,7 +73,7 @@ export function ChatWorkspace({ empty = false, compact = false, folders = false,
       <ChatComposer onSend={() => { setFiles([]); setRunning(true) }} isStreaming={running}
         controls={<AgentSessionControls agents={{ value: agent, onChange: setAgent,
           options: ['Surveyor', 'Reviewer'].map(label => ({ value: label, label })) }}
-          effortLevels={(model === DEFAULT_MODEL_ID ? ['low', 'medium', 'high'] : ['low', 'medium']).map(id => ({ id, label: id }))} model={model} onModelChange={setModel} models={catalogModels}
+          model={model} onModelChange={setModel} models={catalogModels}
           harness={harness} onHarnessChange={setHarness} effort={effort} onEffortChange={setEffort} />}
         onCancel={() => setRunning(false)} pendingFiles={files}
         onAttach={picked => setFiles(current => [...current, ...Array.from(picked, file => ({

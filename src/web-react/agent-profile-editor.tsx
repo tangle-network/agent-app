@@ -1,15 +1,15 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { AgentProfile, AgentProfileFileMount, AgentProfileResourceRef } from '@tangle-network/agent-interface/profile'
 import { REASONING_EFFORTS } from '@tangle-network/agent-interface/profile'
-import { reasoningEffortsFor } from '@tangle-network/agent-interface/harness-capabilities'
 import { agentProfileSchema } from '@tangle-network/agent-interface/profile-schema'
 import { Button, Input, Textarea, Switch, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@tangle-network/sandbox-ui/primitives'
 import { Field, fieldMessageId, TooltipProvider } from '@tangle-network/ui/primitives'
 import { isModelCompatibleWithHarness, snapModelToHarness, type Harness } from '../harness'
 import type { CatalogModel } from '../runtime/model-catalog'
 import { publicHttpsUrlProblem, readSkillFrontmatter, type GitHubSourceCheck, type ProfileEditorGitHubPort, type ProfileEditorMcpPort } from '../profile-editor'
-import { EffortPicker, effortLevelsFromIds, ModelPicker, type EffortLevel } from './controls'
-import { HarnessPicker } from './agent-session-controls'
+import { ThinkingPicker } from '@tangle-network/ui/chat'
+import { ModelPicker, type EffortLevel } from './controls'
+import { HarnessPicker, harnessLabel } from './agent-session-controls'
 import type { AgentProfileRegistryPort } from './agent-profile-registry'
 import { AgentProfileRegistrySkillSearch } from './agent-profile-registry-search'
 import { formRow, formText, listRow, noAutofill, Notice, rowActions as rowActionsClass, Section, StatusLine } from './agent-profile-form-kit'
@@ -65,7 +65,7 @@ export interface AgentProfileEditorConfig {
   models?: AgentProfileEditorModelCatalog
   /** Harnesses the product runs. Omit to hide the harness selector. */
   harnesses?: readonly Harness[]
-  /** Thinking levels for a harness and model. Defaults to the levels that harness applies, plus Auto. */
+  /** Replaces the levels, for a product that resolves the pair itself. Omit it: the harness and model decide the levels. */
   thinkingLevels?: (input: { harness?: Harness; model?: CatalogModel }) => readonly EffortLevel[]
   /** False when the host does not persist or run a small model, so the field is hidden. Defaults to true. */
   smallModel?: boolean
@@ -186,11 +186,6 @@ function suggestedSkillName(check: GitHubSourceCheck): string {
   const folder = check.path.split('/').slice(-2, -1)[0] ?? ''
   const raw = fromFrontmatter || folder || basename(check.path).replace(/\.md$/i, '')
   return raw.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[^a-z0-9]+/, '').slice(0, 64)
-}
-
-function defaultThinkingLevels({ harness, model }: { harness?: Harness; model?: CatalogModel }): readonly EffortLevel[] {
-  const efforts = harness ? reasoningEffortsFor(harness, { supportsReasoning: model?.supportsReasoning !== false }) : REASONING_EFFORTS
-  return [{ id: 'auto', label: 'Auto' }, ...effortLevelsFromIds(efforts)]
 }
 
 type Panel =
@@ -339,7 +334,9 @@ function useAgentProfileEditorViewState({ value, onChange, disabled = false, cla
     ? catalog.models.filter(item => isModelCompatibleWithHarness(harness, item.id))
     : catalog.models, [catalog, harness])
   const selectedModel = catalog?.models.find(item => item.id === value.model?.default)
-  const thinkingLevels = (config?.thinkingLevels ?? defaultThinkingLevels)({ harness, model: selectedModel })
+  // Without a harness the product picks one per run, so every level stays open.
+  const thinkingStops = config?.thinkingLevels?.({ harness, model: selectedModel }).map(level => level.id)
+    ?? (harness ? undefined : ['auto', ...REASONING_EFFORTS])
   function changeHarness(next: Harness | '') {
     setModelNotice(null)
     const { harness: _harness, ...rest } = value
@@ -377,7 +374,7 @@ function useAgentProfileEditorViewState({ value, onChange, disabled = false, cla
   const toolNames = Object.keys(value.tools ?? {})
   return { className, error, jsonDirty, unsupportedResources, value, constrainedEntryCount,
     invalidMcpCount, show, config, id, editingDisabled, emit, prompt, moreOpen, setMoreOpen,
-    modelField, harness, changeHarness, catalog, thinkingLevels, model, modelNotice, countLabel,
+    modelField, harness, changeHarness, catalog, thinkingStops, model, modelNotice, countLabel,
     toolNames, showAllTools, setShowAllTools, newTool, setNewTool, setError, skills, panel, refList,
     addButtons, registry, skillIssue, resources, toolFiles, publicHttpsMcpOnly, setMcpPending, files,
     fileIssue, rowActions, github, githubEditor, inlineEditor, workspaceFilePrefix, openPanel,
@@ -393,7 +390,7 @@ export function AgentProfileEditor(props: AgentProfileEditorProps) {
 
 function AgentProfileEditorView({ className, error, jsonDirty, unsupportedResources, value,
   constrainedEntryCount, invalidMcpCount, show, config, id, editingDisabled, emit, prompt, moreOpen,
-  setMoreOpen, modelField, harness, changeHarness, catalog, thinkingLevels, model, modelNotice,
+  setMoreOpen, modelField, harness, changeHarness, catalog, thinkingStops, model, modelNotice,
   countLabel, toolNames, showAllTools, setShowAllTools, newTool, setNewTool, setError, skills, panel,
   refList, addButtons, registry, skillIssue, resources, toolFiles, publicHttpsMcpOnly, setMcpPending,
   files, fileIssue, rowActions, github, githubEditor, inlineEditor, workspaceFilePrefix, openPanel,
@@ -475,10 +472,12 @@ function AgentProfileEditorView({ className, error, jsonDirty, unsupportedResour
             <HarnessPicker id={`${id}-harness`} variant="field" value={harness ?? ''} onChange={changeHarness}
               available={config.harnesses} defaultOption={{ label: catalog?.defaultLabel ?? 'Product default' }} disabled={editingDisabled} />
           </Field>}
-          <Field label="Reasoning effort" htmlFor={`${id}-thinking`} info="How hard the agent reasons before answering. Auto lets the harness decide.">
-            <EffortPicker id={`${id}-thinking`} variant="field" label="" value={value.model?.reasoningEffort ?? 'auto'} levels={thinkingLevels}
-              disabled={editingDisabled}
-              onChange={level => model({ ...value.model, reasoningEffort: level === 'auto' ? undefined : level as NonNullable<AgentProfile['model']>['reasoningEffort'] })} />
+          <Field label="Thinking" htmlFor={`${id}-thinking`} info="How hard the agent thinks before answering. Auto lets the agent decide.">
+            <ThinkingPicker id={`${id}-thinking`} modelLabel={selectedModel?.name ?? value.model?.default ?? 'The default model'} disabled={editingDisabled}
+              auto stops={thinkingStops} harness={harness} harnessLabel={harness && harnessLabel(harness)}
+              model={selectedModel ? { id: selectedModel.id, supportsReasoning: selectedModel.supportsReasoning, efforts: selectedModel.reasoningEfforts } : undefined}
+              wish={value.model?.reasoningEffort ?? 'auto'}
+              onWishChange={level => model({ ...value.model, reasoningEffort: level === 'auto' ? undefined : level as NonNullable<AgentProfile['model']>['reasoningEffort'] })} />
           </Field>
           {config?.smallModel !== false && modelField('Small model', 'small', 'A faster model for short tasks such as titles and summaries.')}
         </div>
