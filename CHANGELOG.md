@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.201
+
+- Show a model row as a name, a price and why it cannot run (#1810)
+
 ## 4.0.200
 
 - Show a model we cannot serve now, with the reason, instead of hiding it (#1808)
