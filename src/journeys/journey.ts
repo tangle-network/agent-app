@@ -14,20 +14,26 @@
  * Output, all safe to copy (finish() refuses otherwise):
  *   <outDir>/<id>/video/<label>-full.mp4  <label>-highlights.mp4  <label>.srt  <label>-trace.zip
  *   <outDir>/<id>/<name>-desktop.png  <name>-phone.png  timings.json  chapters.json  turns/*.md
+ *
+ * A journey started with a `walk` also reads the screen every step ends on (`screen.ts`), at that walk's width and theme.
+ * It keeps the picture, the seconds, the presses and each fault with its box, and one film with the readings cut out.
+ *
  * Raw webm and unscrubbed traces stay in <stateDir>/raw on the host.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { hostname } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import type { Browser, BrowserContext, Locator, Page } from 'playwright'
 import { pruneJourneyArtifacts } from './artifacts.js'
 import { loadJourneysConfig, resolveJourneysConfig, threadRouteIn, type JourneysConfig, type ResolvedJourneysConfig, type ThreadRoute } from './config.js'
 import { promptHead, readChatPage } from './page-reading.js'
 import { scoreTurn, turnLooksActive, TurnEvidence, type TranscriptSnapshot, type TurnOutcome } from './score.js'
+import { checkScreen, screenMemory, watchMotion, watchPress, type ScreenFinding } from './screen.js'
 import { assertNoSecrets, scrubTrace } from './scrub.js'
 import { clickUntilSubmitted, composerText, createSubmissionTracker, settleText } from './send.js'
 import { secretNeedles, storageStateFor } from './session.js'
-import { postProcessVideo, type Chapter } from './video.js'
+import { filmWalk, postProcessVideo, type Chapter } from './video.js'
+import { isPhone, SCREEN_RULER, slug, WALK_KINDS, walkTheme, type StepScreen, type Walk, type WalkKind } from './walk.js'
 
 export const DESKTOP = { width: 1440, height: 900 }
 export const PHONE = { width: 390, height: 844 }
@@ -72,6 +78,10 @@ interface Recorded {
   t0: number
   rawDir: string
   phone?: BrowserContext
+  /** The parts of a walk's film a person should see, in seconds from its start. */
+  shown: [number, number][]
+  /** Errors and failed requests since the last step. */
+  heard: ScreenFinding[]
   stopped?: { rawTrace: string; webm: string | null; endedAt: number }
 }
 
@@ -109,6 +119,17 @@ export interface StepRecord {
   durationS: number
   ok: boolean
   error?: string
+  /** The screen the step ended on, in a journey started with a `walk`. */
+  screen?: StepScreen
+}
+
+export interface StepOptions {
+  /** What on this screen is not the real thing. */
+  standIn?: string
+  /** How the person can still go on when the step cannot be done. Without one the failure is thrown. */
+  detour?: string | false
+  /** The page the step ends on, when it is not the recorded one. */
+  tab?: () => Page | undefined
 }
 
 export interface SendOptions {
@@ -140,9 +161,15 @@ export class Journey {
   readonly turns: TurnRecord[] = []
   private recorded: Recorded[] = []
   private screenshots = new Set<string>()
+  private memory = screenMemory()
+  private presses = 0
+  private lastPress = 0
+  private pressed = ''
+  /** One per press: what it found, once the page gave a sign or had time to. */
+  private signs: Promise<ScreenFinding | null>[] = []
   private readonly startedAt = Date.now()
 
-  constructor(readonly id: string, readonly config: ResolvedJourneysConfig, readonly browser: Browser, private readonly opts: { cursor: boolean }) {
+  constructor(readonly id: string, readonly config: ResolvedJourneysConfig, readonly browser: Browser, private readonly opts: { cursor: boolean; walk?: Walk }) {
     this.outDir = join(config.outDir, id)
     this.rawDir = join(config.stateDir, 'raw', `${id}-${new Date().toISOString().replace(/[:.]/g, '-')}`)
     mkdirSync(join(this.outDir, 'video'), { recursive: true })
@@ -160,7 +187,8 @@ export class Journey {
     if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(label)) throw new Error('context label: lowercase letters, digits and dashes')
     const storageState = identity === 'anon' ? undefined : (await storageStateFor(this.config, identity, opts)).path
     const rawDir = join(this.rawDir, label)
-    const device = opts.device ?? 'desktop'
+    const walk = this.opts.walk
+    const device = opts.device ?? (walk && isPhone(walk.kind) ? 'phone' : 'desktop')
     // Playwright captures CSS pixels and pads oversized recordings with gray.
     // Render at 2x in video.ts so phone captions have the full width.
     const viewport = device === 'phone' ? PHONE : DESKTOP
@@ -172,7 +200,13 @@ export class Journey {
       recordVideo: { dir: rawDir, size: viewport },
       locale: 'en-US',
       timezoneId: 'America/Denver',
+      ...(walk ? { colorScheme: walkTheme(walk.kind) } : {}),
     })
+    if (walk) {
+      await context.addInitScript(watchMotion)
+      // The shared theme setting (`theme/dom.ts`). A page with no storage follows the browser.
+      await context.addInitScript((theme) => { try { localStorage.setItem('theme', theme) } catch { /* no storage here */ } }, walkTheme(walk.kind))
+    }
     context.setDefaultTimeout(20_000)
     context.setDefaultNavigationTimeout(60_000)
     if (this.opts.cursor) await context.addInitScript(CURSOR_SCRIPT)
@@ -193,9 +227,19 @@ export class Journey {
     }
     // No screencast in the trace: the video holds the pixels. Its frames were all but 1 MB of a 4.28 GB trace
     // (24,845 JPEGs in one journey); the DOM snapshots, network and actions stay.
-    await context.tracing.start({ screenshots: false, snapshots: true, title: `${this.id} ${label}` })
+    if (!walk) await context.tracing.start({ screenshots: false, snapshots: true, title: `${this.id} ${label}` })
     const page = await context.newPage()
-    this.recorded.push({ label, device, size, context, page, t0: Date.now(), rawDir })
+    const r: Recorded = { label, device, size: walk ? viewport : size, context, page, t0: Date.now(), rawDir, shown: [], heard: [] }
+    this.recorded.push(r)
+    if (walk) {
+      const { origin } = new URL(this.config.baseUrl)
+      page.on('pageerror', (error) => r.heard.push({ rule: 'script-error', detail: `The page threw “${oneLine(error.message, 120)}”` }))
+      page.on('response', (response) => {
+        const { origin: from, pathname } = new URL(response.url())
+        if (response.status() < 400 || from !== origin) return
+        r.heard.push({ rule: response.status() >= 500 ? 'server-error' : 'refused', detail: `${response.request().method()} ${pathname} answered ${response.status()}` })
+      })
+    }
     return page
   }
 
@@ -212,22 +256,78 @@ export class Journey {
     console.log(`[${secs(Date.now() - this.startedAt).toFixed(1)}s] ${label ? `${label}: ` : ''}${caption}`)
   }
 
-  /** A timed step with its own chapter. A failure is recorded, captioned, then rethrown. */
-  async step<T>(caption: string, work: () => Promise<T>, page?: Page): Promise<T> {
+  /**
+   * A timed step with its own chapter. A failure is recorded, captioned, then rethrown, unless a `detour` says how the
+   * person goes on. In a walk, the step ends with a picture and a reading of the screen.
+   */
+  async step<T>(caption: string, work: () => Promise<T>, page?: Page, opts?: StepOptions & { detour?: undefined }): Promise<T>
+  async step<T>(caption: string, work: () => Promise<T>, page: Page | undefined, opts: StepOptions): Promise<T | undefined>
+  async step<T>(caption: string, work: () => Promise<T>, page?: Page, opts: StepOptions = {}): Promise<T | undefined> {
     this.mark(caption, page)
     const start = Date.now()
     const entry: StepRecord = { caption, label: page ? this.recordedFor(page).label : null, startS: secs(start - this.startedAt), durationS: 0, ok: true }
     this.steps.push(entry)
+    this.presses = 0
+    this.lastPress = start
+    this.signs = []
+    let failure: unknown
     try {
       return await work()
     } catch (error) {
+      failure = error
       entry.ok = false
       entry.error = String((error as Error)?.message ?? error).slice(0, 400)
       this.mark(`Step failed: ${caption}`, page)
-      throw error
+      if (!opts.detour) throw error
+      return undefined
     } finally {
       entry.durationS = secs(Date.now() - start)
+      if (this.opts.walk) await this.look(entry, start, opts, page).catch((error) => console.warn(`${caption}: the screen was not read: ${error}`))
+      else if (failure && opts.detour) console.log(`  goes on: ${opts.detour}`)
     }
+  }
+
+  /** The picture of the screen a step ended on, and everything the checks read from it. */
+  private async look(entry: StepRecord, start: number, opts: StepOptions, page?: Page): Promise<void> {
+    const r = this.recordedFor(page)
+    const ready = Date.now()
+    const shown = (entry.ok && opts.tab?.()) || r.page
+    const { presses, lastPress, pressed } = this
+    const before = r.shown.reduce((n, [a, b]) => n + b - a, 0)
+    // What is still coming in belongs in the picture. A person sees it before they can move on.
+    await sleep(900)
+    await shown.evaluate(() => document.fonts.ready.then(() => undefined)).catch(() => {})
+    const at = (ms: number) => Math.max(0, (ms - r.t0) / 1000)
+    r.shown.push([at(start), at(Date.now())])
+    const name = `${String(this.steps.length).padStart(2, '0')}-${slug(entry.caption)}`
+    const picture = `${name}-${r.device}.png`
+    if (shown === r.page) await this.shot(name, r.page, { phone: false })
+    else {
+      await shown.screenshot({ path: join(this.outDir, picture) })
+      this.screenshots.add(join(this.outDir, picture))
+    }
+    const { width, height } = shown.viewportSize() ?? DESKTOP
+    const screen: StepScreen = {
+      presses, waitS: entry.ok ? secs(ready - lastPress) : null, picture, width, height,
+      address: shown.url().replace(new URL(this.config.baseUrl).origin, ''), filmS: secs(before * 1000), findings: [], counts: {}, facts: null,
+      ...(presses === 1 && pressed ? { pressed } : {}), ...(opts.standIn ? { standIn: opts.standIn } : {}), ...(!entry.ok && opts.detour ? { detour: opts.detour } : {}),
+    }
+    entry.screen = screen
+    const read = await checkScreen(shown, { memory: this.memory })
+    const heard = [...(await Promise.all(this.signs)).filter((sign) => sign !== null), ...r.heard.splice(0)]
+    for (const { rule } of heard) read.counts[rule] = (read.counts[rule] ?? 0) + 1
+    Object.assign(screen, read, { findings: [...read.findings, ...heard.filter((f, i) => heard.findIndex((g) => g.detail === f.detail) === i)] })
+    if (!entry.ok) writeFileSync(join(this.outDir, `${name}.txt`), await shown.locator('body').ariaSnapshot().catch(() => 'No page'))
+  }
+
+  /** Reads every letter and button again, after the page was changed on purpose. */
+  forget(): void {
+    this.memory = screenMemory()
+  }
+
+  /** Something wrong on the last screen that no check can see. */
+  fault(detail: string): void {
+    this.steps.at(-1)?.screen?.findings.push({ rule: 'noted', detail })
   }
 
   /** A waiting span: real speed in the full video, sped up and labelled in the highlights. */
@@ -247,14 +347,33 @@ export class Journey {
     return sleep(ms)
   }
 
-  /** Move the visible pointer there, pause, click, pause. */
+  /** Move the visible pointer there, pause, click, pause. In a walk, a press that changes nothing is a fault. */
   async click(target: Locator, opts: { pauseAfter?: number } = {}): Promise<void> {
+    const walk = this.opts.walk
+    if (walk) await this.inSight(target)
     await target.scrollIntoViewIfNeeded()
     const box = await target.boundingBox()
     if (box) await target.page().mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 14 })
-    await sleep(250)
+    const sign = walk ? await watchPress(target) : await sleep(250)
     await target.click()
-    await sleep(opts.pauseAfter ?? 600)
+    this.lastPress = Date.now()
+    this.pressed = sign ? sign.name : ''
+    const mine = this.presses += 1
+    if (sign) this.signs.push(sign.seen(() => this.presses !== mine))
+    await sleep(opts.pauseAfter ?? (walk ? 0 : 600))
+  }
+
+  /** A button the person has to scroll a dialog to find was missing from the screen before this one. */
+  private async inSight(target: Locator): Promise<void> {
+    const last = this.steps.at(-2)?.screen
+    const out = last && !this.presses && await target.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const side = r.bottom > innerHeight + 1 ? 'below' : r.top < -1 ? 'above' : null
+      if (!side || !el.closest('[role=dialog], dialog')) return null
+      const name = (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 44)
+      return { detail: `“${name}” is ${side} the edge of the screen`, box: { x: Math.round(r.x), y: side === 'below' ? innerHeight - 10 : 0, width: Math.round(r.width), height: 10 } }
+    }).catch(() => null)
+    if (out) last!.findings.push({ rule: 'out-of-sight', ...out })
   }
 
   /** Type at a readable pace into an input or textarea. */
@@ -263,6 +382,7 @@ export class Journey {
     const delay = opts.delay ?? 28
     await target.pressSequentially(text, { delay, timeout: 30_000 + text.length * (delay + 60) })
     await sleep(400)
+    this.lastPress = Date.now()
   }
 
   /** The composer's message input. */
@@ -586,7 +706,7 @@ export class Journey {
     await r.phone?.close().catch(() => {})
     const endedAt = Date.now()
     const rawTrace = join(r.rawDir, 'trace.raw.zip')
-    await r.context.tracing.stop({ path: rawTrace }).catch((e) => console.warn(`tracing.stop failed for ${r.label}: ${e}`))
+    if (!this.opts.walk) await r.context.tracing.stop({ path: rawTrace }).catch((e) => console.warn(`tracing.stop failed for ${r.label}: ${e}`))
     const video = r.page.video()
     await r.context.close()
     r.stopped = { rawTrace, webm: video ? await video.path().catch(() => null) : null, endedAt }
@@ -598,8 +718,11 @@ export class Journey {
    * trace.zip; plus timings.json and chapters.json. The WebM option keeps the
    * browser's film and separate captions without an encoder or highlights cut.
    * Refuses output that still holds a password or cookie value.
+   *
+   * A walk leaves one film, `video/<label>-walk.mp4`, with only what the person did, and no trace. `stopped` is why it
+   * ended early. `film: false` leaves the pictures alone.
    */
-  async finish(opts: { speedup2x?: boolean; format?: 'mp4' | 'webm' } = {}): Promise<{ outDir: string; files: string[] }> {
+  async finish(opts: { speedup2x?: boolean; format?: 'mp4' | 'webm'; stopped?: unknown; film?: boolean } = {}): Promise<{ outDir: string; files: string[] }> {
     const files: string[] = []
     // Stop every recording first, so one context's video does not run on through another's processing.
     try {
@@ -608,8 +731,16 @@ export class Journey {
       await this.browser.close()
     }
     const needles = secretNeedles(this.config)
+    const { walk } = this.opts
+    let film: string | null = null
     for (const r of this.recorded) {
       const { rawTrace, webm, endedAt } = r.stopped!
+      if (walk) {
+        if (!webm || !r.shown.length || opts.film === false) continue
+        film = filmWalk(webm, join(this.outDir, 'video', `${r.label}-walk.mp4`), r.shown)
+        files.push(film)
+        continue
+      }
       if (!webm && opts.format === 'webm') throw new Error(`Missing native recording for ${r.label}`)
       if (webm) {
         files.push(...postProcessVideo({
@@ -628,7 +759,8 @@ export class Journey {
       }
     }
     writeFileSync(join(this.outDir, 'chapters.json'), JSON.stringify(this.chapters.map((c) => ({ ...c, at: new Date(c.at).toISOString(), until: c.until ? new Date(c.until).toISOString() : undefined, offsetS: secs(c.at - this.startedAt) })), null, 2))
-    writeFileSync(join(this.outDir, 'timings.json'), JSON.stringify({ journey: this.id, app: this.config.app, base: this.config.baseUrl, startedAt: new Date(this.startedAt).toISOString(), wallS: secs(Date.now() - this.startedAt), steps: this.steps, turns: this.turns }, null, 2))
+    writeFileSync(join(this.outDir, 'timings.json'), JSON.stringify({ journey: this.id, app: this.config.app, base: this.config.baseUrl, startedAt: new Date(this.startedAt).toISOString(), wallS: secs(Date.now() - this.startedAt), steps: this.steps, turns: this.turns,
+      ...(walk ? { walk: { ...walk, ruler: SCREEN_RULER, film: film && relative(this.outDir, film), stopped: opts.stopped ? oneLine(String((opts.stopped as Error).message ?? opts.stopped), 400) : null } } : {}) }, null, 2))
     assertNoSecrets(this.outDir, needles)
     pruneJourneyArtifacts(this.outDir, new Set([
       ...files,
@@ -650,10 +782,16 @@ export function oneLine(text: string, max: number): string {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s
 }
 
-/** Open a journey. Without `config`, reads `journeys.config.mjs` from the working directory. */
-export async function startJourney(id: string, opts: { config?: JourneysConfig | ResolvedJourneysConfig; cursor?: boolean; headless?: boolean } = {}): Promise<Journey> {
+/**
+ * Open a journey. Without `config`, reads `journeys.config.mjs` from the working directory. With a `walk`, or run by
+ * `agent-app-journeys walk`, it reads every screen at that walk's width and in its theme.
+ */
+export async function startJourney(id: string, opts: { config?: JourneysConfig | ResolvedJourneysConfig; cursor?: boolean; headless?: boolean; walk?: Partial<Walk> & { kind: WalkKind } } = {}): Promise<Journey> {
   if (!/^[a-z0-9][a-z0-9-]{1,60}$/.test(id)) throw new Error('journey id: lowercase letters, digits and dashes')
   const config = opts.config ? resolveJourneysConfig(opts.config) : await loadJourneysConfig()
+  const kind = opts.walk?.kind ?? process.env.JOURNEYS_WALK as WalkKind | undefined
+  if (kind && !WALK_KINDS.includes(kind)) throw new Error(`a walk is one of ${WALK_KINDS.join(', ')}`)
+  const walk = kind && { path: id, title: id, candidate: process.env.JOURNEYS_CANDIDATE ?? 'working-copy', harness: config.app, ...opts.walk, kind }
   let chromium
   try {
     chromium = (await import('playwright')).chromium
@@ -661,5 +799,5 @@ export async function startJourney(id: string, opts: { config?: JourneysConfig |
     throw new Error('journeys need the optional `playwright` peer: install playwright in the app that runs them')
   }
   const browser = await chromium.launch({ headless: opts.headless ?? true })
-  return new Journey(id, config, browser, { cursor: opts.cursor ?? true })
+  return new Journey(walk ? `${id}-${walk.kind}` : id, config, browser, { cursor: opts.cursor ?? true, ...(walk ? { walk } : {}) })
 }

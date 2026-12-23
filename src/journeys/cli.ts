@@ -17,6 +17,13 @@
  *                                                      write INDEX.md: highlights, scorecard, ranked fixes, turns, videos
  *   agent-app-journeys scoreboard <summary.json> --app <app> [--versions <file>] [--out <file>] [--legacy-ids]
  *                                                      the shared readiness board's writes for one run (JSON batch)
+ *   agent-app-journeys walk <journey.ts…>             run each script at both widths in both themes and read every screen
+ *   agent-app-journeys teardown <folder> [--against <folder>] [--plants <folder>] [--title <text>] [--out <file>]
+ *                                                      the walks as one page, with a summary and a ledger
+ *   agent-app-journeys questions <folder> --planted <folder> --out <packet> [--kinds 1440-light,390-dark] [--paths a,b]
+ *                                                      pictures and yes/no questions for an agent to answer, off CI
+ *   agent-app-journeys verdict <packet> <answers.json> --reader <name>
+ *                                                      what the answers say, and which questions to believe
  *
  * Exits 0 on success, 1 on a failed run or a refused folder, 2 on a usage error.
  */
@@ -25,11 +32,15 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { isAbsolute, join, resolve } from 'node:path'
 import { invokedAsScript } from '../signoff/invoked-as-script.js'
 import { credentialNames, loadJourneysConfig, type ResolvedJourneysConfig } from './config.js'
+import { readPlants } from './plants.js'
+import { QUESTIONS, writePacket, writeVerdict } from './questions.js'
 import { collectJourneyFiles, renderIndex, type CriticResult } from './report.js'
 import { scoreboardRows, type JourneySummary } from './scoreboard.js'
 import { assertNoSecrets, scrubTrace } from './scrub.js'
 import { secretNeedles, storageStateFor } from './session.js'
+import { writeTeardown } from './teardown.js'
 import { extractFrames, probeSeconds, rebuildVideo } from './video.js'
+import { readWalks, WALK_KINDS } from './walk.js'
 
 const USAGE = [
   'usage: agent-app-journeys run <journey.ts> [args…]',
@@ -40,6 +51,10 @@ const USAGE = [
   '       agent-app-journeys scrub <journey>',
   '       agent-app-journeys index <folder> [--critic <file>] [--title <text>] [--out <file>]',
   '       agent-app-journeys scoreboard <summary.json> --app <app> [--versions <file>] [--out <file>] [--legacy-ids]',
+  '       agent-app-journeys walk <journey.ts…>',
+  '       agent-app-journeys teardown <folder> [--against <folder>] [--plants <folder>] [--title <text>] [--out <file>]',
+  '       agent-app-journeys questions <folder> --planted <folder> --out <packet> [--kinds <kinds>] [--paths <paths>]',
+  '       agent-app-journeys verdict <packet> <answers.json> --reader <name>',
 ].join('\n')
 
 class UsageError extends Error {}
@@ -185,6 +200,57 @@ export async function main(argv: readonly string[]): Promise<number> {
       for (const warning of result.warnings) console.error(`scoreboard: ${warning}`)
       const json = JSON.stringify(result.writes, null, 2) + '\n'
       if (out) { writeFileSync(resolve(out), json); console.log(resolve(out)) } else process.stdout.write(json)
+      return 0
+    }
+    case 'walk': {
+      if (!args.length) throw new UsageError('walk needs a journey script')
+      let failed = 0
+      for (const script of args) for (const kind of WALK_KINDS) {
+        console.log(`\n${script}, ${kind}`)
+        const run = spawnSync(process.execPath, [resolve(script)], { stdio: 'inherit', env: { ...process.env, JOURNEYS_WALK: kind } })
+        if (run.status !== 0) failed = 1
+      }
+      return failed
+    }
+    case 'teardown': {
+      const against = option(args, '--against')
+      const plantsDir = option(args, '--plants')
+      const title = option(args, '--title') ?? 'A new person, step by step'
+      const out = option(args, '--out')
+      const [folder] = args
+      if (!folder) throw new UsageError('teardown needs the folder that holds the walks')
+      const { files, checks } = await writeTeardown({
+        title, walks: readWalks(resolve(folder)), out: resolve(out ?? join(folder, 'teardown.html')),
+        ...(against ? { before: readWalks(resolve(against)) } : {}),
+        ...(plantsDir ? { plants: readPlants(resolve(plantsDir)), plantsDir: resolve(plantsDir) } : {}),
+      })
+      if (checks) console.log(`checks ${checks}`)
+      console.log(files.join('\n'))
+      return 0
+    }
+    case 'questions': {
+      const planted = option(args, '--planted')
+      const out = option(args, '--out')
+      const kinds = option(args, '--kinds')?.split(',')
+      const paths = option(args, '--paths')?.split(',')
+      const [folder] = args
+      if (!folder || !planted || !out) throw new UsageError('questions needs the walks, --planted and --out')
+      const walks = readWalks(resolve(folder)).filter((walk) => (!kinds || kinds.includes(walk.kind)) && (!paths || paths.includes(walk.path)))
+      const { asks, key } = writePacket(walks, resolve(planted), resolve(out))
+      console.log(`${asks} asks in ${resolve(out)}/packet.json\nThe key is ${key}. The reader must not open it.`)
+      return 0
+    }
+    case 'verdict': {
+      const reader = option(args, '--reader')
+      const [packet, answers] = args
+      if (!packet || !answers || !reader) throw new UsageError('verdict needs the packet, the answers and --reader')
+      const { verdicts } = await writeVerdict(packet, resolve(answers), reader)
+      for (const { question, counts, wrong, planted, asked, no } of verdicts) {
+        console.log(`\n${QUESTIONS[question]}`)
+        console.log(counts ? `  Counts: ${planted.bad} bad screens failed and ${planted.good} good ones passed.` : `  Does not count.${wrong.length ? ` Wrong on: ${wrong.join('; ')}` : ' It needs a bad and a good planted screen.'}`)
+        console.log(`  ${no.length} of ${asked} screens got a no.`)
+        for (const { item, why } of no) console.log(`  - ${item}: ${why}`)
+      }
       return 0
     }
     case undefined:

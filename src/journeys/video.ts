@@ -8,6 +8,7 @@
  *                           says by how much ("[01:09] First text after 23 s   » 4.2x, 21 s real (whole wait 41 s)")
  *   <label>-x2.mp4          optional: the full video at 2x
  *   <label>-full.webm       native mode: browser capture with an SRT sidecar
+ *   <label>-walk.mp4        a walk: only what the person did, at real speed, with no caption bar
  *
  * Captions sit in their own bar so they never cover the composer or a toast.
  * MP4 rendering needs `ffmpeg` and `ffprobe` on PATH; work runs at nice 10 on 2 threads.
@@ -187,6 +188,13 @@ export function postProcessVideo(o: PostProcessInput): string[] {
     return [full, srt]
   }
   return renderAll(keep, o.workDir, o.videoDir, o.label, o.t0, o.chapters, o.speedup2x, o.wallSeconds, size)
+}
+
+/** The parts of a recording between each pair of seconds, joined into one film. */
+export function filmWalk(webm: string, out: string, shown: readonly (readonly [number, number])[]): string {
+  const parts = shown.map(([a, b]) => `between(t,${a.toFixed(2)},${b.toFixed(2)})`).join('+')
+  ff(['-i', webm, '-vf', `fps=25,select='${parts}',setpts=N/25/TB,format=yuv420p`, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-movflags', '+faststart', out])
+  return out
 }
 
 /** Re-render from a raw folder after editing `<label>.chapters.json` by hand. */
