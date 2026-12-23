@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.202
+
+- Offer thinking on a model whose levels the Router lists (#1811)
+
 ## 4.0.201
 
 - Show a model row as a name, a price and why it cannot run (#1810)
