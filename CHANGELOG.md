@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.199
+
+- End an unclosed tool span where it was last seen (#1809)
+
 ## 4.0.198
 
 - Keep effortLevelsFromIds as the way to pass a host's own levels (#1807)
