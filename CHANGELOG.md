@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.203
+
+- Leave models with no chat endpoint out of the chat list (#1813)
+
 ## 4.0.202
 
 - Offer thinking on a model whose levels the Router lists (#1811)
