@@ -151,7 +151,7 @@ describe('shared agent settings', () => {
     fireEvent.keyDown(model, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
-  it('grouped controls name the host's levels as the agent does and keep the pinned harness', () => {
+  it('grouped controls name host levels as the agent does and keep the pinned harness', () => {
     const onHarnessChange = vi.fn()
     render(<AgentSessionControls models={models} model={models[0]!.id} onModelChange={vi.fn()} harness="opencode" onHarnessChange={onHarnessChange}
       effort="high" onEffortChange={vi.fn()} effortLevels={[{ id: 'high', label: 'Deep' }]}
