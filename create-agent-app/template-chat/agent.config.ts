@@ -44,7 +44,7 @@ export const config = {
      * This list is inert until the product wires a policy that proves a failed
      * attempt was never admitted or has actually stopped. Review it before use.
      */
-    fallbacks: ['gemini-3.7-flash', 'glm-5.3'],
+    fallbacks: ['google/gemini-3.8-flash', 'deepseek/deepseek-v4.1-flash'],
     /** Default reasoning effort for turns that don't specify one. */
     effort: 'auto',
   },

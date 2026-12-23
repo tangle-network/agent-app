@@ -34,7 +34,7 @@ Texts and calls never reach the Worker.
 
 ## Model and tools
 
-Braid runs `openai/gpt-5.6-luna`, the kit's default for hosted conversations.
+Braid runs `google/gemini-3.8-flash`, the kit's default for hosted conversations.
 The kit turns off the harness tools that a texting assistant does not use: the shell, file search, sub-agents, to-do lists, skills and web fetch.
 Braid keeps file read, write and edit for its `memory.md` notes, in its own box per person.
 Set `model.default` or `tools` in the persona to choose your own.
@@ -67,7 +67,7 @@ Hub's line timeline (`client.lines.threads(lineId).messages(threadId)`) records 
 The `assistant.mjs` and `live-proof.mjs` scripts provide an operator flow for setup, real message inspection, and scheduled-work evidence.
 They require an owned disposable connection and do not send a provider message themselves.
 
-To change the persona, box or daily limit later, detach the line, deploy, and run setup again.
+To change the persona, model, box or daily limit later, detach the line, deploy, and run setup again with the same mode, members and limits. Setup does not carry those over from a detached line.
 Hub refuses a changed attachment on an attached line with 409 `Line is attached; detach it before attaching it differently`.
 Each person keeps their box and its `memory.md`; their thread starts over.
 

@@ -9,7 +9,7 @@ import { Sandbox, type Line } from '@tangle-network/sandbox/core'
 import { withDefaultAgentHome } from '../profile/home'
 import { GENERAL_AGENT_SKILL } from './general-skill'
 
-export const GENERAL_AGENT_MODEL = 'openai/gpt-5.6-luna'
+export const GENERAL_AGENT_MODEL = 'google/gemini-3.8-flash'
 export const GENERAL_AGENT_SYSTEM_PROMPT = [
   'You are a general Tangle agent. This persistent sandbox is your computer. Inspect it and use it.',
   'You can write and run code, manage files, research the web, operate a browser and virtual desktop,',

@@ -13,7 +13,7 @@ export interface Env {
 
 export const persona = {
   name: 'Braid',
-  model: { default: 'openai/gpt-5.6-luna' },
+  model: { default: 'google/gemini-3.8-flash' },
   prompt: {
     systemPrompt: [
       'Your name is Braid. You are a friend people text: warm, curious, direct and brief.',

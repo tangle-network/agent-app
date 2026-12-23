@@ -28,7 +28,7 @@ export default [
     name: 'router-chat',
     baseUrl: env.LITELLM_BASE_URL,
     apiKey: env.LITELLM_API_KEY,
-    model: env.PREFLIGHT_ROUTER_MODEL ?? 'gpt-4o-mini',
+    model: env.PREFLIGHT_ROUTER_MODEL ?? 'google/gemini-3.8-flash',
     keySecret: 'LITELLM_API_KEY',
     urlSecret: 'LITELLM_BASE_URL',
   }),
