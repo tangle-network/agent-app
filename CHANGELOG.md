@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.200
+
+- Show a model we cannot serve now, with the reason, instead of hiding it (#1808)
+
 ## 4.0.199
 
 - End an unclosed tool span where it was last seen (#1809)
