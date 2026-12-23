@@ -67,7 +67,7 @@ Hub's line timeline (`client.lines.threads(lineId).messages(threadId)`) records 
 The `assistant.mjs` and `live-proof.mjs` scripts provide an operator flow for setup, real message inspection, and scheduled-work evidence.
 They require an owned disposable connection and do not send a provider message themselves.
 
-To change the persona, box or daily limit later, detach the line, deploy, and run setup again.
+To change the persona, model, box or daily limit later, detach the line, deploy, and run setup again with the same mode, members and limits. Setup does not carry those over from a detached line.
 Hub refuses a changed attachment on an attached line with 409 `Line is attached; detach it before attaching it differently`.
 Each person keeps their box and its `memory.md`; their thread starts over.
 

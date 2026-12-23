@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { LinesClient } from '@tangle-network/sandbox/core'
 import { describe, expect, it, vi } from 'vitest'
-import { createHostedAgent } from '../src/hosted-agent'
+import { createHostedAgent, DEFAULT_HOSTED_MODEL } from '../src/hosted-agent'
 
 const OWNER = 'owner@example.com'
 const MAILBOX = 'assistant@example.com'
@@ -66,7 +66,7 @@ describe('hosted email setup through the Sandbox SDK', () => {
       limits: { turnsPerMemberPerDay: 30 },
       members: [{ address: OWNER, role: 'owner' }],
       instance: { keyPrefix: 'hosted:ln_mail:', create: { resources: { cpuCores: 2, memoryMB: 2048, diskGB: 2 } } },
-      respond: { backend: { profile: { model: { default: 'openai/gpt-5.6-luna' } } } },
+      respond: { backend: { profile: { model: { default: DEFAULT_HOSTED_MODEL } } } },
     })
     expect(hub.requests.every(request => request.method !== 'DELETE')).toBe(true)
   })
