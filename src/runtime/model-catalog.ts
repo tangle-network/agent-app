@@ -492,7 +492,9 @@ export function buildCatalog(raw: RouterModel[], opts?: { preferredDefault?: str
           ? { prompt: m.pricing.prompt ?? undefined, completion: m.pricing.completion ?? undefined }
           : undefined,
       supportsTools: r.mergedParams.has('tools') || TOOL_CAPABLE_FAMILY.test(r.normId),
-      supportsReasoning: r.mergedParams.has('reasoning') || r.mergedParams.has('include_reasoning'),
+      // A provider's list may name no parameters while the Router still states the levels it runs.
+      supportsReasoning: r.mergedParams.has('reasoning') || r.mergedParams.has('include_reasoning')
+        || (m.reasoning_effort_values ?? []).some((level) => level !== 'none'),
       ...(m.reasoning_effort_values?.length ? { reasoningEfforts: m.reasoning_effort_values } : {}),
       ...(statusReason ? { status: 'unavailable' as const, statusReason } : {}),
       featured: false,
