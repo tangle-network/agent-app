@@ -9098,7 +9098,7 @@
         {
           "name": "DEFAULT_HOSTED_MODEL",
           "kind": "const",
-          "signature": "\"openai/gpt-5.6-luna\"",
+          "signature": "\"google/gemini-3.8-flash\"",
           "doc": null
         },
         {
@@ -9110,7 +9110,7 @@
         {
           "name": "GENERAL_AGENT_MODEL",
           "kind": "const",
-          "signature": "\"openai/gpt-5.6-luna\"",
+          "signature": "\"google/gemini-3.8-flash\"",
           "doc": null
         },
         {

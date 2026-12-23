@@ -99,7 +99,7 @@ BoxPolicy
 `const`
 
 ```ts
-"openai/gpt-5.6-luna"
+"google/gemini-3.8-flash"
 ```
 
 ### `defaultHomeFiles`
@@ -115,7 +115,7 @@ BoxPolicy
 `const`
 
 ```ts
-"openai/gpt-5.6-luna"
+"google/gemini-3.8-flash"
 ```
 
 ### `GENERAL_AGENT_SYSTEM_PROMPT`

@@ -34,7 +34,7 @@ Texts and calls never reach the Worker.
 
 ## Model and tools
 
-Braid runs `openai/gpt-5.6-luna`, the kit's default for hosted conversations.
+Braid runs `google/gemini-3.8-flash`, the kit's default for hosted conversations.
 The kit turns off the harness tools that a texting assistant does not use: the shell, file search, sub-agents, to-do lists, skills and web fetch.
 Braid keeps file read, write and edit for its `memory.md` notes, in its own box per person.
 Set `model.default` or `tools` in the persona to choose your own.
