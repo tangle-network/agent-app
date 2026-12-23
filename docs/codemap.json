@@ -30942,7 +30942,7 @@
           "name": "effortLevelsFromIds",
           "kind": "function",
           "signature": "(ids: readonly string[]) => readonly EffortLevel[]",
-          "doc": null
+          "doc": "A host's own list for `effortLevels`, from the ids its server accepts."
         },
         {
           "name": "EffortMeter",

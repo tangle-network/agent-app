@@ -11,7 +11,7 @@ export interface EffortLevel {
 /** @deprecated Use thinkingStopLabel from `@tangle-network/ui/chat`, which knows each agent's own names. Remove in 5.0.0. */
 export const effortLevelLabel = (id: string): string => thinkingStopLabel(id)
 
-/** @deprecated ThinkingPicker from `@tangle-network/ui/chat` names the levels itself. Remove in 5.0.0. */
+/** A host's own list for `effortLevels`, from the ids its server accepts. */
 export const effortLevelsFromIds = (ids: readonly string[]): readonly EffortLevel[] =>
   ids.map(id => ({ id, label: thinkingStopLabel(id) }))
 

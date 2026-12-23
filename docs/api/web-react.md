@@ -1552,7 +1552,7 @@ interface EffortLevel
 
 ### `effortLevelsFromIds`
 
-`function`
+`function` — A host's own list for `effortLevels`, from the ids its server accepts.
 
 ```ts
 (ids: readonly string[]) => readonly EffortLevel[]
