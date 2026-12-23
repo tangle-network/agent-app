@@ -133,6 +133,9 @@ export interface RouterTurnOutcome {
   reasoning?: { deltas: number; chars: number }
   /** Every side event the turn's tools reported, in order (at most 500). */
   toolEvents: RouterTurnToolEvent[]
+  /** True when the reply still ends at its length limit partway through its words. Say so to the person: a cut answer
+   *  can read as whole, and "$1,000" may have been the start of a larger amount. */
+  cut?: true
   failure?: RouterTurnFailure
   /**
    * Set instead of a failure when the turn reached its budget at a clean point
@@ -239,7 +242,8 @@ export interface RouterTurnOptions {
   repeat?: boolean
   /** Default true: a reply that ends at its length limit partway through its words is carried on from that point with
    *  thinking off, at most twice and never past `budgetMs`, so one reply can spend up to three times `maxTokens`. Pass
-   *  false when `maxTokens` caps the whole reply. */
+   *  false when `maxTokens` caps the whole reply. The rest is joined only when the model first copies the words it
+   *  stopped at. A reply left cut has `cut` on the outcome. */
   carryOn?: boolean
   /** Default true. False takes each model call as one buffered completion instead of a stream. */
   stream?: boolean
@@ -598,12 +602,13 @@ export async function runRouterTurn(options: RouterTurnOptions): Promise<RouterT
       if (served.servedModel) transportState.lastModelSpan?.set({ 'gen_ai.response.model': served.servedModel })
     },
   })
+  let answerCut = false
   const streamTurnFor = (model: string, body?: Record<string, unknown>, sent?: (response: Response) => Response, callSignal?: AbortSignal,
     listTools = true): StreamTurn => {
     const turn = callFor(model, body, sent, callSignal, listTools)
-    return options.repeat === false || options.carryOn === false ? turn : carryOnWhenCut(turn,
+    return carryOnWhenCut(turn, options.repeat === false || options.carryOn === false ? undefined :
       stop => callFor(model, { ...body, reasoning_effort: 'none' }, sent, callSignal ? AbortSignal.any([callSignal, stop]) : stop, listTools),
-      { endsAt: deadline, signal, trace })
+      { endsAt: deadline, signal, trace, ended: cut => { answerCut = cut } })
   }
   const segments: string[] = []
   // Indexes of the segments a tool call followed: narration, not the answer.
@@ -783,7 +788,7 @@ export async function runRouterTurn(options: RouterTurnOptions): Promise<RouterT
     const text = joinText([options.continueFrom?.text ?? '', ...segments])
     const answer = joinText(segments.filter((_segment, index) => !narrated.has(index)))
     return { text, answer: answer || text,
-      servedModel, toolCalls, usage: { ...usage }, reasoning: { ...reasoning }, toolEvents: [...toolEvents], ...(placement ? { placement } : {}), ...(failure ? { failure } : {}) }
+      servedModel, toolCalls, usage: { ...usage }, reasoning: { ...reasoning }, toolEvents: [...toolEvents], ...(answerCut ? { cut: true } : {}), ...(placement ? { placement } : {}), ...(failure ? { failure } : {}) }
   }
   const repeat = options.repeat !== false
   // The safe repeat walks this chain: the next fallback model, or the same model once.
