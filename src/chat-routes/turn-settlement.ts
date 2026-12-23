@@ -32,7 +32,7 @@ function failedTurnTimeline({ startedAt, endedAt, spans }: TurnTraceSnapshot) {
     'sidecar.first_model_request', 'sidecar.first_upstream_byte', 'sidecar.first_text',
     'router.pre_upstream', 'router.auth', 'router.admission', 'router.dispatch', 'router.dispatch_row',
     'router.spend_authorize', 'router.upstream_wait', 'network', 'model.call', 'model.wait', 'model.stream',
-    'model.retry_wait', 'tool.call', 'turn.answer_call', 'turn.answer_by',
+    'model.retry_wait', 'tool.call', 'turn.answer_call', 'turn.answer_by', 'turn.carry_on',
   ])
   // finish() already orders by start. Retain the opening and the failure when the middle is too large.
   const limit = 64

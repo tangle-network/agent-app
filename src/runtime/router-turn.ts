@@ -13,7 +13,8 @@
  * thrown errors, and a retry after a tool ran would repeat that tool's effect
  * ("never re-run a turn automatically", docs/agent-app-lessons.md). The only
  * automatic repeat is one model call that failed before any word or tool, and
- * the only call added after a tool ran is one that can write but not act.
+ * the only calls added after a tool ran are one that can write but not act, and
+ * the rest of a reply its length limit cut off (`./carry-on`).
  *
  * Bounded paid lanes run this same engine inside a protected Router model grant
  * (`runProtectedRouterTurn` in `./protected-router-turn`, outside this entry so a
@@ -21,6 +22,7 @@
  */
 import { streamAppToolLoop, type LoopEvent, type LoopMessage, type LoopToolCall, type ToolLoopStopReason } from './loop'
 import { answerOnlyCall } from './answer-call'
+import { carryOnWhenCut } from './carry-on'
 import { DEFAULT_TANGLE_ROUTER_BASE_URL } from './model'
 import { gzipRequestBodies } from './gzip-request'
 import { createOpenAICompatCompletionTurn, createOpenAICompatStreamTurn, createOpenAIResponsesTurn, isOpenAIResponsesModel } from './openai-stream'
@@ -233,8 +235,12 @@ export interface RouterTurnOptions {
   /** Default true: one repeat of a model call that failed before any word or tool, and of a blank
    *  answer. When the model stops after a tool without answering, it is asked once more to write the answer from
    *  the results it has; no tool can run in that call. Pass false when a second billable call needs the caller's
-   *  own decision; the failure is then returned as it happened. */
+   *  own decision; the failure is then returned as it happened, and a cut reply is not carried on (`carryOn`). */
   repeat?: boolean
+  /** Default true: a reply that ends at its length limit partway through its words is carried on from that point with
+   *  thinking off, at most twice and never past `budgetMs`, so one reply can spend up to three times `maxTokens`. Pass
+   *  false when `maxTokens` caps the whole reply. */
+  carryOn?: boolean
   /** Default true. False takes each model call as one buffered completion instead of a stream. */
   stream?: boolean
   /** Sent as `reasoning_effort`. */
@@ -573,7 +579,7 @@ export async function runRouterTurn(options: RouterTurnOptions): Promise<RouterT
     options.stream !== false && !useResponses(model)
     ? { ...extraBody, gateway: { streamReasoningImmediately: true } }
     : extraBody
-  const streamTurnFor = (model: string, body?: Record<string, unknown>, sent?: (response: Response) => Response, callSignal?: AbortSignal,
+  const callFor = (model: string, body?: Record<string, unknown>, sent?: (response: Response) => Response, callSignal?: AbortSignal,
     listTools = true) =>
     (options.stream === false ? createOpenAICompatCompletionTurn : useResponses(model) ? createOpenAIResponsesTurn : createOpenAICompatStreamTurn)({
     baseUrl: options.baseUrl ?? DEFAULT_TANGLE_ROUTER_BASE_URL,
@@ -592,6 +598,13 @@ export async function runRouterTurn(options: RouterTurnOptions): Promise<RouterT
       if (served.servedModel) transportState.lastModelSpan?.set({ 'gen_ai.response.model': served.servedModel })
     },
   })
+  const streamTurnFor = (model: string, body?: Record<string, unknown>, sent?: (response: Response) => Response, callSignal?: AbortSignal,
+    listTools = true): StreamTurn => {
+    const turn = callFor(model, body, sent, callSignal, listTools)
+    return options.repeat === false || options.carryOn === false ? turn : carryOnWhenCut(turn,
+      stop => callFor(model, { ...body, reasoning_effort: 'none' }, sent, callSignal ? AbortSignal.any([callSignal, stop]) : stop, listTools),
+      { endsAt: deadline, signal, trace })
+  }
   const segments: string[] = []
   // Indexes of the segments a tool call followed: narration, not the answer.
   const narrated = new Set<number>()

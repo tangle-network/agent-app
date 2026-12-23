@@ -182,6 +182,8 @@ export function createDefaultChatBackend<TContext, TResource>(projectId: string,
         reasoningEffort: args.executionLimits?.maxReasoningTokens === 0 ? 'none' : args.body.effort ?? config.effort,
         ...(args.executionLimits?.maxOutputTokens !== undefined ? {
           maxTokens: args.executionLimits.maxOutputTokens, maxCompletionTokens: args.executionLimits.maxOutputTokens,
+          // This limit is the caller's cap on the whole reply, so a reply that reaches it ends there.
+          carryOn: false,
         } : {}),
         ...(base ? { baseUrl: base.endsWith('/v1') ? base : `${base}/v1` } : {}),
         systemPrompt: { profile: shell.profile({ systemPrompt: config.systemPrompt, harness }) },
