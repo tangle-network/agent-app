@@ -36,11 +36,25 @@ function createPromptTrace(trace: TurnTrace, parent: TurnSpan | undefined, meta:
   let phases: { offsets: Rec; spans: unknown[]; warm: boolean | null; model?: string } | undefined
   let events = 0
   const tools = new Map<string, TurnSpan>()
+  // The last moment this side saw each open tool. A tool the stream never closes is written at this time, not at the
+  // stream's end, and a trace that finishes while the tool is still open closes there too (through `TurnSpan.touch`).
+  const toolSeenAt = new Map<string, number>()
 
   const toolAttrs = (id: string, name: string): TurnSpanAttrs =>
     ({ 'gen_ai.tool.name': name, 'tool.call_id': id, 'call.index': nextCallIndex(trace, 'tool.call'), where: 'sandbox' })
-  const startTool = (id: string, name: string) => {
-    if (!tools.has(id)) tools.set(id, trace.start('tool.call', 'tool', { ...toolAttrs(id, name), approx: true }, generation ?? prompt))
+  const startTool = (id: string, name: string, at: number) => {
+    if (tools.has(id)) return
+    const span = trace.start('tool.call', 'tool', { ...toolAttrs(id, name), approx: true }, generation ?? prompt)
+    tools.set(id, span)
+    toolSeenAt.set(id, at)
+    span.touch(at)
+  }
+  /** The last moment this side saw anything about the tool: its own event, or the stream's when nothing else arrives. */
+  const touchTool = (id: string, at: number) => {
+    const span = tools.get(id)
+    if (!span) return
+    toolSeenAt.set(id, Math.max(toolSeenAt.get(id) ?? at, at))
+    span.touch(at)
   }
 
   const observe = (raw: unknown) => {
@@ -67,7 +81,7 @@ function createPromptTrace(trace: TurnTrace, parent: TurnSpan | undefined, meta:
       }
       if (type === 'tool_call' || type === 'tool.call') {
         const id = String(data?.id ?? data?.callId ?? data?.callID ?? data?.name ?? '')
-        if (id) startTool(id, String(data?.name ?? data?.tool ?? 'tool'))
+        if (id) startTool(id, String(data?.name ?? data?.tool ?? 'tool'), now)
         return
       }
       if (type === 'tool_result' || type === 'tool.result') {
@@ -94,7 +108,8 @@ function createPromptTrace(trace: TurnTrace, parent: TurnSpan | undefined, meta:
           return void tools.set(id, trace.record('tool.call', 'tool', Math.max(startedAt, now - ranMs), now,
             toolAttrs(id, String(part?.tool ?? 'tool')), generation ?? prompt, status === 'error' ? 'tool_error' : undefined))
         }
-        startTool(id, String(part?.tool ?? 'tool'))
+        startTool(id, String(part?.tool ?? 'tool'), now)
+        touchTool(id, now)
         if (status === 'completed' || status === 'error') tools.get(id)?.end(undefined, status === 'error' ? 'tool_error' : undefined)
       }
     } catch {
@@ -104,8 +119,9 @@ function createPromptTrace(trace: TurnTrace, parent: TurnSpan | undefined, meta:
 
   const end = (error?: unknown) => {
     try {
-      // A tool the stream never closed ended with the stream.
-      for (const span of tools.values()) span.end({ 'tool.unclosed': true })
+      // A tool the stream never closed ends at the last moment this side saw anything about it, marked `tool.unclosed`:
+      // the reader sees an unknown end, not a call that ran until the stream closed.
+      for (const [id, span] of tools) span.end({ 'tool.unclosed': true }, undefined, toolSeenAt.get(id))
       generation?.end()
       if (phases && firstTextAt !== undefined) {
         const firstText = asNum(phases.offsets.first_text)

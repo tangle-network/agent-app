@@ -50,8 +50,10 @@ export interface TurnSpan {
   readonly id: string
   /** Merge attributes. A later value replaces an earlier one. */
   set(attrs: TurnSpanAttrs): TurnSpan
-  /** End now. A second call changes nothing. `error` marks the span failed. */
-  end(attrs?: TurnSpanAttrs, error?: unknown): void
+  /** Note that the span was still open at `at` (default now), so `finish` can close it there rather than at the trace's end. */
+  touch(at?: number): void
+  /** End now, or at `at` when given (never before the span's start, never after now). A second call changes nothing. `error` marks the span failed. */
+  end(attrs?: TurnSpanAttrs, error?: unknown, at?: number): void
   /** A child that starts now. */
   child(name: string, kind: TurnSpanKind, attrs?: TurnSpanAttrs): TurnSpan
   /** A child whose times are already known. */
@@ -312,6 +314,8 @@ export function createTurnTrace(options: CreateTurnTraceOptions = {}): TurnTrace
     return result.attrs
   }
   const open = new Set<string>()
+  // The last moment each open span was seen; `finish` closes a touched span there, not at the trace's end.
+  const seenAt = new Map<string, number>()
   let dropped = 0
   let finished: TurnTraceSnapshot | undefined
   let firstVisibleAt: number | undefined
@@ -322,6 +326,7 @@ export function createTurnTrace(options: CreateTurnTraceOptions = {}): TurnTrace
     const handle: TurnSpan = {
       id,
       set: () => handle,
+      touch: () => {},
       end: () => {},
       child: () => inert(rootId),
       record: () => inert(rootId),
@@ -337,11 +342,19 @@ export function createTurnTrace(options: CreateTurnTraceOptions = {}): TurnTrace
         if (record && !finished) record.attrs = bound(id, record.name, { ...record.attrs, ...attrs })
         return handle
       },
-      end(attrs, error) {
+      touch(at) {
+        const record = records.get(id)
+        if (!record || !open.has(id) || finished) return
+        const moment = now()
+        const seen = Math.max(record.startMs, Math.min(at ?? moment, moment))
+        seenAt.set(id, Math.max(seenAt.get(id) ?? record.startMs, seen))
+      },
+      end(attrs, error, at) {
         const record = records.get(id)
         if (!record || !open.has(id) || finished) return
         open.delete(id)
-        record.endMs = Math.max(record.startMs, now())
+        const moment = now()
+        record.endMs = Math.max(record.startMs, Math.min(at ?? moment, moment))
         if (attrs) record.attrs = bound(id, record.name, { ...record.attrs, ...attrs })
         if (error !== undefined) record.error = errorText(error)
       },
@@ -376,6 +389,7 @@ export function createTurnTrace(options: CreateTurnTraceOptions = {}): TurnTrace
   const rootHandle: TurnSpan = {
     id: rootId,
     set: () => rootHandle,
+    touch: () => {},
     end: () => {},
     child: (name, kind, attrs) => trace.start(name, kind, attrs),
     record: (name, kind, start, end, attrs) => trace.record(name, kind, start, end, attrs),
@@ -436,7 +450,9 @@ export function createTurnTrace(options: CreateTurnTraceOptions = {}): TurnTrace
       const endedAt = Math.max(startedAt, outcome?.endedAt ?? now())
       for (const id of open) {
         const record = records.get(id)!
-        record.endMs = Math.max(record.startMs, endedAt)
+        // A span the instrumentation last touched (a tool still open) ends there, not at the trace's end.
+        const seen = seenAt.get(id)
+        record.endMs = Math.max(record.startMs, seen === undefined ? endedAt : Math.min(seen, endedAt))
         record.unfinished = true
       }
       open.clear()
