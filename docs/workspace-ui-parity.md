@@ -13,7 +13,7 @@ form as `footer`. It owns search, portalled placement, focus, and dismissal. It
 never selects an item because the catalog changed, performs a request, infers
 workspace authority, or creates a new workspace. Empty selection stays empty.
 
-`AgentSessionControls` places the shared agent, model, harness and thinking choices inside the composer. Pass the session's allowed levels and save the preferred and effective levels separately when the product persists them. The control opens in a popover on desktop and a sheet on phones. Its menus support keyboard navigation and Escape.
+`AgentSessionControls` places the shared agent, model, harness and thinking choices inside the composer. Save the preferred and effective levels separately when the product persists them. The control opens in a popover on desktop and a sheet on phones. Its menus support keyboard navigation and Escape.
 
 `AgentSettingsPopover` is available for one release for products that still control their own open state and supply children.
 

@@ -12,9 +12,9 @@ import type { EffortLevel, ModelPickerProps, PickerVariant } from './controls'
 import { PickerTrigger, PICKER_OPTION_LABEL, PICKER_OPTION_DETAIL } from './picker-presentation'
 import { HarnessGlyph } from './harness-glyphs'
 import { HARNESS_BRAND } from '@tangle-network/sandbox-ui/dashboard'
-import { ComposerAgentTiles, ComposerControls, ComposerModelPicker, type ComposerChoice, type ComposerThinking } from '@tangle-network/ui/chat'
+import { ComposerAgentTiles, ComposerControls, ComposerModelPicker, thinkingStops, type ComposerChoice, type ComposerThinking, type ThinkingModel } from '@tangle-network/ui/chat'
+import { REASONING_EFFORTS } from '@tangle-network/agent-interface/profile'
 import { withAgentPicture } from './agent-profile-choices'
-import { reconcileEffortLevels } from './effort-picker'
 import { composerModelOptions } from './model-picker'
 import { Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@tangle-network/ui/primitives'
 import { Lock, Search } from 'lucide-react'
@@ -41,7 +41,7 @@ const HARNESS_LABELS: Partial<Record<Harness, readonly [name: string, descriptio
 const legacyLabels: Partial<Record<Harness, string>> = {
   prime: 'Prime Agent', exo: 'Exo', nanoclaw: 'NanoClaw', grok: 'Grok', nanocode: 'NanoCode',
 }
-const harnessLabel = (h: Harness): string => HARNESS_LABELS[h]?.[0] ?? HARNESS_BRAND[h]?.label ?? legacyLabels[h] ?? h
+export const harnessLabel = (h: Harness): string => HARNESS_LABELS[h]?.[0] ?? HARNESS_BRAND[h]?.label ?? legacyLabels[h] ?? h
 
 /** `description` is one muted line under the label, truncated with an ellipsis; the row's title carries the full text. */
 export interface ChoiceOption { value: string; label: string; description?: string; icon?: ReactNode; /** A row that cannot be chosen; its description says why. */ disabled?: boolean }
@@ -337,10 +337,10 @@ export interface AgentSessionControlsProps {
    *  Replaces availableHarnesses and local snapping. Unavailable rows remain searchable. */
   harnessOffer?: Partial<Record<Harness, { unavailableReason?: string }>>
   /** Reasoning-effort value + setter. Shown only when the selected model
-   *  `supportsReasoning`, matching `EffortPicker`'s guidance. */
+   *  `supportsReasoning`, when the harness takes a level. */
   effort: string
   onEffortChange(effort: string): void
-  /** Accepted thinking levels for the selected model and harness, in order. */
+  /** Levels the product's server admits. The harness and model decide which of them exist; omit it when the server admits all. */
   effortLevels?: readonly EffortLevel[]
   /** A saved preference is separate from the effective value sent to the session. */
   thinking?: Omit<ComposerThinking, 'stops'>
@@ -419,6 +419,16 @@ function useCoherentHandlers(props: AgentSessionControlsProps) {
   return { onModel, onHarness }
 }
 
+/** The levels the harness and model take, narrowed to the host's own list when it names one. */
+function admittedStops({ effort, effortLevels, harness, harnessOffer }: AgentSessionControlsProps, model: ThinkingModel) {
+  if (model.supportsReasoning === false) return []
+  const ids = effortLevels?.map(level => level.id)
+  // A host that resolves the pair itself, or names levels in its own words, already chose them.
+  if (ids && (harnessOffer || ids.some(id => id !== 'auto' && !REASONING_EFFORTS.some(level => level === id)))) return ids
+  const taken = thinkingStops({ harness, model }, ids)
+  return taken.length && (ids ? ids.includes('auto') : effort === 'auto') ? ['auto', ...taken] : taken
+}
+
 export function AgentSessionControls(props: AgentSessionControlsProps) {
   const { models, model, harness, harnessOffer, harnessLockReason, agents, thinking } = props
   const { onModel, onHarness } = useCoherentHandlers(props)
@@ -432,6 +442,8 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
     disabled: harnessLockReason !== undefined || (harnessOffer && !harnessOffer[value]) || !!harnessOffer?.[value]?.unavailableReason,
   }))
   const options = useMemo(() => composerModelOptions(models, model, props.renderProviderBadge), [models, model, props.renderProviderBadge])
+  // An offer resolves account-specific model IDs itself, so the ID says nothing about the harness.
+  const thinkingModel = { ...(harnessOffer ? {} : { id: model }), supportsReasoning: selected?.supportsReasoning ?? true, efforts: selected?.reasoningEfforts }
   // Some hosts load their catalogue on opening and supply account actions.
   const agentOptions = useMemo(() => agents?.options.map(withAgentPicture), [agents?.options])
   const hostMenu = props.modelFooter || props.modelGroups || props.onModelPickerOpenChange || props.modelsLoading
@@ -447,8 +459,8 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
       runsOnPicker={props.showHarness === false ? undefined : <ChoicePicker aria-label={`Runs on ${harnessLabel(harness)}`}
         variant={props.variant ?? 'quiet'} lockReason={harnessLockReason} value={harness} options={harnesses}
         onChange={value => { if (isHarness(value)) onHarness(value) }} />}
-      thinking={{ defaultWish: props.effort, ...thinking,
-        stops: selected?.supportsReasoning === false ? [] : (props.effortLevels ?? reconcileEffortLevels(props.effort)).map(level => level.id),
+      thinking={{ defaultWish: props.effort, harness, harnessLabel: harnessLabel(harness),
+        model: thinkingModel, ...thinking, stops: admittedStops(props, thinkingModel),
         onChange: effective => {
           thinking?.onChange?.(effective)
           if (effective !== undefined && effective !== props.effort) props.onEffortChange(effective)

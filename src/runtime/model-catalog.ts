@@ -22,6 +22,8 @@ export interface RouterModel {
     output_modalities?: string[]
   }
   supported_parameters?: string[]
+  /** `reasoning_effort` values the model accepts, low to high. */
+  reasoning_effort_values?: string[]
   availability?: { status?: string }
   routeability?: {
     status?: string
@@ -69,6 +71,8 @@ export interface CatalogModel {
   statusReason?: string
   supportsTools: boolean
   supportsReasoning: boolean
+  /** Effort values the model accepts, low to high. Absent when the Router does not state them. */
+  reasoningEfforts?: string[]
   featured: boolean
 }
 
@@ -451,6 +455,7 @@ export function buildCatalog(raw: RouterModel[], opts?: { preferredDefault?: str
           : undefined,
       supportsTools: r.mergedParams.has('tools') || TOOL_CAPABLE_FAMILY.test(r.normId),
       supportsReasoning: r.mergedParams.has('reasoning') || r.mergedParams.has('include_reasoning'),
+      ...(m.reasoning_effort_values?.length ? { reasoningEfforts: m.reasoning_effort_values } : {}),
       featured: false,
     }
   }

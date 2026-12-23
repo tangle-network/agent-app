@@ -196,8 +196,7 @@ export interface ChatComposerProps {
   seed?: string | null
   onSeedApplied?: () => void
 
-  /** Inline controls (e.g. `<ModelPicker/>` + `<EffortPicker/>` or
-   *  `<AgentSessionControls/>`). */
+  /** Inline controls (`<AgentSessionControls/>`). */
   controls?: ReactNode
   /** @deprecated Controls always sit inside the composer. */
   controlsPlacement?: 'above' | 'inline'

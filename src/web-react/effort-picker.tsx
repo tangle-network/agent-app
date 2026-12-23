@@ -1,95 +1,31 @@
 import { Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@tangle-network/ui/primitives'
+import { thinkingStopLabel } from '@tangle-network/ui/chat'
 import type { PickerVariant } from './picker-presentation'
 
-/** One reasoning-budget level: the engine `id` is unchanged (the value the
- *  product sends to the loop); only the user-facing `label` is renamed to the
- *  plainer "how hard should it think" vocabulary from docs/product-surfaces.md.
- *  `low`→Quick, `medium`→Standard, `high`→Extended. The mapping is overridable
- *  via `EffortPickerProps.levels`, so a product can relabel without losing the
- *  ids the runtime expects. */
+/** An engine level id and the name shown for it. */
 export interface EffortLevel {
   id: string
   label: string
 }
 
-/**
- * The engine ids this package NAMES, and the word each one reads as.
- *
- * Deliberately WIDER than {@link DEFAULT_EFFORT_LEVELS}: the default list is
- * what a picker OFFERS when a product declares nothing, while this is the
- * vocabulary — the labels a named id keeps wherever it appears. The two are
- * different questions, and folding them together is what made a real engine
- * rung read as its own id: `xhigh` and `ultracode` are rungs claude-code
- * applies above `high`, so a product declaring them got "Xhigh" while every
- * neighbouring rung had a plain English word. Naming them here is what stops
- * each product inventing its own — the drift `effortLevelsFromIds` exists to
- * prevent. They stay OUT of the offered default because most backends do not
- * apply them, and offering a rung the backend ignores is the defect
- * `effortLevels` was added to close.
- */
-const KNOWN_EFFORT_LABELS = {
-  off: 'Off',
-  low: 'Quick',
-  medium: 'Standard',
-  high: 'Extended',
-  xhigh: 'Extra',
-  ultracode: 'Ultra',
-} as const
+/** @deprecated Use thinkingStopLabel from `@tangle-network/ui/chat`, which knows each agent's own names. Remove in 5.0.0. */
+export const effortLevelLabel = (id: string): string => thinkingStopLabel(id)
 
-export const DEFAULT_EFFORT_LEVELS: readonly EffortLevel[] = [
-  { id: 'off', label: KNOWN_EFFORT_LABELS.off },
-  { id: 'low', label: KNOWN_EFFORT_LABELS.low },
-  { id: 'medium', label: KNOWN_EFFORT_LABELS.medium },
-  { id: 'high', label: KNOWN_EFFORT_LABELS.high },
-]
+/** A host's own list for `effortLevels`, from the ids its server accepts. */
+export const effortLevelsFromIds = (ids: readonly string[]): readonly EffortLevel[] =>
+  ids.map(id => ({ id, label: thinkingStopLabel(id) }))
 
-/**
- * The user-facing label for an engine level id: the canonical vocabulary when
- * the id is one this package names, otherwise the id itself made readable
- * (`auto` -> "Auto", `ultra-code` -> "Ultra code"). Never invents a depth word,
- * so an id nobody declared a label for still reads as ITSELF and never as some
- * other level.
- */
-export function effortLevelLabel(id: string): string {
-  const known = (KNOWN_EFFORT_LABELS as Record<string, string | undefined>)[id]
-  if (known) return known
-  const words = id.replace(/[-_]+/g, ' ').trim()
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : id
-}
+/** @deprecated The agent and model decide the levels; see ThinkingPicker from `@tangle-network/ui/chat`. Remove in 5.0.0. */
+export const DEFAULT_EFFORT_LEVELS: readonly EffortLevel[] = effortLevelsFromIds(['off', 'low', 'medium', 'high'])
 
-/**
- * Build a levels list from the engine ids a backend applies — the shape the
- * removed `ComposerAgentControls` took as `reasoning.available`, so a product
- * migrating that list has one call to make instead of a hand-written label map
- * per product (which is how "Quick" and "Low" drift apart across surfaces).
- */
-export function effortLevelsFromIds(ids: readonly string[]): readonly EffortLevel[] {
-  return ids.map((id) => ({ id, label: effortLevelLabel(id) }))
-}
-
-/**
- * The list {@link EffortPicker} RENDERS for `value` — the declared levels, plus
- * `value` itself when the declaration omits it.
- *
- * A picker cannot honestly resolve a selected value it was not given, and the
- * failure it used to take instead — fall back to the middle entry — renders the
- * session's real depth as a DIFFERENT level's name. That is exactly the defect
- * `levels` was added to prevent: the legacy adapter's `available` list excluded
- * the `auto` sentinel because the old picker injected it, so a product mapping
- * that list straight across ships a session running on `auto` labelled
- * "Extended". Admitting the value is not offering a new choice — it is
- * reporting the state the session is already in, and it disappears from the
- * list as soon as the user picks a declared level.
- *
- * A blank value is not admitted (there is no honest label for it); the picker
- * renders no selection instead.
- */
+/** The declared levels, plus `value` under its own name when they omit it, so a session's real depth never reads as another level.
+ *  @deprecated Used by EffortPicker. Remove in 5.0.0. */
 export function reconcileEffortLevels(
   value: string,
   levels: readonly EffortLevel[] = DEFAULT_EFFORT_LEVELS,
 ): readonly EffortLevel[] {
   if (!value || levels.some((l) => l.id === value)) return levels
-  return [{ id: value, label: effortLevelLabel(value) }, ...levels]
+  return [{ id: value, label: thinkingStopLabel(value) }, ...levels]
 }
 
 // ── effort strength meter ─────────────────────────────────────────────────
@@ -163,7 +99,7 @@ export interface EffortPickerProps {
   'aria-describedby'?: string
 }
 
-/** @deprecated Chat uses ComposerControls.thinking. This adapter serves standalone fields. */
+/** @deprecated Use ThinkingPicker from `@tangle-network/ui/chat` with the harness and model. Remove in 5.0.0. */
 export function EffortPicker({ value, onChange, levels, label = 'Reasoning effort', id, disabled, fullWidth, variant,
   'aria-describedby': describedBy }: EffortPickerProps) {
   return <Select value={value} onValueChange={onChange} disabled={disabled}>

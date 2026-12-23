@@ -1536,7 +1536,7 @@ interface DurablePlanFollowUpReceipt
 
 ### `EffortLevel`
 
-`interface` — One reasoning-budget level: the engine `id` is unchanged (the value the product sends to the loop); only the user-facing `label` is renamed to the plainer "how hard should it think" vocabulary from d…
+`interface` — An engine level id and the name shown for it.
 
 ```ts
 interface EffortLevel
@@ -1544,7 +1544,7 @@ interface EffortLevel
 
 ### `effortLevelLabel`
 
-`function` — The user-facing label for an engine level id: the canonical vocabulary when the id is one this package names, otherwise the id itself made readable (`auto` -> "Auto", `ultra-code` -> "Ultra code").
+`function`
 
 ```ts
 (id: string) => string
@@ -1552,7 +1552,7 @@ interface EffortLevel
 
 ### `effortLevelsFromIds`
 
-`function` — Build a levels list from the engine ids a backend applies — the shape the removed `ComposerAgentControls` took as `reasoning.available`, so a product migrating that list has one call to make instead…
+`function` — A host's own list for `effortLevels`, from the ids its server accepts.
 
 ```ts
 (ids: readonly string[]) => readonly EffortLevel[]
@@ -3448,7 +3448,7 @@ interface ReasoningRowProps
 
 ### `reconcileEffortLevels`
 
-`function` — The list {@link EffortPicker} RENDERS for `value` — the declared levels, plus `value` itself when the declaration omits it.
+`function` — The declared levels, plus `value` under its own name when they omit it, so a session's real depth never reads as another level.
 
 ```ts
 (value: string, levels?: readonly EffortLevel[]) => readonly EffortLevel[]
