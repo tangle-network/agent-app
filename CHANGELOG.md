@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.197
+
+- Ask for the answer when a chat turn stops after a tool (#1806)
+
 ## 4.0.196
 
 - Keep a task moving for days until its outcome is verified (#1803)
