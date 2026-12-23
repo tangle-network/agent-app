@@ -368,6 +368,8 @@ function isRouteable(m: RouterModel): boolean {
   const routeability = m.routeability
   if (!routeability) return true
   const chatEndpoint = routeability.endpoints?.chat_completions
+  // The router names every endpoint a model has: a decision or image model lists its own and refuses a chat.
+  if (!chatEndpoint && Object.keys(routeability.endpoints ?? {}).length > 0) return false
   if (chatEndpoint?.routeable === false) return false
   if (chatEndpoint?.status !== undefined && chatEndpoint.status !== 'routeable') return false
   if (routeability.routeable === true || routeability.status === 'routeable') return true
