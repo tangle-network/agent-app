@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.198
+
+- Keep effortLevelsFromIds as the way to pass a host's own levels (#1807)
+
 ## 4.0.197
 
 - Ask for the answer when a chat turn stops after a tool (#1806)
