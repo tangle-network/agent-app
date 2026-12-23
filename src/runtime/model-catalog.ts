@@ -3,7 +3,8 @@
  *
  * Chat-capable routeable rows are deduped, ranked, and marked when they are a
  * current family. The router owns routeability. Known launch dates fill gaps
- * in its response. Every other routeable model stays searchable.
+ * in its response. Every other routeable model stays searchable. A routeable
+ * model the router cannot serve right now stays listed with the reason.
  */
 
 export interface RouterModel {
@@ -24,7 +25,8 @@ export interface RouterModel {
   supported_parameters?: string[]
   /** `reasoning_effort` values the model accepts, low to high. */
   reasoning_effort_values?: string[]
-  availability?: { status?: string }
+  /** Whether a request can be served now, and the router's stable code for why not. */
+  availability?: { status?: string; reason?: string }
   routeability?: {
     status?: string
     routeable?: boolean
@@ -64,8 +66,9 @@ export interface CatalogModel {
   previewUrl?: string
   /** One line on what the model is for, shown under its name. */
   capability?: string
-  /** Whether the model can be sent now. Absent means available. A limited or
-   *  unavailable model stays selectable; the picker marks it in a warning tone. */
+  /** Whether the model can be sent now. Absent means available. The composer
+   *  menu shows an unavailable model with its reason and does not let it be
+   *  chosen; a form may save one, because it can be available when it runs. */
   status?: 'available' | 'limited' | 'unavailable'
   /** Why a limited or unavailable model is so, in words a person can act on. */
   statusReason?: string
@@ -136,6 +139,30 @@ export function canonicalRouterModelId(model: Pick<RouterModel, 'id' | '_provide
   return raw ? `${raw}/${model.id}` : model.id
 }
 
+/** Whether a turn can use the model now. A default, a fallback or a harness switch picks only among these. */
+export function isModelAvailable(model: Pick<CatalogModel, 'status'>): boolean {
+  return model.status !== 'unavailable'
+}
+
+/** What a customer reads beside a model the router lists and cannot serve now, from the router's stable reason codes. */
+function unavailableReason(model: RouterModel): string | undefined {
+  if (!isHeld(model)) return undefined
+  switch (model.availability?.reason) {
+    case 'provider_quota_exhausted':
+      return 'Unavailable now: Tangle has used up its capacity with this provider.'
+    case 'provider_key_invalid':
+    case 'provider_account_suspended':
+      return 'Unavailable now: Tangle’s connection to this provider is down.'
+    default:
+      return 'Unavailable now: the provider is not answering.'
+  }
+}
+
+/** Routeable by configuration, and refused at present. */
+function isHeld(model: RouterModel): boolean {
+  return model.availability?.status === 'unavailable'
+}
+
 /** A short, varied first screen. All other routeable entries remain searchable. */
 export const MAX_RECOMMENDED_MODELS = 8
 
@@ -170,8 +197,10 @@ const DEFAULT_CANDIDATE_RULES: Array<{ providers: string[]; match: RegExp }> = [
  * Current families are checked against the Router catalogue and live
  * completions. The 2026-09-30 probes served GPT 6.1 Sol, Astra, Gemini 3.7
  * Flash, and GLM 5.3. Opus/Sonnet 5 returned quota 503, so only their 5.5
- * successors may be featured once Router marks them routeable. DeepSeek V4.1
- * Flash and Kimi K3 remain searchable after quota/upstream failures.
+ * successors may be featured. A family is featured through its newest member
+ * that can be served, or else its newest member with the reason it cannot:
+ * hiding both left OpenAI and Claude out of the menu while their accounts were
+ * empty (tangle-router#1294). `featured` alone does not mean usable; read `status`.
  * An undated future member uses its family floor, not an invented launch date.
  */
 const RECOMMENDED_FAMILIES: Array<{
@@ -186,6 +215,7 @@ const RECOMMENDED_FAMILIES: Array<{
   { provider: 'openai', match: /^gpt-\d+(?:\.\d+)?-astra$/, minVersion: [6] },
   { provider: 'google', match: /^gemini-\d+(?:\.\d+)?-flash(?:-preview)?$/, minVersion: [3, 5] },
   { provider: 'zai', match: /^glm-\d+(?:\.\d+)?$/, minVersion: [5, 3] },
+  { provider: 'deepseek', match: /^deepseek-v\d+(?:\.\d+)?-flash$/, minVersion: [4, 1] },
 ]
 
 const RECOMMENDATION_WINDOW_MS = 120 * 24 * 60 * 60 * 1000
@@ -332,7 +362,8 @@ export function isChatCapableModel(m: RouterModel): boolean {
 const isChatModel = isChatCapableModel
 
 function isRouteable(m: RouterModel): boolean {
-  if (m.availability?.status === 'unavailable') return false
+  // The provider confirmed it no longer serves this id: a retirement, not an outage.
+  if (isHeld(m) && m.availability?.reason === 'model_not_available') return false
   const routeability = m.routeability
   if (!routeability) return true
   const chatEndpoint = routeability.endpoints?.chat_completions
@@ -366,9 +397,10 @@ export function catalogModelForId(
 /**
  * Reconcile a persisted selection against the live catalogue.
  *
- * The returned id is always a catalogue id once the catalogue has entries.
- * This keeps a removed model from remaining selected while preserving the
- * current value during the brief empty/loading state.
+ * The returned id is always a catalogue id once the catalogue has entries, and
+ * one that can be served now while any can. This keeps a removed or unavailable
+ * model from remaining selected while preserving the current value during the
+ * brief empty/loading state.
  */
 export function resolveCatalogModelId(
   models: readonly CatalogModel[],
@@ -376,8 +408,11 @@ export function resolveCatalogModelId(
   fallbackId?: string,
 ): string | undefined {
   if (models.length === 0) return selectedId?.trim() || fallbackId?.trim()
-  return catalogModelForId(models, selectedId)?.id
-    ?? catalogModelForId(models, fallbackId)?.id
+  const available = models.filter(isModelAvailable)
+  return catalogModelForId(available, selectedId)?.id
+    ?? catalogModelForId(available, fallbackId)?.id
+    ?? available[0]?.id
+    ?? catalogModelForId(models, selectedId)?.id
     ?? models[0]?.id
 }
 
@@ -408,7 +443,8 @@ export function buildCatalog(raw: RouterModel[], opts?: { preferredDefault?: str
 
   const reps: Array<{ model: RouterModel; normId: string; mergedParams: Set<string>; releaseDate?: string }> = []
   for (const group of groups.values()) {
-    group.sort((a, b) => aliasPenalty(a.id) - aliasPenalty(b.id) || a.id.length - b.id.length)
+    // A spelling that can be served stands for its group before one that cannot.
+    group.sort((a, b) => Number(isHeld(a)) - Number(isHeld(b)) || aliasPenalty(a.id) - aliasPenalty(b.id) || a.id.length - b.id.length)
     const rep = group[0]!
     const mergedParams = new Set<string>(group.flatMap((m) => m.supported_parameters ?? []))
     const verifiedDate = VERIFIED_RELEASE_DATES[normalizeModelId(rep.id)]
@@ -424,6 +460,7 @@ export function buildCatalog(raw: RouterModel[], opts?: { preferredDefault?: str
       (r) =>
         rule.providers.map(normalizeProvider).includes(providerForModel(r.model)) &&
         rule.match.test(r.normId) &&
+        !isHeld(r.model) &&
         !defaultCandidateIds.includes(r.model.id),
     )
     if (!matches.length) continue
@@ -440,6 +477,7 @@ export function buildCatalog(raw: RouterModel[], opts?: { preferredDefault?: str
     const m = r.model
     const provider = providerForModel(m)
     const routeHost = normalizeProvider(m.routeability?.provider ?? '')
+    const statusReason = unavailableReason(m)
     const servedBy = routeHost && routeHost !== 'unknown' && routeHost !== provider ? routeHost : undefined
     return {
       id: canonicalRouterModelId(m),
@@ -456,6 +494,7 @@ export function buildCatalog(raw: RouterModel[], opts?: { preferredDefault?: str
       supportsTools: r.mergedParams.has('tools') || TOOL_CAPABLE_FAMILY.test(r.normId),
       supportsReasoning: r.mergedParams.has('reasoning') || r.mergedParams.has('include_reasoning'),
       ...(m.reasoning_effort_values?.length ? { reasoningEfforts: m.reasoning_effort_values } : {}),
+      ...(statusReason ? { status: 'unavailable' as const, statusReason } : {}),
       featured: false,
     }
   }
@@ -470,12 +509,13 @@ export function buildCatalog(raw: RouterModel[], opts?: { preferredDefault?: str
   const recommendedIds = new Set<string>()
   const recentSince = Date.now() - RECOMMENDATION_WINDOW_MS
   for (const family of RECOMMENDED_FAMILIES) {
-    const current = sorted.find((model) =>
+    const members = sorted.filter((model) =>
       normalizeProvider(model.provider) === family.provider &&
       family.match.test(normalizeModelId(model.id)) &&
       compareVersions(releaseVersion(model.id), family.minVersion) >= 0 &&
       (model.releaseDate === undefined || Date.parse(model.releaseDate) >= recentSince),
     )
+    const current = members.find(isModelAvailable) ?? members[0]
     if (current) recommendedIds.add(current.id)
     if (recommendedIds.size >= MAX_RECOMMENDED_MODELS) break
   }
@@ -483,11 +523,12 @@ export function buildCatalog(raw: RouterModel[], opts?: { preferredDefault?: str
     recommendedIds.has(model.id) ? { ...model, featured: true } : model,
   )
 
+  const servable = models.filter(isModelAvailable)
   const preferred = opts?.preferredDefault
   const defaultModelId =
-    (preferred && models.find((m) => m.id === preferred || normalizeModelId(m.id) === normalizeModelId(preferred))?.id) ||
+    (preferred && servable.find((m) => m.id === preferred || normalizeModelId(m.id) === normalizeModelId(preferred))?.id) ||
     defaultCandidatesInRuleOrder.find((m) => m.supportsTools)?.id ||
-    models[0]?.id ||
+    servable[0]?.id ||
     null
 
   return { defaultModelId, fetchedAt: new Date().toISOString(), models }
@@ -496,38 +537,55 @@ export function buildCatalog(raw: RouterModel[], opts?: { preferredDefault?: str
 // ── Cached fetch ─────────────────────────────────────────────────────────
 
 const CATALOG_TTL_MS = 5 * 60 * 1000
+/** The oldest catalogue a caller is answered from while a refresh runs behind it. */
+const CATALOG_STALE_MS = 60 * 60 * 1000
 
 let _cache: { catalog: ModelCatalog; at: number } | null = null
+let _refresh: Promise<ModelCatalog> | null = null
 
 /**
  * Fetch the router model list and build the catalogue, with an in-isolate
- * cache (TTL 5 min). On router failure a stale catalogue is served rather
- * than erroring the picker.
+ * cache (TTL 5 min). A host that passes `waitUntil` answers from the last
+ * completed catalogue at once and refreshes it behind the response; without
+ * one a Worker may end before the refresh does, so the caller waits for it.
+ * On router failure a stale catalogue is served rather than erroring the picker.
  */
 export async function fetchModelCatalog(cfg: {
   baseUrl: string
   apiKey: string
   preferredDefault?: string
+  /** Keeps the background refresh alive after the response, e.g. a Worker's `ctx.waitUntil`. */
+  waitUntil?: (task: Promise<unknown>) => void
 }): Promise<ModelCatalog> {
-  if (_cache && Date.now() - _cache.at < CATALOG_TTL_MS) {
-    return _cache.catalog
+  const cached = _cache
+  const age = cached ? Date.now() - cached.at : Infinity
+  if (cached && age < CATALOG_TTL_MS) return cached.catalog
+  _refresh ??= readModelCatalog(cfg).finally(() => { _refresh = null })
+  if (cached && cfg.waitUntil && age < CATALOG_STALE_MS) {
+    cfg.waitUntil(_refresh.catch(() => undefined))
+    return cached.catalog
   }
   try {
-    const res = await fetch(`${cfg.baseUrl}/models`, {
-      headers: { Authorization: `Bearer ${cfg.apiKey}` },
-    })
-    if (!res.ok) throw new Error(`Router /models returned ${res.status}`)
-    const data = (await res.json()) as { data?: RouterModel[] }
-    const catalog = buildCatalog(data.data ?? [], { preferredDefault: cfg.preferredDefault })
-    _cache = { catalog, at: Date.now() }
-    return catalog
+    return await _refresh
   } catch (err) {
     if (_cache) return _cache.catalog
     throw err
   }
 }
 
+async function readModelCatalog(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string }): Promise<ModelCatalog> {
+  const res = await fetch(`${cfg.baseUrl}/models`, {
+    headers: { Authorization: `Bearer ${cfg.apiKey}` },
+  })
+  if (!res.ok) throw new Error(`Router /models returned ${res.status}`)
+  const data = (await res.json()) as { data?: RouterModel[] }
+  const catalog = buildCatalog(data.data ?? [], { preferredDefault: cfg.preferredDefault })
+  _cache = { catalog, at: Date.now() }
+  return catalog
+}
+
 /** Test-only: clear the catalogue cache. */
 export function __resetCatalogCache(): void {
   _cache = null
+  _refresh = null
 }
