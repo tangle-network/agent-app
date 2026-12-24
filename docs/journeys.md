@@ -283,9 +283,9 @@ A rule marked `counted` is a number to watch, never a fault, because screens tha
 Its rule must find it and must be silent before it.
 Write one for each fault your app has shipped, and include one `inert` plant (a blank page) and one `false-claim` plant (a button that does nothing), which the ledger needs before it admits the checks.
 
-**The page.** `agent-app-journeys teardown <walks> --against <walks of the live version> --plants <folder>` writes one self-contained HTML file: each path as a filmstrip with numbered marks, the wait at every step beside the live version, and the film.
+**The page.** `agent-app-journeys teardown <walks> --against <walks of the version before> --plants <folder>` writes one self-contained HTML file: each path as a filmstrip with numbered marks, the wait at every step beside the version before, and the film.
 Beside it go `summary.md` and `ledger.jsonl`, an agent-eval measurement ledger whose paths are the journeys and whose stages are the steps.
-Two walks are compared only under the same checks (`ruler`) and the same `harness`, and a fault is new only when the live version's walk of that path does not have it.
+Two walks are compared only under the same checks (`ruler`) and the same `harness`, and a fault is new only when the walk before it does not have it.
 The ledger needs `@tangle-network/agent-eval` 3.0.6 or later.
 Times from two machines differ by themselves, so read a small difference in seconds as none.
 

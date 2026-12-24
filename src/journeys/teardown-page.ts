@@ -224,13 +224,13 @@ function client(): void {
         const button = $('button', { 'aria-label': `${i + 1}. ${frame.caption}`, onclick: () => go(i) },
           $('span', { class: 'cols' }, $('i', { style: { height: y(frame.waitS ?? 0) } }), data.before && $('i', { class: 'was', style: { height: y(frame.waitBefore ?? 0), visibility: frame.waitBefore === null ? 'hidden' : 'visible' } })),
           $('span', { class: 'n num' }, String(i + 1)))
-        hint(button, () => [frame.caption, frame.waitS === null ? 'Could not be done' : `${seconds(frame.waitS)} now`, ...(frame.waitBefore === null ? [] : [`${seconds(frame.waitBefore)} live`])])
+        hint(button, () => [frame.caption, frame.waitS === null ? 'Could not be done' : `${seconds(frame.waitS)} now`, ...(frame.waitBefore === null ? [] : [`${seconds(frame.waitBefore)} before`])])
         return button
       }))
   }
 
   const faultList = (faults: TeardownFault[]) => {
-    const line = (fault: TeardownFault, i: number) => $('li', {}, $('span', { class: `dot${fault.known ? ' known' : ''}`, title: fault.known ? 'Live has it too' : '' }, String(i + 1)), $('span', {}, fault.detail))
+    const line = (fault: TeardownFault, i: number) => $('li', {}, $('span', { class: `dot${fault.known ? ' known' : ''}`, title: fault.known ? 'Already there before' : '' }, String(i + 1)), $('span', {}, fault.detail))
     const list = $('ol', { class: 'faults' }, ...faults.slice(0, 5).map(line))
     if (faults.length > 5) {
       const more = $('li', {}, $('button', { onclick: () => { more.remove(); list.append(...faults.slice(5).map((fault, i) => line(fault, i + 5))) } }, `${faults.length - 5} more`))
@@ -278,7 +278,7 @@ function client(): void {
       strip,
       $('div', { class: 'wide' }, walk.stopped && $('p', {}, `The walk stopped here: ${walk.stopped}`),
         $('details', {}, $('summary', {}, 'All the numbers'), $('div', { class: 'scroll' }, $('table', {},
-          $('thead', {}, $('tr', {}, ...['Step', 'Wait', ...(data.before ? ['Wait, live'] : []), 'Presses', 'Faults', 'Words', 'Movement', 'Longest freeze'].map((name) => $('th', { scope: 'col' }, name)))),
+          $('thead', {}, $('tr', {}, ...['Step', 'Wait', ...(data.before ? ['Wait before'] : []), 'Presses', 'Faults', 'Words', 'Movement', 'Longest freeze'].map((name) => $('th', { scope: 'col' }, name)))),
           $('tbody', {}, ...frames.map((f) => $('tr', {}, $('td', {}, f.caption), cell(f.waitS, ' s'), data.before && cell(f.waitBefore, ' s'), cell(f.presses), cell(f.faults.length), cell(f.words), cell(f.shift), cell(f.frozenMs, ' ms')))))))))
   }
 
@@ -289,8 +289,8 @@ function client(): void {
     const max = Math.max(1, ...now, ...was)
     const head = (kind: string, ...names: string[]) => $('div', { class: `head ${kind}` }, ...names.map((name, i) => $('span', { class: names.length > 3 && i < 2 ? '' : i || names.length > 3 ? 'right' : '' }, name)))
     return $('div', { class: 'wide' },
-      $('div', { class: 'key' }, data.before && $('span', {}, $('i'), 'This version'), data.before && $('span', {}, $('i', { class: 'was' }), 'Live now'),
-        data.before && $('span', {}, $('span', { class: 'dot' }, 'n'), ' New fault'), data.before && $('span', {}, $('span', { class: 'dot known' }, 'n'), ' Live has it too')),
+      $('div', { class: 'key' }, data.before && $('span', {}, $('i'), 'This version'), data.before && $('span', {}, $('i', { class: 'was' }), 'Version before'),
+        data.before && $('span', {}, $('span', { class: 'dot' }, 'n'), ' New fault'), data.before && $('span', {}, $('span', { class: 'dot known' }, 'n'), ' Already there')),
       $('div', { class: 'sum' },
         head('', '', 'Waiting', '', 'Presses', 'Faults'),
         ...rows.map(({ path, frames }, i) => {

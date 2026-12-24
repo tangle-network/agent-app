@@ -21,6 +21,8 @@ export interface Walk {
   candidate: string
   /** What walked it: the script and the world around the app. Walks under different harnesses are never compared. */
   harness: string
+  /** Where the path stands on the page. Without it, the order the walks were made in. */
+  place?: number
 }
 
 /** The screen a step ended on. */
@@ -88,5 +90,5 @@ export function readWalks(folder: string): WalkRecord[] {
     for (const entry of readdirSync(dir, { withFileTypes: true })) if (entry.isDirectory()) look(join(dir, entry.name))
   }
   look(folder)
-  return found.sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+  return found.sort((a, b) => (a.place ?? 0) - (b.place ?? 0) || a.startedAt.localeCompare(b.startedAt))
 }

@@ -53,7 +53,7 @@ const total = (walk: TeardownWalk, of: (frame: TeardownFrame) => number | null) 
 /** One line per path and size, then the faults the compared version does not have. */
 export function teardownSummary(data: TeardownData): string {
   const lines = [`# ${data.title}`, '', data.before ? `${data.now}, beside ${data.before}` : data.now, '',
-    `| | Size | Waiting${data.before ? ' | Live' : ''} | Presses | Faults${data.before ? ' | New' : ''} |`, `|---|---|--:|--:|--:|${data.before ? '--:|--:|' : ''}`]
+    `| | Size | Waiting${data.before ? ' | Before' : ''} | Presses | Faults${data.before ? ' | New' : ''} |`, `|---|---|--:|--:|--:|${data.before ? '--:|--:|' : ''}`]
   const fresh = new Map<string, string>()
   for (const path of data.paths) for (const [kind, walk] of Object.entries(path.walks)) {
     const faults = walk.frames.flatMap((frame, i) => frame.faults.map((fault) => ({ ...fault, where: `${path.title}, step ${i + 1}` })))

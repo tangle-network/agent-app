@@ -460,7 +460,9 @@ export function installScreenKit(o: { phone: boolean; width: number; sizes: read
 
     // A box that sits to one side of the centred heading above it.
     for (const head of document.querySelectorAll('h1, h2')) {
-      if (!inView(head.getBoundingClientRect()) || !visible(head) || css(head).textAlign !== 'center') continue
+      const face = head.getBoundingClientRect(), around = head.parentElement!.getBoundingClientRect()
+      const middled = around.width > face.width + 60 && Math.abs(around.left + around.right - face.left - face.right) <= 4
+      if (!inView(face) || !visible(head) || !(middled || css(head).textAlign === 'center')) continue
       range.selectNodeContents(head)
       const title = range.getBoundingClientRect()
       for (let up: Element | null = head.parentElement, k = 0; up && k < 5; up = up.parentElement, k += 1) {
@@ -698,7 +700,13 @@ function screenSignature(): { page: string; seen: string[] } {
  */
 export async function watchPress(target: Locator): Promise<{ name: string; seen(over: () => boolean): Promise<ScreenFinding | null> } | null> {
   const page = target.page()
-  const before = await page.evaluate(screenSignature)
+  // The press may be inside a frame, and show only there.
+  const signature = async () => {
+    const frames = await Promise.all(page.frames().map((frame) => frame === page.mainFrame() ? frame.evaluate(screenSignature)
+      : Promise.race([frame.evaluate(screenSignature).catch(() => null), new Promise<null>((done) => setTimeout(done, 400, null))])))
+    return { page: frames[0]!.page, seen: frames.flatMap((frame, i) => frame?.seen.map((x) => `${i}|${x}`) ?? []) }
+  }
+  const before = await signature()
   await page.waitForTimeout(250)
   const about = await target.evaluate((el) => {
     if (el.matches('input, textarea, select, [contenteditable=true], [aria-selected=true], [aria-pressed=true], [aria-current]')) return null
@@ -706,7 +714,7 @@ export async function watchPress(target: Locator): Promise<{ name: string; seen(
     return { name: (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 44), at: el.tagName.toLowerCase(), box: { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) } }
   })
   if (!about) return null
-  const still = await page.evaluate(screenSignature)
+  const still = await signature()
   const first = new Set(before.seen)
   const settled = new Set(still.seen)
   const restless = new Set([...before.seen.filter((x) => !settled.has(x)), ...still.seen.filter((x) => !first.has(x))])
@@ -719,7 +727,7 @@ export async function watchPress(target: Locator): Promise<{ name: string; seen(
     try {
       while (Date.now() - pressed < 1_500) {
         if (left || over()) return null
-        const now = await page.evaluate(screenSignature)
+        const now = await signature()
         const here = new Set(now.seen)
         if (now.page !== still.page || now.seen.some((x) => !settled.has(x) && !restless.has(x)) || still.seen.some((x) => !here.has(x) && !restless.has(x))) return null
         await page.waitForTimeout(100)
