@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.217
+
+- Grey out the models the Router refuses with a degraded status (#1835)
+
 ## 4.0.216
 
 - Wait until nothing is fading in before reading the screen (#1831)
