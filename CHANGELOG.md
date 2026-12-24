@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.210
+
+- Let an app without the companion panel drop its code (#1821)
+
 ## 4.0.209
 
 - Regenerate the reference docs for three new modules (#1820)
