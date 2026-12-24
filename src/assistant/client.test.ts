@@ -362,6 +362,7 @@ describe("streamChat", () => {
       deliveryMode: "steering",
       threadId: "T9",
       turnKey: "k1",
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
   });
 

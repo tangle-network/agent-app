@@ -2,7 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react'
 import type { ReactNode } from 'react'
 import { ProposalCard } from '../../assistant'
 import type { PendingProposal } from '../../assistant/types'
-import { apiKeyProposal, workflowProposal, workflowYaml } from './fixtures'
+import {
+  apiKeyProposal,
+  describedProposals,
+  workflowProposal,
+  workflowYaml,
+} from './fixtures'
 
 /** The card's in-transcript width (the panel's transcript padding around it). */
 function Frame({ children }: { children: ReactNode }) {
@@ -206,6 +211,11 @@ export const AllCards: Story = {
       <CardCell label="API key">
         <ProposalCard proposal={apiKeyProposal} confirming={false} {...log} />
       </CardCell>
+      {describedProposals.map((proposal) => (
+        <CardCell key={proposal.callId} label="Server's own words">
+          <ProposalCard proposal={proposal} confirming={false} {...log} />
+        </CardCell>
+      ))}
     </div>
   ),
 }

@@ -231,6 +231,52 @@ export const apiKeyProposal: PendingProposal = {
   args: { name: 'ci-runner', product: 'sandbox', budgetUsd: 25 },
 }
 
+/** Changes whose words the server wrote: before → after, code it will run, and
+ *  a deletion the card asks about twice. */
+export const describedProposals: PendingProposal[] = [
+  {
+    proposalId: 'prop-4',
+    callId: 'call-4',
+    name: 'update_sandbox',
+    args: { id: 'sbx_1' },
+    display: {
+      title: 'Change checkout-api',
+      confirmLabel: 'Approve',
+      rows: [
+        { label: 'Can reach', before: 'the whole internet', value: 'github.com, npm, Tangle and the models' },
+        { label: 'Limit', before: 'none', value: '$2 in all' },
+      ],
+      done: 'Changed checkout-api.',
+    },
+  },
+  {
+    proposalId: 'prop-5',
+    callId: 'call-5',
+    name: 'add_startup_script',
+    args: {},
+    display: {
+      title: 'Add the script install-tools',
+      confirmLabel: 'Add',
+      rows: [{ label: 'Runs', value: 'when each new sandbox starts' }],
+      code: 'set -e\napt-get update\napt-get install -y ffmpeg\nnpm install -g pnpm',
+      done: 'Added install-tools.',
+    },
+  },
+  {
+    proposalId: 'prop-6',
+    callId: 'call-6',
+    name: 'delete_sandboxes',
+    args: {},
+    display: {
+      title: 'Delete 3 sandboxes',
+      confirmLabel: 'Delete',
+      destructive: true,
+      rows: [{ label: 'Sandboxes', value: 'old-demo, test-build, scratch' }],
+      done: 'Deleted 3 sandboxes.',
+    },
+  },
+]
+
 // ── Long history (scroll rhythm) ─────────────────────────────────────────────
 
 const LONG_THREAD_TURNS: ReadonlyArray<readonly [string, string]> = [

@@ -66,6 +66,9 @@ export function ProposalCard({
 }: ProposalCardProps) {
   const view = describeProposal(proposal);
   const [tab, setTab] = useState<"graph" | "yaml">("graph");
+  // A destructive action takes two clicks. `asked` is set by the first.
+  const [asked, setAsked] = useState(false);
+  const confirmLabel = view.confirmLabel ?? "Confirm";
   const isWorkflow = view.preview?.kind === "workflow";
   const showGraph = isWorkflow && !!renderGraph;
   // Held once so each row can be told what it waits on: whether a requirement is
@@ -77,11 +80,20 @@ export function ProposalCard({
       <p className="font-semibold text-[15px] text-foreground">{view.title}</p>
 
       {view.fields.length > 0 && (
+        // Values wrap: what is being approved is never cut short.
         <dl className="mt-2 space-y-1">
           {view.fields.map((f) => (
-            <div key={f.label} className="grid grid-cols-[auto_1fr] gap-x-3 text-xs">
+            <div key={f.label} className="grid grid-cols-[auto_1fr] gap-x-3">
               <dt className="text-muted-foreground">{f.label}</dt>
-              <dd className="truncate text-foreground" title={f.value}>
+              <dd className="min-w-0 text-foreground [overflow-wrap:anywhere]">
+                {f.before && (
+                  <>
+                    <span className="sr-only">from </span>
+                    <span className="text-muted-foreground">{f.before}</span>
+                    <span aria-hidden="true"> → </span>
+                    <span className="sr-only"> to </span>
+                  </>
+                )}
                 {f.value}
               </dd>
             </div>
@@ -180,14 +192,36 @@ export function ProposalCard({
         </p>
       )}
 
+      {asked && (
+        <p role="alert" className="mt-3 font-medium text-foreground">
+          This can't be undone.
+        </p>
+      )}
+
       <div className="mt-3 flex gap-2">
         <button
           type="button"
-          onClick={onConfirm}
+          onClick={(e) => {
+            if (view.destructive && !asked) {
+              setAsked(true);
+              return;
+            }
+            // The second half of a double-click is not a second answer.
+            if (view.destructive && e.detail > 1) return;
+            onConfirm();
+          }}
           disabled={confirming || !proposal.proposalId}
-          className="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground text-sm disabled:opacity-50"
+          className={`rounded-md px-3 py-1.5 font-medium text-sm disabled:opacity-50 ${
+            view.destructive
+              ? "bg-destructive text-destructive-foreground"
+              : "bg-primary text-primary-foreground"
+          }`}
         >
-          {confirming ? "Confirming…" : "Confirm"}
+          {confirming
+            ? "Working…"
+            : asked
+              ? `Yes, ${confirmLabel.charAt(0).toLowerCase()}${confirmLabel.slice(1)}`
+              : confirmLabel}
         </button>
         <button
           type="button"

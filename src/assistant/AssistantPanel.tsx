@@ -39,6 +39,7 @@ import {
   type ToolDetailRenderers,
 } from "../web-react";
 import { AssistantHistory } from "./AssistantHistory";
+import { confirmedKeyCard } from "./confirmed-key-card";
 import type { AssistantModels } from "./client";
 import type { AssistantPanelLayout } from "./launcher";
 import { AssistantPanelToggle } from "./panel-toggle";
@@ -71,6 +72,12 @@ export interface AssistantPanelProps {
   navigate?: (path: string) => void;
   /** The user's credit balance, for the header and the low-balance notice. */
   balanceUsd?: number | null;
+  /** Show the balance beside the title. Defaults to true. False keeps only the
+   *  notice for a balance too low to send with. */
+  showBalance?: boolean;
+  /** What an empty conversation says and offers. Defaults to workflows, usage
+   *  and API keys; pass one per page so the offers fit the page. */
+  intro?: AssistantIntro;
   /** Format a USD amount; defaults to Intl currency formatting. */
   formatMoney?: (usd: number | null) => string;
   /** Render workflow YAML as a node graph in a proposal card. When absent,
@@ -112,19 +119,35 @@ export interface AssistantPanelProps {
   onComposerSend?: (message: string) => void;
 }
 
-/**
- * First-run starters. Each seeds the composer; nothing is sent until the user
- * sends the draft. With a page in context, the first starter asks about it.
- */
-const STARTERS = [
-  { label: "Create a workflow", seed: "Create a workflow that " },
-  { label: "Check usage", seed: "What did my workflows cost this week?" },
-  { label: "Manage API keys", seed: "Create an API key named " },
-];
-const PAGE_STARTER = {
-  label: "Explain this page",
-  seed: "Explain what this page shows and what I can do next.",
-};
+/** What an empty conversation says and offers. */
+export interface AssistantIntro {
+  title: string;
+  text: string;
+  /** Each puts its `seed` in the composer; nothing is sent until the user sends
+   *  it. End a seed the user has to finish with a space. */
+  starters: Array<{ label: string; seed: string }>;
+}
+
+/** With a page in context, the first starter asks about it. */
+function defaultIntro(hasPage: boolean): AssistantIntro {
+  return {
+    title: "What should the assistant do?",
+    text: "It creates workflows, checks usage, and manages API keys. Changes wait for your approval.",
+    starters: [
+      ...(hasPage
+        ? [
+            {
+              label: "Explain this page",
+              seed: "Explain what this page shows and what I can do next.",
+            },
+          ]
+        : []),
+      { label: "Create a workflow", seed: "Create a workflow that " },
+      { label: "Check usage", seed: "What did my workflows cost this week?" },
+      { label: "Manage API keys", seed: "Create an API key named " },
+    ],
+  };
+}
 
 function defaultFormatMoney(usd: number | null): string {
   if (usd == null) return "—";
@@ -207,24 +230,22 @@ function Notice({
 }
 
 function FirstRun({
-  hasPage,
+  intro,
   onPick,
 }: {
-  hasPage: boolean;
+  intro: AssistantIntro;
   onPick: (seed: string) => void;
 }) {
-  const starters = hasPage ? [PAGE_STARTER, ...STARTERS] : STARTERS;
   return (
     <div className="px-6 pt-6 pb-4">
       <h3 className="font-semibold text-[length:var(--font-size-lg)] text-foreground leading-snug">
-        What should the assistant do?
+        {intro.title}
       </h3>
       <p className="mt-1.5 text-[length:var(--font-size-base)] text-muted-foreground leading-[1.5]">
-        It creates workflows, checks usage, and manages API keys. Changes wait
-        for your approval.
+        {intro.text}
       </p>
       <ul className="mt-5 flex flex-col gap-2">
-        {starters.map((starter) => (
+        {intro.starters.map((starter) => (
           <li key={starter.label}>
             <button
               type="button"
@@ -323,11 +344,13 @@ function useAssistantPanelViewState({
   toggleRef,
   navigate,
   balanceUsd = null,
+  showBalance = true,
+  intro = defaultIntro(context != null),
   formatMoney = defaultFormatMoney,
   renderGraph,
   renderProviderIcon,
   toolRenderers,
-  renderConfirmedResult,
+  renderConfirmedResult = confirmedKeyCard,
   composerSeed = null,
   onComposerSeedApplied,
   composerAttachments,
@@ -516,7 +539,8 @@ function useAssistantPanelViewState({
       chatRef.current.reset();
     }
   };
-  return { layout, onClose, toggleRef, effectiveBalance, formatMoney, context, chat, setView,
+  return { layout, onClose, toggleRef, shownBalance: showBalance ? effectiveBalance : null,
+    formatMoney, context, intro, chat, setView,
     historyButtonRef, toggleHistory, view, logRef, handleConversationScroll, threads, state,
     deleteThread, transcriptView, toolRenderers, renderConfirmedResult, setStarterSeed, errorView,
     navigate, balanceView, showContinue, onComposerSend, streaming, seed, onSeedApplied,
@@ -530,8 +554,8 @@ export function AssistantPanel(props: AssistantPanelProps) {
   return <AssistantPanelView {...view} />
 }
 
-function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, formatMoney, context,
-  chat, setView, historyButtonRef, toggleHistory, view, logRef, handleConversationScroll, threads,
+function AssistantPanelView({ layout, onClose, toggleRef, shownBalance, formatMoney, context,
+  intro, chat, setView, historyButtonRef, toggleHistory, view, logRef, handleConversationScroll, threads,
   state, deleteThread, transcriptView, toolRenderers, renderConfirmedResult, setStarterSeed,
   errorView, navigate, balanceView, showContinue, onComposerSend, streaming, seed, onSeedApplied,
   composerAttachments, pickerModels, pickerValue, models }: AssistantPanelViewState) {
@@ -542,7 +566,7 @@ function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, form
           second click right after opening toggles history, never resets the
           conversation. */}
       <AssistantPanelHeader layout={layout} onClose={onClose} toggleRef={toggleRef}
-        effectiveBalance={effectiveBalance} formatMoney={formatMoney} context={context} chat={chat}
+        shownBalance={shownBalance} formatMoney={formatMoney} context={context} chat={chat}
         setView={setView} historyButtonRef={historyButtonRef} toggleHistory={toggleHistory} view={view} />
 
       <div
@@ -578,7 +602,7 @@ function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, form
               toolRenderers={toolRenderers}
               renderConfirmedResult={renderConfirmedResult}
               emptyState={
-                <FirstRun hasPage={context != null} onPick={setStarterSeed} />
+                <FirstRun intro={intro} onPick={setStarterSeed} />
               }
             />
           </div>
@@ -627,7 +651,7 @@ function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, form
           disabled={chat.restoring || state.status === "awaiting_confirm"}
           placeholder={
             state.status === "awaiting_confirm"
-              ? "Confirm or cancel the proposal above to continue"
+              ? "Answer the card above first"
               : "Message the assistant…"
           }
           sendVariant="icon"
@@ -663,8 +687,8 @@ function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, form
   ))
 }
 
-function AssistantPanelHeader({ layout, onClose, toggleRef, effectiveBalance, formatMoney, context,
-  chat, setView, historyButtonRef, toggleHistory, view }: Pick<AssistantPanelViewState, "layout" | "onClose" | "toggleRef" | "effectiveBalance" | "formatMoney" | "context" | "chat" | "setView" | "historyButtonRef" | "toggleHistory" | "view">) {
+function AssistantPanelHeader({ layout, onClose, toggleRef, shownBalance, formatMoney, context,
+  chat, setView, historyButtonRef, toggleHistory, view }: Pick<AssistantPanelViewState, "layout" | "onClose" | "toggleRef" | "shownBalance" | "formatMoney" | "context" | "chat" | "setView" | "historyButtonRef" | "toggleHistory" | "view">) {
   return (<ShellHeader as="header" className="gap-2 bg-transparent">
         {layout === "docked" && (
           <AssistantPanelToggle open onToggle={onClose} buttonRef={toggleRef} />
@@ -674,18 +698,18 @@ function AssistantPanelHeader({ layout, onClose, toggleRef, effectiveBalance, fo
             <h2 className="truncate font-semibold text-[length:var(--font-size-sm)] text-foreground leading-tight">
               Assistant
             </h2>
-            {effectiveBalance != null && (
+            {shownBalance != null && (
               <span
                 aria-label="Your credit balance"
                 className="shrink-0 text-muted-foreground text-xs tabular-nums"
               >
-                {formatMoney(effectiveBalance)}
+                {formatMoney(shownBalance)}
               </span>
             )}
           </div>
           {context && (
             <p
-              className="truncate text-muted-foreground text-xs leading-snug"
+              className="truncate text-[length:var(--font-size-sm)] text-muted-foreground leading-snug"
               title={`The assistant sees ${context.path}`}
             >
               <span className="sr-only">Looking at </span>

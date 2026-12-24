@@ -51,9 +51,17 @@ export interface AssistantDockProps {
    *  `--assistant-toggle-top` and `--assistant-toggle-right` CSS variables,
    *  and lift it above a fixed top bar with `--assistant-toggle-z`. */
   floatingToggle?: boolean;
+  /** Words on the floating toggle — see {@link AssistantPanelToggleProps.label}.
+   *  The host leaves room for them beside its page. */
+  toggleLabel?: string;
+  /** What an empty conversation says and offers on this page — forwarded to
+   *  {@link AssistantPanelProps.intro}. */
+  intro?: AssistantPanelProps["intro"];
   /** Host navigation for error CTAs and connect targets. */
   navigate?: (path: string) => void;
   balanceUsd?: number | null;
+  /** Forwarded to {@link AssistantPanelProps.showBalance}. */
+  showBalance?: boolean;
   /** Read the balance again and resolve to it, or reject when it cannot be
    *  read. Called when the person comes back to this tab while the assistant is
    *  asking for credit, so paying in another tab ends the notice. */
@@ -66,6 +74,9 @@ export interface AssistantDockProps {
   renderProviderIcon?: (provider: string) => ReactNode;
   /** Called after a workflow-mutating tool is confirmed (host re-fetches its list). */
   onWorkflowMutation?: () => void;
+  /** Called when an approved action has finished, with its tool's name — see
+   *  {@link UseAssistantChatOptions.onActionSettled}. */
+  onActionSettled?: (toolName: string) => void;
   /** In-place connect handler for a proposal's integration requirements. The
    *  host runs its own connect flow and resolves whether the requirement is now
    *  satisfied. When omitted, the card navigates to the requirement's connect
@@ -166,13 +177,17 @@ export function AssistantDock({
   userId,
   context = null,
   floatingToggle = true,
+  toggleLabel,
+  intro,
   navigate,
   balanceUsd = null,
+  showBalance,
   refreshBalance,
   formatMoney,
   renderGraph,
   renderProviderIcon,
   onWorkflowMutation,
+  onActionSettled,
   onConnectRequirement,
   toolRenderers,
   renderConfirmedResult,
@@ -193,6 +208,7 @@ export function AssistantDock({
   const wideSheet = useMediaQuery("(min-width: 40rem)", true);
   const chat = useAssistantChat(userId, {
     onWorkflowMutation,
+    onActionSettled,
     onConnectRequirement,
     context,
   });
@@ -279,6 +295,7 @@ export function AssistantDock({
     return floatingToggle ? (
       <AssistantPanelToggle
         buttonRef={toggleRef}
+        label={toggleLabel}
         className="fixed"
         style={{
           top: "var(--assistant-toggle-top, 0.75rem)",
@@ -327,6 +344,8 @@ export function AssistantDock({
       toggleRef={toggleRef}
       navigate={leaveTo}
       balanceUsd={balanceUsd}
+      showBalance={showBalance}
+      intro={intro}
       formatMoney={formatMoney}
       renderGraph={renderGraph}
       renderProviderIcon={renderProviderIcon}
