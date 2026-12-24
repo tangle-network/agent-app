@@ -150,7 +150,10 @@ function unavailableReason(model: RouterModel): string | undefined {
   if (!isHeld(model)) return undefined
   switch (model.availability?.reason) {
     case 'provider_quota_exhausted':
+    case 'accounts_refused':
       return 'Out of capacity right now'
+    case 'daily_budget_used':
+      return 'Used up for today, back at 00:00 UTC'
     case 'provider_key_invalid':
     case 'provider_account_suspended':
       return 'Provider connection down right now'
@@ -159,9 +162,14 @@ function unavailableReason(model: RouterModel): string | undefined {
   }
 }
 
-/** Routeable by configuration, and refused at present. */
-function isHeld(model: RouterModel): boolean {
-  return model.availability?.status === 'unavailable'
+/**
+ * Routeable by configuration, and refused at present. The Router marks these two reasons `degraded`, and still refuses
+ * every request. `internal_share_used` is not one: only Tangle's own keys are refused, and an app may read the list
+ * for its customers with such a key.
+ */
+function isHeld({ availability }: RouterModel): boolean {
+  return availability?.status === 'unavailable' ||
+    availability?.reason === 'accounts_refused' || availability?.reason === 'daily_budget_used'
 }
 
 /** A short, varied first screen. All other routeable entries remain searchable. */
