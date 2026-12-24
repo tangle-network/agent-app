@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.216
+
+- Wait until nothing is fading in before reading the screen (#1831)
+
 ## 4.0.215
 
 - Delete tests that pin markup and source text, and run the suite once per release (#1827)
