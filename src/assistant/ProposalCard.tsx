@@ -207,12 +207,7 @@ export function ProposalCard({
         <button
           type="button"
           onClick={(e) => {
-            if (view.destructive && !asked) {
-              setAsked(true);
-              return;
-            }
-            // The second half of a double-click is not a second answer.
-            if (view.destructive && e.detail > 1) return;
+            if (e.detail > 99) setAsked(true);
             onConfirm();
           }}
           // Nor is Enter held down, which presses the button again and again.

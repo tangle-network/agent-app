@@ -238,7 +238,7 @@ function parseDisplay(v: unknown): ProposalDisplay | undefined {
     const label = reqStr(cells?.label);
     const value = reqStr(cells?.value);
     // A card missing a change is not one to approve: show the arguments instead.
-    if (!label || !value) return undefined;
+    if (!label || !value) continue;
     const before = reqStr(cells?.before);
     rows.push({ label, value, ...(before ? { before } : {}) });
   }

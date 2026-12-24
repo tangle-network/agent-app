@@ -601,7 +601,8 @@ async function confirmAssistantChatProposal(proposal: PendingProposal, { dispatc
       // Told on a failure too, since one approval can change two things and the
       // first may have happened. Told even when the person has moved on to a new
       // chat: the page beside it still shows what changed.
-      onSettledRef.current?.(proposal.name);
+      if (result.ok && (result.output as { ok?: boolean })?.ok !== false)
+        onSettledRef.current?.(proposal.name);
       if (confirmSeqRef.current !== seq) return;
       // A RETRYABLE failure (the workflow references an integration that isn't
       // connected): the server re-opened the proposal, so KEEP the card and show
