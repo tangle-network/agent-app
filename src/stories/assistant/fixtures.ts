@@ -281,7 +281,7 @@ export const describedProposals: PendingProposal[] = [
       destructive: true,
       rows: [
         { label: 'old-demo', before: 'last used 41 days ago', value: 'deleted' },
-        { label: 'test-build', before: 'last used 9 days ago', value: 'deleted' },
+        { label: 'customer-import-nightly-staging-2 (team)', before: 'last used 9 days ago', value: 'deleted' },
         { label: 'scratch', before: 'running', value: 'stopped and deleted' },
         { label: 'Files', value: 'Deleted too. Saved snapshots can be restored for 30 days.' },
       ],

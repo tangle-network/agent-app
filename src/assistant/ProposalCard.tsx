@@ -83,8 +83,13 @@ export function ProposalCard({
         // Values wrap: what is being approved is never cut short.
         <dl className="mt-2 space-y-1">
           {view.fields.map((f) => (
-            <div key={f.label} className="grid grid-cols-[auto_1fr] gap-x-3">
-              <dt className="text-muted-foreground">{f.label}</dt>
+            <div
+              key={f.label}
+              className="grid grid-cols-[fit-content(45%)_1fr] gap-x-3"
+            >
+              <dt className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
+                {f.label}
+              </dt>
               <dd className="min-w-0 text-foreground [overflow-wrap:anywhere]">
                 {f.before && (
                   <>
@@ -209,6 +214,10 @@ export function ProposalCard({
             // The second half of a double-click is not a second answer.
             if (view.destructive && e.detail > 1) return;
             onConfirm();
+          }}
+          // Nor is Enter held down, which presses the button again and again.
+          onKeyDown={(e) => {
+            if (e.repeat) e.preventDefault();
           }}
           disabled={confirming || !proposal.proposalId}
           className={`rounded-md px-3 py-1.5 font-medium text-sm disabled:opacity-50 ${

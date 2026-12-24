@@ -165,7 +165,7 @@ function CardCell({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
       <span className="text-muted-foreground text-xs">{label}</span>
-      <div className="w-[340px]">{children}</div>
+      <div className="w-full max-w-[340px]">{children}</div>
     </div>
   )
 }
@@ -175,7 +175,7 @@ export const AllCards: Story = {
   name: 'All Cards',
   parameters: { layout: 'padded' },
   render: () => (
-    <div className="grid grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <CardCell label="Workflow — YAML">
         <ProposalCard proposal={workflowProposal} confirming={false} {...log} />
       </CardCell>

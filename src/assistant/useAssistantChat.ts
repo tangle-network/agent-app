@@ -60,9 +60,9 @@ export interface UseAssistantChatOptions {
    */
   onWorkflowMutation?: () => void;
   /**
-   * Called when an approved action has finished, with its tool's name, so the
-   * host can read again whatever the page shows of it. It may have changed only
-   * part of what was asked, or nothing.
+   * Called each time the server answers an approval, with the tool's name, so
+   * the host can read again whatever the page shows of it. The action may have
+   * changed all of what was asked, part of it, or nothing.
    */
   onActionSettled?: (toolName: string) => void;
   /**
@@ -87,14 +87,17 @@ export interface UseAssistantChatOptions {
 
 const EMPTY_IDS: ReadonlySet<string> = new Set();
 
-/** Confirmed tools whose success changes the caller's workflow set — on success
- *  the Workflows page is signaled to refetch so the result appears without a
+/** Confirmed tools whose success changes what the Workflows page shows — on
+ *  success the page is signaled to refetch so the result appears without a
  *  manual reload. */
 const WORKFLOW_MUTATING_TOOLS: ReadonlySet<string> = new Set([
   "create_workflow",
   "author_workflow",
   "update_workflow",
   "set_workflow_enabled",
+  "rollback_workflow",
+  "run_workflow",
+  "cancel_workflow_run",
 ]);
 
 /** Showing the page again without a load leaves its words where they were. */
@@ -595,6 +598,10 @@ async function confirmAssistantChatProposal(proposal: PendingProposal, { dispatc
     const seq = confirmSeqRef.current;
     try {
       const result = await clientRef.current.confirmProposal(pid);
+      // Told on a failure too, since one approval can change two things and the
+      // first may have happened. Told even when the person has moved on to a new
+      // chat: the page beside it still shows what changed.
+      onSettledRef.current?.(proposal.name);
       if (confirmSeqRef.current !== seq) return;
       // A RETRYABLE failure (the workflow references an integration that isn't
       // connected): the server re-opened the proposal, so KEEP the card and show
@@ -645,9 +652,6 @@ async function confirmAssistantChatProposal(proposal: PendingProposal, { dispatc
       if (!error && WORKFLOW_MUTATING_TOOLS.has(proposal.name)) {
         onWorkflowMutationRef.current?.();
       }
-      // Told on a failure too: one approval can change two things, and the
-      // first may have happened before the second was refused.
-      onSettledRef.current?.(proposal.name);
     } catch (err) {
       if (confirmSeqRef.current !== seq) return;
       // confirmProposal returns a typed outcome rather than throwing, but guard

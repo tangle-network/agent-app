@@ -67,7 +67,7 @@ describe("approving what the assistant proposes", () => {
           title: "Delete checkout-api",
           confirmLabel: "Delete",
           destructive: true,
-          rows: [{ label: "Limit", before: "$5", value: "none" }, { label: "Bad" }],
+          rows: [{ label: "Limit", before: "$5", value: "none" }],
           done: "Deleted checkout-api.",
         },
       },
@@ -81,7 +81,10 @@ describe("approving what the assistant proposes", () => {
     expect(screen.getByText("Limit").nextSibling?.textContent).toBe(
       "from $5 →  to none",
     );
-    expect(screen.queryByText("Bad")).toBeNull();
+
+    // Enter held down presses a button over and over; only the first counts.
+    expect(fireEvent.keyDown(first, { key: "Enter" })).toBe(true);
+    expect(fireEvent.keyDown(first, { key: "Enter", repeat: true })).toBe(false);
 
     fireEvent.click(first, { detail: 1 });
     expect(screen.getByRole("alert").textContent).toBe("This can't be undone.");
@@ -94,6 +97,29 @@ describe("approving what the assistant proposes", () => {
     expect(await screen.findByText("Deleted checkout-api.")).toBeTruthy();
     expect(approvals()).toHaveLength(1);
     expect(settled).toEqual(["delete_sandboxes"]);
+  });
+
+  it("shows the whole request, and still asks twice, when the server's card can't be read", async () => {
+    serve(
+      {
+        name: "delete_sandboxes",
+        args: { ids: ["sbx_1", "sbx_2"] },
+        display: {
+          title: "Delete checkout-api",
+          confirmLabel: "Delete",
+          rows: [{ label: "checkout-api", value: "deleted" }, { label: "ci" }],
+        },
+      },
+      Response.json({ success: true, output: { ok: true } }),
+    );
+    ask();
+    const first = await screen.findByRole("button", { name: "Confirm" });
+    expect(screen.queryByText("Delete checkout-api")).toBeNull();
+    expect(screen.getByText('["sbx_1","sbx_2"]')).toBeTruthy();
+    fireEvent.click(first, { detail: 1 });
+    expect(approvals()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Yes, confirm" }));
+    await waitFor(() => expect(approvals()).toHaveLength(1));
   });
 
   it("tells the page about an action that failed part way", async () => {

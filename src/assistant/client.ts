@@ -232,14 +232,16 @@ function parseDisplay(v: unknown): ProposalDisplay | undefined {
   if (!obj || !title || !confirmLabel) return undefined;
   const code = reqStr(obj.code);
   const done = reqStr(obj.done);
-  const rows = (Array.isArray(obj.rows) ? obj.rows : []).flatMap((row) => {
+  const rows: NonNullable<ProposalDisplay["rows"]> = [];
+  for (const row of Array.isArray(obj.rows) ? obj.rows : []) {
     const cells = asObject(row);
     const label = reqStr(cells?.label);
     const value = reqStr(cells?.value);
-    if (!label || !value) return [];
+    // A card missing a change is not one to approve: show the arguments instead.
+    if (!label || !value) return undefined;
     const before = reqStr(cells?.before);
-    return [{ label, value, ...(before ? { before } : {}) }];
-  });
+    rows.push({ label, value, ...(before ? { before } : {}) });
+  }
   return {
     title,
     confirmLabel,

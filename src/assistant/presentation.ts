@@ -167,6 +167,13 @@ export function describeProposal(proposal: PendingProposal): ProposalView {
       destructive: display.destructive,
     };
   }
+  return {
+    ...describeArguments(proposal),
+    destructive: /^(delete|revoke)_/.test(proposal.name),
+  };
+}
+
+function describeArguments(proposal: PendingProposal): ProposalView {
   const args = asRecord(proposal.args);
   const workflowYaml = nonEmptyStr(args.yaml);
   const workflowPreview = workflowYaml
