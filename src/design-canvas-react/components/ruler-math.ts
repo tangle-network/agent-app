@@ -126,13 +126,6 @@ export function screenToDocumentPosition(input: {
   return input.pointerScreenPx / input.zoom + input.scrollOffset
 }
 
-/** Snap a guide drop position to the nearest major tick if within
- *  `snapThresholdPx` document px; otherwise returns the raw position. */
-export function snapGuideToTick(position: number, step: TickStep, snapThresholdPx: number): number {
-  const nearest = Math.round(position / step.major) * step.major
-  return Math.abs(nearest - position) <= snapThresholdPx ? nearest : position
-}
-
 // ---------------------------------------------------------------------------
 // Z-order index math — extracted so Toolbar and LayersPanel agree
 // ---------------------------------------------------------------------------

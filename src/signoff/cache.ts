@@ -10,8 +10,8 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import lockfile from 'proper-lockfile'
 
 /** Defaults owned by signoff; callers can override only when explicitly testing. */
-export const SIGNOFF_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1_000
-export const SIGNOFF_CACHE_MAX_BYTES = 4 * 1024 ** 3
+const SIGNOFF_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1_000
+const SIGNOFF_CACHE_MAX_BYTES = 4 * 1024 ** 3
 
 interface ActiveRun {
   readonly pid: number

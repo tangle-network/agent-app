@@ -85,7 +85,7 @@ function describeIssues(error: z.ZodError, where: string): string {
   return `signoff: ${where} is not a valid config:\n${lines.join('\n')}`
 }
 
-export function parseSignoffConfig(value: unknown, where: string): SignoffConfig {
+function parseSignoffConfig(value: unknown, where: string): SignoffConfig {
   const result = configSchema.safeParse(value)
   if (!result.success) throw new Error(describeIssues(result.error, where))
   for (const reserved of [WORKER_DEFAULTS_STEP, APP_DEFAULTS_STEP]) {
@@ -131,7 +131,7 @@ const DERIVED_STEPS: readonly {
   { script: 'knip', name: 'dead-surface (knip)' },
 ]
 
-export function deriveSignoffConfig(scripts: Readonly<Record<string, string>>): {
+function deriveSignoffConfig(scripts: Readonly<Record<string, string>>): {
   readonly config: SignoffConfig
   readonly used: readonly string[]
 } {
