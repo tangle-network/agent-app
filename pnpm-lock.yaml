@@ -69,8 +69,8 @@ importers:
         specifier: ^0.2.1
         version: 0.2.1
       '@tangle-network/agent-eval':
-        specifier: 3.0.3
-        version: 3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)
+        specifier: 3.0.14
+        version: 3.0.14(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)
       '@tangle-network/agent-gateway':
         specifier: ^1.0.0
         version: 1.0.0(hono@4.13.16)
@@ -82,13 +82,13 @@ importers:
         version: 5.10.41
       '@tangle-network/agent-knowledge':
         specifier: 23.0.9
-        version: 23.0.9(@tangle-network/agent-eval@3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)
+        version: 23.0.9(@tangle-network/agent-eval@3.0.14(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)
       '@tangle-network/agent-profile-materialize':
         specifier: ^1.1.233
         version: 1.1.233(@tangle-network/agent-interface@5.10.41)
       '@tangle-network/agent-runtime':
         specifier: 15.0.0
-        version: 15.0.0(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(@tangle-network/agent-eval@3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)(@tangle-network/sandbox@1.0.812(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(ai@7.0.163(zod@4.6.7))(bare-buffer@3.7.1)(viem@2.58.13(typescript@7.0.2)(zod@4.6.7)))(bare-buffer@3.7.1)
+        version: 15.0.0(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(@tangle-network/agent-eval@3.0.14(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)(@tangle-network/sandbox@1.0.812(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(ai@7.0.163(zod@4.6.7))(bare-buffer@3.7.1)(viem@2.58.13(typescript@7.0.2)(zod@4.6.7)))(bare-buffer@3.7.1)
       '@tangle-network/brand':
         specifier: 1.31.31
         version: 1.31.31(react@19.3.1)
@@ -2813,12 +2813,12 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@tangle-network/agent-eval@3.0.3':
-    resolution: {integrity: sha512-Heb4DrKciUQDTHbuJoX0YSROUiUzL7XxgGLjC6uOIqeGF4XTLgzUgbIhzfiIOXBVnpYA9D8/ZcjmlyWTKO98dA==}
+  '@tangle-network/agent-eval@3.0.14':
+    resolution: {integrity: sha512-qnZGeJ/No5gsjIe8pdDHESozz8Y1/XoF1q+Y+B5vBJUuI133YszlrLalPJY2SivNH/P2MNHjLnJx+vv5e1liXg==}
     engines: {node: '>=20.19.0'}
     hasBin: true
     peerDependencies:
-      playwright: '>=1.64.1'
+      playwright: '*'
     peerDependenciesMeta:
       playwright:
         optional: true
@@ -8559,12 +8559,12 @@ snapshots:
     dependencies:
       '@typescript/typescript6': 6.0.2
 
-  '@tangle-network/agent-eval@3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)':
+  '@tangle-network/agent-eval@3.0.14(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)':
     dependencies:
       '@asteasolutions/zod-to-openapi': 9.1.0(zod@4.6.7)
       '@hono/node-server': 2.1.6(hono@4.13.16)
       '@tangle-network/agent-core': 1.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))
-      '@tangle-network/agent-interface': 5.10.41
+      '@tangle-network/agent-interface': 5.10.57
       '@tangle-network/agent-trace-contract': 2.2.2
       '@tangle-network/harness-sessions': 1.0.18(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))
       hono: 4.13.16
@@ -8626,9 +8626,9 @@ snapshots:
       spdx-expression-parse: 5.0.0
       zod: 4.6.7
 
-  '@tangle-network/agent-knowledge@23.0.9(@tangle-network/agent-eval@3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)':
+  '@tangle-network/agent-knowledge@23.0.9(@tangle-network/agent-eval@3.0.14(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)':
     dependencies:
-      '@tangle-network/agent-eval': 3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)
+      '@tangle-network/agent-eval': 3.0.14(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)
       '@tangle-network/agent-interface': 5.10.41
       '@types/proper-lockfile': 4.1.4
       proper-lockfile: 4.1.2
@@ -8638,13 +8638,13 @@ snapshots:
     dependencies:
       '@tangle-network/agent-interface': 5.10.41
 
-  '@tangle-network/agent-runtime@15.0.0(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(@tangle-network/agent-eval@3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)(@tangle-network/sandbox@1.0.812(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(ai@7.0.163(zod@4.6.7))(bare-buffer@3.7.1)(viem@2.58.13(typescript@7.0.2)(zod@4.6.7)))(bare-buffer@3.7.1)':
+  '@tangle-network/agent-runtime@15.0.0(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(@tangle-network/agent-eval@3.0.14(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)(@tangle-network/sandbox@1.0.812(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(ai@7.0.163(zod@4.6.7))(bare-buffer@3.7.1)(viem@2.58.13(typescript@7.0.2)(zod@4.6.7)))(bare-buffer@3.7.1)':
     dependencies:
       '@earendil-works/pi-codemode': 1.5.0
       '@tangle-network/agent-core': 1.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))
-      '@tangle-network/agent-eval': 3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)
+      '@tangle-network/agent-eval': 3.0.14(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)
       '@tangle-network/agent-interface': 5.10.41
-      '@tangle-network/agent-knowledge': 23.0.9(@tangle-network/agent-eval@3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)
+      '@tangle-network/agent-knowledge': 23.0.9(@tangle-network/agent-eval@3.0.14(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)
       '@tangle-network/agent-profile-materialize': 1.1.233(@tangle-network/agent-interface@5.10.41)
       '@tangle-network/agent-trace-contract': 2.2.2
       '@tangle-network/harness-sessions': 1.0.18(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))

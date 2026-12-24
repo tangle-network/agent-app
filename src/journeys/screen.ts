@@ -129,8 +129,9 @@ export function watchMotion(): void {
 }
 
 /** Puts the reader on `window`. It is sent to the page as text, so it uses nothing from this module. */
-export function installScreenKit(o: { phone: boolean; sizes: readonly number[] }): void {
-  const W = innerWidth
+export function installScreenKit(o: { phone: boolean; width: number; sizes: readonly number[] }): void {
+  // A phone zooms out to fit a page that is too wide, and innerWidth grows with it.
+  const W = o.width
   const H = innerHeight
   type Box = { left: number; top: number; right: number; bottom: number; width: number; height: number }
   type Rgba = [number, number, number, number]
@@ -494,7 +495,7 @@ export function installScreenKit(o: { phone: boolean; sizes: readonly number[] }
       const r = el.getBoundingClientRect()
       if (!inView(r) || el.matches('textarea,pre,code,[role=listbox],[role=menu]') || el.closest('[role=dialog],[role=menu],nav,aside,.xterm')) continue
       let page = el.parentElement
-      while (page && !(scrolls(css(page).overflowY) && page.scrollHeight > page.clientHeight + 1)) page = page.parentElement
+      while (page && !((scrolls(css(page).overflowY) || (page === document.documentElement && !hides(css(page).overflowY))) && page.scrollHeight > page.clientHeight + 1)) page = page.parentElement
       if (!page) continue
       el.setAttribute('data-journey-wheel', String(wheels.length))
       wheels.push({ id: String(wheels.length), detail: `${quote(el)} scrolls by itself, ${el.clientHeight} of ${el.scrollHeight} px, and the page stands still`, at: at(el), box: boxOf(r) })
@@ -652,8 +653,9 @@ async function stuckWheel(page: Page, boxes: ReturnType<PageKit['read']>['wheels
 /** Everything wrong on the screen as it stands, and the numbers worth watching. Leaves the page as it found it. */
 export async function checkScreen(page: Page, o: ScreenCheckOptions = {}): Promise<ScreenReading> {
   const memory = o.memory ?? screenMemory()
-  const phone = (page.viewportSize()?.width ?? 1440) < 768
-  await page.evaluate(installScreenKit, { phone, sizes: o.sizes ?? BRAND_SIZES })
+  const width = page.viewportSize()?.width ?? await page.evaluate(() => innerWidth)
+  const phone = width < 768
+  await page.evaluate(installScreenKit, { phone, width, sizes: o.sizes ?? BRAND_SIZES })
   const motion = await page.evaluate(() => {
     const seen = (window as KitWindow).__journeyMotion
     return seen ? { shifts: seen.shifts.splice(0), frames: seen.frames.splice(0) } : { shifts: [], frames: [] }

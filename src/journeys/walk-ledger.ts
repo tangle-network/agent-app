@@ -20,7 +20,7 @@ const MEASURES: { spec: MeasureSpec; of: (step: WalkStep) => number | null }[] =
   { spec: code('wait', 'milliseconds', 'From the last press to the next screen being ready.'), of: ({ screen }) => screen.waitS === null ? null : Math.round(screen.waitS * 1000) },
   { spec: code('presses', 'count', 'Clicks, taps and fields typed in.'), of: ({ screen }) => screen.presses },
   { spec: code('undone', 'count', 'The step could not be done.', 0), of: ({ ok }) => ok ? 0 : 1 },
-  { spec: code('faults', 'count', 'What is wrong on the screen the step ends on.', 0), of: ({ screen }) => screen.facts && screen.findings.filter((f) => !isCounted(f.rule)).length },
+  { spec: code('faults', 'count', 'What is wrong on the screen the step ends on.', 0), of: ({ screen }) => screen.facts === null && !screen.findings.length ? null : screen.findings.filter((f) => !isCounted(f.rule)).length },
   { spec: code('words', 'count', 'Words on the screen.'), of: ({ screen }) => screen.facts?.words ?? null },
   { spec: code('words_before', 'count', 'Words above the first field or strong button.'), of: ({ screen }) => screen.facts?.wordsBefore ?? null },
   { spec: code('shift', 'score', 'Movement the person did not cause.'), of: ({ screen }) => screen.facts?.shift ?? null },

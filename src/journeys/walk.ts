@@ -75,14 +75,14 @@ export const walkTheme = (kind: WalkKind): 'dark' | 'light' => kind.endsWith('li
 
 export const slug = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60).replace(/-$/, '')
 
-/** Every walk under a folder, in the order the paths first ran. */
+/** Every walk under a folder, in the order the paths first ran. Pictures taken for plants and questions are not walks. */
 export function readWalks(folder: string): WalkRecord[] {
   const found: WalkRecord[] = []
   const look = (dir: string) => {
     const file = join(dir, 'timings.json')
     if (existsSync(file)) {
       const { walk, startedAt, steps } = JSON.parse(readFileSync(file, 'utf8')) as { walk?: Omit<WalkRecord, 'dir' | 'startedAt' | 'steps'>; startedAt: string; steps: WalkStep[] }
-      if (walk) found.push({ ...walk, dir, startedAt, steps: steps.filter((step) => step.screen) })
+      if (walk && walk.path !== 'plants' && walk.path !== 'questions') found.push({ ...walk, dir, startedAt, steps: steps.filter((step) => step.screen) })
       return
     }
     for (const entry of readdirSync(dir, { withFileTypes: true })) if (entry.isDirectory()) look(join(dir, entry.name))

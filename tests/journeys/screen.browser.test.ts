@@ -36,7 +36,7 @@ const plants: Plant[] = [
   { id: 'sideways', rule: 'sideways', says: 'Too wide for a phone', on: '390-dark', open: home, css: '#go{width:600px;flex:none}' },
   { id: 'wheel', rule: 'stuck-wheel', says: 'A list scrolls by itself', open: async (page) => { await home(page); await page.addStyleTag({ content: '#card::after{content:"";height:900px}' }) }, css: '#list{max-height:200px;overflow:auto;order:-1}' },
   { id: 'twice', rule: 'said-twice', says: 'A name is there twice', open: home, change: (page) => page.evaluate(() => { document.getElementById('handle')!.textContent = '@ann lee' }) },
-  { id: 'split', rule: 'split-word', says: 'A word breaks in two', open: home, css: '#other{width:64px;padding:0 4px;word-break:break-all}' },
+  { id: 'split', rule: 'split-word', says: 'A word breaks in two', open: home, css: '#other{width:40px;padding:0 4px;word-break:break-all}' },
   { id: 'off-centre', rule: 'off-centre', says: 'The box is left of its heading', open: home, css: '#form{width:600px}' },
   { id: 'thumb', rule: 'small-target', says: 'Too small for a thumb', on: '390-dark', open: home, css: '#other{min-height:0;height:18px;width:18px;padding:0;overflow:hidden}' },
   { id: 'touching', rule: 'touching', says: 'Two buttons touch', open: home, css: '#row{gap:0}' },

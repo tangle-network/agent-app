@@ -91,8 +91,8 @@ export function writePacket(walks: readonly WalkRecord[], plantedDir: string, ou
     key.push({ id, question: ask.question, ...entry })
   }
   for (const walk of walks) walk.steps.forEach(({ caption, screen }, i) => {
-    // A stand-in is not the app's own screen.
-    if (screen.standIn && /page/i.test(screen.standIn)) return
+    // A screen that was not read is not the app's own.
+    if (!screen.facts) return
     const picture = blind(join(walk.dir, screen.picture))
     const about = { item: `${walk.path}, ${walk.kind}, ${i + 1}. ${caption}`, candidate: walk.candidate }
     for (const question of i ? ['labels-earn', 'marks-read'] as const : ['says-what', 'first-press', 'labels-earn', 'marks-read'] as const) add({ question, picture }, about)

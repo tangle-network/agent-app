@@ -128,6 +128,8 @@ export interface StepOptions {
   standIn?: string
   /** How the person can still go on when the step cannot be done. Without one the failure is thrown. */
   detour?: string | false
+  /** `false` when the screen is not the app's own: it is pictured and timed, and nothing on it is a fault. */
+  check?: false
   /** The page the step ends on, when it is not the recorded one. */
   tab?: () => Page | undefined
 }
@@ -313,8 +315,11 @@ export class Journey {
       ...(presses === 1 && pressed ? { pressed } : {}), ...(opts.standIn ? { standIn: opts.standIn } : {}), ...(!entry.ok && opts.detour ? { detour: opts.detour } : {}),
     }
     entry.screen = screen
+    // Before the checks, which change the page for a moment.
+    const signs = (await Promise.all(this.signs)).filter((sign) => sign !== null)
+    if (opts.check === false) return void r.heard.splice(0)
     const read = await checkScreen(shown, { memory: this.memory })
-    const heard = [...(await Promise.all(this.signs)).filter((sign) => sign !== null), ...r.heard.splice(0)]
+    const heard = [...signs, ...r.heard.splice(0)]
     for (const { rule } of heard) read.counts[rule] = (read.counts[rule] ?? 0) + 1
     Object.assign(screen, read, { findings: [...read.findings, ...heard.filter((f, i) => heard.findIndex((g) => g.detail === f.detail) === i)] })
     if (!entry.ok) writeFileSync(join(this.outDir, `${name}.txt`), await shown.locator('body').ariaSnapshot().catch(() => 'No page'))
