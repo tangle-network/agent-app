@@ -647,7 +647,7 @@ async function confirmAssistantChatProposal(proposal: PendingProposal, { dispatc
       }
       // Told on a failure too: one approval can change two things, and the
       // first may have happened before the second was refused.
-      onSettledRef.current?.(proposal.name);
+      if (!error) onSettledRef.current?.(proposal.name);
     } catch (err) {
       if (confirmSeqRef.current !== seq) return;
       // confirmProposal returns a typed outcome rather than throwing, but guard

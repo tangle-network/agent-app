@@ -350,7 +350,7 @@ function useAssistantPanelViewState({
   renderGraph,
   renderProviderIcon,
   toolRenderers,
-  renderConfirmedResult = confirmedKeyCard,
+  renderConfirmedResult = (result) => (result ? null : confirmedKeyCard(result)),
   composerSeed = null,
   onComposerSeedApplied,
   composerAttachments,
