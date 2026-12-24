@@ -84,7 +84,9 @@ video{display:block;border-radius:8px;background:#000;height:300px;width:auto;ma
 .chart .cols{display:flex;gap:2px;align-items:flex-end;justify-content:center;width:100%;height:100%;border-bottom:1px solid var(--soft)}
 .chart .cols i{width:min(20px,38%);min-height:2px;border-radius:4px 4px 0 0;background:var(--now)}
 .chart .cols .was{background:var(--was)}
-.chart .n{align-self:end;min-width:22px;border-radius:11px;color:var(--soft)}
+.chart .n{position:relative;align-self:end;min-width:22px;border-radius:11px;color:var(--soft)}
+.chart .n i{position:absolute;right:-4px;top:-3px;width:10px;height:10px;border-radius:5px;background:var(--bad);border:2px solid var(--bad)}
+.chart .n .known{background:var(--page)}
 .chart button:hover .n,.chart button[aria-current] .n{background:var(--panel);color:var(--ink);font-weight:650}
 .strip{display:flex;gap:20px;overflow-x:auto;padding:0 max(24px,calc((100vw - 1500px)/2 + 24px)) 20px;scroll-snap-type:x proximity;scroll-padding:0 max(24px,calc((100vw - 1500px)/2 + 24px));overscroll-behavior-x:contain}
 .frame{flex:none;width:min(1000px,82vw);scroll-snap-align:start}
@@ -223,8 +225,8 @@ function client(): void {
       ...frames.map((frame, i) => {
         const button = $('button', { 'aria-label': `${i + 1}. ${frame.caption}`, onclick: () => go(i) },
           $('span', { class: 'cols' }, $('i', { style: { height: y(frame.waitS ?? 0) } }), data.before && $('i', { class: 'was', style: { height: y(frame.waitBefore ?? 0), visibility: frame.waitBefore === null ? 'hidden' : 'visible' } })),
-          $('span', { class: 'n num' }, String(i + 1)))
-        hint(button, () => [frame.caption, frame.waitS === null ? 'Could not be done' : `${seconds(frame.waitS)} now`, ...(frame.waitBefore === null ? [] : [`${seconds(frame.waitBefore)} before`])])
+          $('span', { class: 'n num' }, String(i + 1), frame.faults.length > 0 && $('i', { class: frame.faults.every((fault) => fault.known) ? 'known' : '' })))
+        hint(button, () => [frame.caption, frame.waitS === null ? 'Could not be done' : `${seconds(frame.waitS)} now`, ...(frame.waitBefore === null ? [] : [`${seconds(frame.waitBefore)} before`]), ...(frame.faults.length ? [count(frame.faults.length, 'fault')] : [])])
         return button
       }))
   }
