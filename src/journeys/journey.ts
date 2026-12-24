@@ -356,7 +356,8 @@ export class Journey {
   async click(target: Locator, opts: { pauseAfter?: number } = {}): Promise<void> {
     const walk = this.opts.walk
     if (walk) await this.inSight(target)
-    await target.scrollIntoViewIfNeeded()
+    // A page that draws itself again takes the element away for a moment. The click below waits for the new one.
+    await target.scrollIntoViewIfNeeded().catch((error: unknown) => { if (!/not attached/.test(String(error))) throw error })
     const box = await target.boundingBox()
     if (box) await target.page().mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 14 })
     const sign = walk ? await watchPress(target) : await sleep(250)
