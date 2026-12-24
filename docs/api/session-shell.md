@@ -4,7 +4,7 @@
 
 Source: `src/session-shell/index.ts`
 
-61 exports.
+62 exports.
 
 ### `activeSessionIdFromPath`
 
@@ -476,6 +476,14 @@ type SessionSort
 
 ```ts
 interface SessionSummary
+```
+
+### `shortSessionTime`
+
+`function` — The last update as the menu shows it, in the viewer's time zone: `now`, `5m`, `3h`, a weekday within a week, else `3 Dec`.
+
+```ts
+(updatedAt: string | null | undefined, now: number) => string | undefined
 ```
 
 ### `UNTITLED_SESSION_LABEL`

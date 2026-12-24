@@ -1,5 +1,5 @@
 /* GENERATED from @tangle-network/brand/styles/legacy-light.css
- * SHA-256: 1ee104ac6220d335b1607e542402ec23187f5d0f05c47974eea4979256e1101a
+ * SHA-256: e9d9635ececc290f7a6923e38094a08de3ccce2deb52478e0deb3b8c9ad4b17b
  * Run node src/theme/build.mjs --write; do not edit colors or ratios here. */
 :where(:root),
 [data-sandbox-ui],
@@ -9,7 +9,15 @@
 [data-theme="light"],
 [data-theme="aubergine"],
 [data-theme="aubergine-light"],
+[data-theme="ink"],
+[data-theme="desk"],
+[data-theme="lamp"],
+[data-theme="spring"],
 [data-theme="arena"],
+[data-theme="ink-light"],
+[data-theme="desk-light"],
+[data-theme="lamp-light"],
+[data-theme="spring-light"],
 [data-theme="arena-light"],
 [data-theme="super"],
 [data-theme="super-light"],
@@ -39,11 +47,11 @@
     --agent-app-tone-lime-foreground-hsl: 0 0% 0%;
     --agent-app-accent-hsl: 245.5556 93.1034% 88.6275%;
     --agent-app-accent-foreground-hsl: 0 0% 0%;
-    --agent-app-success-hsl: 155.1429 64.8148% 78.8235%;
+    --agent-app-success-hsl: 154.6939 60.4938% 52.3529%;
     --agent-app-success-foreground-hsl: 0 0% 0%;
-    --agent-app-danger-hsl: 0 74.4681% 90.7843%;
+    --agent-app-danger-hsl: 358.5 74.0741% 89.4118%;
     --agent-app-danger-foreground-hsl: 0 0% 0%;
-    --agent-app-warning-text-hsl: 38.5714 65.1163% 83.1373%;
+    --agent-app-warning-text-hsl: 33.0612 88.2883% 56.4706%;
     --agent-app-warning-foreground-hsl: 0 0% 0%;
     --agent-app-radius-lg: 10px;
     --agent-app-radius-sm-factor: 0.6;
@@ -56,6 +64,10 @@
 [data-theme="website"]:where(:not(.dark)),
 [data-theme="light"],
 [data-theme="aubergine-light"],
+[data-theme="ink-light"],
+[data-theme="desk-light"],
+[data-theme="lamp-light"],
+[data-theme="spring-light"],
 [data-theme="arena-light"],
 [data-theme="super-light"],
 [data-theme="tangle-light"],
@@ -80,11 +92,11 @@
     --agent-app-tone-lime-foreground-hsl: 0 0% 100%;
     --agent-app-accent-hsl: 246.2264 92.1739% 54.902%;
     --agent-app-accent-foreground-hsl: 0 0% 100%;
-    --agent-app-success-hsl: 154.8148 64.8% 24.5098%;
+    --agent-app-success-hsl: 159.3548 75.6098% 24.1176%;
     --agent-app-success-foreground-hsl: 0 0% 100%;
-    --agent-app-danger-hsl: 0 75.1244% 39.4118%;
+    --agent-app-danger-hsl: 357.6923 65.6566% 38.8235%;
     --agent-app-danger-foreground-hsl: 0 0% 100%;
-    --agent-app-warning-text-hsl: 38.2979 65.2778% 28.2353%;
+    --agent-app-warning-text-hsl: 32.9167 100% 28.2353%;
     --agent-app-warning-foreground-hsl: 0 0% 100%
 }
 [data-theme="aubergine"] {
@@ -95,24 +107,72 @@
     --agent-app-accent-hsl: 257.9724 92.3404% 53.9216%;
     --agent-app-accent-foreground-hsl: 0 0% 100%
 }
+[data-theme="ink"] {
+    --agent-app-accent-hsl: 245.5556 93.1034% 88.6275%;
+    --agent-app-accent-foreground-hsl: 0 0% 0%;
+    --agent-app-success-hsl: 154.6939 60.4938% 52.3529%;
+    --agent-app-success-foreground-hsl: 0 0% 0%;
+    --agent-app-danger-hsl: 358.5 74.0741% 89.4118%;
+    --agent-app-danger-foreground-hsl: 0 0% 0%;
+    --agent-app-warning-text-hsl: 33.0612 88.2883% 56.4706%;
+    --agent-app-warning-foreground-hsl: 0 0% 0%
+}
+[data-theme="ink-light"] {
+    --agent-app-accent-hsl: 245.625 50.3937% 49.8039%;
+    --agent-app-accent-foreground-hsl: 0 0% 100%;
+    --agent-app-success-hsl: 159.1837 75.3846% 25.4902%;
+    --agent-app-success-foreground-hsl: 0 0% 100%;
+    --agent-app-danger-hsl: 357.8102 66.1836% 40.5882%;
+    --agent-app-danger-foreground-hsl: 0 0% 100%;
+    --agent-app-warning-text-hsl: 33.2 100% 29.4118%;
+    --agent-app-warning-foreground-hsl: 0 0% 100%
+}
+[data-theme="desk"],
 [data-theme="arena"] {
-    --agent-app-accent-hsl: 160 91.6667% 42.3529%;
-    --agent-app-accent-foreground-hsl: 0 0% 0%
+    --agent-app-accent-hsl: 245.5556 93.1034% 88.6275%;
+    --agent-app-accent-foreground-hsl: 0 0% 0%;
+    --agent-app-success-hsl: 154.6939 60.4938% 52.3529%;
+    --agent-app-success-foreground-hsl: 0 0% 0%;
+    --agent-app-danger-hsl: 358.5 74.0741% 89.4118%;
+    --agent-app-danger-foreground-hsl: 0 0% 0%;
+    --agent-app-warning-text-hsl: 33.0612 88.2883% 56.4706%;
+    --agent-app-warning-foreground-hsl: 0 0% 0%
 }
+[data-theme="desk-light"],
 [data-theme="arena-light"] {
-    --agent-app-accent-hsl: 160.4082 92.4528% 20.7843%;
-    --agent-app-accent-foreground-hsl: 0 0% 100%
+    --agent-app-accent-hsl: 245.5385 54.1667% 52.9412%;
+    --agent-app-accent-foreground-hsl: 0 0% 100%;
+    --agent-app-success-hsl: 154.0206 76.378% 24.902%;
+    --agent-app-success-foreground-hsl: 0 0% 100%;
+    --agent-app-danger-hsl: 357.8571 66.0377% 41.5686%;
+    --agent-app-danger-foreground-hsl: 0 0% 100%;
+    --agent-app-warning-text-hsl: 31.8881 100% 28.0392%;
+    --agent-app-warning-foreground-hsl: 0 0% 100%
 }
+[data-theme="lamp"],
 [data-theme="super"] {
-    --agent-app-accent-hsl: 147.9808 92.0354% 44.3137%;
-    --agent-app-accent-foreground-hsl: 0 0% 0%
+    --agent-app-accent-hsl: 245.5556 93.1034% 88.6275%;
+    --agent-app-accent-foreground-hsl: 0 0% 0%;
+    --agent-app-success-hsl: 154.6939 60.4938% 52.3529%;
+    --agent-app-success-foreground-hsl: 0 0% 0%;
+    --agent-app-danger-hsl: 358.5 74.0741% 89.4118%;
+    --agent-app-danger-foreground-hsl: 0 0% 0%;
+    --agent-app-warning-text-hsl: 31.9298 89.5288% 62.549%;
+    --agent-app-warning-foreground-hsl: 0 0% 0%
 }
+[data-theme="lamp-light"],
 [data-theme="super-light"] {
-    --agent-app-accent-hsl: 148.4848 92.5234% 20.9804%;
-    --agent-app-accent-foreground-hsl: 0 0% 100%
+    --agent-app-accent-hsl: 246.2264 92.1739% 54.902%;
+    --agent-app-accent-foreground-hsl: 0 0% 100%;
+    --agent-app-success-hsl: 155.0562 70.0787% 24.902%;
+    --agent-app-success-foreground-hsl: 0 0% 100%;
+    --agent-app-danger-hsl: 357.0423 67.619% 41.1765%;
+    --agent-app-danger-foreground-hsl: 0 0% 100%;
+    --agent-app-warning-text-hsl: 31.8881 100% 28.0392%;
+    --agent-app-warning-foreground-hsl: 0 0% 100%
 }
 [data-theme="tangle-light"] {
-    --agent-app-accent-hsl: 246.0302 91.7051% 57.451%;
+    --agent-app-accent-hsl: 246.2264 92.1739% 54.902%;
     --agent-app-accent-foreground-hsl: 0 0% 100%
 }
 [data-theme="hospitality"]:where(:not(.dark)) {

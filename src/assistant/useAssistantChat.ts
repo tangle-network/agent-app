@@ -1,3 +1,5 @@
+import { frameBuffer } from "../web-react/frame-buffer";
+import type { AssistantStreamEvent } from "./types";
 /**
  * React binding for the assistant panel: owns the reducer, drives the chat SSE
  * stream and the proposal-confirmation call, and persists the thread across
@@ -97,6 +99,11 @@ export interface AssistantChat {
   setModel: (model: string | null) => void;
   send: (message: string, options?: AssistantSendOptions) => void;
   stop: () => void;
+  /** What is in the composer. Closing the panel unmounts the composer; the
+   *  words wait here for the next open. */
+  draftRef: { current: string };
+  /** The composer has taken back `state.unsentText`. */
+  clearUnsentText: () => void;
   confirm: (proposal: PendingProposal) => Promise<void>;
   cancel: (proposal: PendingProposal) => void;
   /** True when the host supplied an in-place connect handler
@@ -134,6 +141,15 @@ export function useAssistantChat(
       };
     },
   );
+
+  // Reset during render, not in an effect: the new user's composer reads it on
+  // its first render, before any effect runs.
+  const draftRef = useRef("");
+  const draftOwnerRef = useRef(userId);
+  if (draftOwnerRef.current !== userId) {
+    draftOwnerRef.current = userId;
+    draftRef.current = "";
+  }
 
   const abortRef = useRef<AbortController | null>(null);
   const pendingQueuedSendRef = useRef<PendingQueuedSend | null>(null);
@@ -303,12 +319,14 @@ export function useAssistantChat(
     pendingQueuedSendRef, stateRef, userIdRef, restoringRef, selectedModelRef, startChatStream }), [startChatStream]);
 
   const stop = useCallback(() => {
-    streamSeqRef.current += 1;
     abortActiveStream();
+    streamSeqRef.current += 1;
     clearPendingQueuedSend();
     sendingRef.current = false;
     dispatch({ type: "stopped" });
   }, [abortActiveStream, clearPendingQueuedSend]);
+
+  const clearUnsentText = useCallback(() => dispatch({ type: "unsent_restored" }), []);
 
   const confirm = useCallback((proposal: PendingProposal) => confirmAssistantChatProposal(proposal,
     { dispatch, confirmingRef, setConfirmingIds, confirmSeqRef, clientRef, onWorkflowMutationRef }), []);
@@ -370,6 +388,8 @@ export function useAssistantChat(
     setModel,
     send,
     stop,
+    draftRef,
+    clearUnsentText,
     confirm,
     cancel,
     canConnectRequirement: Boolean(options?.onConnectRequirement),
@@ -397,6 +417,10 @@ function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryM
       const seq = ++streamSeqRef.current;
       const ac = new AbortController();
       abortRef.current = ac;
+      const buffer = frameBuffer<AssistantStreamEvent>(events => {
+        if (streamSeqRef.current === seq) dispatch({ type: "stream_batch", events });
+      });
+      ac.signal.addEventListener("abort", buffer.flush, { once: true });
       sendingRef.current = true;
       clientRef.current
         .streamChat(
@@ -412,7 +436,7 @@ function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryM
           (event) => {
             // Drop events from a stream that has been superseded (new turn,
             // stop, reset, or user switch) so they cannot mutate unrelated state.
-            if (streamSeqRef.current === seq) dispatch({ type: "stream", event });
+            if (streamSeqRef.current === seq) buffer.push(event);
           },
           ac.signal,
         )
@@ -420,6 +444,7 @@ function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryM
           // A user-initiated abort is reported via the `stopped` action, not as a
           // failure; a superseded stream is ignored entirely. Only surface a
           // genuine network/parse error for the still-current stream.
+          buffer.flush();
           if (ac.signal.aborted || streamSeqRef.current !== seq) return;
           dispatch({
             type: "stream_failed",
@@ -437,6 +462,8 @@ function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryM
           // This stream is over (settled, failed, or aborted) — allow the next
           // send. A superseded stream clearing the flag is harmless: a newer send
           // already set its own.
+          buffer.flush();
+          ac.signal.removeEventListener("abort", buffer.flush);
           if (streamSeqRef.current === seq) sendingRef.current = false;
           if (abortRef.current === ac) abortRef.current = null;
         });

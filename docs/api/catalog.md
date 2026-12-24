@@ -4,7 +4,7 @@
 
 Source: `src/catalog/index.ts`
 
-10 exports.
+11 exports.
 
 ### `buildCatalog`
 
@@ -35,7 +35,7 @@ interface CatalogModel
 `function` — Fetch the router model list and build the catalogue, with an in-isolate cache (TTL 5 min).
 
 ```ts
-(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string | undefined; }) => Promise<ModelCatalog>
+(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string | undefined; waitUntil?: ((task: Promise<unknown>) =…
 ```
 
 ### `isChatCapableModel`
@@ -44,6 +44,14 @@ interface CatalogModel
 
 ```ts
 (m: RouterModel) => boolean
+```
+
+### `isModelAvailable`
+
+`function` — Whether a turn can use the model now.
+
+```ts
+(model: Pick<CatalogModel, "status">) => boolean
 ```
 
 ### `ModelCatalog`

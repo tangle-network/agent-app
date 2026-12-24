@@ -3,14 +3,14 @@ import { SCOREBOARD_STATUSES, scoreboardRows, type JourneySummary } from '../../
 
 const RUN = '2026-10-12T03:41:00Z'
 const SHA = '25c6a097319c3b9f1ae8600b23f831a7157fe2d0'
-const VIDEO = 'https://github.com/drewstone/legal-underwriting-agent/releases/download/x/c3-documents--partner-full.mp4'
+const VIDEO = 'https://example.com/recordings/c3-documents--partner-full.mp4'
 
 /** One journey per status the board knows, the way Casework's runner writes them. */
 function everyStatus(): JourneySummary {
   return {
     origin: 'http://localhost:8792', sha: SHA, model: 'scripted stub', lane: 'engine', updatedAt: RUN,
     journeys: [
-      { id: 'c3', status: 'pass', firstTextS: 2.5, completeS: 9.1, videoUrl: VIDEO, traceUrl: '/home/drew/.local/state/trace.zip' },
+      { id: 'c3', status: 'pass', firstTextS: 2.5, completeS: 9.1, videoUrl: VIDEO, traceUrl: '/tmp/sample/trace.zip' },
       { id: 'c9', status: 'fail', reason: 'decision line missing after reload' },
       { id: 'c2', status: 'stall', reason: "'Case name' never settled; 0 app errors" },
       { id: 'c10', status: 'blocked-host', reason: 'net::ERR_NETWORK_CHANGED on 2 asset requests' },

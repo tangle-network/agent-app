@@ -90,8 +90,6 @@ export const catalogModels: CatalogModel[] = [
 ]
 
 export const DEFAULT_MODEL_ID = catalogModels[0]?.id ?? 'claude-fable-5-1'
-/** A model with `supportsReasoning: false` — the effort picker hides for it. */
-export const NON_REASONING_MODEL_ID = 'deepseek/deepseek-chat'
 
 // ── composer ────────────────────────────────────────────────────────────────
 
@@ -468,7 +466,7 @@ export const approvedDurablePlan: ChatPlan = {
   ...pendingDurablePlan,
   status: 'approved',
   decidedAt: '2026-06-20T14:10:00Z',
-  decidedBy: 'drew',
+  decidedBy: 'rowan',
 }
 
 export const rejectedDurablePlan: ChatPlan = {
@@ -476,7 +474,7 @@ export const rejectedDurablePlan: ChatPlan = {
   status: 'rejected',
   decidedAt: '2026-06-20T14:06:00Z',
   feedback: 'Move the newsletter to Wednesday and re-submit.',
-  decidedBy: 'drew',
+  decidedBy: 'rowan',
 }
 
 export const withdrawnDurablePlan: ChatPlan = {
@@ -587,7 +585,7 @@ export const fetchActivityHangs = (): Promise<AgentActivityPage> =>
 
 /**
  * Clicks the first button inside its subtree on mount — the trick that renders
- * a popover-driven control (ModelPicker, EffortPicker, the lane's "timeline"
+ * a popover-driven control (ModelPicker, the lane's "timeline"
  * toggle) in its OPEN state for a static story. Programmatic `click()` fires
  * no `mousedown`, so `usePopover`'s outside-click closer does not immediately
  * re-close it.
@@ -606,8 +604,8 @@ export function AutoClick({ children, selector }: { children: ReactNode; selecto
 }
 
 /**
- * Real positive-Y headroom for upward-opening popovers. ModelPicker,
- * EffortPicker, and AgentSessionControls' menus are inline-absolute
+ * Real positive-Y headroom for upward-opening popovers. ModelPicker
+ * and AgentSessionControls' menus are inline-absolute
  * `bottom-full` popovers: opened near the canvas top they extend into
  * negative-Y space, which the iframe cannot scroll to — the popover reads as
  * clipped no matter the layout. (The old `pt-[NNNpx]` wrappers only pushed
@@ -617,7 +615,7 @@ export function AutoClick({ children, selector }: { children: ReactNode; selecto
  * This decorator anchors the story to the BOTTOM of a 520px-tall block
  * (`flex items-end`), so the popover opens into canvas space above the
  * trigger. 520px covers the tallest popover (ModelPicker ~470px; the gear
- * menu ~260px and EffortPicker ~210px fit with room to spare). Works under
+ * menu ~260px fits with room to spare). Works under
  * both `centered` and `padded` layouts.
  *
  *   decorators: [withPopoverHeadroom]

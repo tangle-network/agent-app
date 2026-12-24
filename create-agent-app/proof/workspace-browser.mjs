@@ -25,6 +25,7 @@ const port = server.address().port
 await new Promise((resolve) => server.close(resolve))
 const origin = `http://127.0.0.1:${port}`
 const email = 'workspace-proof@example.test'
+const accountButton = { name: `Account for ${email.split('@')[0]}`, exact: true }
 const password = randomBytes(24).toString('hex')
 const authSecret = randomBytes(32).toString('hex')
 const turnSecret = randomBytes(32).toString('hex')
@@ -269,7 +270,7 @@ async function runProof() {
   assert.match(markdown.headers.get('content-type') ?? '', /text\/markdown/)
   assert.match(markdown.headers.get('vary') ?? '', /Accept/)
   markPhase('owner-api-key-create')
-  await page.getByRole('button', { name: /User menu$/ }).press('Enter')
+  await page.getByRole('button', accountButton).press('Enter')
   await page.getByRole('menuitem', { name: 'API access', exact: true }).click()
   await page.getByRole('heading', { name: 'API access', exact: true }).waitFor()
   assert.ok(!(await page.locator('body').innerText()).includes('gets its own capped key'), 'Manual owner-key onboarding must not advertise self-issued capped keys')
@@ -346,8 +347,9 @@ async function runProof() {
   assert.equal((await saved.json()).thread.id, thread.id)
   await page.setViewportSize({ width: 390, height: 844 })
   markPhase('mobile-navigation')
-  await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
-  const drawer = page.getByRole('dialog', { name: 'Navigation', exact: true })
+  // The shared workspace menu (since @tangle-network/ui 12.0.8) names its phone opener and drawer itself.
+  await page.getByRole('button', { name: 'Open sidebar', exact: true }).click()
+  const drawer = page.getByRole('dialog', { name: 'Workspace navigation', exact: true })
   await drawer.getByRole('link', { name: 'New thread', exact: true }).waitFor()
   await drawer.evaluate(async (element) => {
     await Promise.allSettled(element.getAnimations({ subtree: true }).map((animation) => animation.finished))
@@ -358,7 +360,7 @@ async function runProof() {
   const mobile = await assertStyled(page)
   await page.screenshot({ path: join(evidence, 'workspace-mobile.png'), fullPage: true })
   markPhase('mobile-account-menu')
-  await page.getByRole('button', { name: /User menu$/ }).click()
+  await page.getByRole('button', accountButton).click()
   await page.getByRole('menu').waitFor()
   assert.equal(await page.getByRole('menuitem', { name: /Settings$/ }).count(), 0, 'Apps without settings must omit the destination')
   await page.screenshot({ path: join(evidence, 'workspace-mobile-account.png'), fullPage: true })

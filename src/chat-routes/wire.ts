@@ -48,6 +48,7 @@ export interface ProducerTextEvent {
 export interface ProducerReasoningEvent {
   type: 'reasoning'
   text: string
+  partId?: string
 }
 
 /** Represent an event triggered by a producer tool call with its identifier, name, and arguments */

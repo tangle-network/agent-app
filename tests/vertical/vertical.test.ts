@@ -137,7 +137,7 @@ describe('vertical: full turn', () => {
   it('streams text/tool/usage to the client and persists the assistant message with parts + token receipt', async () => {
     const app = await createMiniApp({ script: FULL_TURN_SCRIPT })
     await app.createWorkspace('ws1')
-    const cookie = await seedUser(app, 'ada@example.com', ['ws1'])
+    const cookie = await seedUser(app, 'rowan@example.com', ['ws1'])
 
     const { log, cb, text } = recorder()
     const response = await app.routes.chat(
@@ -223,7 +223,7 @@ describe('vertical: failed turn', () => {
   it('shows the error to a client with no onErrorEvent wired (synthesized transcript row) and retains the user message', async () => {
     const app = await createMiniApp({ script: FAILING_SCRIPT })
     await app.createWorkspace('ws1')
-    const cookie = await seedUser(app, 'ada@example.com', ['ws1'])
+    const cookie = await seedUser(app, 'rowan@example.com', ['ws1'])
 
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const texts: string[] = []
@@ -256,7 +256,7 @@ describe('vertical: failed turn', () => {
   it('routes the error to onErrorEvent when the consumer wired one', async () => {
     const app = await createMiniApp({ script: FAILING_SCRIPT })
     await app.createWorkspace('ws1')
-    const cookie = await seedUser(app, 'ada@example.com', ['ws1'])
+    const cookie = await seedUser(app, 'rowan@example.com', ['ws1'])
 
     const { log, cb, text } = recorder()
     const response = await app.routes.chat(jsonRequest('/api/chat', { workspaceId: 'ws1', message: 'Review the contract' }, cookie))
@@ -279,7 +279,7 @@ describe('vertical: interaction round-trip', () => {
   it('blocks the turn on the ask, rejects an invalid answer fail-closed, unblocks on a valid one, and persists the answered card', async () => {
     const app = await createMiniApp({ script: ASKING_SCRIPT })
     await app.createWorkspace('ws1')
-    const cookie = await seedUser(app, 'ada@example.com', ['ws1'])
+    const cookie = await seedUser(app, 'rowan@example.com', ['ws1'])
 
     const response = await app.routes.chat(jsonRequest('/api/chat', { workspaceId: 'ws1', message: 'Draft the letter' }, cookie))
     const threadId = response.headers.get('x-thread-id')!
@@ -344,7 +344,7 @@ describe('vertical: interaction round-trip', () => {
     ]
     const app = await createMiniApp({ script })
     await app.createWorkspace('ws1')
-    const cookie = await seedUser(app, 'ada@example.com', ['ws1'])
+    const cookie = await seedUser(app, 'rowan@example.com', ['ws1'])
 
     const response = await app.routes.chat(jsonRequest('/api/chat', { workspaceId: 'ws1', message: 'Draft it' }, cookie))
     const threadId = response.headers.get('x-thread-id')!
@@ -376,7 +376,7 @@ describe('vertical: interaction round-trip', () => {
     const app = await createMiniApp({ script: [{ type: 'interaction', request: question('ask-1') }] })
     await app.createWorkspace('ws1')
     await app.createWorkspace('ws2')
-    const adaCookie = await seedUser(app, 'ada@example.com', ['ws1'])
+    const adaCookie = await seedUser(app, 'rowan@example.com', ['ws1'])
     const bobCookie = await seedUser(app, 'bob@example.com', ['ws2'])
 
     const response = await app.routes.chat(jsonRequest('/api/chat', { workspaceId: 'ws1', message: 'Draft it' }, adaCookie))
@@ -411,7 +411,7 @@ describe('vertical: workspace isolation', () => {
     const app = await createMiniApp({ script: FULL_TURN_SCRIPT })
     await app.createWorkspace('ws1')
     await app.createWorkspace('ws2')
-    const adaCookie = await seedUser(app, 'ada@example.com', ['ws1'])
+    const adaCookie = await seedUser(app, 'rowan@example.com', ['ws1'])
     const bobCookie = await seedUser(app, 'bob@example.com', ['ws2'])
 
     const adaTurn = await app.routes.chat(jsonRequest('/api/chat', { workspaceId: 'ws1', message: 'Ada thread' }, adaCookie))
@@ -498,7 +498,7 @@ describe('vertical: incident gates', () => {
       systemPromptFor: (message) => `# Directives\nAnswer: ${message}\n# Knowledge Dump\n${knowledgeDump}`,
     })
     await app.createWorkspace('ws1')
-    const cookie = await seedUser(app, 'ada@example.com', ['ws1'])
+    const cookie = await seedUser(app, 'rowan@example.com', ['ws1'])
 
     // User-visible path: streamChatTurn surfaces the server's gate message.
     await expect(
@@ -519,7 +519,7 @@ describe('vertical: incident gates', () => {
       sandboxEnv: { WORKSPACE_CONTEXT: 'x'.repeat(130_000) },
     })
     await app.createWorkspace('ws1')
-    const cookie = await seedUser(app, 'ada@example.com', ['ws1'])
+    const cookie = await seedUser(app, 'rowan@example.com', ['ws1'])
 
     const response = await app.routes.chat(jsonRequest('/api/chat', { workspaceId: 'ws1', message: 'hi' }, cookie))
     expect(response.status).toBe(400)
@@ -535,7 +535,7 @@ describe('vertical: incident gates', () => {
       profileFileContent: 'f'.repeat(250_000),
     })
     await app.createWorkspace('ws1')
-    const cookie = await seedUser(app, 'ada@example.com', ['ws1'])
+    const cookie = await seedUser(app, 'rowan@example.com', ['ws1'])
 
     const response = await app.routes.chat(jsonRequest('/api/chat', { workspaceId: 'ws1', message: 'hi' }, cookie))
     expect(response.status).toBe(400)

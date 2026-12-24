@@ -10,9 +10,9 @@ async function seed() {
   const db = openDatabase([usersTable, workspacesTable, tables.organizations, tables.organizationMembers, tables.workspaceMembers])
 
   await db.insert(usersTable).values([
-    { id: 'owner-1', name: 'Owner', email: 'owner@x.com' },
-    { id: 'editor-1', name: 'Editor', email: 'editor@x.com' },
-    { id: 'existing-1', name: 'Existing', email: 'existing@x.com' },
+    { id: 'owner-1', name: 'Owner', email: 'owner@example.com' },
+    { id: 'editor-1', name: 'Editor', email: 'editor@example.com' },
+    { id: 'existing-1', name: 'Existing', email: 'existing@example.com' },
   ])
   const [org] = await db.insert(tables.organizations).values({ name: 'Acme', slug: 'acme', kind: 'team', createdBy: 'owner-1' }).returning()
   await db.insert(workspacesTable).values({ id: 'ws-1', organizationId: org!.id, name: 'Workspace' })
@@ -37,29 +37,29 @@ function api(deps: Awaited<ReturnType<typeof seed>>, extra: { enforceSeat?: any;
   })
 }
 
-const ownerActor = { id: 'owner-1', email: 'owner@x.com' }
+const ownerActor = { id: 'owner-1', email: 'owner@example.com' }
 
 describe('inviteMember', () => {
   it('owner invites a new email → creates a pending member with a token', async () => {
     const deps = await seed()
-    const res = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'new@x.com', role: 'editor' })
+    const res = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'new@example.com', role: 'editor' })
     expect(res.status).toBe(200)
     const body = await res.json() as { member: any; inviteToken: string }
     expect(body.inviteToken).toMatch(/^[A-Za-z0-9_-]+$/)
     expect(body.member.role).toBe('editor')
-    expect(body.member.inviteEmail).toBe('new@x.com')
+    expect(body.member.inviteEmail).toBe('new@example.com')
     expect(body.member.acceptedAt).toBeNull()
   })
 
   it('rejects an invalid role', async () => {
     const deps = await seed()
-    const res = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'new@x.com', role: 'owner' })
+    const res = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'new@example.com', role: 'owner' })
     expect(res.status).toBe(400)
   })
 
   it('a non-admin cannot invite (404 — no admin access)', async () => {
     const deps = await seed()
-    const res = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: { id: 'editor-1', email: 'editor@x.com' }, email: 'new@x.com', role: 'editor' })
+    const res = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: { id: 'editor-1', email: 'editor@example.com' }, email: 'new@example.com', role: 'editor' })
     expect(res.status).toBe(404)
   })
 
@@ -67,15 +67,15 @@ describe('inviteMember', () => {
     const deps = await seed()
     // make existing-1 an org admin
     await deps.db.update(tables.organizationMembers).set({ role: 'admin' }).where(eqOrgMember(deps.existingOrgMember.id))
-    const res = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'existing@x.com', role: 'editor' })
+    const res = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'existing@example.com', role: 'editor' })
     expect(res.status).toBe(409)
   })
 
   it('rejects a duplicate pending invite (409)', async () => {
     const deps = await seed()
     const a = api(deps)
-    await a.inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'dup@x.com', role: 'editor' })
-    const res = await a.inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'dup@x.com', role: 'editor' })
+    await a.inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'dup@example.com', role: 'editor' })
+    const res = await a.inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'dup@example.com', role: 'editor' })
     expect(res.status).toBe(409)
   })
 })
@@ -83,7 +83,7 @@ describe('inviteMember', () => {
 describe('enforceSeat seam (optional)', () => {
   it('is NOT called when not provided — invite succeeds with no billing wired', async () => {
     const deps = await seed()
-    const res = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'free@x.com', role: 'editor' })
+    const res = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'free@example.com', role: 'editor' })
     expect(res.status).toBe(200)
   })
 
@@ -94,7 +94,7 @@ describe('enforceSeat seam (optional)', () => {
       called = input
       throw new SeatLimitError('Upgrade to add seats', { capability: 'seats', requiredPlan: 'pro' })
     }
-    const res = await api(deps, { enforceSeat }).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'paid@x.com', role: 'editor' })
+    const res = await api(deps, { enforceSeat }).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'paid@example.com', role: 'editor' })
     expect(res.status).toBe(402)
     const body = await res.json() as { error: string; capability: string; requiredPlan: string }
     expect(body.capability).toBe('seats')
@@ -106,7 +106,7 @@ describe('enforceSeat seam (optional)', () => {
     const deps = await seed()
     let calls = 0
     const enforceSeat = () => { calls += 1 }
-    const res = await api(deps, { enforceSeat }).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'existing@x.com', role: 'editor' })
+    const res = await api(deps, { enforceSeat }).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'existing@example.com', role: 'editor' })
     expect(res.status).toBe(200)
     expect(calls).toBe(0)
   })
@@ -115,13 +115,13 @@ describe('enforceSeat seam (optional)', () => {
 describe('acceptInvite + memberSyncSeam.add', () => {
   it('accepts a pending invite, creates org membership, fires add sync', async () => {
     const deps = await seed()
-    await deps.db.insert(usersTable).values({ id: 'invitee-1', name: 'Invitee', email: 'invitee@x.com' })
-    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'invitee@x.com', role: 'editor' })
+    await deps.db.insert(usersTable).values({ id: 'invitee-1', name: 'Invitee', email: 'invitee@example.com' })
+    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'invitee@example.com', role: 'editor' })
     const { inviteToken } = await invite.json() as { inviteToken: string }
 
     const adds: any[] = []
     const seam: MemberSyncCallbacks = { add: (input) => { adds.push(input) } }
-    const res = await api(deps, { memberSyncSeam: seam }).acceptInvite({ token: inviteToken, actor: { id: 'invitee-1', email: 'invitee@x.com' } })
+    const res = await api(deps, { memberSyncSeam: seam }).acceptInvite({ token: inviteToken, actor: { id: 'invitee-1', email: 'invitee@example.com' } })
     expect(res.status).toBe(200)
     const body = await res.json() as { workspaceId: string; role: string }
     expect(body.workspaceId).toBe('ws-1')
@@ -136,21 +136,21 @@ describe('acceptInvite + memberSyncSeam.add', () => {
 
   it('rejects an email mismatch (403)', async () => {
     const deps = await seed()
-    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'target@x.com', role: 'editor' })
+    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'target@example.com', role: 'editor' })
     const { inviteToken } = await invite.json() as { inviteToken: string }
-    const res = await api(deps).acceptInvite({ token: inviteToken, actor: { id: 'someone', email: 'wrong@x.com' } })
+    const res = await api(deps).acceptInvite({ token: inviteToken, actor: { id: 'someone', email: 'wrong@example.com' } })
     expect(res.status).toBe(403)
   })
 
   it('rejects a double-accept (409) — atomic guard', async () => {
     const deps = await seed()
-    await deps.db.insert(usersTable).values({ id: 'invitee-2', name: 'I2', email: 'i2@x.com' })
-    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'i2@x.com', role: 'viewer' })
+    await deps.db.insert(usersTable).values({ id: 'invitee-2', name: 'I2', email: 'i2@example.com' })
+    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'i2@example.com', role: 'viewer' })
     const { inviteToken } = await invite.json() as { inviteToken: string }
     const a = api(deps)
-    const first = await a.acceptInvite({ token: inviteToken, actor: { id: 'invitee-2', email: 'i2@x.com' } })
+    const first = await a.acceptInvite({ token: inviteToken, actor: { id: 'invitee-2', email: 'i2@example.com' } })
     expect(first.status).toBe(200)
-    const second = await a.acceptInvite({ token: inviteToken, actor: { id: 'invitee-2', email: 'i2@x.com' } })
+    const second = await a.acceptInvite({ token: inviteToken, actor: { id: 'invitee-2', email: 'i2@example.com' } })
     // token is cleared on accept, so the second lookup misses entirely
     expect(second.status).toBe(404)
   })
@@ -159,10 +159,10 @@ describe('acceptInvite + memberSyncSeam.add', () => {
 describe('updateMemberRole + memberSyncSeam.role', () => {
   it('owner changes an accepted member role and fires role sync', async () => {
     const deps = await seed()
-    await deps.db.insert(usersTable).values({ id: 'm1', name: 'M', email: 'm@x.com' })
-    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'm@x.com', role: 'viewer' })
+    await deps.db.insert(usersTable).values({ id: 'm1', name: 'M', email: 'm@example.com' })
+    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'm@example.com', role: 'viewer' })
     const { inviteToken } = await invite.json() as { inviteToken: string }
-    await api(deps).acceptInvite({ token: inviteToken, actor: { id: 'm1', email: 'm@x.com' } })
+    await api(deps).acceptInvite({ token: inviteToken, actor: { id: 'm1', email: 'm@example.com' } })
 
     const [memberRow] = await deps.db.select().from(tables.workspaceMembers)
     const roles: any[] = []
@@ -183,10 +183,10 @@ describe('updateMemberRole + memberSyncSeam.role', () => {
 describe('removeMember + memberSyncSeam.remove', () => {
   it('owner removes a member and fires remove sync', async () => {
     const deps = await seed()
-    await deps.db.insert(usersTable).values({ id: 'm2', name: 'M2', email: 'm2@x.com' })
-    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'm2@x.com', role: 'editor' })
+    await deps.db.insert(usersTable).values({ id: 'm2', name: 'M2', email: 'm2@example.com' })
+    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'm2@example.com', role: 'editor' })
     const { inviteToken } = await invite.json() as { inviteToken: string }
-    await api(deps).acceptInvite({ token: inviteToken, actor: { id: 'm2', email: 'm2@x.com' } })
+    await api(deps).acceptInvite({ token: inviteToken, actor: { id: 'm2', email: 'm2@example.com' } })
     const [memberRow] = await deps.db.select().from(tables.workspaceMembers)
 
     const removes: any[] = []
@@ -201,10 +201,10 @@ describe('removeMember + memberSyncSeam.remove', () => {
 
   it('a sync seam that throws never blocks the mutation (fail-soft)', async () => {
     const deps = await seed()
-    await deps.db.insert(usersTable).values({ id: 'm3', name: 'M3', email: 'm3@x.com' })
-    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'm3@x.com', role: 'editor' })
+    await deps.db.insert(usersTable).values({ id: 'm3', name: 'M3', email: 'm3@example.com' })
+    const invite = await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'm3@example.com', role: 'editor' })
     const { inviteToken } = await invite.json() as { inviteToken: string }
-    await api(deps).acceptInvite({ token: inviteToken, actor: { id: 'm3', email: 'm3@x.com' } })
+    await api(deps).acceptInvite({ token: inviteToken, actor: { id: 'm3', email: 'm3@example.com' } })
     const [memberRow] = await deps.db.select().from(tables.workspaceMembers)
 
     const seam: MemberSyncCallbacks = { remove: () => { throw new Error('sandbox down') } }
@@ -218,14 +218,14 @@ describe('removeMember + memberSyncSeam.remove', () => {
 describe('listMembers', () => {
   it('returns inherited org owners plus explicit members', async () => {
     const deps = await seed()
-    await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'pending@x.com', role: 'viewer' })
+    await api(deps).inviteMember({ workspaceId: 'ws-1', actor: ownerActor, email: 'pending@example.com', role: 'viewer' })
     const res = await api(deps).listMembers({ workspaceId: 'ws-1', actor: ownerActor })
     expect(res.status).toBe(200)
     const body = await res.json() as { members: any[]; currentRole: string }
     expect(body.currentRole).toBe('owner')
     const owner = body.members.find((m) => m.inherited)
     expect(owner?.role).toBe('owner')
-    const pending = body.members.find((m) => m.email === 'pending@x.com')
+    const pending = body.members.find((m) => m.email === 'pending@example.com')
     expect(pending?.acceptedAt).toBeNull()
   })
 })

@@ -38,7 +38,7 @@ const checks = createProfileEditorClient({ endpoint: `/api/workspaces/${workspac
 | `identity.nameEditable` | `false` when the product fixes the profile name. |
 | `models` | The catalog the chat composer uses, already filtered by the product's model policy. Without it, model fields are text inputs. |
 | `harnesses` | Harnesses the product runs. Omit to hide the harness field. Choosing a harness keeps the default model runnable on it and says when it changed. |
-| `thinkingLevels` | Levels for a harness and model. The default is the levels the harness applies (`reasoningEffortsFor`) plus Auto, which stores no override. |
+| `thinkingLevels` | Levels the product's server admits. Omit it: the harness and model decide the levels. Auto stores no override. |
 | `smallModel` | `false` when the product does not persist or run a small model; the field is hidden. |
 | `github.storage` | `reference` stores `{ kind: 'github', repository, path, ref }` pinned to the checked commit. `inline` stores the checked file's text, for runtimes that do not fetch GitHub. |
 | `mcp.port` | Health checks. Each enabled remote server is checked when the editor opens and when its address changes. |

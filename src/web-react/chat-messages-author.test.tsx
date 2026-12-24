@@ -22,8 +22,8 @@ function html(props: ChatMessagesProps): string {
   return markup
 }
 
-const client = { id: 'client-maria', name: 'Maria Lopez', role: 'Client' }
-const attorney = { id: 'attorney-jane', name: 'Jane Doe', role: 'Attorney' }
+const client = { id: 'client-reader', name: 'Rowan Vale', role: 'Client' }
+const attorney = { id: 'attorney-reviewer', name: 'Sample counsel', role: 'Attorney' }
 const agent = { id: 'agent-intake', name: 'Intake assistant', role: 'AI' }
 
 const threeParty: ChatUiMessage[] = [
@@ -32,7 +32,7 @@ const threeParty: ChatUiMessage[] = [
     id: 'm2',
     role: 'assistant',
     author: agent,
-    content: 'I shared your summary with Jane Doe.',
+    content: 'I shared your summary with Sample counsel.',
     modelUsed: 'anthropic/claude-opus-4',
   },
   { id: 'm3', role: 'user', author: attorney, content: 'Did you give a forwarding address?' },
@@ -43,8 +43,8 @@ const bubbleOf = (text: string) => screen.getByText(text).parentElement as HTMLE
 
 describe('a viewerId without authors', () => {
   it('changes nothing in either chrome', () => {
-    expect(html({ messages: twoParty, viewerId: 'client-maria' })).toBe(html({ messages: twoParty }))
-    expect(html({ messages: twoParty, chrome: 'quiet', viewerId: 'client-maria' })).toBe(
+    expect(html({ messages: twoParty, viewerId: 'client-reader' })).toBe(html({ messages: twoParty }))
+    expect(html({ messages: twoParty, chrome: 'quiet', viewerId: 'client-reader' })).toBe(
       html({ messages: twoParty, chrome: 'quiet' }),
     )
   })
@@ -66,10 +66,10 @@ describe('ChatMessages with authors', () => {
     expect(theirs.className).toContain('bg-[hsl(var(--card))]')
     expect(theirs.className).not.toContain('bg-[hsl(var(--foreground))]')
     expect(theirs.parentElement?.className).not.toContain('ml-auto')
-    expect(screen.getByText('Jane Doe')).toBeTruthy()
+    expect(screen.getByText('Sample counsel')).toBeTruthy()
     expect(screen.getByText('Attorney')).toBeTruthy()
     // The reader is not named; their bubble keeps the inverse fill and label.
-    expect(screen.queryByText('Maria Lopez')).toBeNull()
+    expect(screen.queryByText('Rowan Vale')).toBeNull()
     expect(bubbleOf('My landlord kept my deposit.').className).toContain('bg-[hsl(var(--foreground))]')
     expect(screen.getAllByText('User')).toHaveLength(1)
   })
@@ -78,8 +78,8 @@ describe('ChatMessages with authors', () => {
     render(<ChatMessages messages={threeParty} viewerId={attorney.id} />)
     expect(bubbleOf('Did you give a forwarding address?').className).toContain('bg-[hsl(var(--foreground))]')
     expect(bubbleOf('My landlord kept my deposit.').className).toContain('bg-[hsl(var(--card))]')
-    expect(screen.getByText('Maria Lopez')).toBeTruthy()
-    expect(screen.queryByText('Jane Doe')).toBeNull()
+    expect(screen.getByText('Rowan Vale')).toBeTruthy()
+    expect(screen.queryByText('Sample counsel')).toBeNull()
   })
 
   it('names the agent in place of the agent label and keeps its model meta', () => {
@@ -91,9 +91,9 @@ describe('ChatMessages with authors', () => {
 
   it('names everyone but the reader in quiet chrome, with the copy lane on their side', () => {
     render(<ChatMessages messages={threeParty} viewerId={client.id} chrome="quiet" />)
-    expect(screen.getByText('Jane Doe')).toBeTruthy()
+    expect(screen.getByText('Sample counsel')).toBeTruthy()
     expect(screen.getByText('Intake assistant')).toBeTruthy()
-    expect(screen.queryByText('Maria Lopez')).toBeNull()
+    expect(screen.queryByText('Rowan Vale')).toBeNull()
     const lanes = screen.getAllByTestId('message-meta-lane')
     expect(lanes).toHaveLength(threeParty.length)
     expect(lanes[0]?.className).toContain('justify-end')

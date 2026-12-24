@@ -455,7 +455,7 @@ describe('RecordGrid provenance', () => {
       values: { holder: 'Jane', shares: 100 },
       sources: {
         shares: {
-          quote: 'Jane Doe — 100 shares of Common Stock',
+          quote: 'Rowan Vale — 100 shares of Common Stock',
           label: 'stock-purchase-agreement.pdf',
           locator: 'p.3',
           href: 'https://vault/spa.pdf',
@@ -472,7 +472,7 @@ describe('RecordGrid provenance', () => {
     expect(marker.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(marker)
     expect(marker.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByText('“Jane Doe — 100 shares of Common Stock”')).toBeTruthy()
+    expect(screen.getByText('“Rowan Vale — 100 shares of Common Stock”')).toBeTruthy()
     expect(screen.getByText(/stock-purchase-agreement\.pdf/)).toBeTruthy()
     expect((screen.getByRole('link', { name: 'Open source' }) as HTMLAnchorElement).href).toBe('https://vault/spa.pdf')
   })

@@ -23,8 +23,8 @@ importers:
         specifier: ^2.2.0
         version: 2.2.2
       '@tangle-network/charts':
-        specifier: ^4.0.23
-        version: 4.0.28(1d10d2e394081fecc0f265022de3f028)
+        specifier: ^4.0.65
+        version: 4.0.65(fbc08cb82855b9974090b5e8c6e34f8f)
       proper-lockfile:
         specifier: 4.1.2
         version: 4.1.2
@@ -73,7 +73,7 @@ importers:
         version: 3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)
       '@tangle-network/agent-gateway':
         specifier: ^1.0.0
-        version: 1.0.0(hono@4.13.16)
+        version: 1.0.0(hono@4.13.26)
       '@tangle-network/agent-integrations':
         specifier: ^1.0.7
         version: 1.0.7(@opentelemetry/api@1.10.0)(@types/node@24.19.2)
@@ -90,8 +90,8 @@ importers:
         specifier: 15.0.0
         version: 15.0.0(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(@tangle-network/agent-eval@3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)(@tangle-network/sandbox@1.0.812(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(ai@7.0.163(zod@4.6.7))(bare-buffer@3.7.1)(viem@2.58.13(typescript@7.0.2)(zod@4.6.7)))(bare-buffer@3.7.1)
       '@tangle-network/brand':
-        specifier: ^1.31.22
-        version: 1.31.22(react@19.3.1)
+        specifier: 1.31.31
+        version: 1.31.31(react@19.3.1)
       '@tangle-network/browser-agent-driver':
         specifier: ^0.37.0
         version: 0.37.0(@ai-sdk/anthropic@3.0.138(zod@4.6.7))(@ai-sdk/google@3.0.141(zod@4.6.7))(@anthropic-ai/sdk@1.6.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)(supports-color@10.2.2)(undici@8.12.4)(ws@8.23.2)(zod@4.6.7)
@@ -102,14 +102,14 @@ importers:
         specifier: 1.0.812
         version: 1.0.812(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(ai@7.0.163(zod@4.6.7))(bare-buffer@3.7.1)(viem@2.58.13(typescript@7.0.2)(zod@4.6.7))
       '@tangle-network/sandbox-ui':
-        specifier: ^11.0.1
-        version: 11.0.1(172d95a94a0fac4268de9024eb74c273)
+        specifier: ^11.0.46
+        version: 11.0.46(103b241d10c0aa4e47d82d61d1b52309)
       '@tangle-network/tcloud':
         specifier: ^1.0.4
         version: 1.0.4(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(ai@7.0.163(zod@4.6.7))(bare-buffer@3.7.1)(typescript@7.0.2)(zod@4.6.7)
       '@tangle-network/ui':
-        specifier: ^11.51.108
-        version: 11.51.109(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.22(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
+        specifier: 12.0.20
+        version: 12.0.20(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.31(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -189,8 +189,8 @@ importers:
         specifier: ^5.12.1
         version: 5.12.1
       hono:
-        specifier: 4.13.16
-        version: 4.13.16
+        specifier: 4.13.26
+        version: 4.13.26
       jsdom:
         specifier: ^30.1.3
         version: 30.1.3(@noble/hashes@2.4.0)
@@ -1727,8 +1727,25 @@ packages:
       react-dom:
         optional: true
 
+  '@pierre/diffs@1.7.3':
+    resolution: {integrity: sha512-hWrOIKrfivPdzGsimfV5aCNXvaIH6OkI9LKUbSKEf9jNCb89zL5OI2NOOEEaHnZH2CzwtlEXgjPs1QGn4Oy3fQ==}
+    peerDependencies:
+      react: ^18.3.1 || ^19.0.0
+      react-dom: ^18.3.1 || ^19.0.0
+    peerDependenciesMeta:
+      react:
+        optional: true
+      react-dom:
+        optional: true
+
   '@pierre/highlights@0.3.0':
     resolution: {integrity: sha512-s6xZ/giPPrSeCO2w254GiysUXD4ditKMTOrl1vHynvPqP7VdlujYi01O9joxJ0T16XkoXGQMN6zkRi9+O8NCzg==}
+
+  '@pierre/highlights@0.7.0':
+    resolution: {integrity: sha512-ALiK8nPxIRwgJbQonY4xNxIpakVidT9WYsYZ55JQVlI9jGGdpWB/tvllzseU1TMQTxfmJhOT2UISFz2agL2fEw==}
+
+  '@pierre/patches@0.0.1':
+    resolution: {integrity: sha512-NycJQVQNuqmBdr7u1LsUcmkiIz1fRm9xhWZyRbm21oJYd0MVVCa45t9Lsuj5IKrTMBonxOuh4LMv+R3BpL4bmQ==}
 
   '@pierre/theme@1.1.0':
     resolution: {integrity: sha512-GC2OWTAfTIIWWYhPCygwG8t2EtePQkRfON4MI2rwIkJylmiyqIttJID2dCL8sUD8cNdEvYkEyfEHHKMeCiDLoQ==}
@@ -1736,6 +1753,10 @@ packages:
 
   '@pierre/theme@2.0.0':
     resolution: {integrity: sha512-yNDd9GYLQl1mEUJR8AneJ5e4ohLIHQd/wZLWr4fagt78vS2RwwZNW530vVgHqXFAyFVcFlRmGUD5ramXH46OXw==}
+    engines: {vscode: ^1.0.0}
+
+  '@pierre/theme@2.1.0':
+    resolution: {integrity: sha512-GIE3AD8eqUlZN2sFrMmp9gt+rNZsT+EhrdwB0KmLcwkqunrp2jU2j14SeAb64Ol/srWo4rHyNaWf20+bPzFbvg==}
     engines: {vscode: ^1.0.0}
 
   '@pierre/theming@1.0.0':
@@ -2815,6 +2836,9 @@ packages:
   '@tangle-network/agent-interface@5.10.41':
     resolution: {integrity: sha512-8T1zPehAnT29C2pT5dnb6K/FOCfOiZa0YbBzgK1/CWBpQLP79Qphci5eFfSjPSNVv/WmnRDc1yqcUpQSMJqvAA==}
 
+  '@tangle-network/agent-interface@5.10.57':
+    resolution: {integrity: sha512-fEucxIEhT/N276s8maCpy3Eehio4Ge0DjBe/EtdcCjOZ7F32Fmr0qvJ8y/5j2YrK1c54UdkWhN8nc8eMLnbdrg==}
+
   '@tangle-network/agent-knowledge@23.0.9':
     resolution: {integrity: sha512-xfh01aXF1UvpVmNWv0V7hhvHtxDOs63iNjcZJSfu6J7q6H8WAdsxnSBTVVjJQ0kYQXNQ8iHrQcUHLvSlnuka3g==}
     engines: {node: '>=22.12.0'}
@@ -2844,8 +2868,8 @@ packages:
   '@tangle-network/agent-trace-contract@2.2.2':
     resolution: {integrity: sha512-46CGFTHw1E+Fvykjdf3tS0ysQugv+DdM9TptHjALVeFzO+Z4Baiw6XWJLYiP3fx/UEk3QCIiITD1qoPi8XfgkA==}
 
-  '@tangle-network/brand@1.31.22':
-    resolution: {integrity: sha512-BvtUDMPV14zd/o/2gIo03OYHRSwDgCRnYjUk9pFndKR2HJwaUv7AjXuKlgrNhPTMPldbsuHSOEGFrPjQL49NNA==}
+  '@tangle-network/brand@1.31.31':
+    resolution: {integrity: sha512-v7fYUDCL/Qg/Gkaid3LGeFBUqSWmE5eoIXpFHkvsMgcz4oMSkXU1WIIPs07ccTSF/MUwF4S+gyXdUBpSwaVreQ==}
     hasBin: true
     peerDependencies:
       react: '>=18'
@@ -2862,11 +2886,11 @@ packages:
       '@ai-sdk/google': ^3.0.33
       playwright: ^1.40.0
 
-  '@tangle-network/charts@4.0.28':
-    resolution: {integrity: sha512-H59bQ0giznTHOCC2bsNGVHXAnlM009wv4g7C90t3ubft+qnocgWcFAry7FjE0fJRkLxyVydfEF8W6KiDOFeWLA==}
+  '@tangle-network/charts@4.0.65':
+    resolution: {integrity: sha512-TMeqG+JJ6ntj0ZafrWU0X7UFFT5CHarZmlaHqyNB/1rSw5YKTjI7BG9D37lUF4DljYnyVB49nnACGeC15dy5CA==}
     peerDependencies:
       '@tangle-network/brand': ^1.31.3
-      '@tangle-network/ui': ^11.51.22
+      '@tangle-network/ui': ^11.51.22 || ^12.0.0
       '@xyflow/react': ^12.0.0
       elkjs: ^0.12.0
       react: ^18.0.0 || ^19.0.0
@@ -2893,16 +2917,16 @@ packages:
   '@tangle-network/hub-sdk@1.0.21':
     resolution: {integrity: sha512-kX7zOLAlUz/h4FlNUIQN/UxUsZIE7Hc3zpRL6DoqIkdzBFn2toWh2wMNVQaVPITqRwdLXYAIlzdJA5D6HcuYCg==}
 
-  '@tangle-network/sandbox-ui@11.0.1':
-    resolution: {integrity: sha512-Q97fkYgZN0Nqe5uTvblqbadR194vizJ1NqObnC9hzpVax9lDqNo3hakrHj11Nf20+1s8OdxKPrDYSE13eeRW4Q==}
+  '@tangle-network/sandbox-ui@11.0.46':
+    resolution: {integrity: sha512-jPoaMXl+gWlksv4iw0wdO4YiDQ1jvCqBCUZj6MpB/RtTgs5NgvRVDay0yvabIWClOZRfsE+QVnmp+FrDNEGLRQ==}
     peerDependencies:
       '@drewstone/agent-record': ^4.0.0
       '@hocuspocus/provider': '>=2.15.0 <5.0.0'
       '@nanostores/react': '>=0.8.4 <2.0.0'
       '@tangle-network/agent-interface': ^1.0.0 || ^2.0.0 || ^3.0.0 || ^5.2.0
-      '@tangle-network/brand': ^1.31.12
-      '@tangle-network/charts': ^4.0.23
-      '@tangle-network/ui': ^11.51.36
+      '@tangle-network/brand': ^1.31.24
+      '@tangle-network/charts': ^4.0.38
+      '@tangle-network/ui': ^11.51.91 || ^12.0.2
       '@tanstack/react-query': ^5.0.0
       '@tiptap/core': '>=3.20.4 <4.0.0'
       '@tiptap/extension-collaboration': '>=3.20.4 <4.0.0'
@@ -2986,12 +3010,12 @@ packages:
     engines: {node: '>=22.12.0'}
     hasBin: true
 
-  '@tangle-network/ui@11.51.109':
-    resolution: {integrity: sha512-tv17Gon3uAiTjMpCOr28u9CQ3erFsYW9YHoDOQ6Vi+JBdh7Pv4qGZYT88CFsiBDyUDa8fo3zdLCNilTuZksaNQ==}
+  '@tangle-network/ui@12.0.20':
+    resolution: {integrity: sha512-tbEPO+1eMpOGhXeLWF5T1A3uVxKF8IufHdI4WRODWS/iD+RZm+8RBAJup8hTEIWKHbkgNeiHOc22GcqwZNCcag==}
     peerDependencies:
       '@hocuspocus/provider': '>=2.15.0 <5.0.0'
       '@nanostores/react': '>=0.8.4 <3.0.0'
-      '@tangle-network/brand': ^1.31.22
+      '@tangle-network/brand': ^1.31.31
       '@tiptap/core': '>=3.20.4 <4.0.0'
       '@tiptap/extension-collaboration': '>=3.20.4 <4.0.0'
       '@tiptap/extension-collaboration-caret': '>=3.7.0 <4.0.0'
@@ -4492,8 +4516,8 @@ packages:
   hastscript@9.0.3:
     resolution: {integrity: sha512-1ALZXSmCGmW3h8AMz4R4+QKSKFi7sNgXLVwmwB8FYVtl1CwQ3WDkSAEY/d5tp1g/vbQgq2s1WlHgfO3jbw1TsA==}
 
-  hono@4.13.16:
-    resolution: {integrity: sha512-AOLOEhvrV+iH92xXCnFr/5+3KjPKcI3xP63XJtX5spAnkznPdHijlIsUTpi7/9EhWqrTCekw5c5zh1K+YsVw7A==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   html-encoding-sniffer@7.0.0:
@@ -7044,9 +7068,9 @@ snapshots:
       y-protocols: 1.0.7(yjs@13.6.33)
       yjs: 13.6.33
 
-  '@hono/node-server@2.1.6(hono@4.13.16)':
+  '@hono/node-server@2.1.6(hono@4.13.26)':
     dependencies:
-      hono: 4.13.16
+      hono: 4.13.26
 
   '@img/colour@1.1.0': {}
 
@@ -7196,7 +7220,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 2.1.6(hono@4.13.16)
+      '@hono/node-server': 2.1.6(hono@4.13.26)
       ajv: 8.20.0
       ajv-formats: 3.0.1
       content-type: 1.0.5
@@ -7206,7 +7230,7 @@ snapshots:
       eventsource-parser: 3.1.1
       express: 5.3.0(supports-color@10.2.2)
       express-rate-limit: 8.7.3(express@5.3.0(supports-color@10.2.2))(supports-color@10.2.2)
-      hono: 4.13.16
+      hono: 4.13.26
       jose: 6.2.15
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
@@ -7577,11 +7601,33 @@ snapshots:
     transitivePeerDependencies:
       - '@shikijs/themes'
 
+  '@pierre/diffs@1.7.3(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@pierre/highlights': 0.7.0
+      '@pierre/patches': 0.0.1
+      '@pierre/theme': 2.1.0
+      '@pierre/theming': 1.0.2(@pierre/theme@2.1.0)(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.6.0)
+      diff: 9.0.0
+      hast-util-to-html: 9.0.5
+      lru_map: 0.4.1
+      shiki: 4.6.0
+    optionalDependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+    transitivePeerDependencies:
+      - '@shikijs/themes'
+
   '@pierre/highlights@0.3.0': {}
+
+  '@pierre/highlights@0.7.0': {}
+
+  '@pierre/patches@0.0.1': {}
 
   '@pierre/theme@1.1.0': {}
 
   '@pierre/theme@2.0.0': {}
+
+  '@pierre/theme@2.1.0': {}
 
   '@pierre/theming@1.0.0(@pierre/theme@1.1.0)(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.6.0)':
     optionalDependencies:
@@ -7594,6 +7640,14 @@ snapshots:
   '@pierre/theming@1.0.2(@pierre/theme@2.0.0)(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.6.0)':
     optionalDependencies:
       '@pierre/theme': 2.0.0
+      '@shikijs/themes': 4.6.0
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      shiki: 4.6.0
+
+  '@pierre/theming@1.0.2(@pierre/theme@2.1.0)(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.6.0)':
+    optionalDependencies:
+      '@pierre/theme': 2.1.0
       '@shikijs/themes': 4.6.0
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -8508,12 +8562,12 @@ snapshots:
   '@tangle-network/agent-eval@3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)':
     dependencies:
       '@asteasolutions/zod-to-openapi': 9.1.0(zod@4.6.7)
-      '@hono/node-server': 2.1.6(hono@4.13.16)
+      '@hono/node-server': 2.1.6(hono@4.13.26)
       '@tangle-network/agent-core': 1.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))
       '@tangle-network/agent-interface': 5.10.41
       '@tangle-network/agent-trace-contract': 2.2.2
       '@tangle-network/harness-sessions': 1.0.18(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))
-      hono: 4.13.16
+      hono: 4.13.26
       linear-sum-assignment: 1.0.9
       re2js: 2.9.0
       smol-toml: 1.9.1
@@ -8523,9 +8577,9 @@ snapshots:
     transitivePeerDependencies:
       - '@modelcontextprotocol/sdk'
 
-  '@tangle-network/agent-gateway@1.0.0(hono@4.13.16)':
+  '@tangle-network/agent-gateway@1.0.0(hono@4.13.26)':
     dependencies:
-      hono: 4.13.16
+      hono: 4.13.26
 
   '@tangle-network/agent-integrations@1.0.7(@opentelemetry/api@1.10.0)(@types/node@24.19.2)':
     dependencies:
@@ -8566,6 +8620,12 @@ snapshots:
       spdx-expression-parse: 5.0.0
       zod: 4.6.7
 
+  '@tangle-network/agent-interface@5.10.57':
+    dependencies:
+      '@noble/hashes': 2.4.0
+      spdx-expression-parse: 5.0.0
+      zod: 4.6.7
+
   '@tangle-network/agent-knowledge@23.0.9(@tangle-network/agent-eval@3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0))(@tangle-network/agent-interface@5.10.41)':
     dependencies:
       '@tangle-network/agent-eval': 3.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(playwright@1.65.0)
@@ -8600,7 +8660,7 @@ snapshots:
 
   '@tangle-network/agent-trace-contract@2.2.2': {}
 
-  '@tangle-network/brand@1.31.22(react@19.3.1)':
+  '@tangle-network/brand@1.31.31(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
@@ -8631,10 +8691,10 @@ snapshots:
       - ws
       - zod
 
-  '@tangle-network/charts@4.0.28(1d10d2e394081fecc0f265022de3f028)':
+  '@tangle-network/charts@4.0.65(fbc08cb82855b9974090b5e8c6e34f8f)':
     optionalDependencies:
-      '@tangle-network/brand': 1.31.22(react@19.3.1)
-      '@tangle-network/ui': 11.51.109(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.22(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
+      '@tangle-network/brand': 1.31.31(react@19.3.1)
+      '@tangle-network/ui': 12.0.20(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.31(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
       '@xyflow/react': 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -8651,13 +8711,13 @@ snapshots:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@10.2.2)(zod@4.6.7)
       '@tangle-network/agent-core': 1.0.3(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))
       '@tangle-network/agent-interface': 5.10.41
-      hono: 4.13.16
+      hono: 4.13.26
       zod: 4.6.7
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@tangle-network/sandbox-ui@11.0.1(172d95a94a0fac4268de9024eb74c273)':
+  '@tangle-network/sandbox-ui@11.0.46(103b241d10c0aa4e47d82d61d1b52309)':
     dependencies:
       '@lobehub/icons-static-svg': 1.102.0
       '@pierre/diffs': 1.6.2(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8665,8 +8725,9 @@ snapshots:
       '@radix-ui/react-dropdown-menu': 2.2.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-select': 2.4.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tangle-network/agent-interface': 5.10.41
-      '@tangle-network/brand': 1.31.22(react@19.3.1)
-      '@tangle-network/ui': 11.51.109(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.22(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
+      '@tangle-network/brand': 1.31.31(react@19.3.1)
+      '@tangle-network/ui': 12.0.20(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.31(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)
+      css-tree: 3.2.1
       diff: 9.0.0
       eventsource-parser: 4.1.2
       katex: 0.19.1
@@ -8683,7 +8744,7 @@ snapshots:
     optionalDependencies:
       '@hocuspocus/provider': 4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@nanostores/react': 1.1.0(nanostores@1.5.5)(react@19.3.1)
-      '@tangle-network/charts': 4.0.28(1d10d2e394081fecc0f265022de3f028)
+      '@tangle-network/charts': 4.0.65(fbc08cb82855b9974090b5e8c6e34f8f)
       '@tiptap/core': 3.33.0(@tiptap/pm@3.33.0)
       '@tiptap/react': 3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tiptap/starter-kit': 3.33.0
@@ -8741,8 +8802,9 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@tangle-network/ui@11.51.109(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.22(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)':
+  '@tangle-network/ui@12.0.20(@hocuspocus/provider@4.8.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33))(@nanostores/react@1.1.0(nanostores@1.5.5)(react@19.3.1))(@shikijs/themes@4.6.0)(@tangle-network/brand@1.31.31(react@19.3.1))(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/react@3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tiptap/starter-kit@3.33.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@xterm/xterm@6.0.0)(nanostores@1.5.5)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(yjs@13.6.33)':
     dependencies:
+      '@pierre/diffs': 1.7.3(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@pierre/theme': 1.1.0
       '@pierre/trees': 1.0.0-beta.6(@pierre/theme@1.1.0)(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.6.0)
       '@radix-ui/react-alert-dialog': 1.2.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8763,8 +8825,8 @@ snapshots:
       '@radix-ui/react-switch': 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-tabs': 1.2.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-tooltip': 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tangle-network/agent-interface': 5.10.41
-      '@tangle-network/brand': 1.31.22(react@19.3.1)
+      '@tangle-network/agent-interface': 5.10.57
+      '@tangle-network/brand': 1.31.31(react@19.3.1)
       class-variance-authority: 0.7.1
       clsx: 2.1.1
       cmdk: 1.1.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -10169,7 +10231,7 @@ snapshots:
       property-information: 7.2.0
       space-separated-tokens: 2.0.2
 
-  hono@4.13.16: {}
+  hono@4.13.26: {}
 
   html-encoding-sniffer@7.0.0(@noble/hashes@2.4.0):
     dependencies:

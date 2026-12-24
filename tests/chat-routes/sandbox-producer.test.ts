@@ -56,7 +56,7 @@ describe('createSandboxChatProducer', () => {
     const events = await drain(producer.stream)
 
     expect(events).toEqual([
-      { type: 'reasoning', text: 'thinking' },
+      { type: 'reasoning', text: 'thinking', partId: 'reasoning:r1' },
       { type: 'text', text: 'Hel' },
       { type: 'text', text: 'lo' },
     ])

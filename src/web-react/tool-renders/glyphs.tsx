@@ -1,11 +1,10 @@
 /**
  * Glyphs for the native tool kinds, drawn inline so web-react carries no icon-library dependency. Paths follow
- * Lucide (ISC). A row sizes its glyph to 14px; a product's own renderers may pass any 24px-grid icon. Search, lock,
+ * Lucide (ISC). A product's own renderers may pass any 24px-grid icon. Search, lock,
  * check and brain come from `control-glyphs` and `editor-glyphs`.
  */
 import { createEditorGlyph } from '../editor-glyphs'
 
-/** A 24px-grid glyph; a row sizes it to 14px. */
 const glyph = createEditorGlyph
 
 export const BookGlyph = glyph(<>

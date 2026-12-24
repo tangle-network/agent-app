@@ -75,10 +75,10 @@ describe('AgentProfileEditor model and runtime', () => {
     expect(screen.queryByRole('textbox', { name: 'Default model' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Default model' }))
     const dialog = await screen.findByRole('dialog', { name: 'Choose a model' })
-    fireEvent.click(within(dialog).getByRole('button', { name: /GLM 5\.3/ }))
+    fireEvent.click(within(dialog).getByRole('option', { name: /GLM 5\.3/ }))
     await waitFor(() => expect(current().model?.default).toBe('zai/glm-5.3'))
     fireEvent.click(screen.getByRole('button', { name: 'Default model' }))
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Choose a model' })).getByRole('button', { name: 'Product default' }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Choose a model' })).getByRole('option', { name: 'Product default' }))
     await waitFor(() => expect(current().model).toBeUndefined())
   })
 

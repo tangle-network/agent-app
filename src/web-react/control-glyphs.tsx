@@ -16,14 +16,6 @@ export function SearchGlyph({ className }: { className?: string }) {
   )
 }
 
-export function SparkleGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1" />
-    </svg>
-  )
-}
-
 /** lucide `brain` (v1.27) inlined — `/web-react` ships no icon-library
  *  dependency, so the thinking glyph follows the same pattern as the rest of
  *  this set. */

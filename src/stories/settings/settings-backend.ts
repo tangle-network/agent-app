@@ -82,10 +82,10 @@ export function createSettingsBackend({ viewer = 'owner', latencyMs = 120, deliv
     caps: { perDay: 50, total: 900 },
   }
   const members: DemoMember[] = [
-    { id: 'm1', userId: 'u-priya', role: 'owner', name: 'Priya Raman', email: 'priya@fieldnote.example', acceptedAt: 1 },
-    { id: 'm2', userId: 'u-jonas', role: 'admin', name: 'Jonas Weber', email: 'jonas@fieldnote.example', acceptedAt: 1 },
-    { id: 'm3', userId: 'u-ana', role: 'editor', name: 'Ana Lima', email: 'ana.lima.growth-operations-team@fieldnote-analytics.example', acceptedAt: 1 },
-    { id: 'm4', userId: 'u-sam', role: 'viewer', name: 'Sam Okafor', email: 'sam@fieldnote.example', acceptedAt: 1 },
+    { id: 'm1', userId: 'u-owner', role: 'owner', name: 'Rowan Vale', email: 'rowan@example.com', acceptedAt: 1 },
+    { id: 'm2', userId: 'u-admin', role: 'admin', name: 'Team admin', email: 'admin@example.com', acceptedAt: 1 },
+    { id: 'm3', userId: 'u-editor', role: 'editor', name: 'Team editor', email: 'editor.growth-operations-team@analytics.example.com', acceptedAt: 1 },
+    { id: 'm4', userId: 'u-viewer', role: 'viewer', name: 'Team viewer', email: 'viewer@example.com', acceptedAt: 1 },
   ]
   const invitations: DemoInvitation[] = [
     { id: 'i1', email: 'ops@fieldnote.example', permissions: 'editor', status: 'pending', emailStatus: 'sent', expiresAt: '2026-10-23T12:00:00Z', inviteUrl: 'https://app.example/invite/i1' },
@@ -111,7 +111,7 @@ export function createSettingsBackend({ viewer = 'owner', latencyMs = 120, deliv
       : invitations)
     if (path === '/api/exports' && method === 'GET') return json({ exports: exportJob ? [exportJob] : [] })
     if (path === '/api/exports' && method === 'POST') {
-      if (viewer !== 'owner') return refuse(403, 'forbidden', 'Only Priya, the owner, can export everything.')
+      if (viewer !== 'owner') return refuse(403, 'forbidden', 'Only Rowan, the owner, can export everything.')
       exportJob = {
         id: 'ex1', status: 'running', createdAt: new Date().toISOString(), unitsTotal: sources.length, unitsDone: 0, unitsFailed: 0, bytes: 0, current: sources[0],
         units: sources.map((name) => ({ name, dataClass: 'workspace' as const, status: 'pending' as const, bytes: 0 })),
@@ -141,7 +141,7 @@ export function createSettingsBackend({ viewer = 'owner', latencyMs = 120, deliv
     if (method === 'PATCH' && path === '/api/workspace') {
       const patch = (body ?? {}) as Partial<DemoWorkspace>
       for (const key of Object.keys(patch)) {
-        if (OWNER_ONLY.has(key) && viewer !== 'owner') return refuse(403, 'forbidden', 'Only Priya, the owner, can change ad spend caps.')
+        if (OWNER_ONLY.has(key) && viewer !== 'owner') return refuse(403, 'forbidden', 'Only Rowan, the owner, can change ad spend caps.')
       }
       if (patch.name !== undefined) {
         const name = String(patch.name).trim()
@@ -201,7 +201,7 @@ export function createSettingsBackend({ viewer = 'owner', latencyMs = 120, deliv
       }
     }
     if (method === 'DELETE' && path === '/api/workspace') {
-      if (viewer !== 'owner') return refuse(403, 'forbidden', 'Only Priya, the owner, can delete this project.')
+      if (viewer !== 'owner') return refuse(403, 'forbidden', 'Only Rowan, the owner, can delete this project.')
       return json({ deleted: true })
     }
     return refuse(404, 'invalid', `No route for ${method} ${path}`)

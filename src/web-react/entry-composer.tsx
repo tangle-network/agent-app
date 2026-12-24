@@ -25,11 +25,7 @@ export interface EntryComposerProps {
    * surface with nothing to choose — it should never be an oversight, which is
    * why this is one prop rather than a free-form slot a caller can forget.
    *
-   * This is the CANONICAL picker cluster: `AgentSessionControls` from
-   * `/web-react` (its model menu IS the canonical `ModelPicker`). The legacy
-   * sandbox-ui adapter that used to back this prop was removed; the props
-   * mapping for migrating a stored selection lives in
-   * `docs/ui-picker-canon.md`.
+   * The shell passes these choices to the shared composer settings beside Send.
    */
   agent?: AgentSessionControlsProps
   /**

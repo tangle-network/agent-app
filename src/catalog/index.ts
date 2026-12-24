@@ -17,6 +17,7 @@ export {
   catalogModelForId,
   fetchModelCatalog,
   isChatCapableModel,
+  isModelAvailable,
   normalizeModelId,
   resolveCatalogModelId,
   sortModelsByFreshness,

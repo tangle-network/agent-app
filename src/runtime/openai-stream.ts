@@ -29,6 +29,7 @@ export interface OpenAIStreamChunk {
       content?: string | null
       /** Reasoning deltas — DeepSeek/router use `reasoning_content`; some proxies use `thinking`. */
       reasoning_content?: string | null
+      reasoningPartId?: string
       thinking?: string | null
       tool_calls?: Array<{
         index: number
@@ -123,7 +124,7 @@ export async function* toLoopEvents(chunks: AsyncIterable<OpenAIStreamChunk>): A
       yield { type: 'text', text: content }
     }
     const reasoning = choice.delta?.reasoning_content ?? choice.delta?.thinking
-    if (reasoning) yield { type: 'reasoning', text: reasoning }
+    if (reasoning) yield { type: 'reasoning', text: reasoning, ...(choice.delta?.reasoningPartId ? { partId: choice.delta.reasoningPartId } : {}) }
     const toolDeltas = choice.delta?.tool_calls ?? []
     if (toolDeltas.length > 0) yield* endOpenText()
     for (const tc of toolDeltas) {
@@ -577,7 +578,6 @@ async function* streamResponses(
     const served = servedFromHeader(res, attribution.requestedModel)
     if (served) report(served)
   }
-  let lastSummary: string | null = null
   // Which message item last contributed text, and the cumulative text so a later
   // message item can get a `\n\n` lead (commentary + final_answer; #1635).
   let lastTextItemKey: string | null = null
@@ -649,10 +649,8 @@ async function* streamResponses(
         case 'response.reasoning_summary_text.delta': {
           if (!event.delta) break
           // Separate summary parts the way the model wrote them.
-          const part = `${event.output_index ?? 0}:${event.summary_index ?? 0}`
-          const lead = lastSummary !== null && lastSummary !== part ? '\n\n' : ''
-          lastSummary = part
-          yield { choices: [{ delta: { reasoning_content: lead + event.delta } }] }
+          const partId = `${event.item_id ?? event.output_index ?? 0}:${event.summary_index ?? 0}`
+          yield { choices: [{ delta: { reasoning_content: event.delta, reasoningPartId: partId } }] }
           break
         }
         case 'response.output_item.added':

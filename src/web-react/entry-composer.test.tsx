@@ -83,7 +83,8 @@ describe('EntryComposer', () => {
     expect(screen.getByText('What do you want to work on?')).toBeTruthy()
     // The canonical cluster renders the selected model and the harness pill inline.
     expect(document.body.textContent).toContain('GPT-4.1 Mini')
-    expect(screen.getByTitle('Harness').textContent).toBe('OpenCode')
+    fireEvent.click(screen.getByRole('button', { name: /model GPT-4.1 Mini/i }))
+    expect(screen.getByRole('button', { name: 'Runs on OpenCode' })).toBeTruthy()
   })
 
   it('renders NO agent control row when the product supplies none', () => {

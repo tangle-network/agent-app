@@ -39,7 +39,7 @@ async function readyHarness() {
       if (request.headers.get('authorization') !== 'Bearer good') {
         return { ok: false, response: Response.json({ error: 'unauthorized' }, { status: 401 }) }
       }
-      return { ok: true, workspaceId: 'ws', reviewedBy: 'drew' }
+      return { ok: true, workspaceId: 'ws', reviewedBy: 'rowan' }
     },
     onVerdict: ({ verdict, note, reviewedBy }) => {
       verdicts.push({ verdict, ...(note === undefined ? {} : { note }), reviewedBy })
@@ -122,8 +122,8 @@ describe('createWorkProductRoutes', () => {
 
     const record = await store.load(id)
     expect(record?.status).toBe('changes_requested')
-    expect(record?.history.at(-1)).toMatchObject({ reviewedBy: 'drew', reviewNote: 'Line 9 lacks the 1099' })
-    expect(verdicts).toEqual([{ verdict: 'request_changes', note: 'Line 9 lacks the 1099', reviewedBy: 'drew' }])
+    expect(record?.history.at(-1)).toMatchObject({ reviewedBy: 'rowan', reviewNote: 'Line 9 lacks the 1099' })
+    expect(verdicts).toEqual([{ verdict: 'request_changes', note: 'Line 9 lacks the 1099', reviewedBy: 'rowan' }])
     expect(anchors).toHaveLength(1)
     expect(anchors[0]).toMatchObject({ type: 'work_product', status: 'changes_requested', ref: { id, version: 1 } })
     expect(exported).toHaveLength(0) // export fires only on approval
@@ -169,7 +169,7 @@ describe('createWorkProductRoutes', () => {
     })
     const routes = createWorkProductRoutes({
       store,
-      authorize: async () => ({ ok: true, workspaceId: 'ws', reviewedBy: 'drew' }),
+      authorize: async () => ({ ok: true, workspaceId: 'ws', reviewedBy: 'rowan' }),
       onVerdict: () => {
         throw new Error('chat post failed')
       },

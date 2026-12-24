@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { waitFor, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { renderToString } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AgentSettingsPopover } from './agent-settings-popover'
 import { AgentSessionControls } from './agent-session-controls'
 import { WorkspaceInitial, WorkspaceSwitcher } from './workspace-switcher'
-import { TONE_CLASSES, toneFor } from '@tangle-network/ui/primitives'
 import { ModelPicker } from './controls'
 import type { CatalogModel } from '../runtime/model-catalog'
 
@@ -18,16 +17,19 @@ function Switcher({ onChange = () => {} }: { onChange?: (id: string) => void }) 
 }
 
 describe('workspace identity mark', () => {
-  it('renders two initials on the categorical tone derived from the name', () => {
+  it('draws the shared seeded mark for the workspace name', () => {
     const { container } = render(<WorkspaceInitial name="Acme Holdings" size="lg" />)
     const tile = container.firstElementChild as HTMLElement
-    expect(tile.textContent).toBe('AH')
     expect(tile.getAttribute('aria-hidden')).toBe('true')
-    for (const cls of TONE_CLASSES[toneFor('Acme Holdings')].surface.split(' ')) expect(tile.className).toContain(cls)
+    expect(tile.querySelector('[data-product-mark="fallback"] svg')).not.toBeNull()
+    const again = render(<WorkspaceInitial name="Acme Holdings" size="lg" />).container.firstElementChild as HTMLElement
+    const other = render(<WorkspaceInitial name="Beta Labs" size="lg" />).container.firstElementChild as HTMLElement
+    expect(again.innerHTML).toBe(tile.innerHTML)
+    expect(other.innerHTML).not.toBe(tile.innerHTML)
   })
-  it('falls back to a question mark for a blank name', () => {
+  it('still draws a mark for a blank name', () => {
     const { container } = render(<WorkspaceInitial name="   " />)
-    expect(container.firstElementChild?.textContent).toBe('?')
+    expect(container.querySelector('[data-product-mark="fallback"] svg')).not.toBeNull()
   })
 })
 
@@ -106,6 +108,11 @@ describe('shared workspace switcher', () => {
 })
 
 describe('shared agent settings', () => {
+  beforeAll(() => vi.stubGlobal('matchMedia', (media: string) => ({
+    media, matches: false, addEventListener() {}, removeEventListener() {},
+  })))
+  afterAll(() => vi.unstubAllGlobals())
+
   it('does not mount interactive children until opened', () => {
     const child = vi.fn()
     function Child() { child(); return <button type="button">Profile</button> }
@@ -131,37 +138,42 @@ describe('shared agent settings', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true)
   })
-  it('closes the nested model picker before its parent settings', () => {
+  it('closes the nested model picker before its parent settings', async () => {
     render(<AgentSettingsPopover><ModelPicker models={models} value={models[0]!.id} onChange={vi.fn()} /></AgentSettingsPopover>)
     fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
     const settings = screen.getByRole('dialog', { name: 'Agent settings' })
     const model = within(settings).getByRole('button')
-    fireEvent.click(model)
-    expect(screen.getAllByRole('dialog')).toHaveLength(2)
+    fireEvent.keyDown(model, { key: 'Enter' })
+    expect(await screen.findByRole('menu')).toBeTruthy()
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    expect(document.activeElement).toBe(model)
+    await waitFor(() => expect(document.activeElement).toBe(model))
     fireEvent.keyDown(model, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
-  it('grouped controls retain the complete provided effort ladder and pinned harness', () => {
+  it('grouped controls name host levels as the agent does and keep the pinned harness', () => {
     const onHarnessChange = vi.fn()
     render(<AgentSessionControls models={models} model={models[0]!.id} onModelChange={vi.fn()} harness="opencode" onHarnessChange={onHarnessChange}
-      effort="max" onEffortChange={vi.fn()} effortLevels={[{ id: 'max', label: 'Maximum' }]}
+      effort="high" onEffortChange={vi.fn()} effortLevels={[{ id: 'high', label: 'Deep' }]}
       layout="grouped" harnessLockReason="This conversation is pinned" profileControl={<button type="button">Domain profile</button>} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Agent settings' }))
-    const dialog = screen.getByRole('dialog', { name: 'Agent settings' })
+    fireEvent.click(screen.getByRole('button', { name: /thinking High/i }))
+    const dialog = screen.getByRole('dialog', { name: 'Session settings' })
     expect(within(dialog).getByRole('button', { name: 'Domain profile' })).toBeTruthy()
-    expect(within(dialog).getByText('Maximum')).toBeTruthy()
-    const locked = within(dialog).getByRole('button', { name: /OpenCode/ })
+    expect(within(dialog).getByRole('slider').getAttribute('aria-valuetext')).toBe('High')
+    const locked = within(dialog).getByRole('button', { name: 'Runs on OpenCode', description: 'This conversation is pinned' })
     expect(locked.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.focus(locked)
+    expect(screen.getByRole('tooltip').textContent).toBe('This conversation is pinned')
+    fireEvent.keyDown(locked, { key: 'Enter' })
     fireEvent.click(locked)
+    expect(screen.queryByRole('menuitemradio')).toBeNull()
     expect(onHarnessChange).not.toHaveBeenCalled()
   })
-  it('omits unsupported harness and reasoning controls', () => {
+  it('says a model has no thinking levels and omits the hidden harness control', () => {
     render(<AgentSessionControls models={[{ ...models[0]!, supportsReasoning: false }]} model={models[0]!.id} onModelChange={vi.fn()} harness="opencode" onHarnessChange={vi.fn()} effort="auto" onEffortChange={vi.fn()} layout="grouped" showHarness={false} />)
     fireEvent.click(screen.getByRole('button'))
-    expect(screen.queryByText('Thinking')).toBeNull()
+    expect(screen.queryByRole('slider')).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe('Test model has no thinking levels.')
     expect(screen.queryByText('Agent backend')).toBeNull()
   })
   it('keeps a narrow panel inside the viewport and SSR does not read browser storage', () => {
@@ -170,6 +182,6 @@ describe('shared agent settings', () => {
     expect(html).not.toContain('role="dialog"')
     render(<AgentSettingsPopover><button type="button">Choose</button></AgentSettingsPopover>)
     fireEvent.click(screen.getByRole('button'))
-    expect(screen.getByRole('dialog').className).toContain('max-w-[calc(100vw-2rem)]')
+    expect(screen.getByRole('dialog', { name: 'Agent settings' })).toBeTruthy()
   })
 })

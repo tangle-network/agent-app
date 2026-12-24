@@ -9,7 +9,7 @@ import { HubActionReceiptCard, HubApprovalDock, HubApprovalReceipts, HubApproval
 
 const UNKNOWN: HubApprovalItem = {
   id: 'message:send', actionPath: 'gmail.send', providerId: 'gmail',
-  input: { to: 'ada@example.com', subject: 'Pilot terms', body: 'Hello Ada' },
+  input: { to: 'rowan@example.com', subject: 'Pilot terms', body: 'Hello Rowan' },
   phase: 'unknown', error: 'Could not confirm whether the provider accepted the request',
   // A partial result is not evidence that the whole operation succeeded.
   result: { id: 'partial-result', url: 'https://example.com/result' },
@@ -22,12 +22,12 @@ describe('uncertain Hub outcomes', () => {
   it('keeps uncertainty separate from confirmed failure or success in the shared receipt', () => {
     expect(hubActionReceipt(UNKNOWN)).toEqual({
       provider: { id: 'gmail', name: 'Gmail' }, status: 'unknown',
-      title: 'May have run: Send email to ada@example.com', fields: [], warning: WARNING,
+      title: 'May have run: Send email to rowan@example.com', fields: [], warning: WARNING,
     })
     expect(hubActionReceipt({ ...UNKNOWN, phase: 'failed', error: 'Recipient rejected' }))
       .toMatchObject({ status: 'failed', title: 'Could not send email', error: 'Recipient rejected' })
-    expect(hubActionReceipt({ ...UNKNOWN, phase: 'done' })).toMatchObject({ status: 'done', title: 'Sent email to ada@example.com' })
-    expect(hubActionReceipt({ ...UNKNOWN, phase: 'denied' })).toMatchObject({ status: 'denied', title: 'Denied: Send email to ada@example.com' })
+    expect(hubActionReceipt({ ...UNKNOWN, phase: 'done' })).toMatchObject({ status: 'done', title: 'Sent email to rowan@example.com' })
+    expect(hubActionReceipt({ ...UNKNOWN, phase: 'denied' })).toMatchObject({ status: 'denied', title: 'Denied: Send email to rowan@example.com' })
   })
 
   it.each(['dock', 'collapsed row', 'expanded row', 'list', 'receipt', 'summary'] as const)('server-renders a persisted unknown outcome in the %s with its warning and no retry', (surface) => {
@@ -108,7 +108,7 @@ describe('uncertain Hub outcomes', () => {
     const unknown = screen.getByRole('region', { name: 'May have run' })
     expect(within(unknown).getByText(WARNING)).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'Failed' })).queryByText(WARNING)).toBeNull()
-    expect(within(screen.getByRole('region', { name: 'Done' })).getByText('Sent email to ada@example.com')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Done' })).getByText('Sent email to rowan@example.com')).toBeTruthy()
     fireEvent.click(within(unknown).getByRole('button'))
     expect(onSelect).toHaveBeenCalledWith(UNKNOWN)
     unmount()

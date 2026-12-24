@@ -54,10 +54,10 @@ describe('presentHubAction', () => {
   })
 
   it('reads an email send as recipients, subject and body', () => {
-    const shown = presentHubAction(item('gmail.send', { to: ['ada@acme.com', 'bo@acme.com'], cc: ['cy@acme.com'], subject: 'Pilot', body: 'Hello' }))
-    expect(shown.title).toBe('Send email to ada@acme.com and 1 more')
-    expect(shown.preview).toEqual({ kind: 'email', to: ['ada@acme.com', 'bo@acme.com'], cc: ['cy@acme.com'], bcc: [], subject: 'Pilot', body: 'Hello', html: false, reply: false })
-    expect(presentHubAction(item('outlook-mail.create_draft', { to: 'ada@acme.com', subject: 'x', body: 'y' })).title).toBe('Save draft to ada@acme.com')
+    const shown = presentHubAction(item('gmail.send', { to: ['rowan@example.com', 'reviewer@example.com'], cc: ['editor@example.com'], subject: 'Pilot', body: 'Hello' }))
+    expect(shown.title).toBe('Send email to rowan@example.com and 1 more')
+    expect(shown.preview).toEqual({ kind: 'email', to: ['rowan@example.com', 'reviewer@example.com'], cc: ['editor@example.com'], bcc: [], subject: 'Pilot', body: 'Hello', html: false, reply: false })
+    expect(presentHubAction(item('outlook-mail.create_draft', { to: 'rowan@example.com', subject: 'x', body: 'y' })).title).toBe('Save draft to rowan@example.com')
   })
 
   it('reads posts in their channel', () => {
@@ -79,15 +79,15 @@ describe('presentHubAction', () => {
       .toBe('Create voice memo (Quinn, 4 s)')
     expect(presentHubAction(item('phony.start_outbound_call', { toNumber: '+14155550134', mission: { goal: 'Confirm the demo' } })))
       .toMatchObject({ title: 'Call +14155550134', preview: { kind: 'call', purpose: 'Confirm the demo' } })
-    expect(presentHubAction(item('google-calendar.create_event', { summary: 'Demo', start: '2026-10-14T15:00:00Z', end: '2026-10-14T15:30:00Z', attendees: ['ada@acme.com'] })))
-      .toMatchObject({ title: 'Book “Demo”', provider: { name: 'Google Calendar' }, preview: { kind: 'event', attendees: ['ada@acme.com'] } })
+    expect(presentHubAction(item('google-calendar.create_event', { summary: 'Demo', start: '2026-10-14T15:00:00Z', end: '2026-10-14T15:30:00Z', attendees: ['rowan@example.com'] })))
+      .toMatchObject({ title: 'Book “Demo”', provider: { name: 'Google Calendar' }, preview: { kind: 'event', attendees: ['rowan@example.com'] } })
   })
 
   it('names ph0ny voice agents and clones in its own words', () => {
     expect(presentHubAction(item('phony.create_agent', { name: 'Quinn' })).title).toBe('Create voice agent “Quinn”')
     expect(hubActionReceipt(item('phony.create_agent', { name: 'Quinn' }, { phase: 'done', result: { id: 'agent-1' } })).title).toBe('Created voice agent')
     expect(presentHubAction(item('phony.update_agent', { agentId: 'a1' })).title).toBe('Update a voice agent')
-    expect(presentHubAction(item('phony.clone_voice', { name: 'Drew' })).title).toBe('Clone your voice as “Drew”')
+    expect(presentHubAction(item('phony.clone_voice', { name: 'Rowan' })).title).toBe('Clone your voice as “Rowan”')
   })
 
   it('falls back to the action name and scalar fields for any Hub provider', () => {
@@ -149,13 +149,13 @@ describe('hubActionReceipt', () => {
   })
 
   it('reports sends, payments and failures in plain words', () => {
-    expect(hubActionReceipt(item('gmail.send', { to: 'ada@acme.com', subject: 'Pilot', body: 'x' }, { phase: 'done', result: { id: 'm1' } })))
-      .toMatchObject({ title: 'Sent email to ada@acme.com', fields: [{ label: 'Subject', value: 'Pilot' }] })
+    expect(hubActionReceipt(item('gmail.send', { to: 'rowan@example.com', subject: 'Pilot', body: 'x' }, { phase: 'done', result: { id: 'm1' } })))
+      .toMatchObject({ title: 'Sent email to rowan@example.com', fields: [{ label: 'Subject', value: 'Pilot' }] })
     expect(hubActionReceipt(item('stripe.payment-links.create', { lineItems: [] }, { phase: 'done', result: { url: 'https://buy.stripe.com/x', status: 'active' } })))
       .toMatchObject({ title: 'Created payment link', href: 'https://buy.stripe.com/x' })
-    expect(hubActionReceipt(item('gmail.send', { to: 'ada@acme.com' }, { phase: 'failed', error: 'Recipient rejected' })))
+    expect(hubActionReceipt(item('gmail.send', { to: 'rowan@example.com' }, { phase: 'failed', error: 'Recipient rejected' })))
       .toEqual({ provider: { id: 'gmail', name: 'Gmail' }, status: 'failed', title: 'Could not send email', fields: [], error: 'Recipient rejected' })
-    expect(hubActionReceipt(item('gmail.send', { to: 'ada@acme.com' }, { phase: 'denied' })).title).toBe('Denied: Send email to ada@acme.com')
+    expect(hubActionReceipt(item('gmail.send', { to: 'rowan@example.com' }, { phase: 'denied' })).title).toBe('Denied: Send email to rowan@example.com')
   })
 })
 

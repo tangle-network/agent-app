@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { Check, KeyRound, Search, ShieldCheck, Ticket, X } from 'lucide-react'
+import { Check, KeyRound, Search, ShieldCheck, X } from 'lucide-react'
 import { Button, Input, Label } from '@tangle-network/ui/primitives'
 import { ChoicePicker } from '../web-react/agent-session-controls'
 import { ProviderLogo } from '../web-react/provider-logo'
@@ -90,12 +90,9 @@ export function providerSource(provider: { id: string; label: string; kind?: 'su
   const api = provider.kind === 'api-key'
   const vendor = provider.id.replace(/^key\//, '').replace(/-coding-plan$|-api$/, '')
   const name = provider.label.replace(/\s+API key$/i, '')
-  const known = /^(?:anthropic|openai|openrouter|google|zai|deepseek|mistral|moonshot|xai|groq|cohere)$/.test(vendor)
-  const Fallback = api ? KeyRound : Ticket
   return {
     value: provider.id, label: name, description: api ? 'API key' : 'Subscription', group: api ? 'API key' : 'Subscription',
-    icon: known ? <span aria-hidden><ProviderLogo provider={vendor === 'moonshot' ? 'kimi' : vendor} size={22}/></span>
-      : <Fallback aria-hidden className="size-5 text-primary"/>,
+    icon: <span aria-hidden><ProviderLogo provider={vendor} size={22}/></span>,
   }
 }
 

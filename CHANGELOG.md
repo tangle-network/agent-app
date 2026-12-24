@@ -1,5 +1,161 @@
 # Changelog
 
+## 4.0.211
+
+- Add a responsive settings dialog (#1804)
+- Assistant says it needs credit before you type, and keeps what you typed (#1822)
+- Bump hono from 4.13.16 to 4.13.26 (#1805)
+
+## 4.0.210
+
+- Let an app without the companion panel drop its code (#1821)
+
+## 4.0.209
+
+- Regenerate the reference docs for three new modules (#1820)
+
+## 4.0.208
+
+- Use a past date in the provider limit test (#1819)
+
+## 4.0.207
+
+- Build the picker, popover and load boundary as their own modules (#1818)
+
+## 4.0.206
+
+- Join a cut reply only when the model shows where it goes on (#1817)
+- Finish a chat reply that ran out of length (#1816)
+
+## 4.0.205
+
+- Default hosted agents to a model that answers (#1812)
+
+## 4.0.204
+
+- Never tell a program its approval expired as the owner approves it (#1814)
+
+## 4.0.203
+
+- Leave models with no chat endpoint out of the chat list (#1813)
+
+## 4.0.202
+
+- Offer thinking on a model whose levels the Router lists (#1811)
+
+## 4.0.201
+
+- Show a model row as a name, a price and why it cannot run (#1810)
+
+## 4.0.200
+
+- Show a model we cannot serve now, with the reason, instead of hiding it (#1808)
+
+## 4.0.199
+
+- End an unclosed tool span where it was last seen (#1809)
+
+## 4.0.198
+
+- Keep effortLevelsFromIds as the way to pass a host's own levels (#1807)
+
+## 4.0.197
+
+- Ask for the answer when a chat turn stops after a tool (#1806)
+
+## 4.0.196
+
+- Keep a task moving for days until its outcome is verified (#1803)
+- Keep the activity row indent private to its component [skip release] (#1802)
+
+## 4.0.195
+
+- Let workspaces keep chat titles on one line (#1801)
+
+## 4.0.194
+
+- Restore coding agent search and available counts in chat (#1800)
+
+## 4.0.193
+
+- Give work summaries the same type scale as the conversation (#1799)
+
+## 4.0.192
+
+- Let apps add links to the shared account menu (#1798)
+
+## 4.0.191
+
+- Let workspace hosts remember each sidebar disclosure (#1796)
+
+## 4.0.190
+
+- Release a caller-selected commit at or behind the event's (#1791)
+- Report a computer step lost at its cap as the cap, regenerate the docs, and drop two unused exports (#1795)
+- Adopt the shared menu's one-font states, selected-row fill and flyout spacing, and fold grouped chats into one Chats button (#1794)
+- Find each chat in the workspace menu by its title again, and follow the shared menu's phone names in the generated-app proof (#1793)
+
+## 4.0.189
+
+- Preserve questions pasted with files and support custom composer previews (#1792)
+
+## 4.0.188
+
+- Record the brand 1.31.30 theme source so the package build passes (#1789)
+- Keep a one-line chat draft on the same row as the Send button (#1787)
+
+## 4.0.187
+
+- Show each chat's state, time and last words in the workspace menu (#1786)
+
+## 4.0.186
+
+- Hold a turn's admission lease only while its request forwards it, so an orphaned answer lands at the next poll (#1784)
+
+## 4.0.185
+
+- Choose the agent, model and thinking level inside the composer (#1785)
+
+## 4.0.184
+
+- Check the signed-in account by name on desktop and mobile (#1783)
+
+## 4.0.183
+
+- Show how many agents the selected model can use in a searchable menu (#1782)
+
+## 4.0.182
+
+- Chat shows new words, thoughts and tool output as they arrive (#1781)
+
+## 4.0.181
+
+- Show shared product logos in agent and model pickers (#1779)
+
+## 4.0.180
+
+- Open the shared account menu from the sidebar and phone header (#1778)
+
+## 4.0.179
+
+- Open composer settings in a sheet on phones (#1777)
+
+## 4.0.178
+
+- Start the chat composer on one line and put attachments inside it (#1776)
+
+## 4.0.177
+
+- Reopen the current address choices with arrow keys after Escape (#1774)
+
+## 4.0.176
+
+- Align workspace navigation and show recent chat status (#1773)
+
+## 4.0.175
+
+- Let a named caret open ChoicePicker beside an independent label (#1771)
+
 ## 4.0.174
 
 - Show all agent choices and explain why unavailable ones are disabled (#1770)

@@ -243,6 +243,9 @@ function agentRoutes(shared: Shared) {
     const raw = /^Bearer (ak_[0-9a-f]{32})$/.exec(request.headers.get('authorization') ?? '')?.[1]
     if (!raw) return json({ error: 'invalid_request', error_description: 'Send the api_key from start as a Bearer token.' }, 400)
     const hash = await options.hashKey(raw)
+    // Approval ends the request and starts the key in one write. Read the request first: read second, it could be gone
+    // while the key was still seen as inactive, and the program was told to stop just as its owner approved it.
+    const row = await db.prepare('SELECT * FROM agent_pairing WHERE key_hash=?').bind(hash).first<PairingRow>()
     const key = await options.keys.findByHash(hash)
     if (key?.expiresAt && key.expiresAt.getTime() > Date.now()) {
       const claim = await options.claimRequest(key.id)
@@ -256,7 +259,6 @@ function agentRoutes(shared: Shared) {
         api: options.apiUrl, manage_url: options.manageUrl,
       })
     }
-    const row = await db.prepare('SELECT * FROM agent_pairing WHERE key_hash=?').bind(hash).first<PairingRow>()
     const at = now()
     if (!row || row.expires_at <= at) return json({ error: 'expired_token' }, 400)
     if (row.state === 'denied') return json({ error: 'access_denied' }, 400)

@@ -196,16 +196,9 @@ export interface ChatComposerProps {
   seed?: string | null
   onSeedApplied?: () => void
 
-  /** Inline controls (e.g. `<ModelPicker/>` + `<EffortPicker/>` or
-   *  `<AgentSessionControls/>`). */
+  /** Inline controls (`<AgentSessionControls/>`). */
   controls?: ReactNode
-  /**
-   * Where {@link controls} sit. `inline` (default) puts them on the card's own
-   * action row, beside attach and Send — the model a turn will use reads as
-   * part of the input rather than as a separate widget floating above it.
-   * `above` keeps them outside the card, for a host that wants the input to be
-   * nothing but the input.
-   */
+  /** @deprecated Controls always sit inside the composer. */
   controlsPlacement?: 'above' | 'inline'
 
   /** Attachments are opt-in: pass `onAttach` to show the attach button, accept
@@ -218,6 +211,9 @@ export interface ChatComposerProps {
   renderAttachButton?: (picker: { openFilePicker: () => void; disabled: boolean }) => ReactNode
   onAttachFolder?: (files: FileList) => void
   pendingFiles?: ComposerFile[]
+  /** Replace the built-in chips for a nonempty queue. The host renders remove,
+   * retry and status affordances. Staging and send readiness are unchanged. */
+  renderPendingFiles?: (files: readonly ComposerFile[]) => ReactNode
   onRemoveFile?: (id: string) => void
   /** Pass it and a chip with `status: 'error'` gains a retry button. */
   onRetryFile?: (id: string) => void
@@ -285,7 +281,7 @@ export interface ChatComposerProps {
   /** Focus the input on mount — for a surface whose whole job is the input
    *  (an entry/hero composer), never for one docked under a transcript. */
   autoFocus?: boolean
-  /** Rows the input shows before it grows. Default 2. */
+  /** Rows the input shows before it grows. Default 1. */
   minRows?: number
   /** Pixel height the input grows to before it scrolls. Default 168. */
   maxHeight?: number
@@ -348,14 +344,9 @@ export interface ChatComposerProps {
   floating?: boolean
   /** Send button label. Default "Send". */
   sendLabel?: string
-  /** Send control shape. `pill` (default) is the labeled button; `icon` is the
-   *  34px circular inverted arrow (streaming: circular outlined stop) — the
-   *  grammar sandbox-ui's legacy AgentComposer used and the current agent-app
-   *  canon for new surfaces. */
+  /** The shared icon action is the default. Use pill to display the action's label. */
   sendVariant?: 'pill' | 'icon'
-  /** Circular icon send colour. `contrast` (default) preserves the inverted
-   *  foreground/background canon; `primary` opts into the host brand tokens.
-   *  The labeled pill already uses primary and is unchanged. */
+  /** Override the shared send colour with the host's contrast or primary tokens. */
   sendTone?: 'contrast' | 'primary'
   className?: string
 }

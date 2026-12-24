@@ -63,7 +63,7 @@ function betterAuthBackedStore(auth: TestAuth): TangleSsoAccountStore {
 
 const ssoClient: TangleSsoAuthClient = {
   authorizeUrl: ({ state }) => `https://id.example/cross-site/authorize?state=${encodeURIComponent(state)}`,
-  exchange: async () => ({ apiKey: 'sk-tan-key', emailVerified: true, user: { id: 'tu_1', email: 'ada@example.com', name: 'Ada' } }),
+  exchange: async () => ({ apiKey: 'sk-tan-key', emailVerified: true, user: { id: 'tu_1', email: 'rowan@example.com', name: 'Rowan Vale' } }),
 }
 
 async function loginThroughCallback(handlers: TangleSsoHandlers, origin: string): Promise<Response> {
@@ -119,7 +119,7 @@ describe('SSO session cookie ↔ better-auth contract', () => {
     expect(signature.endsWith('=')).toBe(true)
 
     const session = await getSessionWith(auth, cookieHeaderFrom(res))
-    expect(session?.user.email).toBe('ada@example.com')
+    expect(session?.user.email).toBe('rowan@example.com')
   })
 
   it('insecure mode: unprefixed signed cookie round-trips', async () => {
@@ -139,7 +139,7 @@ describe('SSO session cookie ↔ better-auth contract', () => {
     expect(sessionSetCookie).toBeDefined()
 
     const session = await getSessionWith(auth, cookieHeaderFrom(res))
-    expect(session?.user.email).toBe('ada@example.com')
+    expect(session?.user.email).toBe('rowan@example.com')
   })
 
   it('createBetterAuthSessionCookieMinter: app-prefixed cookie round-trips through auth.api.getSession', async () => {
@@ -166,15 +166,15 @@ describe('SSO session cookie ↔ better-auth contract', () => {
     }
 
     const session = await getSessionWith(auth, cookieHeaderFrom(res))
-    expect(session?.user.email).toBe('ada@example.com')
+    expect(session?.user.email).toBe('rowan@example.com')
   })
 
   it('negative control: a raw unsigned cookie (the pre-seam behavior) reads back as a null session', async () => {
     const auth = makeAuth('http://localhost:3000')
     const store = betterAuthBackedStore(auth)
     const { userId } = await store.upsertUserByEmail({
-      email: 'ada@example.com',
-      name: 'Ada',
+      email: 'rowan@example.com',
+      name: 'Rowan Vale',
       tangleUserId: 'tu_1',
       resolution: { kind: 'create' },
     })

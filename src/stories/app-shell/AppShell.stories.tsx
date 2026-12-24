@@ -1,17 +1,7 @@
-/**
- * App Shell — the design-evaluation centerpiece. The package ships no generic
- * app-shell component; these stories compose one at story level from package
- * primitives (`ChatMessages`, `ChatComposer` from `../../web-react`, the brand
- * mark from `../../brand`) over the story-local shell in `./shell`, so the
- * spacing / consolidation / sidebar-config critique happens against something
- * that looks like a real production agent app.
- *
- * One story per domain state (populated / streaming / empty / proposal
- * pending), a sidebar-variant composite, and a mobile-viewport story.
- */
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
-import { ChevronDown } from 'lucide-react'
+import type { Harness } from '../../harness'
+import { AgentSessionControls } from '../../web-react/agent-session-controls'
 import {
   ChatComposer,
   ChatMessages,
@@ -19,7 +9,7 @@ import {
   type ChatUiMessage,
   type ProposalApprovalHandlers,
 } from '../../web-react'
-import { AppShell, AppSidebar, type AppShellProps } from './shell'
+import { AppShell, type AppShellProps } from './shell'
 import {
   chatThread,
   proposalAwaitingApprovalMessage,
@@ -37,13 +27,9 @@ const meta: Meta<typeof AppShell> = {
     sections: shellSections,
     activeSessionId: 'launch-poster',
     pendingApprovals: 0,
-    user: { name: 'Drew Stone', email: 'drew@tangle.tools' },
-    onNewChat: () => console.log('new-chat'),
-    onSelectSession: (id) => console.log('select-session', id),
+    user: { name: 'Rowan Vale', email: 'rowan@example.com' },
     onToggleCollapse: () => console.log('toggle-collapse'),
-    onOpenApprovals: () => console.log('open-approvals'),
     onOpenSettings: () => console.log('open-settings'),
-    onOpenAccount: () => console.log('open-account'),
   },
 }
 
@@ -51,22 +37,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 // ── shared scene ──────────────────────────────────────────────────────────────
-
-const controlChipClass =
-  'inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs text-muted-foreground transition hover:bg-accent hover:text-foreground'
-
-const composerControls = (
-  <>
-    <button type="button" onClick={() => console.log('pick-model')} className={controlChipClass}>
-      Claude Opus 4
-      <ChevronDown className="h-3 w-3" />
-    </button>
-    <button type="button" onClick={() => console.log('pick-effort')} className={controlChipClass}>
-      Effort: High
-      <ChevronDown className="h-3 w-3" />
-    </button>
-  </>
-)
 
 interface SceneProps {
   args: AppShellProps
@@ -87,6 +57,13 @@ interface SceneProps {
  */
 function ShellScene({ args, messages, streaming = false, approval, emptyState, quiet = false }: SceneProps) {
   const [collapsed, setCollapsed] = useState(false)
+  const [model, setModel] = useState(shellModels[0]!.id)
+  const [agent, setAgent] = useState('editor')
+  const [harness, setHarness] = useState<Harness>('opencode')
+  const [effort, setEffort] = useState('high')
+  const composerControls = <AgentSessionControls models={shellModels} model={model} onModelChange={setModel}
+    agents={{ value: agent, onChange: setAgent, options: [{ value: 'editor', label: 'Editor' }, { value: 'review', label: 'Reviewer' }] }}
+    harness={harness} onHarnessChange={setHarness} effort={effort} onEffortChange={setEffort} />
   return (
     <AppShell
       {...args}
@@ -240,44 +217,6 @@ export const ProposalPending: Story = {
         onReject: (proposalId, toolCallId) => console.log('reject', proposalId, toolCallId),
       }}
     />
-  ),
-}
-
-// ── composites ────────────────────────────────────────────────────────────────
-
-/** The sidebar configuration matrix side by side: comfortable vs compact row
- *  rhythm, and the collapsed icon rail. This is the sidebar-config critique
- *  surface — judge row padding, section spacing, and affordance sizing here. */
-export const SidebarVariants: Story = {
-  name: 'Sidebar variants',
-  parameters: { layout: 'padded' },
-  render: () => (
-    <div className="flex flex-wrap items-start gap-8">
-      {[
-        { label: 'Expanded · comfortable', props: {} },
-        { label: 'Expanded · compact', props: { density: 'compact' as const } },
-        { label: 'Collapsed rail', props: { collapsed: true } },
-      ].map((variant) => (
-        <div key={variant.label} className="flex flex-col gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{variant.label}</p>
-          <div className="h-[720px] overflow-hidden rounded-xl border border-border shadow-sm">
-            <AppSidebar
-              sections={shellSections}
-              activeId="launch-poster"
-              pendingApprovals={2}
-              user={{ name: 'Drew Stone', email: 'drew@tangle.tools' }}
-              onNewChat={() => console.log('new-chat')}
-              onSelectSession={(id) => console.log('select-session', id)}
-              onToggleCollapse={() => console.log('toggle-collapse')}
-              onOpenApprovals={() => console.log('open-approvals')}
-              onOpenSettings={() => console.log('open-settings')}
-              onOpenAccount={() => console.log('open-account')}
-              {...variant.props}
-            />
-          </div>
-        </div>
-      ))}
-    </div>
   ),
 }
 

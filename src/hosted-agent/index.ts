@@ -67,7 +67,7 @@ export const DEFAULT_BOX_POLICY: BoxPolicy = {
 /** Legacy default. Hosts running several assistants should supply their own namespace. */
 export const PERSON_KEY_PREFIX = 'hosted:'
 export const CONVERSATION_TOOLS_OFF = ['bash', 'glob', 'grep', 'task', 'todowrite', 'webfetch', 'skill'] as const
-export const DEFAULT_HOSTED_MODEL = 'openai/gpt-5.6-luna'
+export const DEFAULT_HOSTED_MODEL = 'google/gemini-3.8-flash'
 
 function conversationProfile(profile: AgentProfile): AgentProfile {
   return {

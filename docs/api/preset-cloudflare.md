@@ -4,7 +4,7 @@
 
 Source: `src/preset-cloudflare/index.ts`
 
-49 exports.
+50 exports.
 
 ### `CloudflareHeadersRule`
 
@@ -228,6 +228,14 @@ interface EnsureCloudflareWorkflowInstanceResult
 
 ```ts
 number
+```
+
+### `NATIVE_COMPLETION_PROJECTION_LEASE_MS`
+
+`const` — How long the projection lease lasts after the request last renewed it.
+
+```ts
+20000
 ```
 
 ### `nativeCompletionCheckpoint`

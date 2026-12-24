@@ -1,6 +1,5 @@
 /** Chronological text, tool, and notice segments within one turn. */
 import { useMemo, type ReactNode } from 'react'
-import { useSmoothText } from './smooth-text'
 import { pendingApprovalOf, toolCallFailed, ToolCallCard } from './chat-tool-call'
 import { ReasoningRow } from './reasoning-row'
 import { ChevronDown } from './control-glyphs'
@@ -24,24 +23,19 @@ function StreamingCaret() {
 /** Only this text run re-renders between network updates. */
 export function AnswerText({
   content,
-  streaming,
   showCaret,
   renderBody,
   messageClassName,
 }: {
   content: string
-  streaming: boolean
   showCaret: boolean
   renderBody: (content: string) => ReactNode
   messageClassName: string
 }) {
-  const text = useSmoothText(content, streaming)
-  const body = useMemo(() => renderBody(text), [renderBody, text])
+  const body = useMemo(() => renderBody(content), [renderBody, content])
   return (
     <div data-chat-content="assistant" className={messageClassName}>
       {body}
-      {/* Gate on showCaret (not the smoothed `text`, which is '' on the first
-          frame) so the caret is steady from the start instead of flickering. */}
       {showCaret && <StreamingCaret />}
     </div>
   )
@@ -113,7 +107,7 @@ export function SegmentedBody({
       ? [...segments, ...leftoverToolCalls.map((call): ChatMessageSegment => ({ kind: 'tool', call }))]
       : segments
     return (
-      <div className="flex flex-col gap-2">
+      <div className={`flex flex-col gap-2 ${messageClassName}`}>
         <ActivityTimeline
           segments={all}
           streaming={streaming}
@@ -123,7 +117,6 @@ export function SegmentedBody({
               <AnswerText
                 key={`text-${index}`}
                 content={content}
-                streaming={live}
                 showCaret={showCaret && live}
                 renderBody={renderBody}
                 messageClassName={live ? messageClassName : `${messageClassName} agent-stream-in`}
@@ -150,7 +143,7 @@ export function SegmentedBody({
       approval={approval}
       onOpenRun={onToolCallClick}
       renderers={toolRenderers}
-      staggerIndex={index}
+      staggerIndex={streaming ? 0 : index}
     />
   )
   // Group consecutive tool segments so a run of many tool calls (a
@@ -217,11 +210,10 @@ export function SegmentedBody({
         <AnswerText
           // Segments only ever append within a turn, so the index is a stable
           // key — a finalized run keeps its slot as later runs/tools are added,
-          // so its smooth-text state isn't reset.
+          // so React keeps the existing prose node.
           key={`text-${g.index}`}
           content={g.content}
           // Only the trailing run of the live turn types out + shows the caret.
-          streaming={live}
           showCaret={showCaret && live}
           renderBody={renderBody}
           messageClassName={live ? messageClassName : `${messageClassName} agent-stream-in`}

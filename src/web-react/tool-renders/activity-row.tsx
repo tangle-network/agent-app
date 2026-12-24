@@ -3,10 +3,10 @@
  * stays when the row opens; the chevron sits at the trailing edge. A running step shimmers, counts up, and draws a
  * hairline under itself. Opened, it shows the renderer's card and the masked Details.
  *
- * Built beside `RunRowShell` (`@tangle-network/ui/run`) on the same geometry (8px inset, 22px glyph slot, 14px
- * glyph, 14px text) because that shell hides its glyph while open and puts the chevron in the glyph's slot.
+ * The 22px slot stays centered on the timeline rail. Text and glyphs follow the transcript scale.
  */
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { TRANSCRIPT_TEXT } from '@tangle-network/ui/chat'
 import { Markdown } from '@tangle-network/ui/markdown'
 import { BrainGlyph } from '../control-glyphs'
 import { BanGlyph, ChevronGlyph } from './glyphs'
@@ -56,10 +56,10 @@ export function callSpan(calls: readonly ResolvedCall[]): { start?: number; end?
   return { start, end }
 }
 
-const ROW = 'group/row flex min-h-8 w-full min-w-0 items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-left text-sm'
-const SLOT = 'relative z-[1] flex size-[1.375rem] shrink-0 items-center justify-center rounded-full bg-background [&_svg]:size-3.5'
+export const ROW = `group/row flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-left ${TRANSCRIPT_TEXT}`
+export const SLOT = 'relative z-[1] flex size-[1.375rem] shrink-0 items-center justify-center rounded-full bg-background [&_svg]:size-[1.125em]'
 /** Cards and error lines start under the sentence, past the glyph slot. */
-export const ROW_INDENT = 'ml-[2.375rem]'
+const ROW_INDENT = 'ml-[2.375rem]'
 
 function objectsOf(summary: ToolSummary) {
   return summary.object ? (Array.isArray(summary.object) ? summary.object : [summary.object]) : []
@@ -74,7 +74,7 @@ export function Sentence({ summary, running, labels = DEFAULT_MASK_LABELS }: { s
   return (
     // Wraps rather than clipping: on a phone the object moves to a second line whole instead of losing its words.
     <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0.5">
-      <span className={`whitespace-nowrap text-muted-foreground transition-colors group-hover/row:text-foreground ${running ? 'agent-shimmer' : ''}`}>
+      <span className={`min-w-0 [overflow-wrap:anywhere] text-muted-foreground transition-colors group-hover/row:text-foreground ${running ? 'agent-shimmer' : ''}`}>
         {summary.verb}
       </span>
       {shown.map((o, i) => (
@@ -83,8 +83,8 @@ export function Sentence({ summary, running, labels = DEFAULT_MASK_LABELS }: { s
           <ObjectChip object={o} labels={labels} />
         </span>
       ))}
-      {objects.length > 2 && <span className="shrink-0 whitespace-nowrap text-muted-foreground">and {objects.length - 1} more</span>}
-      {meta.length > 0 && <span className="shrink-0 whitespace-nowrap text-muted-foreground">· {meta.join(' · ')}</span>}
+      {objects.length > 2 && <span className="min-w-0 [overflow-wrap:anywhere] text-muted-foreground">and {objects.length - 1} more</span>}
+      {meta.length > 0 && <span className="min-w-0 [overflow-wrap:anywhere] text-muted-foreground">· {meta.join(' · ')}</span>}
     </span>
   )
 }
@@ -122,10 +122,10 @@ export function ActivityRow({ calls, renderer, ctx, className = '', style, defau
         {elapsed !== undefined && elapsed >= 1000 && (
           <span className={`shrink-0 font-mono text-xs tabular-nums ${running ? 'text-[var(--accent-text)]' : 'text-muted-foreground'}`}>{formatDuration(elapsed)}</span>
         )}
-        <ChevronGlyph className={`size-3.5 shrink-0 text-muted-foreground transition-[transform,opacity] ${open ? 'rotate-90 opacity-100' : 'opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 [@media(hover:none)]:opacity-50'}`} />
+        <ChevronGlyph className={`size-[1.125em] shrink-0 text-muted-foreground transition-[transform,opacity] ${open ? 'rotate-90 opacity-100' : 'opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 [@media(hover:none)]:opacity-50'}`} />
       </button>
       {running && <LiveHairline />}
-      {errorText && !open && <p className={`${ROW_INDENT} pb-1 pr-2 text-[13px] leading-snug text-[var(--surface-danger-text)]`}>{errorText}</p>}
+      {errorText && !open && <p className={`${ROW_INDENT} pb-1 pr-2 ${TRANSCRIPT_TEXT} [overflow-wrap:anywhere] text-[var(--surface-danger-text)]`}>{errorText}</p>}
       {open && (
         <div className={`${ROW_INDENT} mb-2 mt-1 overflow-hidden rounded-[var(--radius-lg)] border border-border bg-[var(--md3-surface-container)]`}>
           {card}
@@ -180,7 +180,7 @@ export function ThinkingRow({ text, startedAt, endedAt, live, renderText }: {
           <span className="shrink-0 text-muted-foreground group-hover/row:text-foreground">{label}</span>
           <span className="min-w-0 truncate text-muted-foreground/80">· {preview(text)}</span>
         </span>
-        <ChevronGlyph className={`size-3.5 shrink-0 text-muted-foreground transition-[transform,opacity] ${open ? 'rotate-90' : 'opacity-0 group-hover/row:opacity-100 [@media(hover:none)]:opacity-50'}`} />
+        <ChevronGlyph className={`size-[1.125em] shrink-0 text-muted-foreground transition-[transform,opacity] ${open ? 'rotate-90' : 'opacity-0 group-hover/row:opacity-100 [@media(hover:none)]:opacity-50'}`} />
       </button>
       {open && (
         <div className={`${ROW_INDENT} mb-2 mt-1 max-h-[min(28rem,60dvh)] overflow-y-auto rounded-[var(--radius-lg)] border border-border bg-[var(--md3-surface-container)] px-4 py-3 text-[15px] leading-relaxed text-foreground`}>

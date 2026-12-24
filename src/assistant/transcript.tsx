@@ -73,7 +73,7 @@ function toolCallOf(message: ChatMessage): ChatToolCallInfo | null {
     ...(message.tool.args ? { args: message.tool.args } : {}),
     ...(message.tool.outcome
       ? { result: adaptToolResult(message.tool.outcome) }
-      : {}),
+      : message.tool.output !== undefined ? { result: message.tool.output } : {}),
   };
 }
 
@@ -122,7 +122,7 @@ export function buildAssistantTimeline(
   view.messages.forEach((message, index) => {
     if (message.role === "user") {
       items.push({ id: message.id, kind: "message", role: "user", content: message.text });
-      if (index === lastUser && view.reasoning) {
+      if (index === lastUser && view.reasoning && !view.messages.slice(index + 1).some(m => m.role === "reasoning")) {
         items.push({
           id: `${message.id}-reasoning`,
           kind: "custom",
@@ -131,6 +131,10 @@ export function buildAssistantTimeline(
           content: <ReasoningRow text={view.reasoning} thinking={view.isThinking} />,
         });
       }
+      return;
+    }
+    if (message.role === "reasoning") {
+      items.push({ id: message.id, kind: "custom", content: <ReasoningRow text={message.text} thinking={view.isStreaming && index === view.messages.length - 1} /> });
       return;
     }
     if (message.role === "assistant") {
@@ -234,6 +238,6 @@ export function AssistantTranscript({
   // 12px past it and their expanded cards keep 12px from the panel edge, in
   // line with the composer card below.
   return (
-    <AgentTimeline items={items} isThinking={view.isThinking} className="px-6" />
+    <AgentTimeline items={items} isThinking={view.isThinking && view.messages.at(-1)?.role !== "reasoning"} className="px-6" />
   );
 }

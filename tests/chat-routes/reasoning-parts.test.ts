@@ -77,22 +77,26 @@ describe('reasoning parts', () => {
       ) })
     const wire = await drain(producer.stream)
     expect(wire.filter(event => event.type === 'reasoning')).toEqual([
-      { type: 'reasoning', text: 'Need the ' }, { type: 'reasoning', text: 'count.' }, { type: 'reasoning', text: 'Four are ready.' },
+      { type: 'reasoning', text: 'Need the ', partId: 'thought-0' }, { type: 'reasoning', text: 'count.', partId: 'thought-0' }, { type: 'reasoning', text: 'Four are ready.', partId: 'thought-2' },
     ])
 
     const parts = producer.assistantParts!()
     const [first, tool, second] = parts as Array<{ type: string; text?: string; time?: Time; state?: { time: Time } }>
-    expect(first).toEqual({ type: 'reasoning', text: 'Need the count.', time: { start: expect.any(Number), end: expect.any(Number) } })
-    expect(second).toEqual({ type: 'reasoning', text: 'Four are ready.', time: { start: expect.any(Number), end: expect.any(Number) } })
+    expect(first).toEqual({ id: 'thought-0', type: 'reasoning', text: 'Need the count.', time: { start: expect.any(Number), end: expect.any(Number) } })
+    expect(second).toEqual({ id: 'thought-2', type: 'reasoning', text: 'Four are ready.', time: { start: expect.any(Number), end: expect.any(Number) } })
     // The first run ends no later than the tool starts; the second starts after the tool and ends before the turn does.
     expect(first!.time!.start).toBeLessThan(first!.time!.end)
     expect(first!.time!.end).toBeLessThanOrEqual(tool!.state!.time.start)
     expect(second!.time!.start).toBeGreaterThanOrEqual(tool!.state!.time.end)
     expect(second!.time!.start).toBeLessThan(second!.time!.end)
 
-    // A reload reads the saved parts back as one settled reasoning state spanning both runs.
+    // A loader can spread these rows onto ReasoningRow directly.
     expect(chatReasoningFromParts(parts)).toEqual({
-      text: 'Need the count.\n\nFour are ready.', startedAt: first!.time!.start, endedAt: second!.time!.end, thinking: false,
+      text: 'Four are ready.', startedAt: second!.time!.start, endedAt: second!.time!.end, thinking: false,
+      blocks: [
+        { text: 'Need the count.', startedAt: first!.time!.start, endedAt: first!.time!.end, thinking: false },
+        { text: 'Four are ready.', startedAt: second!.time!.start, endedAt: second!.time!.end, thinking: false },
+      ],
     })
   })
 
@@ -111,7 +115,7 @@ describe('reasoning parts', () => {
     })
     const wire = await drain(producer.stream)
     expect(wire.filter(event => event.type === 'reasoning')).toEqual([
-      { type: 'reasoning', text: 'Need the' }, { type: 'reasoning', text: ' count.' }, { type: 'reasoning', text: 'Timed by the harness.' },
+      { type: 'reasoning', text: 'Need the', partId: 'reasoning:r1' }, { type: 'reasoning', text: ' count.', partId: 'reasoning:r1' }, { type: 'reasoning', text: 'Timed by the harness.', partId: 'reasoning:r2' },
     ])
     const reasoningParts = producer.assistantParts!().filter(p => p.type === 'reasoning') as Array<{ text: string; time: Time }>
     expect(reasoningParts[0]).toMatchObject({ text: 'Need the count.', time: { start: expect.any(Number), end: expect.any(Number) } })
@@ -119,7 +123,7 @@ describe('reasoning parts', () => {
     expect(reasoningParts[1]).toMatchObject({ text: 'Timed by the harness.', time: { start: 5, end: 9 } })
   })
 
-  it('the client keeps one reasoning state: starts on the first delta, joins a run after a tool, ends on the answer', async () => {
+  it('the client starts a fresh thought after a tool and settles it when the answer begins', async () => {
     steppingClock()
     const states: ChatReasoningState[] = []
     const order: string[] = []
@@ -140,12 +144,13 @@ describe('reasoning parts', () => {
     expect(states.map(state => [state.text, state.thinking])).toEqual([
       ['Need the ', true],
       ['Need the count.', true],
-      ['Need the count.\n\nFour are ready.', true],
-      ['Need the count.\n\nFour are ready.', false],
+      ['Need the count.', false],
+      ['Four are ready.', true],
+      ['Four are ready.', false],
     ])
-    expect(states.every(state => state.startedAt === startedAt)).toBe(true)
-    expect(states.slice(0, 3).every(state => state.endedAt === undefined)).toBe(true)
-    expect(states[3]!.endedAt).toBeGreaterThan(startedAt)
+    expect(states[2]!.endedAt).toBeGreaterThan(startedAt)
+    expect(states[3]!.startedAt).toBeGreaterThanOrEqual(states[2]!.endedAt!)
+    expect(states[4]!.blocks?.map(block => block.text)).toEqual(['Need the count.', 'Four are ready.'])
   })
 
   it('ends thinking when the stream closes or fails without an answer, and never fires for a turn without reasoning', async () => {

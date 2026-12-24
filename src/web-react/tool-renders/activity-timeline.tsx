@@ -9,7 +9,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import type { ChatMessageSegment, ChatToolCallInfo } from '../chat-message-types'
 import { staggerStyle } from '../motion'
-import { ActivityRow, callSpan, ROW_INDENT, ThinkingRow } from './activity-row'
+import { ActivityRow, callSpan, ROW, SLOT, ThinkingRow } from './activity-row'
 import { ChevronGlyph, SparkGlyph } from './glyphs'
 import { formatDuration, plural } from './parts'
 import { staysInView, type ResolvedCall, type ResolvedTurn, type ToolContext, type ToolRegistry, type ToolRenderer } from './registry'
@@ -84,30 +84,36 @@ export function WorkSummary({ steps, ctx, mark, children }: { steps: Step[]; ctx
   const refused = rows.reduce((n, r) => n + r.calls.filter((c) => c.status === 'error').length, 0)
   const ms = spanOf(steps)
   const head = ms !== undefined && ms >= 1000 ? `Worked for ${formatDuration(ms)}` : 'Worked'
-  const facts = [plural(steps.length, 'step'), refused ? `${refused} refused, recovered` : ''].filter(Boolean).join(' · ')
   const strip = [...byKey.values()].slice(0, 8)
+  const showSentence = sentence && !open
   return (
-    <div data-work-summary="" data-state={open ? 'open' : 'closed'} className="relative">
+    <div data-work-summary="" data-state={open ? 'open' : 'closed'} className="@container relative">
       <button
         type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}
-        className="group/row flex min-h-8 w-full min-w-0 items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-left text-sm hover:bg-[var(--md3-surface-container)]"
+        className={`${ROW} cursor-pointer hover:bg-[var(--md3-surface-container)]`}
       >
-        <span className="relative z-[1] flex size-[1.375rem] shrink-0 items-center justify-center rounded-full bg-background text-[var(--accent-text)] [&_svg]:size-4">
+        <span className={`${SLOT} text-[var(--accent-text)] ${showSentence ? 'mt-[calc((1lh-1.375rem)/2)] self-start' : ''}`}>
           {mark ?? <SparkGlyph />}
         </span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground">
-          <span className="text-foreground">{head}</span> · {facts}
+        <span className="min-w-0 flex-1 text-muted-foreground">
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 flex-1">
+              <span className="font-medium text-foreground">{head}</span>{' '}
+              <span className="inline-block">· {plural(steps.length, 'step')}</span>
+              {refused > 0 && <span className="inline-block"> · {refused} refused, recovered</span>}
+            </span>
+            <span aria-hidden className="hidden shrink-0 items-center gap-1.5 @xs:flex [&_svg]:size-[1.125em]">
+              {strip.map(({ renderer }, i) => <span key={i} className={i < 4 ? 'flex' : 'hidden @xl:flex'}>{renderer.icon}</span>)}
+            </span>
+            <ChevronGlyph className={`size-[1.125em] shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
+          </span>
+          {showSentence && (
+            <span className="line-clamp-3 [overflow-wrap:anywhere]">
+              {sentence.charAt(0).toUpperCase() + sentence.slice(1)}
+            </span>
+          )}
         </span>
-        <span aria-hidden className="hidden shrink-0 items-center gap-1.5 text-muted-foreground sm:flex [&_svg]:size-3.5">
-          {strip.map(({ renderer }, i) => <span key={i} className="flex">{renderer.icon}</span>)}
-        </span>
-        <ChevronGlyph className={`size-3.5 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`} />
       </button>
-      {sentence && !open && (
-        <p className={`${ROW_INDENT} line-clamp-2 pb-1 pr-2 text-[13px] leading-snug text-muted-foreground`}>
-          {sentence.charAt(0).toUpperCase() + sentence.slice(1)}
-        </p>
-      )}
       {open && <div className="mt-0.5">{children}</div>}
     </div>
   )
@@ -141,7 +147,7 @@ export function ActivityTimeline({ segments, streaming, registry, renderText, re
   const lastIndex = segments.length - 1
 
   const step = (s: Step, i: number) => s.kind === 'row'
-    ? <ActivityRow key={s.key} calls={s.calls} renderer={s.renderer} ctx={ctx} className="agent-arrive" style={staggerStyle(Math.min(i, 8))} />
+    ? <ActivityRow key={s.key} calls={s.calls} renderer={s.renderer} ctx={ctx} className="agent-arrive" style={staggerStyle(streaming ? 0 : Math.min(i, 8))} />
     : <ThinkingRow key={s.key} text={s.text} startedAt={s.startedAt} endedAt={s.endedAt} renderText={renderThinking}
         live={streaming && s.index === lastIndex && s.endedAt === undefined} />
 

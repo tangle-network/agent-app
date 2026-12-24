@@ -14,6 +14,7 @@
  */
 
 import type { MentionOptions } from '@tiptap/extension-mention'
+import { clipboardProse } from './composer-file-accept'
 import type { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion'
 import type * as TiptapCore from '@tiptap/core'
 import type * as TiptapExtensionMention from '@tiptap/extension-mention'
@@ -115,9 +116,8 @@ export interface MentionEditorProps {
   slashListId?: string
   slashActiveId?: string
   /**
-   * Clipboard files pulled off a paste. Returns true when consumed so the
-   * editor suppresses its default text paste — the same funnel the textarea
-   * path routes through to `onAttach`.
+   * Returns true when files were handled. The editor still inserts any
+   * accompanying plain text through its normal paste transaction.
    */
   onPasteFiles?: (files: FileList) => boolean
 }
@@ -198,7 +198,7 @@ export function buildMentionExtension(
  *  keyboard feedback through `focus-within:`, so the editor clears its own
  *  outline and shadow instead of drawing a second ring inside the card. */
 const EDITOR_CLASS =
-  'w-full whitespace-pre-wrap break-words bg-transparent px-1.5 py-1 text-base leading-6 text-foreground focus:outline-none focus-visible:shadow-none'
+  'w-full whitespace-pre-wrap break-words bg-transparent px-1.5 py-1 text-[length:var(--type-composer,20px)] leading-7 text-foreground focus:outline-none focus-visible:shadow-none'
 
 /** Trailing debounce on the suggestion fetch so a fast typist doesn't hit the
  * provider once per keystroke. Fixed rather than a prop — 100ms is well under
@@ -338,12 +338,14 @@ function createMentionEditor(tiptap: TiptapModules): ComponentType<MentionEditor
             onSubmitRef.current()
             return true
           },
-          handlePaste: (_view, event) => {
-            const files = event.clipboardData?.files
-            if (files && files.length > 0 && onPasteFilesRef.current) {
-              return onPasteFilesRef.current(files)
-            }
-            return false
+          handlePaste: (view, event) => {
+            const data = event.clipboardData
+            if (!data?.files.length || !onPasteFilesRef.current?.(data.files)) return false
+            // Paste through the editor's plain-text transaction. No clipboard
+            // HTML, duplicate file handling, or replacement of mention pills.
+            const { text } = clipboardProse(data)
+            if (text) view.pasteText(text)
+            return true
           },
         },
         onUpdate: ({ editor }) => {
@@ -465,7 +467,7 @@ function createMentionEditor(tiptap: TiptapModules): ComponentType<MentionEditor
         <div ref={anchorRef} className="overflow-y-auto" style={{ maxHeight, minHeight }}>
           <EditorContent editor={editor} />
           {value.length === 0 && (
-            <div className="pointer-events-none absolute left-1.5 top-1 text-base leading-6 text-muted-foreground">
+            <div className="pointer-events-none absolute left-1.5 top-1 text-[length:var(--type-composer,20px)] leading-7 text-muted-foreground">
               {placeholder}
             </div>
           )}

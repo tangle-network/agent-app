@@ -168,7 +168,7 @@ describe('the four bases', () => {
   it('render as four different markers, in words and in glyph and in tone', () => {
     const records: Record<ProvenanceBasis, ProvenanceRecord> = {
       extracted: WAGES,
-      entered: { label: 'Filing status', display: 'Married filing jointly', basis: 'entered', sources: [{ label: 'Dana Whitfield' }] },
+      entered: { label: 'Filing status', display: 'Married filing jointly', basis: 'entered', sources: [{ label: 'Rowan Vale' }] },
       computed: TOTAL,
       asserted: INTEREST,
     }

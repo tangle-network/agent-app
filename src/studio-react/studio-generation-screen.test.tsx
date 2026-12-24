@@ -166,7 +166,7 @@ describe('StudioGenerationScreen — the dock', () => {
     const onGenerated = vi.fn()
     const onOpenGeneration = vi.fn()
     renderScreen({ generations: [settled(0)], workspaceId: 'ws-1', onGenerated, onOpenGeneration })
-    await screen.findByRole('button', { name: 'Model: gpt-image-2' })
+    await screen.findByRole('button', { name: 'Model gpt-image-2' })
 
     const textarea = screen.getByLabelText('Prompt')
     fireEvent.change(textarea, { target: { value: 'A second idea' } })

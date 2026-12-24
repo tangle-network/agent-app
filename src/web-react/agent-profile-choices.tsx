@@ -1,13 +1,29 @@
-import { useId } from 'react'
+import { ComposerAgentTiles, type ComposerChoice } from '@tangle-network/ui/chat'
 import type { AgentProfilePickerProps } from '@tangle-network/sandbox-ui/chat'
 
 export interface AgentProfileChoicesProps extends Pick<AgentProfilePickerProps, 'value' | 'profiles' | 'onChange' | 'disabled' | 'locked' | 'lockReason' | 'onNewChat'> {
   label?: string
 }
 
+/** A stable picture for a product-defined agent. Products can provide their own artwork. */
+export function withAgentPicture(choice: ComposerChoice): ComposerChoice {
+  if (choice.icon) return choice
+  let seed = 5381
+  for (const character of choice.value) seed = Math.imul(seed, 33) ^ character.charCodeAt(0)
+  seed ^= seed >>> 16
+  let path = ''
+  for (let y = 0; y < 5; y++) {
+    for (let x = 0; x < 5; x++) {
+      if ((seed >>> (3 * y + Math.min(x, 4 - x))) & 1) path += `M${x + 1} ${y + 1}h1v1h-1z`
+    }
+  }
+  return { ...choice, icon: <svg aria-hidden="true" width="22" height="22" viewBox="0 0 7 7"
+    shapeRendering="crispEdges"><rect width="7" height="7" rx="1" fill="var(--accent-surface-soft)" />
+    <path d={path || 'M3 3h1v1H3z'} fill="currentColor" /></svg> }
+}
+
 /** Selection-only profile rows for an existing settings surface, with no nested portal or authoring policy. */
 export function AgentProfileChoices({ value, profiles, onChange, disabled, locked, lockReason, onNewChat, label = 'Agent profile' }: AgentProfileChoicesProps) {
-  const name = useId()
   const selected = profiles.find((profile) => profile.id === value)
   if (locked) {
     return <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
@@ -16,14 +32,9 @@ export function AgentProfileChoices({ value, profiles, onChange, disabled, locke
       {onNewChat && !disabled && <button type="button" onClick={onNewChat} className="text-sm font-medium text-primary underline underline-offset-4">New chat to switch profile</button>}
     </div>
   }
-  return <fieldset disabled={disabled} className="min-w-0 space-y-1">
-    <legend className="sr-only">{label}</legend>
-    <div className="max-h-48 space-y-1 overflow-y-auto">
-      {profiles.map((profile) => <label key={profile.id} className="flex min-h-10 cursor-pointer items-start gap-2 rounded-lg border border-transparent p-2 text-sm hover:bg-muted has-[:checked]:border-border has-[:checked]:bg-muted has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
-        <input type="radio" name={name} value={profile.id} checked={profile.id === value} disabled={disabled} onChange={() => { if (!disabled) onChange(profile.id) }} className="mt-1 shrink-0 accent-primary" />
-        <span className="min-w-0"><span className="block font-medium text-foreground">{profile.name}</span>{profile.description && <span className="mt-0.5 block text-xs text-muted-foreground">{profile.description}</span>}</span>
-      </label>)}
-      {profiles.length === 0 && <p role="status" className="p-2 text-sm text-muted-foreground">No profiles available.</p>}
-    </div>
+  if (!profiles.length) return <p role="status">No profiles available.</p>
+  return <fieldset disabled={disabled} aria-label={label}>
+    <ComposerAgentTiles agents={profiles.map(profile => withAgentPicture({ value: profile.id, label: profile.name }))}
+      value={value} onChange={onChange} />
   </fieldset>
 }

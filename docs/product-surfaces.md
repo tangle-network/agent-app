@@ -41,7 +41,9 @@ Compare meaningful alternatives with the same data. Record where the first usefu
 Pair a labeled `Field` with `AddressInput` from
 `@tangle-network/agent-app/web-react`. Let the form save the person's own text.
 Arrow keys and Enter choose a result. Enter alone submits the typed address.
-Escape dismisses the list before the enclosing dialog.
+Escape dismisses the list before the enclosing dialog. While the same edit
+keeps focus, an arrow key reopens its results without another lookup. Changing
+the text, choosing an address or leaving the field clears those results.
 
 Supply `lookup(query, signal)` from the product's authorized directory. Forward
 the signal to cancel superseded requests. The field searches after a pause of
@@ -55,6 +57,10 @@ examples](../src/stories/workspace/AddressInput.stories.tsx).
 When one job or project can have several chats, show the scope in the `ChatComposer` controls. Keep New chat and searchable history together in the sidebar, including on phones. Starting another chat keeps the scope. Switching chats restores each draft. Check a first unsent draft, two saved conversations in the same job, and a job with only archived conversations.
 
 Use the default paperclip for files alone. To put files and other tools behind one button, pass `onAttach` and `renderAttachButton`. Call `openFilePicker` directly from the menu selection and honor `disabled`. The composer owns the file input and applies the same acceptance rules to picks, drops and pastes. Try the [one-menu story](../src/stories/chat-controls/ChatComposer.stories.tsx) with a keyboard and with a long scope name at phone width.
+
+When a pasted picture comes with a question, keep the question at the cursor. The textarea and mention editor discard file-manager placeholders. To replace the default chips, pass `renderPendingFiles` and show each file’s status and relevant actions. The host owns local preview URLs and releases them when the file leaves the queue. See the [local previews story](../src/stories/chat-controls/ChatComposer.stories.tsx).
+
+If a host handles a folder paste before it reaches the composer, read `clipboardProse(event.clipboardData)` from `@tangle-network/agent-app/web-react` synchronously. Stop propagation for files the host consumes. Leave the textarea’s default paste alone when `native` is true. Otherwise prevent it and insert any nonempty `text` at the selection.
 
 ## Open a worker or artifact from chat
 
@@ -149,8 +155,22 @@ data. A section holds at most four cards. From 60rem of content the sections are
 a sticky column; below it they are a 56px tab strip that keeps the current tab
 in view. The nav marks a clicked section current at once and never dims the
 page; a progress line shows only after the pending delay. Every card has an
-`id`, and `#id` links scroll to it and focus its heading. A page with its own
-frame passes `SettingsNav` to `PageShell measure="settings"` instead.
+`id`, and `#id` links scroll to it and focus its heading. Hash lookup stays
+within that layout, so a dialog and its background can reuse card IDs; below
+60rem the reveal leaves the target clear of the sticky tab strip. A page with
+its own frame passes `SettingsNav` to `PageShell measure="settings"` instead.
+
+**Dialog presentation.** When settings open from a workspace without leaving its
+route, `SettingsDialog` accepts the same `SettingsLayoutProps` plus controlled
+`open` and `onOpenChange`. It renders that same layout and the product's real
+section content inside the brand `Dialog`: bounded on desktop and a full-screen,
+internally scrolling workspace on phones. The section `href`, `LinkComponent`,
+optimistic navigation and `#hash` reveal stay unchanged. Escape and the Close
+button dismiss it, Tab stays inside, and closing returns focus without scrolling
+the opener and restores the background scroll position. Pass `returnFocusTo`
+when a transient menu item opens settings and a stable control should receive
+focus instead. The Dialog portals out of clipping hosts. See the Account, Usage
+and Agent examples in the [settings dialog story](../src/stories/settings/SettingsDialog.stories.tsx).
 
 **Rows.**
 
@@ -297,7 +317,7 @@ them.
 
 ## Chat — the agent conversation surface
 
-*Route `/chat` · components `ChatMessages`, `ModelPicker`, `EffortPicker`*
+*Route `/chat` · components `ChatMessages`, `AgentSessionControls`*
 
 **Purpose.** The place a person works *with* the agent: they ask, the agent
 streams back reasoning and tool activity, and when the agent wants to do
@@ -422,13 +442,12 @@ The ruler, track lanes, and time grid make timing visible before playback.
 
 ## Feature families (same lens, shorter)
 
-### Model & Effort pickers (`ModelPicker`, `EffortPicker`)
+### Model and thinking pickers (`ModelPicker`, `ThinkingPicker`)
 - **Purpose / goal:** let the user choose *how capable* and *how hard-thinking*
   the agent is for this turn, without leaving the input row.
 - **First impression we want:** "I can see which model is active and switch it in
-  one tap." It's well-built (popover, search, ARIA) — the gap is naming: "Effort"
-  is internal. Use **"Thinking: Standard / Extended"** and show the active
-  model's name, not just a logo. Verify that the popover fits on a phone.
+  one tap." Call the setting **Thinking**, use the agent's own level names, and
+  show the active model's name, not just a logo. Verify that the popover fits on a phone.
 
 ### Agent activity / Mission lane (`MissionActivityLane`, `AgentActivityPanel`, `mission-activity`)
 - **Purpose / goal:** make a long, multi-step autonomous run *legible* — what step
@@ -805,8 +824,8 @@ The form uses one type size (14px; section titles 16px), one control height (`--
 8px/16px spacing. Labels name the setting in the person's words; help that explains a setting sits in an
 info tip, and a short sentence appears only when the person needs it to fill the field in. Schema paths
 and implementation notes do not appear in the form. Copy specific to one source, such as GitHub,
-appears only while that source is selected. Model, harness, and thinking fields reuse `ModelPicker`,
-`HarnessPicker`, and `EffortPicker` with `variant="field"`; they are never text inputs.
+appears only while that source is selected. Model, harness, and thinking fields reuse `ModelPicker`
+and `HarnessPicker` with `variant="field"`, and `ThinkingPicker` from `@tangle-network/ui/chat`; they are never text inputs.
 
 The viewer shows model hints, instructions, tool policy, MCP aliases, and declared resources.
 It does not claim that a resource loaded or a model served a request.

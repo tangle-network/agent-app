@@ -13,17 +13,10 @@ form as `footer`. It owns search, portalled placement, focus, and dismissal. It
 never selects an item because the catalog changed, performs a request, infers
 workspace authority, or creates a new workspace. Empty selection stays empty.
 
-`AgentSessionControls` supports `layout="grouped"`. It uses the same canonical
-model, harness, and effort pickers and coherence handlers as the inline layout.
-A host can supply `profileControl` and `settingsSummary`; omitted capabilities
-stay absent. `AgentSettingsPopover` is the lower-level exported composition for
-products with a more specialized selector assembly. Keep full reasoning ladders,
-model availability, pinned harnesses, profile identity, and approval modes under
-their existing owners. Do not collapse a product's choices to a fixed model list.
+`AgentSessionControls` places the shared agent, model, harness and thinking choices inside the composer. Save the preferred and effective levels separately when the product persists them. The control opens in a popover on desktop and a sheet on phones. Its menus support keyboard navigation and Escape.
 
-The popover is a non-modal named dialog. Opening focuses its first control;
-Escape closes the innermost picker first; Tab leaves alongside the trigger.
-Search and nested menus escape overflow-clipped composers through PopoverSurface.
+`AgentSettingsPopover` is available for one release for products that still control their own open state and supply children.
+
 EntryComposer retains text and staged attachments until its existing send
 contract accepts them. Short viewports scroll rather than clipping its controls.
 

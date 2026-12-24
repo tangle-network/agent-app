@@ -59,6 +59,7 @@ export interface DeltaEventData {
  *  reasoning models. Surfaced as a dim "thinking" block so a long reasoning gap
  *  doesn't read as a frozen panel. Absent for non-reasoning models. */
 export interface ReasoningEventData {
+  partId?: string;
   text: string;
 }
 
@@ -173,6 +174,9 @@ export interface DoneEventData {
 export interface ErrorEventData {
   code: string;
   message: string;
+  /** The server answered the send with an error instead of a stream, so the
+   *  turn never began. The words go back to the composer. */
+  refused?: true;
 }
 
 /** Discriminated union the stream reader hands to the reducer. */
@@ -180,6 +184,7 @@ export type AssistantStreamEvent =
   | { type: "thread"; data: ThreadEventData }
   | { type: "delta"; data: DeltaEventData }
   | { type: "reasoning"; data: ReasoningEventData }
+  | { type: "tool_output"; data: { callId: string; output: string } }
   | { type: "tool_call"; data: ToolCallEventData }
   | { type: "tool_result"; data: ToolResultEventData }
   | { type: "tool_proposal"; data: ToolProposalEventData }
@@ -191,7 +196,7 @@ export type AssistantStreamEvent =
 
 /** A `tool` message is the inline activity chip for a read-only tool the agent
  *  ran during a turn (e.g. "Validating workflow… ✓"). */
-export type ChatRole = "user" | "assistant" | "status" | "tool";
+export type ChatRole = "reasoning" | "user" | "assistant" | "status" | "tool";
 
 /** Live status of a tool-activity chip. */
 export type ToolActivityStatus = "running" | "ok" | "failed";
@@ -230,6 +235,7 @@ export interface ConfirmedResult {
 export interface ChatMessage {
   id: string;
   role: ChatRole;
+  partId?: string;
   text: string;
   /** Present only on `tool` messages — the activity's tool name, the arguments it
    *  was called with, its state, and (once finished) its outcome. */
@@ -237,6 +243,7 @@ export interface ChatMessage {
     name: string;
     status: ToolActivityStatus;
     args?: Record<string, unknown>;
+    output?: string;
     outcome?: ToolOutcome;
   };
   /** Present only on a `status` message that resolved a confirmed mutating tool

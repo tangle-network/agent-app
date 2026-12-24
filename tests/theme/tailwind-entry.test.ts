@@ -61,8 +61,9 @@ describe('agent-app Tailwind source entry', () => {
   const markers = [
     { owner: '@tangle-network/agent-app', candidate: 'text-[12.5px]', selector: '.text-\\[12\\.5px\\]' },
     { owner: '@tangle-network/sandbox-ui', candidate: 'w-[268px]', selector: '.w-\\[268px\\]' },
-    // ui's Dialog panel: the class apps lost when they scanned only sandbox-ui.
-    { owner: '@tangle-network/ui', candidate: 'translate-x-[-50%]', selector: '.translate-x-\\[-50\\%\\]' },
+    // A class only ui writes (its empty states). The Dialog panel's translate-x-[-50%] stopped being
+    // unique when Sandbox UI 11.0.46 began writing it too.
+    { owner: '@tangle-network/ui', candidate: 'min-h-[12rem]', selector: '.min-h-\\[12rem\\]' },
   ] as const
 
   it.each(markers)('compiles $candidate from $owner', ({ owner, candidate, selector }) => {

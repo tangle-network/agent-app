@@ -25,6 +25,7 @@ import { useChatScroll } from './chat-scroll'
 export interface ReasoningRowProps {
   /** The reasoning so far. While it is blank the row renders nothing. */
   text: string
+  blocks?: import('./chat-stream').ChatReasoningState['blocks']
   /** When the model started reasoning (epoch ms). The live timer counts from here; without it, from when the row first saw the model thinking. */
   startedAt?: number
   /** When the reasoning ended (epoch ms). With `startedAt`, the settled row reads "Thought for N seconds". */
@@ -64,7 +65,11 @@ function useSecondTick(active: boolean): void {
 const defaultRenderText = (text: string) => <Markdown className="text-base leading-relaxed">{text}</Markdown>
 
 /** Live reasoning retains its geometry; saved reasoning starts collapsed. */
-export function ReasoningRow({
+export function ReasoningRow({ blocks, ...props }: ReasoningRowProps) {
+  return <>{(blocks ?? [props]).map((block, index) => <ReasoningBlock key={index} {...props} {...block} />)}</>
+}
+
+function ReasoningBlock({
   text,
   startedAt,
   endedAt,

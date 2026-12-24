@@ -121,7 +121,7 @@ const preview: Preview = {
      * wide composites (> ~1100px) or multi-cell AllStates grids keep an
      * explicit `layout: 'padded'` — under `centered` an over-wide canvas
      * clips on the LEFT with no scroll affordance. Full-app shells keep
-     * `fullscreen`. Upward-opening popovers (ModelPicker, EffortPicker, the
+     * `fullscreen`. Upward-opening popovers (ModelPicker, the
      * gear menu) use the `withPopoverHeadroom` decorator from
      * src/stories/chat-controls/fixtures.tsx regardless of layout — inline
      * `bottom-full` popovers otherwise extend into unscrollable negative-Y

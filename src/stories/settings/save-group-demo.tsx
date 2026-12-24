@@ -33,8 +33,8 @@ const SECTIONS: SettingsNavSection[] = [
 ]
 
 const VERSIONS = [
-  { id: 'v3', at: 'Oct 16, 2026, 4:12 PM', by: 'Priya' },
-  { id: 'v2', at: 'Oct 12, 2026, 9:40 AM', by: 'Priya' },
+  { id: 'v3', at: 'Oct 16, 2026, 4:12 PM', by: 'Rowan' },
+  { id: 'v2', at: 'Oct 12, 2026, 9:40 AM', by: 'Rowan' },
   { id: 'v1', at: 'Oct 2, 2026, 11:05 AM', by: 'Initial profile' },
 ]
 

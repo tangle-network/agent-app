@@ -103,7 +103,8 @@ async function boundary() {
           ? { tool_calls: [{ index: 0, id: 'default-box-call', function: { name: 'sandbox_run', arguments: JSON.stringify({ task: 'Read the workspace file.' }) } }] }
           : { content: toolResult ? 'The computer was unavailable; no file was read.' : 'A default Router answer.' }
         response.writeHead(200, { 'content-type': 'text/event-stream' })
-        response.end(`data: ${JSON.stringify({ model: 'served/default', choices: [{ delta, finish_reason: escalate ? 'tool_calls' : 'stop' }] })}\n\ndata: [DONE]\n\n`)
+        response.end(`data: ${JSON.stringify({ model: 'served/default', choices: [{ delta, finish_reason: escalate ? 'tool_calls' : member === 'Write past the limit.' ? 'length' : 'stop' }],
+          usage: { prompt_tokens: 1, completion_tokens: 1 } })}\n\ndata: [DONE]\n\n`)
       }
       if (member === 'Hold this turn.') {
         held.push(send)
@@ -207,6 +208,20 @@ it('inherits the hybrid Router backend and persists a real protocol reply withou
     expect(next.status).toBe(200)
     await next.text()
     await peer.flush()
+  } finally { await peer.close() }
+})
+
+it('ends a reply at the output limit its caller set, and carries on one with no such limit', async () => {
+  const peer = await boundary()
+  try {
+    const send = async (thread: string, context: object) => {
+      const before = peer.requests.length
+      await (await peer.routes().turn(peer.turn(thread, 'Write past the limit.'), { ...peer.ctx, ...context })).text()
+      await peer.flush()
+      return peer.requests.length - before
+    }
+    expect(await send('limited', { executionLimits: { maxOutputTokens: 321 } })).toBe(1)
+    expect(await send('open', {})).toBe(2)
   } finally { await peer.close() }
 })
 

@@ -1,5 +1,5 @@
 import type { ChatMessageRow, ChatThreadRow } from '@tangle-network/agent-app/chat-store'
-import type { ChatUiMessage, ChatToolCallInfo } from '@tangle-network/agent-app/web-react'
+import { segmentsFromParts, type ChatUiMessage } from '@tangle-network/agent-app/web-react'
 
 // JSON dates, not a competing storage schema. These are read-only projections
 // of the public store types; identity and authorization stay in src/chat.ts.
@@ -42,21 +42,13 @@ export async function listThreads(signal?: AbortSignal): Promise<Thread[]> {
 
 export function toUiMessage(row: Message): ChatUiMessage {
   const parts = (row.parts ?? []) as Array<Record<string, unknown>>
-  const toolCalls: ChatToolCallInfo[] = parts.filter((part) => part.type === 'tool').map((part, index) => {
-    const state = part.state as { status?: string; input?: Record<string, unknown>; output?: unknown; error?: unknown } | undefined
-    return {
-      id: String(part.callID ?? part.id ?? `${row.id}:tool:${index}`),
-      name: String(part.tool ?? 'tool'),
-      status: state?.status === 'error' || state?.status === 'failed' ? 'error' : state?.status === 'completed' ? 'done' : 'running',
-      args: state?.input,
-      result: state?.status === 'completed' ? { ok: true, result: state.output }
-        : state?.status === 'error' || state?.status === 'failed' ? { ok: false, message: state.error } : undefined,
-    }
-  })
+  const segments = segmentsFromParts(parts)
+  if (segments.length && row.content && !segments.some(segment => segment.kind === 'text')) {
+    segments.push({ kind: 'text', content: row.content })
+  }
   return {
     id: row.id, role: row.role === 'tool' ? 'assistant' : row.role,
-    content: row.content, parts, toolCalls,
-    reasoning: parts.filter((part) => part.type === 'reasoning').map((part) => String(part.text ?? '')).join(''),
+    content: row.content, parts, segments,
     modelUsed: row.model ?? undefined,
     promptTokens: row.inputTokens ?? undefined, completionTokens: row.outputTokens ?? undefined,
   }

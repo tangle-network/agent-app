@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
+import { expect, userEvent, within } from 'storybook/test'
 import { Button, Dialog, DialogContent, DialogTitle, DialogTrigger, Field } from '@tangle-network/ui/primitives'
 import { AddressInput } from '../../web-react'
 
@@ -57,3 +58,18 @@ type Story = StoryObj<typeof Demo>
 export const Directory: Story = {}
 export const InDialog: Story = { args: { dialog: true } }
 export const Offline: Story = { args: { offline: true } }
+
+export const ReopenByKeyboard: Story = {
+  args: { dialog: true },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement.ownerDocument.body)
+    const address = await view.findByRole('combobox', { name: /Site address/ })
+    await userEvent.type(address, '17 Orchard')
+    await view.findByRole('option', { name: '17 Orchard Terrace Unit 4' })
+    await userEvent.keyboard('{Escape}')
+    await expect(view.queryByRole('listbox')).toBeNull()
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    await expect(address).toHaveValue('17 Orchard Terrace, Unit 4')
+    await expect(address.closest('form')?.querySelector('output')).toBeNull()
+  },
+}

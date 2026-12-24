@@ -1,4 +1,3 @@
-import { cleanup } from "@testing-library/react"
 import { afterEach } from "vitest"
 
 // Unmount React trees rendered by @testing-library between tests. Without a
@@ -6,9 +5,10 @@ import { afterEach } from "vitest"
 // accumulates across `it` blocks and role/text queries match multiple copies.
 // Guarded on `document` so the hook is a harmless no-op in node-environment
 // (non-DOM) test files, which share this setup.
-afterEach(() => {
-  if (typeof document !== "undefined") cleanup()
-})
+if (typeof document !== "undefined") {
+  const { cleanup } = await import("@testing-library/react")
+  afterEach(cleanup)
+}
 
 // jsdom does not implement DataTransfer (jsdom#1568), and neither does Node.
 // `ChatComposer` builds one to hand `onAttach` a FileList after its accept
@@ -124,5 +124,15 @@ if (!globalThis.ResizeObserver) {
     observe() {}
     unobserve() {}
     disconnect() {}
+  }
+}
+
+// jsdom does not implement matchMedia. Use its viewport width for responsive chat surfaces.
+if (typeof window !== 'undefined' && !window.matchMedia) {
+  window.matchMedia = media => {
+    const query = /^\((min|max)-width:\s*([\d.]+)(rem|px)\)$/.exec(media)
+    const width = Number(query?.[2]) * (query?.[3] === 'rem' ? 16 : 1)
+    const matches = !!query && (query[1] === 'min' ? window.innerWidth >= width : window.innerWidth <= width)
+    return Object.assign(new EventTarget(), { media, matches, onchange: null, addListener() {}, removeListener() {} })
   }
 }

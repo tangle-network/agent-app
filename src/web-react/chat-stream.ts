@@ -13,6 +13,8 @@
  * replaying the whole turn.
  */
 
+export { assistantRowIdForTurn } from '../turn-trace/url'
+import { frameBuffer } from './frame-buffer'
 import {
   interactionFromWireRequest,
   parseInteractionCancel,
@@ -145,12 +147,14 @@ export interface ChatStreamCallbacks {
    *  block each belongs to. A consumer that applies raw events reads
    *  `event.speaker` itself. */
   onSpeakerEvent?: (speaker: string) => void
-  onReasoning?: (delta: string) => void
-  /** The message's reasoning so far, when it started and when it ended, after every reasoning delta and once
+  onReasoning?: (delta: string, partId?: string) => void
+  /** The current thought and any earlier rows, after every reasoning delta and once
    *  when thinking ends. Spread it onto `ReasoningRow`. `consumeChatStream` and `streamChatTurn` keep it;
    *  a consumer that calls `dispatchChatStreamLine` itself wraps its callbacks with `trackChatReasoning`. */
   onReasoningState?: (state: ChatReasoningState) => void
   onToolCall?: (call: ChatStreamToolCall) => void
+  /** A running tool’s output. With append, add the piece to earlier output. Otherwise replace it with the snapshot. */
+  onToolOutput?: (update: { toolCallId: string; output: string; append?: boolean }) => void
   onToolResult?: (result: ChatStreamToolResult) => void
   onUsage?: (usage: { promptTokens: number; completionTokens: number }) => void
   /** A transcript notice. An `error` notice carries its typed `code` and whether the failed answer offers Try again
@@ -189,6 +193,9 @@ export interface ChatStreamCallbacks {
  * `chatReasoningFromParts`.
  */
 export interface ChatReasoningState {
+  /** All thought rows in order once the turn has more than one. The scalar fields describe the latest row. */
+  blocks?: ReadonlyArray<Omit<ChatReasoningState, 'blocks'>>
+
   text: string
   /** Epoch ms of the first reasoning delta. Absent only on history saved without times. */
   startedAt?: number
@@ -213,9 +220,8 @@ const trackedCallbacks = new WeakSet<ChatStreamCallbacks>()
 /**
  * Keep one turn's reasoning state from its stream: the first reasoning delta
  * starts the clock, the answer's first text, an error or `end()` stops it, and
- * every change reaches `callbacks.onReasoningState`. Reasoning that resumes
- * after a tool call or an answer continues the same state as a new paragraph,
- * the way a reload joins the turn's saved reasoning parts.
+ * every change reaches `callbacks.onReasoningState`. A new part or a tool call closes the current row.
+ * Earlier rows stay in arrival order.
  *
  * It takes callbacks, not a stream, so it is the entry point for any
  * transport: `streamChatTurn` and `consumeChatStream` apply it themselves; an
@@ -226,30 +232,40 @@ const trackedCallbacks = new WeakSet<ChatStreamCallbacks>()
  */
 export function trackChatReasoning(callbacks: ChatStreamCallbacks, now: () => number = Date.now): TrackedChatStreamCallbacks {
   let state: ChatReasoningState | null = null
-  let paragraph = false
+  let earlier: ChatReasoningState[] = []
+  const earlierById = new Map<string, number>()
+  let activePart: string | undefined
   // A replay rebuilds the text; the first delta's time survives it.
   let replayedFrom: number | undefined
   const publish = (next: ChatReasoningState) => {
     state = next
-    callbacks.onReasoningState?.(next)
+    callbacks.onReasoningState?.(earlier.length ? { ...next, blocks: [...earlier, next] } : next)
   }
   const stop = () => {
     if (state?.thinking) publish({ ...state, endedAt: now(), thinking: false })
   }
   const tracked: TrackedChatStreamCallbacks = {
     ...callbacks,
-    onReasoning: (delta) => {
-      callbacks.onReasoning?.(delta)
+    onReasoning: (delta, partId) => {
       if (!delta) return
-      if (!state) {
-        publish({ text: delta, startedAt: replayedFrom ?? now(), thinking: true })
-      } else {
-        const joined = (paragraph || !state.thinking) && state.text.trim()
-          ? `${state.text.trimEnd()}\n\n${delta.trimStart()}`
-          : state.text + delta
-        publish({ text: joined, ...(state.startedAt !== undefined ? { startedAt: state.startedAt } : {}), thinking: true })
+      callbacks.onReasoning?.(delta, partId)
+      const index = partId ? earlierById.get(partId) : undefined
+      if (index !== undefined && state) {
+        const prior = earlier[index]!
+        earlier[index] = { ...prior, text: prior.text + delta }
+        publish(state)
+        return
       }
-      paragraph = false
+      if (activePart !== partId) stop()
+      if (state && !state.thinking) {
+        if (activePart) earlierById.set(activePart, earlier.length)
+        earlier.push(state)
+      }
+      activePart = partId
+      publish(state?.thinking
+        ? { ...state, text: state.text + delta }
+        : { text: delta, startedAt: replayedFrom ?? now(), thinking: true })
+      replayedFrom = undefined
     },
     onText: (delta) => {
       if (delta) stop()
@@ -257,7 +273,7 @@ export function trackChatReasoning(callbacks: ChatStreamCallbacks, now: () => nu
     },
     onToolCall: (call) => {
       // The model acted; any reasoning after this is its next thought.
-      if (state) paragraph = true
+      stop()
       callbacks.onToolCall?.(call)
     },
     onErrorEventDetail: (detail) => {
@@ -266,9 +282,11 @@ export function trackChatReasoning(callbacks: ChatStreamCallbacks, now: () => nu
     },
     end: stop,
     replay: () => {
-      replayedFrom = state?.startedAt ?? replayedFrom
+      replayedFrom = earlier[0]?.startedAt ?? state?.startedAt ?? replayedFrom
+      earlier = []
+      earlierById.clear()
       state = null
-      paragraph = false
+      activePart = undefined
     },
   }
   trackedCallbacks.add(tracked)
@@ -276,10 +294,7 @@ export function trackChatReasoning(callbacks: ChatStreamCallbacks, now: () => nu
 }
 
 /**
- * A saved message's reasoning, settled, from its persisted parts: every
- * `{ type: 'reasoning', text, time }` part joined in order, from the first
- * part's start to the last part's end. A reload shows it collapsed with how
- * long the model thought. Undefined when the message has no reasoning text.
+ * Read the saved thought rows in order. A legacy single part remains one row.
  */
 export function chatReasoningFromParts(parts: ReadonlyArray<unknown> | null | undefined): ChatReasoningState | undefined {
   const runs = (parts ?? []).filter((part): part is { text: string; time?: unknown } => {
@@ -287,18 +302,14 @@ export function chatReasoningFromParts(parts: ReadonlyArray<unknown> | null | un
     return record?.type === 'reasoning' && typeof record.text === 'string' && record.text.trim() !== ''
   })
   if (runs.length === 0) return undefined
-  const times = runs.map((run) => (run.time && typeof run.time === 'object' ? run.time : {}) as { start?: unknown; end?: unknown })
   const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
-  const starts = times.map((time) => time.start).filter(finite)
-  const ends = times.map((time) => time.end).filter(finite)
-  const startedAt = starts.length > 0 ? Math.min(...starts) : undefined
-  const endedAt = ends.length > 0 ? Math.max(...ends) : undefined
-  return {
-    text: runs.map((run) => run.text.trim()).join('\n\n'),
-    ...(startedAt !== undefined ? { startedAt } : {}),
-    ...(startedAt !== undefined && endedAt !== undefined && endedAt >= startedAt ? { endedAt } : {}),
-    thinking: false,
-  }
+  const blocks = runs.map(run => {
+    const { start, end } = (run.time ?? {}) as { start?: unknown; end?: unknown }
+    return { text: run.text, thinking: false, ...(finite(start) ? { startedAt: start } : {}),
+      ...(finite(start) && finite(end) && end >= start ? { endedAt: end } : {}) }
+  })
+  const latest = blocks[blocks.length - 1]!
+  return blocks.length === 1 ? latest : { ...latest, blocks }
 }
 
 /** Represent the result of consuming a chat stream including turn ID and content reception status */
@@ -375,10 +386,18 @@ export function dispatchChatStreamLine(line: string, cb: ChatStreamCallbacks): {
       break
     case 'reasoning':
       if (typeof evt.text === 'string') {
-        cb.onReasoning?.(evt.text)
+        cb.onReasoning?.(evt.text, typeof evt.partId === 'string' ? evt.partId : undefined)
         receivedContent = true
       }
       break
+    case 'tool.event': {
+      const update = evt.data as { kind?: unknown; toolCallId?: unknown; data?: unknown } | undefined
+      if ((update?.kind === 'output' || update?.kind === 'output_delta') && typeof update.toolCallId === 'string' && typeof update.data === 'string') {
+        cb.onToolOutput?.({ toolCallId: update.toolCallId, output: update.data, ...(update.kind === 'output_delta' ? { append: true } : {}) })
+        receivedContent = true
+      }
+      break
+    }
     case 'tool_call': {
       const call = (evt.call ?? evt) as Record<string, unknown>
       cb.onToolCall?.({
@@ -530,20 +549,32 @@ export async function consumeChatStream(
     }
   }
 
+  // Keep the reader draining while the browser waits for its next paint.
+  let failure: { error: unknown } | undefined
+  const linesForFrame = frameBuffer<string>(lines => {
+    try {
+      for (const line of lines) handle(line)
+    } catch (error) {
+      failure = { error }
+      void reader.cancel(error).catch(() => {})
+    }
+  })
   try {
     for (;;) {
       const { done, value } = await reader.read()
       if (done) {
-        if (buffer.trim()) handle(buffer)
+        if (buffer.trim()) linesForFrame.push(buffer)
         break
       }
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       buffer = lines.pop() ?? ''
-      for (const line of lines) handle(line)
+      for (const line of lines) linesForFrame.push(line)
     }
   } finally {
+    linesForFrame.flush()
     owned?.end()
+    if (failure) throw failure.error
   }
   return { turnId, receivedContent, lastSeq }
 }

@@ -4,7 +4,7 @@
 
 Source: `src/settings-react/index.ts`
 
-48 exports.
+50 exports.
 
 ### `AgentAccessConnection`
 
@@ -268,6 +268,22 @@ interface SettingFieldRowProps
 
 ```ts
 type SettingFieldState
+```
+
+### `SettingsDialog`
+
+`function` — The routed settings page in a modal: full-screen on phones, bounded on desktop.
+
+```ts
+({ open, onOpenChange, returnFocusTo, ...layoutProps }: SettingsDialogProps) => Element
+```
+
+### `SettingsDialogProps`
+
+`interface`
+
+```ts
+interface SettingsDialogProps
 ```
 
 ### `SettingsIcon`

@@ -60,7 +60,7 @@ export type LoopEvent =
    *  that buffer text (citation guards, sentence hold-back) can release without
    *  waiting for the next item. Never drives the loop. */
   | { type: 'text_end' }
-  | { type: 'reasoning'; text: string }
+  | { type: 'reasoning'; text: string; partId?: string }
   /** The model has begun a tool call: its name is known, its arguments are
    *  still streaming. Emitted once per call, before its `tool_call`. Lets a
    *  caller start slow work the call will need (resuming a sandbox box for

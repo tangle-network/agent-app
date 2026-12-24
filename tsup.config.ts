@@ -91,6 +91,7 @@ export default defineConfig({
     'interactions/index': 'src/interactions/index.ts',
     'plans/index': 'src/plans/index.ts',
     'missions/index': 'src/missions/index.ts',
+    'tasks/index': 'src/tasks/index.ts',
     'platform/index': 'src/platform/index.ts',
     'operator/index': 'src/operator/index.ts',
     'agent-access/index': 'src/agent-access/index.ts',
@@ -104,6 +105,10 @@ export default defineConfig({
     'web-react/index': 'src/web-react/index.tsx',
     // Its own module, so an app whose first page uses only the composer does not load the profile schemas.
     'web-react/agent-profile-editor': 'src/web-react/agent-profile-editor.tsx',
+    // A page that needs only one of these loads neither the chat composer nor the model catalog.
+    'web-react/choice-picker': 'src/web-react/choice-picker.tsx',
+    'web-react/lazy-load-boundary': 'src/web-react/lazy-load-boundary.tsx',
+    'web-react/popover-surface': 'src/web-react/popover-surface.tsx',
     'work-product/index': 'src/work-product/index.ts',
     'work-product-react/index': 'src/work-product-react/index.tsx',
     'chat-react/index': 'src/chat-react/index.tsx',

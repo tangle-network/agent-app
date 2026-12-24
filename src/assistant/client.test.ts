@@ -95,6 +95,7 @@ describe("streamChat", () => {
         data: {
           code: "INSUFFICIENT_BALANCE",
           message: "Credit balance is exhausted",
+          refused: true,
         },
       },
     ]);

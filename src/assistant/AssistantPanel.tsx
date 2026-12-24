@@ -11,6 +11,8 @@
  * closing.
  */
 
+import { ComposerModelPicker } from "@tangle-network/ui/chat";
+import { composerModelOptions } from "../web-react/model-picker";
 import { focusRing } from "@tangle-network/ui/utils";
 import {
   AlertCircle,
@@ -34,14 +36,13 @@ import type { CatalogModel } from "../runtime/model-catalog";
 import {
   ChatComposer,
   type ComposerFile,
-  ModelPicker,
   type ToolDetailRenderers,
 } from "../web-react";
 import { AssistantHistory } from "./AssistantHistory";
 import type { AssistantModels } from "./client";
 import type { AssistantPanelLayout } from "./launcher";
 import { AssistantPanelToggle } from "./panel-toggle";
-import { isLowBalance, presentError } from "./presentation";
+import { presentBalance, presentError } from "./presentation";
 import { ProposalCard } from "./ProposalCard";
 import { AssistantTranscript, assistantIsThinking } from "./transcript";
 import type {
@@ -401,7 +402,7 @@ function useAssistantPanelViewState({
       // Thread history is external data; guard so a malformed message can't
       // throw and blank the panel.
       sig += `|${m.text?.length ?? 0}`;
-      if (m.tool) sig += `:${m.tool.status}`;
+      if (m.tool) sig += `:${m.tool.status}:${m.tool.output?.length ?? 0}`;
     }
     for (const p of state.pendingProposals) sig += `|p:${p.callId}`;
     return sig;
@@ -430,7 +431,17 @@ function useAssistantPanelViewState({
   const errorView = state.error
     ? presentError(state.error.code, state.error.message)
     : null;
-  const low = isLowBalance(effectiveBalance) && !errorView;
+  const balanceView = errorView ? null : presentBalance(effectiveBalance);
+  // A refused send goes back in the box, above anything typed since. Fixed when
+  // the refusal lands, so the composer adopts it once.
+  const unsentSeed = useMemo(
+    () =>
+      state.unsentText &&
+      [state.unsentText, chat.draftRef.current]
+        .filter((text) => text.trim() !== "")
+        .join("\n\n"),
+    [state.unsentText, chat.draftRef],
+  );
   const streaming = state.status === "streaming";
   const showContinue =
     state.capped && state.status === "idle" && !chat.restoring && view === "chat";
@@ -499,7 +510,7 @@ function useAssistantPanelViewState({
   return { layout, onClose, toggleRef, effectiveBalance, formatMoney, context, chat, setView,
     historyButtonRef, toggleHistory, view, logRef, handleConversationScroll, threads, state,
     deleteThread, transcriptView, toolRenderers, renderConfirmedResult, setStarterSeed, errorView,
-    navigate, low, showContinue, onComposerSend, streaming, starterSeed, composerSeed,
+    navigate, balanceView, unsentSeed, showContinue, onComposerSend, streaming, starterSeed, composerSeed,
     onComposerSeedApplied, composerAttachments, pickerModels, pickerValue, models }
 }
 
@@ -513,8 +524,9 @@ export function AssistantPanel(props: AssistantPanelProps) {
 function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, formatMoney, context,
   chat, setView, historyButtonRef, toggleHistory, view, logRef, handleConversationScroll, threads,
   state, deleteThread, transcriptView, toolRenderers, renderConfirmedResult, setStarterSeed,
-  errorView, navigate, low, showContinue, onComposerSend, streaming, starterSeed, composerSeed,
+  errorView, navigate, balanceView, unsentSeed, showContinue, onComposerSend, streaming, starterSeed, composerSeed,
   onComposerSeedApplied, composerAttachments, pickerModels, pickerValue, models }: AssistantPanelViewState) {
+  const notice = errorView ?? balanceView;
   return ((
     <div className="relative flex h-full min-h-0 flex-col bg-card">
       {/* History sits on the outer edge, under the floating toggle's spot: a
@@ -566,30 +578,19 @@ function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, form
 
       {/* Notices sit in the composer column, as in the main chat. */}
       <div className="mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-2 p-3">
-        {errorView && (
+        {notice && (
           <Notice
-            tone="error"
+            tone={errorView ? "error" : "warning"}
             action={
-              errorView.cta
+              notice.cta
                 ? {
-                    label: errorView.cta.label,
-                    onClick: () => navigate?.(errorView.cta?.to ?? ""),
+                    label: notice.cta.label,
+                    onClick: () => navigate?.(notice.cta?.to ?? ""),
                   }
                 : undefined
             }
           >
-            {errorView.message}
-          </Notice>
-        )}
-        {low && (
-          <Notice
-            tone="warning"
-            action={{
-              label: "Add credits",
-              onClick: () => navigate?.("/app/billing"),
-            }}
-          >
-            Your credit balance is running low.
+            {notice.message}
           </Notice>
         )}
         {showContinue && (
@@ -618,11 +619,16 @@ function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, form
               : "Message the assistant…"
           }
           sendVariant="icon"
+          initialValue={chat.draftRef.current}
+          onValueChange={(text) => {
+            chat.draftRef.current = text;
+          }}
           // The starter seed is panel-local; the host's composerSeed wins only
-          // when no starter seed is pending. Both consume once.
-          seed={starterSeed ?? composerSeed}
+          // when no starter seed or refused send is pending. Each consumes once.
+          seed={starterSeed ?? unsentSeed ?? composerSeed}
           onSeedApplied={() => {
             setStarterSeed(null);
+            if (unsentSeed) chat.clearUnsentText();
             onComposerSeedApplied?.();
           }}
           onAttach={composerAttachments?.onAttach}
@@ -630,15 +636,14 @@ function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, form
           pendingFiles={composerAttachments?.pendingFiles}
           onRemoveFile={composerAttachments?.onRemoveFile}
           accept={composerAttachments?.accept}
-          controls={
+          trailing={
             pickerModels.length > 0 ? (
-              <ModelPicker
-                variant="quiet"
+              <ComposerModelPicker
+                {...composerModelOptions(pickerModels, pickerValue)}
                 value={pickerValue}
                 onChange={(id) =>
                   chat.setModel(nextModelSelection(id, models.default))
                 }
-                models={pickerModels}
               />
             ) : (
               <span className="px-1 text-muted-foreground text-xs">

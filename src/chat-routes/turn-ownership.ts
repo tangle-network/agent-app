@@ -1,5 +1,5 @@
 import type { AssistantDraftWriter } from './draft-persistence'
-import type { NativeCompletionHandoffOptions, NativeTimingTransfer } from './native-turn-timing'
+import type { NativeCompletionHandoffOptions, NativeCompletionProjection, NativeTimingTransfer } from './native-turn-timing'
 import { DEFAULT_RUNNING_TURN_RENEW_INTERVAL_MS, type BufferedTurnTap, type TurnEventStore } from '../stream/index'
 import type { ChatTurnLock, ChatTurnRouteProducer } from './turn-route-contracts'
 
@@ -8,6 +8,8 @@ interface OwnershipState {
   completionHandoff: boolean
   completionHandoffPromise: Promise<void> | undefined
   nativeTiming: NativeTimingTransfer | undefined
+  /** The owner's projection lease, from the handoff's options; the live stream renews it (`holdProjectionLease`). */
+  projection?: NativeCompletionProjection
   tap: BufferedTurnTap | undefined
   draft: AssistantDraftWriter | undefined
   lockAcquired: boolean
@@ -51,6 +53,7 @@ export function createChatTurnOwnership(state: OwnershipState,
         // Product registration already owns this turn. A callback failure must never
         // restore the route's terminal authority or permit a second settlement.
         state.completionHandoff = true
+        state.projection = handoff?.projection
         await stopRenewal()
         // A lock whose reclaim would read the handed-off turn as dead once nothing renews its row holds for the owner,
         // whose release of the exact lock frees it.

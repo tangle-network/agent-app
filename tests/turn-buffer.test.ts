@@ -799,3 +799,13 @@ describe('stampReplaySeq', () => {
     expect(resumed).toEqual([{ type: 'turn_status', status: 'complete' }])
   })
 })
+
+it('keeps thought and speaker boundaries through one replay write', () => {
+  const part = (speaker: string, partId: string, text: string) => ({ type: 'reasoning', speaker, partId, text })
+  expect(coalesceDeltas([
+    part('one', 'a', 'First '), part('one', 'a', 'thought.'),
+    part('one', 'b', 'Second thought.'), part('two', 'b', 'Another speaker.'),
+  ])).toEqual([
+    part('one', 'a', 'First thought.'), part('one', 'b', 'Second thought.'), part('two', 'b', 'Another speaker.'),
+  ])
+})

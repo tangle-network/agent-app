@@ -748,7 +748,7 @@ describe('a failed answer says whether it offers Try again: stored, live and on 
     // The order and fields the box sent for Z.ai's refusal of a spent GLM Coding Plan week on disco.tangle.tools (20 Dec):
     // the failed status names only the provider's reason, the error event the Sandbox's typed code.
     const reason = 'OpenCode prompt returned an invalid assistant message (APIError 429) (upstream code 1310): '
-      + 'Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-12-24 01:25:50'
+      + 'Weekly/Monthly Limit Exhausted. Your limit will reset at 2020-12-24 01:25:50'
     const result = await turn([], { produce: () => createSandboxChatProducer({ model: 'm', errorNotice: true, log: () => {},
       ...(failureSentences ? { failureSentences } : {}),
       events: box([{ type: 'status', data: { status: 'failed', message: reason } },
@@ -760,7 +760,7 @@ describe('a failed answer says whether it offers Try again: stored, live and on 
     expect(result.streamed.find((event) => event.type === 'status')?.data).toMatchObject({ status: 'failed', message: shown })
     expect((result.row?.parts as Array<Record<string, unknown>>).find((part) => part.type === 'notice'))
       .toMatchObject({ noticeKind: 'error', text: shown, retryable: false })
-    expectNoRawReason(result, ['Weekly/Monthly', 'upstream code', '2026-12-24', 'execution failed'])
+    expectNoRawReason(result, ['Weekly/Monthly', 'upstream code', '2020-12-24', 'execution failed'])
   })
 
   it.each([

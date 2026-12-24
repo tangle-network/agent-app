@@ -53,7 +53,7 @@ it('preserves fragmented UTF-8, tool arguments, usage and per-request reasoning 
       const events = []
       for await (const event of stream(messages)) events.push(event)
       expect(events).toEqual([
-        { type: 'reasoning', text: 'First' }, { type: 'reasoning', text: '\n\nSecond' },
+        { type: 'reasoning', text: 'First', partId: '0:0' }, { type: 'reasoning', text: 'Second', partId: '0:1' },
         { type: 'text', text: 'Café ' }, { type: 'text_end' },
         { type: 'usage', usage: { promptTokens: 7, completionTokens: 3 } },
       ])

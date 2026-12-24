@@ -55,7 +55,7 @@ describe('signed sso state', () => {
 function localAccount(overrides: Partial<TangleSsoLocalAccount> = {}): TangleSsoLocalAccount {
   return {
     userId: 'local-1',
-    email: 'ada@example.com',
+    email: 'rowan@example.com',
     emailVerified: true,
     platformUserId: null,
     ...overrides,
@@ -69,7 +69,7 @@ function resolveAccount(overrides: {
   platformUserId?: string
 } = {}) {
   return resolveTangleSsoAccount({
-    email: ' Ada@Example.com ',
+    email: ' Rowan@Example.com ',
     platformUserId: 'tu-1',
     platformMatches: [],
     emailMatches: [],
@@ -167,7 +167,7 @@ function fakeHarness(overrides: {
       overrides.exchange ??
       (async (code) => {
         calls.push(`exchange:${code}`)
-        return { apiKey: 'sk-tan-user-key', emailVerified: true, user: { id: 'tu_1', email: 'a@b.co', name: 'Ada' }, plan: { tier: 'pro' } }
+        return { apiKey: 'sk-tan-user-key', emailVerified: true, user: { id: 'tu_1', email: 'a@example.com', name: 'Rowan Vale' }, plan: { tier: 'pro' } }
       }),
   }
   const store: TangleSsoAccountStore = {
@@ -351,7 +351,7 @@ describe('createTangleSsoHandlers — callback', () => {
     expect(res.status).toBe(302)
     expect(res.headers.get('Location')).toBe('/app/x')
     expect(h.calls).toEqual(['exchange:code_1', 'resolveAccount', 'upsertUser', 'createSession', 'saveLink'])
-    expect(h.saved.user).toEqual({ email: 'a@b.co', name: 'Ada', tangleUserId: 'tu_1', resolution: { kind: 'create' } })
+    expect(h.saved.user).toEqual({ email: 'a@example.com', name: 'Rowan Vale', tangleUserId: 'tu_1', resolution: { kind: 'create' } })
     expect(h.saved.session).toMatchObject({ ipAddress: '9.9.9.9' })
     expect(h.saved.link).toMatchObject({
       userId: 'u_1',
@@ -398,7 +398,7 @@ describe('createTangleSsoHandlers — callback', () => {
     const handlers = createTangleSsoHandlers({
       auth: {
         authorizeUrl: ({ state }) => `https://id.example/a?state=${encodeURIComponent(state)}`,
-        exchange: async () => ({ apiKey: 'k', emailVerified: true, user: { id: 'tu', email: 'e@x.co' } }),
+        exchange: async () => ({ apiKey: 'k', emailVerified: true, user: { id: 'tu', email: 'e@example.net' } }),
       },
       store: {} as TangleSsoAccountStore,
       stateSecret: SECRET,
@@ -475,7 +475,7 @@ describe('createTangleSsoHandlers — callback', () => {
     const h = fakeHarness({
       exchange: async () => ({
         apiKey: 'sk-tan-user-key',
-        user: { id: 'tu_1', email: 'a@b.co', name: 'Ada' },
+        user: { id: 'tu_1', email: 'a@example.com', name: 'Rowan Vale' },
         ...proof,
       } as TangleSsoExchangeResult),
       upsertUserByEmail: async () => {
@@ -684,7 +684,7 @@ describe('createTanglePlatformBillingClient through createPlatformBalanceManager
 // ── Guards ──────────────────────────────────────────────────────────────────
 
 describe('createAuthGuard', () => {
-  const session = { user: { id: 'u_1', email: 'a@b.co' } }
+  const session = { user: { id: 'u_1', email: 'a@example.com' } }
   const guard = createAuthGuard({ getSession: async (r) => (r.headers.get('cookie') ? session : null) })
   const authed = () => new Request('https://my.app/x', { headers: { cookie: 's=1' } })
   const anon = () => new Request('https://my.app/x')
@@ -710,27 +710,27 @@ describe('createAuthGuard', () => {
 
 describe('parseAdminEmails + createAdminGuard', () => {
   it('parses comma/whitespace lists case-insensitively', () => {
-    expect(parseAdminEmails(' A@b.Co, c@d.io\n e@f.gg ')).toEqual(['a@b.co', 'c@d.io', 'e@f.gg'])
+    expect(parseAdminEmails(' A@Example.Com, c@example.org\n e@example.net ')).toEqual(['a@example.com', 'c@example.org', 'e@example.net'])
     expect(parseAdminEmails(undefined)).toEqual([])
   })
 
   const mkGuard = (allowed: string[]) =>
     createAdminGuard({
-      requireUser: async () => ({ user: { email: 'A@b.Co' } }),
+      requireUser: async () => ({ user: { email: 'A@Example.Com' } }),
       emailOf: (s) => s.user.email,
       allowedEmails: () => allowed,
     })
 
   it('404s on an empty allowlist and for non-listed emails', async () => {
-    for (const guard of [mkGuard([]), mkGuard(['other@x.io'])]) {
+    for (const guard of [mkGuard([]), mkGuard(['other@example.org'])]) {
       const thrown = (await guard(new Request('https://my.app/admin')).catch((e: unknown) => e)) as Response
       expect(thrown.status).toBe(404)
     }
   })
 
   it('passes listed emails case-insensitively', async () => {
-    const session = await mkGuard(['a@b.co'])(new Request('https://my.app/admin'))
-    expect(session.user.email).toBe('A@b.Co')
+    const session = await mkGuard(['a@example.com'])(new Request('https://my.app/admin'))
+    expect(session.user.email).toBe('A@Example.Com')
   })
 })
 

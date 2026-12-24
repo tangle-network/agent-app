@@ -795,7 +795,7 @@ describe('sandbox missing failures', () => {
 /**
  * The other shape the platform throws when a box cannot be brought up: the
  * resume succeeds, the sidecar never answers, the state-preserving restart does
- * not help. Captured live from Drew's workspace after host slots were freed.
+ * not help. Captured live from a workspace after host slots were freed.
  */
 function unresponsiveProbeError(): Error {
   return Object.assign(

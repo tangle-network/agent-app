@@ -14,7 +14,7 @@ type Case = 'answered' | 'tool-failed' | 'saved' | 'bridged'
  * Real HTTP model and tool peers, the chat routes' Router producer and SQLite persistence; no model spend.
  * A round's text before a lookup tool (`effect: 'lookup'`) narrates the work ("Let me look at the brief."):
  * it is stored as a reasoning part and left out of the answer when the model answers after the tool, and
- * kept as the answer when nothing follows the tool (here the tool fails and the model writes nothing more).
+ * kept, beside a failure notice, when nothing follows the tool (here the tool fails and the model writes nothing more).
  * Text before a tool that declares nothing (a save, or the same read bridged in with no mark) stays the answer.
  */
 const MEMO = 'Memo for case ACME-1234: ship Friday, the launch copy stays warm and plain-spoken.'
@@ -123,11 +123,13 @@ it.each<Case>(['answered', 'tool-failed', 'saved', 'bridged'])('keeps narration 
         { type: 'text', text: 'Here are three taglines that fit the brief.' },
       ])
     } else {
-      // Nothing followed the failed tool, so the narration is the only text and stays the answer.
+      // Nothing followed the failed tool, so the narration is the only text and stays visible.
       expect(assistant!.content).toBe('Let me look at the brief for case [REDACTED].')
       expect(parts).toEqual([
         { type: 'text', text: 'Let me look at the brief for case [REDACTED].' },
         { type: 'tool', status: 'error' },
+        // Shown, but never as a finished reply: the turn says the model did not answer.
+        { type: 'notice', text: 'The model finished without writing a reply.' },
       ])
     }
   } finally {

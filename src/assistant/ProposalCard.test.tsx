@@ -187,12 +187,10 @@ describe("ProposalCard", () => {
         onCancel={noop}
       />,
     );
-    // The shared sandbox-ui ProviderIcon resolves the provider's real mark
-    // (an <img> walking the brand-candidate chain — jsdom never fires its
-    // load/error events, so the first candidate is what renders).
-    expect(
-      container.querySelector('img[src="https://cdn.activepieces.com/pieces/github.png"]'),
-    ).not.toBeNull();
+    // The shared sandbox-ui ProviderIcon draws the bundled GitHub logo. A known
+    // app never asks another site for its picture.
+    expect(container.querySelector('[data-product-mark="github"]')).not.toBeNull();
+    expect(container.querySelector('img[src^="http"]')).toBeNull();
     // The label + status still render alongside the icon.
     expect(screen.getByText("GitHub App")).toBeTruthy();
     expect(screen.getByText("installed")).toBeTruthy();
@@ -435,10 +433,10 @@ describe("ProposalCard", () => {
         )}
       />,
     );
-    // The host mark shows, and the shared ProviderIcon fallback (an <img>
-    // walking the provider's brand candidates) is not rendered.
+    // The host mark shows, and the shared ProviderIcon fallback is not rendered.
     expect(screen.getByTestId("host-icon").textContent).toBe("slack-brand");
-    expect(container.querySelector('img[src*="slack"]')).toBeNull();
+    expect(container.querySelector('[data-product-mark]')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
   });
 
   it("falls back to the shared ProviderIcon mark when renderProviderIcon is absent or returns nothing", () => {
@@ -450,11 +448,9 @@ describe("ProposalCard", () => {
         onCancel={noop}
       />,
     );
-    // No handler → the shared ProviderIcon renders (slack's first candidate is
-    // the full-color vector mark).
-    expect(
-      container.querySelector('img[src="https://svgl.app/library/slack.svg"]'),
-    ).not.toBeNull();
+    // No handler → the shared ProviderIcon draws the bundled Slack logo.
+    expect(container.querySelector('[data-product-mark="slack"]')).not.toBeNull();
+    expect(container.querySelector('img[src^="http"]')).toBeNull();
 
     // A handler that returns null for a provider it doesn't recognize also
     // falls back rather than rendering an empty icon slot.
@@ -467,9 +463,7 @@ describe("ProposalCard", () => {
         renderProviderIcon={() => null}
       />,
     );
-    expect(
-      container.querySelector('img[src="https://svgl.app/library/slack.svg"]'),
-    ).not.toBeNull();
+    expect(container.querySelector('[data-product-mark="slack"]')).not.toBeNull();
   });
 
   it("falls back to the shared mark (no crash) when renderProviderIcon throws", () => {
@@ -488,8 +482,6 @@ describe("ProposalCard", () => {
         />,
       ),
     ).not.toThrow();
-    expect(
-      document.querySelector('img[src="https://svgl.app/library/slack.svg"]'),
-    ).not.toBeNull();
+    expect(document.querySelector('[data-product-mark="slack"]')).not.toBeNull();
   });
 });

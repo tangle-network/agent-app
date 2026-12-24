@@ -54,11 +54,14 @@ export interface AssistantState {
   /** Model slug the current/most-recent turn ran against (from the thread
    *  event), or null before any turn this session. */
   model: string | null;
-  /** The current turn's accumulated reasoning/thinking text (reasoning models
+  /** The current thought for older panel renderers (reasoning models
    *  stream this before the answer). Shown dim while the answer is still pending;
    *  reset at the start of each turn. Null when the model emits no reasoning. */
   reasoning: string | null;
   error: { code: string; message: string } | null;
+  /** The words of a send the server refused, on their way back to the composer.
+   *  Cleared once the composer has them. */
+  unsentText: string | null;
   /** True when the most-recent turn stopped at the per-turn step limit before the
    *  model finished (a partial reply). Drives the one-click "Continue" affordance;
    *  cleared when the next turn starts. */
@@ -68,6 +71,7 @@ export interface AssistantState {
 type AssistantAction =
   | { type: "send"; messageId: string; assistantId: string; text: string }
   | { type: "stream"; event: AssistantStreamEvent }
+  | { type: "stream_batch"; events: AssistantStreamEvent[] }
   | { type: "stream_failed"; error: { code: string; message: string } }
   | {
       type: "proposal_resolved";
@@ -94,6 +98,7 @@ type AssistantAction =
       provider: string;
       kind?: ConnectionRequirementKind;
     }
+  | { type: "unsent_restored" }
   | { type: "stopped" }
   | {
       type: "hydrate";
@@ -134,6 +139,7 @@ export function initialAssistantState(): AssistantState {
     model: null,
     reasoning: null,
     error: null,
+    unsentText: null,
     capped: false,
   };
 }
@@ -219,13 +225,28 @@ function applyStreamEvent(
       };
     }
 
-    case "reasoning":
-      // Accumulate the turn's reasoning text; the panel shows it dim while the
-      // answer is still pending so a long thinking gap doesn't read as frozen.
-      return {
-        ...state,
-        reasoning: (state.reasoning ?? "") + event.data.text,
-      };
+    case "reasoning": {
+      if (!state.streamBaseId || !event.data.text) return state;
+      const messages = dropEmptyStreaming(state.messages, state.streamingId);
+      const last = messages.at(-1);
+      const { text, partId } = event.data;
+      if (partId && (last?.role !== "reasoning" || last.partId !== partId)) {
+        const earlier = messages.find(m => m.role === "reasoning" && m.partId === partId && m.id.startsWith(`${state.streamBaseId}-r`));
+        if (earlier) return { ...state, messages: appendDelta(messages, earlier.id, text) };
+      }
+      if (last?.role === "reasoning" && last.partId === partId) {
+        const reasoning = last.text + text;
+        return { ...state, reasoning, messages: [...messages.slice(0, -1), { ...last, text: reasoning }] };
+      }
+      const segmentSeq = state.segmentSeq + 1;
+      const id = `${state.streamBaseId}-r${segmentSeq}`;
+      return { ...state, reasoning: text, streamingId: null, segmentSeq,
+        messages: capMessages([...messages, { id, role: "reasoning", partId, text }]) };
+    }
+
+    case "tool_output":
+      return { ...state, messages: state.messages.map(m => m.id === `tool-${event.data.callId}` && m.tool
+        ? { ...m, tool: { ...m.tool, output: event.data.output } } : m) };
 
     case "tool_call": {
       // A read-only tool started. Finalize the current text segment (dropping it
@@ -283,7 +304,8 @@ function applyStreamEvent(
                     name: event.data.name,
                     status,
                     args: m.tool?.args,
-                    outcome,
+                    outcome: event.data.ok && event.data.output === undefined && m.tool?.output !== undefined
+                      ? { ok: true, result: m.tool.output } : outcome,
                   },
                 }
               : m,
@@ -356,9 +378,14 @@ function applyStreamEvent(
 
     case "error": {
       const messages = dropEmptyStreaming(state.messages, state.streamingId);
+      // A refused send never reached the thread. Take its message back out of
+      // the transcript and hand the words to the composer.
+      const last = messages.at(-1);
+      const unsent = event.data.refused && last?.role === "user" ? last : null;
       return {
         ...state,
-        messages,
+        messages: unsent ? messages.slice(0, -1) : messages,
+        unsentText: unsent?.text ?? null,
         streamingId: null,
         status: "idle",
         // A turn that didn't complete cleanly leaves no confirmable action: a
@@ -399,7 +426,11 @@ export function assistantReducer(
         usage: null,
         reasoning: null,
         error: null,
+        unsentText: null,
       };
+
+    case "stream_batch":
+      return action.events.reduce(applyStreamEvent, state);
 
     case "stream":
       return applyStreamEvent(state, action.event);
@@ -499,6 +530,9 @@ export function assistantReducer(
       });
       return changed ? { ...state, pendingProposals } : state;
     }
+
+    case "unsent_restored":
+      return { ...state, unsentText: null };
 
     case "stopped":
       // Keep whatever text already streamed; just stop accumulating. Drop the

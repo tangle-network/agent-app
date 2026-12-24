@@ -188,6 +188,10 @@ describe('ActivityTimeline', () => {
     const visible = [...settled.container.querySelectorAll('[data-activity-row]')].map((r) => r.getAttribute('data-activity-row'))
     expect(visible).toEqual(['disco_save_plays'])
     expect(settled.container.textContent).toContain('Saved.')
+    // The sentence and the header are the same disclosure, including on touch screens.
+    fireEvent.click(settled.getByText(/Loaded the disco-director skill/))
+    expect(summary?.querySelector('button')?.getAttribute('aria-expanded')).toBe('true')
+    expect(settled.container.querySelectorAll('[data-activity-row]')).toHaveLength(3)
   })
 })
 

@@ -191,7 +191,8 @@ export function coalesceDeltas(events: unknown[]): unknown[] {
     }
     const type = deltaTypeOf(ev)
     if (type) {
-      if (run && run.type === type) {
+      if (run && run.type === type && innerOf(out[run.index])!.partId === innerOf(ev)!.partId
+          && innerOf(out[run.index])!.speaker === innerOf(ev)!.speaker) {
         const merged = JSON.parse(JSON.stringify(out[run.index])) as AnyRecord
         innerOf(merged)!.text = String(innerOf(out[run.index])!.text) + String(innerOf(ev)!.text)
         out[run.index] = merged
