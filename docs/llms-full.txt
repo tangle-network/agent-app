@@ -13817,6 +13817,22 @@ interface SidecarSessionState
 
 Source: `src/journeys/index.ts` · depends on `signoff`, `workspace-export`
 
+### `Answer`
+
+`interface`
+
+```ts
+interface Answer
+```
+
+### `Ask`
+
+`interface`
+
+```ts
+interface Ask
+```
+
 ### `assertNoSecrets`
 
 `function` — Refuse to hand over a folder whose files hold a password or cookie value.
@@ -13879,6 +13895,22 @@ interface ChatContract
 
 ```ts
 (view: ConversationView, prior?: ConversationView | undefined, prompt?: string | undefined) => void
+```
+
+### `checkPlants`
+
+`function` — Whether the checks may be believed: every plant was found by its own rule.
+
+```ts
+(registry: StageRegistry, rows: readonly MeasurementRow[]) => Promise<ControlCheck>
+```
+
+### `checkScreen`
+
+`function` — Everything wrong on the screen as it stands, and the numbers worth watching.
+
+```ts
+(page: Page, o?: ScreenCheckOptions) => Promise<ScreenReading>
 ```
 
 ### `clickUntilSubmitted`
@@ -14065,6 +14097,14 @@ interface HighlightSegment
 interface IndexInput
 ```
 
+### `isCounted`
+
+`function`
+
+```ts
+(rule: "refused" | "loading" | "cut-control" | "cut-letters" | "faint" | "field-order" | "control-order" | "hover-order…
+```
+
 ### `Journey`
 
 `class`
@@ -14153,6 +14193,22 @@ interface JourneyLeg
 interface JourneyReceipt
 ```
 
+### `journeyRegistry`
+
+`function` — One registry for the walks and for the checks that read them.
+
+```ts
+(walks: readonly WalkRecord[], plants?: readonly PlantResult[]) => Promise<StageRegistry>
+```
+
+### `journeyRows`
+
+`function`
+
+```ts
+(registry: StageRegistry, walks: readonly WalkRecord[], plants?: readonly PlantResult[]) => Promise<MeasurementRow[]>
+```
+
 ### `JourneysConfig`
 
 `interface`
@@ -14233,6 +14289,38 @@ interface JourneyVisit
 { width: number; height: number; }
 ```
 
+### `Plant`
+
+`interface`
+
+```ts
+interface Plant
+```
+
+### `PlantedPicture`
+
+`interface`
+
+```ts
+interface PlantedPicture
+```
+
+### `PlantedScreen`
+
+`interface` — A screen made to be answered one way: `good` must get a yes, and any other a no.
+
+```ts
+interface PlantedScreen
+```
+
+### `PlantResult`
+
+`interface`
+
+```ts
+interface PlantResult
+```
+
 ### `postProcessVideo`
 
 `function`
@@ -14241,12 +14329,60 @@ interface JourneyVisit
 (o: PostProcessInput) => string[]
 ```
 
+### `provePlants`
+
+`function` — Runs every plant, a few at a time, and leaves both pictures of each and `plants.json` in `out`.
+
+```ts
+(plants: readonly Plant[], o: { config: JourneysConfig; out: string; atOnce?: number | undefined; }) => Promise<PlantRe…
+```
+
+### `QuestionId`
+
+`type`
+
+```ts
+type QuestionId
+```
+
+### `QUESTIONS`
+
+`const` — Yes is the good answer to each.
+
+```ts
+{ readonly 'says-what': "A stranger lands here from a link. From this picture alone, can they say what this place is an…
+```
+
 ### `readConversation`
 
 `function` — Measure what the reader can see before Playwright scrolls anything into view.
 
 ```ts
 (page: Page, surface: ConversationSurface) => Promise<ConversationView>
+```
+
+### `readPlants`
+
+`function`
+
+```ts
+(folder: string) => PlantResult[]
+```
+
+### `readVerdict`
+
+`function`
+
+```ts
+(key: readonly KeyEntry[], answers: readonly Answer[]) => Verdict[]
+```
+
+### `readWalks`
+
+`function` — Every walk under a folder, in the order the paths first ran.
+
+```ts
+(folder: string) => WalkRecord[]
 ```
 
 ### `rebuildVideo`
@@ -14377,6 +14513,86 @@ interface ScoreboardWrite
 (facts: TurnFacts) => TurnVerdict
 ```
 
+### `SCREEN_RULER`
+
+`const` — The identity of the checks: findings under two different sets of checks are never compared.
+
+```ts
+string
+```
+
+### `SCREEN_RULES`
+
+`const`
+
+```ts
+{ readonly 'cut-control': { readonly says: "A button or name is cut at its edge"; }; readonly 'cut-letters': { readonly…
+```
+
+### `ScreenBox`
+
+`interface` — CSS pixels from the top left of the screen.
+
+```ts
+interface ScreenBox
+```
+
+### `ScreenCheckOptions`
+
+`interface`
+
+```ts
+interface ScreenCheckOptions
+```
+
+### `ScreenFacts`
+
+`interface`
+
+```ts
+interface ScreenFacts
+```
+
+### `ScreenFinding`
+
+`interface`
+
+```ts
+interface ScreenFinding
+```
+
+### `screenMemory`
+
+`function`
+
+```ts
+() => ScreenMemory
+```
+
+### `ScreenMemory`
+
+`interface` — What one walk already knows, so the same header is photographed and the same button hovered once.
+
+```ts
+interface ScreenMemory
+```
+
+### `ScreenReading`
+
+`interface`
+
+```ts
+interface ScreenReading
+```
+
+### `ScreenRule`
+
+`type`
+
+```ts
+type ScreenRule
+```
+
 ### `scrubTrace`
 
 `function` — Write a scrubbed copy of `src` to `dst`.
@@ -14457,12 +14673,28 @@ type SignInMethod
 20000
 ```
 
+### `StepOptions`
+
+`interface`
+
+```ts
+interface StepOptions
+```
+
 ### `StepRecord`
 
 `interface`
 
 ```ts
 interface StepRecord
+```
+
+### `StepScreen`
+
+`interface` — The screen a step ended on.
+
+```ts
+interface StepScreen
 ```
 
 ### `storageStateFor`
@@ -14481,12 +14713,36 @@ interface StepRecord
 interface SubmissionTracker
 ```
 
+### `takePlanted`
+
+`function` — Takes the picture of each planted screen and leaves `questions.json` in `out`.
+
+```ts
+(screens: readonly PlantedScreen[], o: { config: JourneysConfig; out: string; }) => Promise<PlantedPicture[]>
+```
+
 ### `tallyTurns`
 
 `function` — Every recorded turn's outcome, counted.
 
 ```ts
 (journeys: readonly JourneyFiles[]) => { total: number; byOutcome: Record<string, number>; }
+```
+
+### `TeardownInput`
+
+`interface`
+
+```ts
+interface TeardownInput
+```
+
+### `teardownSummary`
+
+`function` — One line per path and size, then the faults the compared version does not have.
+
+```ts
+(data: TeardownData) => string
 ```
 
 ### `ThreadRoute`
@@ -14561,12 +14817,100 @@ interface TurnRecord
 interface TurnVerdict
 ```
 
+### `Verdict`
+
+`interface`
+
+```ts
+interface Verdict
+```
+
 ### `verifyJourneyChapters`
 
 `function` — Recheck distributed clips and linked evidence.
 
 ```ts
 (root: string, manifest: JourneyChapters, originals?: ReadonlyMap<string, string> | undefined, checkLink?: CheckLink |…
+```
+
+### `Walk`
+
+`interface`
+
+```ts
+interface Walk
+```
+
+### `WALK_KINDS`
+
+`const` — Both widths in both themes.
+
+```ts
+readonly ["1440-dark", "390-dark", "1440-light", "390-light"]
+```
+
+### `WalkKind`
+
+`type`
+
+```ts
+type WalkKind
+```
+
+### `WalkRecord`
+
+`interface`
+
+```ts
+interface WalkRecord
+```
+
+### `WalkStep`
+
+`interface`
+
+```ts
+interface WalkStep
+```
+
+### `watchMotion`
+
+`function` — Runs before the page's own scripts: what moves without the person, and what freezes.
+
+```ts
+() => void
+```
+
+### `watchPress`
+
+`function` — Watches for the first thing a press changes.
+
+```ts
+(target: Locator) => Promise<{ name: string; seen(over: () => boolean): Promise<ScreenFinding | null>; } | null>
+```
+
+### `writePacket`
+
+`function` — Writes the packet a reader gets, and the key beside it.
+
+```ts
+(walks: readonly WalkRecord[], plantedDir: string, out: string) => { asks: number; key: string; }
+```
+
+### `writeTeardown`
+
+`function`
+
+```ts
+(o: TeardownInput) => Promise<{ data: TeardownData; rows: MeasurementRow[]; checks: "refused" | "admitted" | "unproven"…
+```
+
+### `writeVerdict`
+
+`function` — Reads a packet's key and a reader's answers, and writes the verdict and its ledger rows beside the packet.
+
+```ts
+(packet: string, answersFile: string, reader: string) => Promise<{ verdicts: Verdict[]; rows: MeasurementRow[]; }>
 ```
 
 

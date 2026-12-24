@@ -24,6 +24,10 @@ const fixture = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name
 <p id="said">The last tram left at 9:41 PM on Tuesday from the harbour stop.</p></div>
 <div id="list">${Array.from({ length: 60 }, (_, i) => `<p>Line ${i + 1} of the list goes on.</p>`).join('')}</div></main>`
 
+/** Its heading is centred by the page around it, and it holds a page of its own. */
+const framed = fixture.replace('<h1>', '<h1 style="justify-self:center;text-align:left">').replace('<p id="said">', `<iframe sandbox="allow-scripts" style="width:100%;height:200px;border:0" srcdoc="${`
+<body style='background:#1c1c1c;color:#eee;font:16px sans-serif'><button style='min-height:44px;color:#eee;background:#3a3a3a;border:0' onclick='n.textContent=0'>Untangle</button> <p id='n'>9 crossings</p>`}"></iframe><p id="said">`)
+
 const home = (page: Page) => page.goto('/')
 const plants: Plant[] = [
   { id: 'cut-control', rule: 'cut-control', says: 'A button is cut', open: home, css: '#row{overflow:hidden;height:50px} #go{margin-top:12px}' },
@@ -57,7 +61,7 @@ describe.skipIf(!hasChromium)('screen checks in Chromium', () => {
   beforeAll(async () => {
     server = createServer((req, res) => {
       res.writeHead(req.url === '/broken' ? 500 : 200, { 'content-type': 'text/html' })
-      res.end(req.url === '/broken' ? '' : fixture)
+      res.end(req.url === '/broken' ? '' : req.url === '/framed' ? framed : fixture)
     })
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     out = mkdtempSync(join(tmpdir(), 'screen-'))
@@ -78,17 +82,7 @@ describe.skipIf(!hasChromium)('screen checks in Chromium', () => {
   it('sees a press that shows only inside a frame, and a heading its parent centres', async () => {
     const j = await startJourney('frame', { config: { ...config, outDir: join(out, 'frame') }, walk: { kind: '1440-dark', candidate: 'now', title: 'Uses a piece' } })
     const page = await j.open('person', 'anon')
-    await j.step('Opens the page', async () => {
-      await home(page)
-      await page.evaluate(() => {
-        document.querySelector('h1')!.style.cssText = 'justify-self:center;text-align:left'
-        const frame = document.createElement('iframe')
-        frame.setAttribute('sandbox', 'allow-scripts')
-        frame.style.cssText = 'width:100%;height:200px;border:0'
-        frame.srcdoc = `<body style="background:#1c1c1c;color:#eee;font:16px sans-serif"><button style="min-height:44px;color:#eee;background:#3a3a3a;border:0" onclick="n.textContent='0 crossings'">Untangle</button><p id="n">9 crossings</p>`
-        document.getElementById('card')!.append(frame)
-      })
-    }, page)
+    await j.step('Opens the page', () => page.goto('/framed'), page)
     await j.step('Presses it', () => j.click(page.frameLocator('iframe').getByRole('button', { name: 'Untangle' })), page)
     await j.finish()
     expect(readWalks(join(out, 'frame')).flatMap((walk) => walk.steps.map((step) => step.screen.findings))).toEqual([[], []])
