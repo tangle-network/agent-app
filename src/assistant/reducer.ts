@@ -60,7 +60,8 @@ export interface AssistantState {
   reasoning: string | null;
   error: { code: string; message: string } | null;
   /** The words of a send the server refused, on their way back to the composer.
-   *  Cleared once the composer has them. */
+   *  Cleared once the composer has them. The server may still have stored the
+   *  turn, which is why the same words sent again keep its turn key. */
   unsentText: string | null;
   /** True when the most-recent turn stopped at the per-turn step limit before the
    *  model finished (a partial reply). Drives the one-click "Continue" affordance;
@@ -99,6 +100,7 @@ type AssistantAction =
       kind?: ConnectionRequirementKind;
     }
   | { type: "unsent_restored" }
+  | { type: "balance_read"; balanceUsd: number }
   | { type: "stopped" }
   | {
       type: "hydrate";
@@ -378,8 +380,8 @@ function applyStreamEvent(
 
     case "error": {
       const messages = dropEmptyStreaming(state.messages, state.streamingId);
-      // A refused send never reached the thread. Take its message back out of
-      // the transcript and hand the words to the composer.
+      // A refused send got no reply. Take its message back out of the
+      // transcript and hand the words to the composer.
       const last = messages.at(-1);
       const unsent = event.data.refused && last?.role === "user" ? last : null;
       return {
@@ -533,6 +535,18 @@ export function assistantReducer(
 
     case "unsent_restored":
       return { ...state, unsentText: null };
+
+    case "balance_read":
+      // Newer than the figure the last turn reported, so that one steps aside.
+      // Credit on the account ends the refusal for want of it.
+      return {
+        ...state,
+        usage: state.usage && { ...state.usage, balanceUsd: null },
+        error:
+          action.balanceUsd > 0 && state.error?.code === "INSUFFICIENT_BALANCE"
+            ? null
+            : state.error,
+      };
 
     case "stopped":
       // Keep whatever text already streamed; just stop accumulating. Drop the

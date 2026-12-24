@@ -42,7 +42,7 @@ import { AssistantHistory } from "./AssistantHistory";
 import type { AssistantModels } from "./client";
 import type { AssistantPanelLayout } from "./launcher";
 import { AssistantPanelToggle } from "./panel-toggle";
-import { presentBalance, presentError } from "./presentation";
+import { ADD_CREDITS_CTA, presentBalance, presentError } from "./presentation";
 import { ProposalCard } from "./ProposalCard";
 import { AssistantTranscript, assistantIsThinking } from "./transcript";
 import type {
@@ -86,9 +86,10 @@ export interface AssistantPanelProps {
    *  API-key reveal for `create_api_key`), shown after the action's status. */
   renderConfirmedResult?: (result: ConfirmedResult) => ReactNode;
   /** One-shot composer prefill from the host's launcher (e.g. a page's "Create
-   *  with assistant" button passing `openAssistant(seed)`). The panel adopts it
-   *  as the composer draft and calls `onComposerSeedApplied` once, so the host
-   *  clears its seed state (consume-once). */
+   *  with assistant" button passing `openAssistant(seed)`). The panel puts it in
+   *  the composer, below any words already there, and calls
+   *  `onComposerSeedApplied` once, so the host clears its seed state
+   *  (consume-once). */
   composerSeed?: string | null;
   onComposerSeedApplied?: () => void;
   /** Opt-in attachment surface for the composer, mirroring `ChatComposer`'s
@@ -432,16 +433,25 @@ function useAssistantPanelViewState({
     ? presentError(state.error.code, state.error.message)
     : null;
   const balanceView = errorView ? null : presentBalance(effectiveBalance);
-  // A refused send goes back in the box, above anything typed since. Fixed when
-  // the refusal lands, so the composer adopts it once.
-  const unsentSeed = useMemo(
-    () =>
-      state.unsentText &&
-      [state.unsentText, chat.draftRef.current]
-        .filter((text) => text.trim() !== "")
-        .join("\n\n"),
-    [state.unsentText, chat.draftRef],
-  );
+  // What goes in the box next: a refused send, then anything typed since, then
+  // the text a starter or a page prepared. Nothing replaces the person's words;
+  // prepared text replaces only prepared text nobody has touched. Fixed when it
+  // arrives, so the composer adopts it once.
+  const prepared = starterSeed ?? composerSeed;
+  const { draftRef, preparedRef } = chat;
+  const seed = useMemo(() => {
+    if (!state.unsentText && !prepared) return null;
+    const untouched = prepared && draftRef.current === preparedRef.current;
+    return [state.unsentText, untouched ? "" : draftRef.current, prepared]
+      .filter((text) => text?.trim())
+      .join("\n\n");
+  }, [state.unsentText, prepared, draftRef, preparedRef]);
+  const onSeedApplied = () => {
+    preparedRef.current = seed === prepared ? prepared : null;
+    setStarterSeed(null);
+    if (state.unsentText) chat.clearUnsentText();
+    onComposerSeedApplied?.();
+  };
   const streaming = state.status === "streaming";
   const showContinue =
     state.capped && state.status === "idle" && !chat.restoring && view === "chat";
@@ -510,8 +520,8 @@ function useAssistantPanelViewState({
   return { layout, onClose, toggleRef, effectiveBalance, formatMoney, context, chat, setView,
     historyButtonRef, toggleHistory, view, logRef, handleConversationScroll, threads, state,
     deleteThread, transcriptView, toolRenderers, renderConfirmedResult, setStarterSeed, errorView,
-    navigate, balanceView, unsentSeed, showContinue, onComposerSend, streaming, starterSeed, composerSeed,
-    onComposerSeedApplied, composerAttachments, pickerModels, pickerValue, models }
+    navigate, balanceView, showContinue, onComposerSend, streaming, seed, onSeedApplied,
+    composerAttachments, pickerModels, pickerValue, models }
 }
 
 type AssistantPanelViewState = ReturnType<typeof useAssistantPanelViewState>
@@ -524,8 +534,8 @@ export function AssistantPanel(props: AssistantPanelProps) {
 function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, formatMoney, context,
   chat, setView, historyButtonRef, toggleHistory, view, logRef, handleConversationScroll, threads,
   state, deleteThread, transcriptView, toolRenderers, renderConfirmedResult, setStarterSeed,
-  errorView, navigate, balanceView, unsentSeed, showContinue, onComposerSend, streaming, starterSeed, composerSeed,
-  onComposerSeedApplied, composerAttachments, pickerModels, pickerValue, models }: AssistantPanelViewState) {
+  errorView, navigate, balanceView, showContinue, onComposerSend, streaming, seed, onSeedApplied,
+  composerAttachments, pickerModels, pickerValue, models }: AssistantPanelViewState) {
   const notice = errorView ?? balanceView;
   return ((
     <div className="relative flex h-full min-h-0 flex-col bg-card">
@@ -585,7 +595,10 @@ function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, form
               notice.cta
                 ? {
                     label: notice.cta.label,
-                    onClick: () => navigate?.(notice.cta?.to ?? ""),
+                    onClick: () => {
+                      if (notice.cta === ADD_CREDITS_CTA) chat.keepDraft();
+                      navigate?.(notice.cta?.to ?? "");
+                    },
                   }
                 : undefined
             }
@@ -623,14 +636,8 @@ function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, form
           onValueChange={(text) => {
             chat.draftRef.current = text;
           }}
-          // The starter seed is panel-local; the host's composerSeed wins only
-          // when no starter seed or refused send is pending. Each consumes once.
-          seed={starterSeed ?? unsentSeed ?? composerSeed}
-          onSeedApplied={() => {
-            setStarterSeed(null);
-            if (unsentSeed) chat.clearUnsentText();
-            onComposerSeedApplied?.();
-          }}
+          seed={seed}
+          onSeedApplied={onSeedApplied}
           onAttach={composerAttachments?.onAttach}
           onAttachFolder={composerAttachments?.onAttachFolder}
           pendingFiles={composerAttachments?.pendingFiles}

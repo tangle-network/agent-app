@@ -174,8 +174,8 @@ export interface DoneEventData {
 export interface ErrorEventData {
   code: string;
   message: string;
-  /** The server answered the send with an error instead of a stream, so the
-   *  turn never began. The words go back to the composer. */
+  /** The server answered the send with an error instead of a stream, so there
+   *  is no reply. The words go back to the composer. */
   refused?: true;
 }
 

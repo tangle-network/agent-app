@@ -10,7 +10,14 @@ import type { AssistantStreamEvent } from "./types";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { AssistantClientInputError } from "./client";
 import { useAssistantClient } from "./client-context";
-import { loadThread, saveThread } from "./persistence";
+import {
+  clearDrafts,
+  loadDraft,
+  loadThread,
+  type RefusedTurn,
+  saveDraft,
+  saveThread,
+} from "./persistence";
 import { resolveConfirmation } from "./presentation";
 import {
   type AssistantState,
@@ -38,6 +45,9 @@ interface PendingQueuedSend {
   text: string;
   model?: string;
 }
+
+/** Refusals that would only repeat under the same turn key. */
+const TURN_KEY_SPENT = /^(TURN_KEY_|MODEL_NOT_ALLOWED$)/;
 
 /** Host integration callbacks for {@link useAssistantChat}. */
 export interface UseAssistantChatOptions {
@@ -102,8 +112,16 @@ export interface AssistantChat {
   /** What is in the composer. Closing the panel unmounts the composer; the
    *  words wait here for the next open. */
   draftRef: { current: string };
+  /** The prepared text a starter or a page last put in the composer. While the
+   *  box holds exactly this, nobody has typed there yet. */
+  preparedRef: { current: string | null };
   /** The composer has taken back `state.unsentText`. */
   clearUnsentText: () => void;
+  /** Keep the composer's words in this tab across the trip to pay, which leaves
+   *  the site. They are put back, and the copy deleted, when the page loads. */
+  keepDraft: () => void;
+  /** The account's balance was read again, after whatever the last turn said. */
+  balanceRead: (balanceUsd: number) => void;
   confirm: (proposal: PendingProposal) => Promise<void>;
   cancel: (proposal: PendingProposal) => void;
   /** True when the host supplied an in-place connect handler
@@ -142,14 +160,28 @@ export function useAssistantChat(
     },
   );
 
-  // Reset during render, not in an effect: the new user's composer reads it on
-  // its first render, before any effect runs.
+  // Set during render, not in an effect: a user's composer reads it on its
+  // first render, before any effect runs.
   const draftRef = useRef("");
-  const draftOwnerRef = useRef(userId);
+  const preparedRef = useRef<string | null>(null);
+  const refusedRef = useRef<RefusedTurn | null>(null);
+  const draftOwnerRef = useRef<string | null | undefined>(undefined);
   if (draftOwnerRef.current !== userId) {
     draftOwnerRef.current = userId;
-    draftRef.current = "";
+    const kept = loadDraft(userId);
+    draftRef.current = kept.text;
+    refusedRef.current = kept.refused;
+    preparedRef.current = null;
   }
+  // The page holds the words now, so the copy goes at once. It also goes when
+  // the user changes or signs out, which hosts do by unmounting the dock.
+  // Leaving the site to pay runs no cleanup, so that copy stays. No user yet
+  // means the session is still loading, which says nothing about the copy.
+  useEffect(() => {
+    if (!userId) return;
+    clearDrafts();
+    return clearDrafts;
+  }, [userId]);
 
   const abortRef = useRef<AbortController | null>(null);
   const pendingQueuedSendRef = useRef<PendingQueuedSend | null>(null);
@@ -249,7 +281,7 @@ export function useAssistantChat(
   const startChatStream = useCallback(
     (text: string, deliveryMode: AssistantDeliveryMode | undefined, model: string | undefined,
       threadId: string | undefined) => startAssistantChatStream(text, deliveryMode, model, threadId,
-      { dispatch, streamSeqRef, abortRef, sendingRef, clientRef, contextRef }),
+      { dispatch, streamSeqRef, abortRef, sendingRef, clientRef, contextRef, refusedRef }),
     [],
   );
 
@@ -328,6 +360,11 @@ export function useAssistantChat(
 
   const clearUnsentText = useCallback(() => dispatch({ type: "unsent_restored" }), []);
 
+  const keepDraft = useCallback(() => saveDraft(userIdRef.current,
+    { text: draftRef.current, refused: refusedRef.current }), []);
+
+  const balanceRead = useCallback((balanceUsd: number) => dispatch({ type: "balance_read", balanceUsd }), []);
+
   const confirm = useCallback((proposal: PendingProposal) => confirmAssistantChatProposal(proposal,
     { dispatch, confirmingRef, setConfirmingIds, confirmSeqRef, clientRef, onWorkflowMutationRef }), []);
 
@@ -389,7 +426,10 @@ export function useAssistantChat(
     send,
     stop,
     draftRef,
+    preparedRef,
     clearUnsentText,
+    keepDraft,
+    balanceRead,
     confirm,
     cancel,
     canConnectRequirement: Boolean(options?.onConnectRequirement),
@@ -403,10 +443,11 @@ export function useAssistantChat(
 
 function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryMode | undefined,
   model: string | undefined, threadId: string | undefined, { dispatch, streamSeqRef, abortRef,
-  sendingRef, clientRef,
-  contextRef }: { dispatch: (action: Parameters<typeof assistantReducer>[1]) => void;
+  sendingRef, clientRef, contextRef,
+  refusedRef }: { dispatch: (action: Parameters<typeof assistantReducer>[1]) => void;
   streamSeqRef: { current: number }; abortRef: { current: AbortController | null };
-  sendingRef: { current: boolean }; clientRef: { current: ReturnType<typeof useAssistantClient> }; contextRef: { current: AssistantPageContext | null } }) {
+  sendingRef: { current: boolean }; clientRef: { current: ReturnType<typeof useAssistantClient> }; contextRef: { current: AssistantPageContext | null };
+  refusedRef: { current: RefusedTurn | null } }) {
       dispatch({
         type: "send",
         messageId: uuid(),
@@ -422,6 +463,14 @@ function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryM
       });
       ac.signal.addEventListener("abort", buffer.flush, { once: true });
       sendingRef.current = true;
+      // The server may have stored a turn before refusing it. The same words on
+      // the same thread keep its key, so that turn runs instead of a copy.
+      const refused = refusedRef.current;
+      const turnKey =
+        refused?.text === text && refused.threadId === (threadId ?? null)
+          ? refused.turnKey
+          : uuid();
+      let answered = false;
       clientRef.current
         .streamChat(
           {
@@ -430,13 +479,24 @@ function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryM
             // null → omit, so the server applies its default model.
             model,
             threadId,
-            turnKey: uuid(),
+            turnKey,
             ...(contextRef.current ? { context: contextRef.current } : {}),
           },
           (event) => {
             // Drop events from a stream that has been superseded (new turn,
             // stop, reset, or user switch) so they cannot mutate unrelated state.
-            if (streamSeqRef.current === seq) buffer.push(event);
+            if (streamSeqRef.current !== seq) return;
+            if (!answered) {
+              answered = true;
+              const refusal =
+                event.type === "error" && event.data.refused ? event.data : null;
+              if (!refusal) clearDrafts();
+              refusedRef.current =
+                refusal && !TURN_KEY_SPENT.test(refusal.code)
+                  ? { text, threadId: threadId ?? null, turnKey }
+                  : null;
+            }
+            buffer.push(event);
           },
           ac.signal,
         )
