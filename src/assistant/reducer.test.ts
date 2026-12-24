@@ -438,13 +438,18 @@ describe("credit-exhausted surfaces the add-credits CTA", () => {
       data: {
         code: "INSUFFICIENT_BALANCE",
         message: "Credit balance is exhausted",
+        refused: true,
       },
     });
 
     expect(s.status).toBe("idle");
     expect(s.streamingId).toBeNull();
-    // The empty assistant bubble is dropped on a pre-delta failure.
-    expect(s.messages).toHaveLength(1);
+    // The refused message leaves the transcript; its words go to the composer.
+    expect(s.messages).toHaveLength(0);
+    expect(s.unsentText).toBe("do a thing");
+    expect(
+      assistantReducer(s, { type: "unsent_restored" }).unsentText,
+    ).toBeNull();
 
     const error = s.error;
     if (!error) throw new Error("expected an error to be set");
@@ -452,6 +457,15 @@ describe("credit-exhausted surfaces the add-credits CTA", () => {
 
     const view = presentError(error.code, error.message);
     expect(view.cta).toEqual({ label: "Add credits", to: "/app/billing" });
+  });
+});
+
+describe("a turn that began and then failed", () => {
+  it("keeps the message in the transcript", () => {
+    let s = send(initialAssistantState(), "do a thing");
+    s = stream(s, { type: "error", data: { code: "ROUTER", message: "no" } });
+    expect(s.messages.map((m) => m.text)).toEqual(["do a thing"]);
+    expect(s.unsentText).toBeNull();
   });
 });
 
