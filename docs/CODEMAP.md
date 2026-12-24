@@ -2,7 +2,7 @@
 
 # @tangle-network/agent-app code map
 
-_160 entries — tsup.config `entry`. Regenerate with `agent-docs`._
+_163 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 
 | Entry | Exports | Depends on |
 |---|---|---|
@@ -154,7 +154,10 @@ _160 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./web-react`](api/web-react.md) | 669 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
 | [`./web-react/agent-profile-editor`](api/web-react-agent-profile-editor.md) | 8 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
 | [`./web-react/async`](api/web-react-async.md) | 35 | — |
+| [`./web-react/choice-picker`](api/web-react-choice-picker.md) | 3 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
 | [`./web-react/document`](api/web-react-document.md) | 7 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
+| [`./web-react/lazy-load-boundary`](api/web-react-lazy-load-boundary.md) | 6 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
+| [`./web-react/popover-surface`](api/web-react-popover-surface.md) | 5 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
 | [`./web-react/terminal`](api/web-react-terminal.md) | 8 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
 | [`./web/entry-server`](api/web-entry-server.md) | 1 | — |
 | [`./work-product`](api/work-product.md) | 90 | `eval-campaign`, `tools` |
@@ -1541,6 +1544,16 @@ Source: `src/web-react/async/index.ts` · 35 exports
 
 [Full API →](api/web-react-async.md)
 
+## `./web-react/choice-picker`
+
+Source: `src/web-react/choice-picker.tsx` · 3 exports
+
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+
+`ChoiceOption`, `ChoicePicker`, `ChoicePickerProps`
+
+[Full API →](api/web-react-choice-picker.md)
+
 ## `./web-react/document`
 
 Source: `src/web-react/document.tsx` · 7 exports
@@ -1550,6 +1563,26 @@ Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-app
 `AppDocument`, `appDocumentLinks`, `AppDocumentProps`, `describeRouteError`, `installFetchResponseObserver`, `svgFaviconHref`, `ThemeClassSync`
 
 [Full API →](api/web-react-document.md)
+
+## `./web-react/lazy-load-boundary`
+
+Source: `src/web-react/lazy-load-boundary.tsx` · 6 exports
+
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+
+`LazyLoadBoundary`, `lazyRoute`, `LazyRoute`, `preloadWhenIdle`, `RouteChunkBoundary`, `RouteChunkBoundaryProps`
+
+[Full API →](api/web-react-lazy-load-boundary.md)
+
+## `./web-react/popover-surface`
+
+Source: `src/web-react/popover-surface.tsx` · 5 exports
+
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+
+`POPOVER_SURFACE_ATTR`, `PopoverSurface`, `PopoverSurfaceProps`, `useBrowserLayoutEffect`, `usePopover`
+
+[Full API →](api/web-react-popover-surface.md)
 
 ## `./web-react/terminal`
 
