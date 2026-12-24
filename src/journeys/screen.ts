@@ -298,7 +298,7 @@ export function installScreenKit(o: { phone: boolean; width: number; sizes: read
         if (!hides(u.overflowX) && !hides(u.overflowY)) continue
         const edge = up.getBoundingClientRect()
         const fits = up.scrollWidth <= up.clientWidth + 6 && up.scrollHeight <= up.clientHeight + 8
-        const low = /[gjpqy@,;()]/.test(node.data) && hides(u.overflowY) && ink.bottom > edge.bottom - parseFloat(u.paddingBottom) - 0.5
+        const low = /[gjpqy@,;()_]/.test(node.data) && hides(u.overflowY) && ink.bottom > edge.bottom - parseFloat(u.paddingBottom) - 0.5
         const side = tight > 0.2 && hides(u.overflowX) && edge.right - ink.right < tight + 0.4
         if (fits && (low || side) && edge.height >= 12 && edge.height <= 140 && edge.top >= 0 && edge.bottom <= H && edge.left >= 0 && edge.right <= W && !letters.some((l) => up!.getAttribute('data-journey-cut') === l.id)) {
           up.setAttribute('data-journey-cut', String(letters.length))
@@ -343,7 +343,7 @@ export function installScreenKit(o: { phone: boolean; width: number; sizes: read
       }
       return null
     }
-    const shown = (el: Element) => { const r = el.getBoundingClientRect(); return r.width >= 2 && r.height >= 2 && inView(r) && visible(el) ? r : null }
+    const shown = (el: Element) => { const r = el.getBoundingClientRect(); return r.width >= 2 && r.height >= 2 && inView(r) && visible(el) && onTop(el, seen(r, windowOf(el.parentElement))) ? r : null }
     const by = (value: number) => `${Math.abs(value).toFixed(1)} steps of 100`
     const fields = new Set<Element>()
     for (const input of document.querySelectorAll(fieldLike)) {
@@ -352,13 +352,13 @@ export function installScreenKit(o: { phone: boolean; width: number; sizes: read
       if (!el || (el !== input && fields.has(el))) continue
       fields.add(el)
       const { under, by: rise } = step(el)
-      if (under < 50 && rise < 2.5) add('field-order', el, `${quote(input)} is ${rise < 0 ? `${by(rise)} darker than` : 'as dark as'} what holds it`)
-      if (under >= 60 && rise > -2.5) add('field-order', el, `${quote(input)} is ${rise > 0 ? `${by(rise)} lighter than` : 'as light as'} what holds it`)
+      if (under < 50 && rise < 2.5) add('field-order', el, `${quote(input)} is ${rise < 0 ? `${by(rise)} darker than` : 'hardly lighter than'} what holds it`)
+      if (under >= 60 && rise > -2.5) add('field-order', el, `${quote(input)} is ${rise > 0 ? `${by(rise)} lighter than` : 'hardly darker than'} what holds it`)
     }
     for (const el of document.querySelectorAll('button, [role=button], a[class*="bg-"], [role=radio][aria-checked=true], [role=tab][aria-selected=true]')) {
       if (fields.has(el) || !shown(el) || fade(el) < 0.999 || off(el) || own(el)[3] < 0.01) continue
       const { under, by: rise } = step(el)
-      if (under < 50 && rise < 2.5) add('control-order', el, `${quote(el)} is ${rise < 0 ? `${by(rise)} darker than` : 'as dark as'} what holds it`)
+      if (under < 50 && rise < 2.5) add('control-order', el, `${quote(el)} is ${rise < 0 ? `${by(rise)} darker than` : 'hardly lighter than'} what holds it`)
     }
     const holders = new Set<Element>()
     for (const el of document.querySelectorAll('div, section, article, aside, header, footer, main, nav, form, ul, ol, figure, fieldset, dialog, details, blockquote')) {
@@ -466,10 +466,15 @@ export function installScreenKit(o: { phone: boolean; width: number; sizes: read
       range.selectNodeContents(head)
       const title = range.getBoundingClientRect()
       for (let up: Element | null = head.parentElement, k = 0; up && k < 5; up = up.parentElement, k += 1) {
-        const panel = [...up.querySelectorAll('form, [data-testid=composer-card], textarea, [class*=composer]')].filter((el) => !head.contains(el) && visible(el)).map((el) => ({ el, r: el.getBoundingClientRect() })).find(({ r }) => inView(r) && r.width > 200)
-        if (!panel) continue
-        const by = Math.round((panel.r.left + panel.r.right - title.left - title.right) / 2)
-        if (Math.abs(by) > 4) add('off-centre', panel.el, `The box is ${Math.abs(by)} px to the ${by < 0 ? 'left' : 'right'} of ${quote(head)}`)
+        const field = [...up.querySelectorAll('textarea, input:not([type=hidden],[type=checkbox],[type=radio]), [contenteditable=true]')].find((el) => shown(el))
+        if (!field) continue
+        // The box a person sees is the first one around the field with a fill or an edge, and what stands beside it.
+        let box = field
+        while (box.parentElement !== up && own(box)[3] < 0.01 && rgba(css(box).borderTopColor)[3] * parseFloat(css(box).borderTopWidth) < 0.1) box = box.parentElement!
+        const r = box.getBoundingClientRect()
+        const row = controls.filter((c) => up!.contains(c.el) && !box.contains(c.el) && !c.el.contains(box) && c.r.top < r.bottom - 4 && c.r.bottom > r.top + 4).map((c) => c.r)
+        const by = Math.round((Math.min(r.left, ...row.map((c) => c.left)) + Math.max(r.right, ...row.map((c) => c.right)) - title.left - title.right) / 2)
+        if (r.width > 200 && Math.abs(by) > 4) add('off-centre', box, `The box is ${Math.abs(by)} px to the ${by < 0 ? 'left' : 'right'} of ${quote(head)}`)
         break
       }
     }
