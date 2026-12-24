@@ -1998,7 +1998,7 @@ type AssistantDeliveryMode
 `function`
 
 ```ts
-({ userId, context, floatingToggle, navigate, balanceUsd, refreshBalance, formatMoney, renderGraph, renderProviderIcon,…
+({ userId, context, floatingToggle, toggleLabel, intro, navigate, balanceUsd, showBalance, refreshBalance, formatMoney,…
 ```
 
 ### `AssistantDockProps`
@@ -2007,6 +2007,14 @@ type AssistantDeliveryMode
 
 ```ts
 interface AssistantDockProps
+```
+
+### `AssistantIntro`
+
+`interface` — What an empty conversation says and offers.
+
+```ts
+interface AssistantIntro
 ```
 
 ### `assistantIsThinking`
@@ -2094,7 +2102,7 @@ interface AssistantPanelProps
 `function`
 
 ```ts
-({ open: openOverride, onToggle, className, style, buttonRef, }: AssistantPanelToggleProps) => Element
+({ open: openOverride, onToggle, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => Element
 ```
 
 ### `AssistantPanelToggleProps`
@@ -2207,6 +2215,14 @@ interface ChatRequest
 
 ```ts
 type ChatRole
+```
+
+### `confirmedKeyCard`
+
+`function` — The key card for a `create_api_key` result that carries a secret; null for every other result.
+
+```ts
+(result: ConfirmedResult) => ReactNode
 ```
 
 ### `ConfirmedResult`
@@ -2343,6 +2359,14 @@ interface PendingProposal
 
 ```ts
 interface ProposalCardProps
+```
+
+### `ProposalDisplay`
+
+`interface` — What an approval card says, written by the server from the live resource.
+
+```ts
+interface ProposalDisplay
 ```
 
 ### `ReasoningEventData`
@@ -38763,7 +38787,7 @@ interface WithFreeRouteLimitOptions
 
 ## `./web-react`
 
-Source: `src/web-react/index.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Source: `src/web-react/index.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 ### `acceptRejectionReason`
 
@@ -44120,7 +44144,7 @@ interface WorkspaceSwitcherProps
 
 ## `./web-react/agent-profile-editor`
 
-Source: `src/web-react/agent-profile-editor.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Source: `src/web-react/agent-profile-editor.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 ### `AGENT_PROFILE_EDITOR_SECTIONS`
 
@@ -44474,7 +44498,7 @@ interface UseConfirmedMutationOptions
 
 ## `./web-react/choice-picker`
 
-Source: `src/web-react/choice-picker.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Source: `src/web-react/choice-picker.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 ### `ChoiceOption`
 
@@ -44503,7 +44527,7 @@ interface ChoicePickerProps
 
 ## `./web-react/document`
 
-Source: `src/web-react/document.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Source: `src/web-react/document.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 ### `AppDocument`
 
@@ -44564,7 +44588,7 @@ interface AppDocumentProps
 
 ## `./web-react/lazy-load-boundary`
 
-Source: `src/web-react/lazy-load-boundary.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Source: `src/web-react/lazy-load-boundary.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 ### `LazyLoadBoundary`
 
@@ -44617,7 +44641,7 @@ interface RouteChunkBoundaryProps
 
 ## `./web-react/popover-surface`
 
-Source: `src/web-react/popover-surface.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Source: `src/web-react/popover-surface.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 ### `POPOVER_SURFACE_ATTR`
 
@@ -44662,7 +44686,7 @@ interface PopoverSurfaceProps
 
 ## `./web-react/terminal`
 
-Source: `src/web-react/terminal.ts` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `journeys`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Source: `src/web-react/terminal.ts` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 ### `SandboxTerminalConnection`
 
