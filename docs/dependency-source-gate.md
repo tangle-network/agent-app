@@ -29,7 +29,7 @@ overrides:
 
 — a 2.6 MB `pnpm pack` of an unmerged pull request, committed into the product repo.
 It installed cleanly, typechecked green and passed its own sign-off gate while the product ran code that existed in no published release and that nobody could reproduce from the registry.
-The commit that removed it is `insurance-agent` `f7d0f51`, and the fixture in `src/peer-floors/fixtures/vendored-tarball/` is that tree.
+The commit that removed it is `insurance-agent` `f7d0f51`.
 
 Note where the pin was **not**: `package.json` read `"@tangle-network/agent-app": "^0.45.33"` throughout — an ordinary registry range.
 A checker that reads only the root manifest's `dependencies` sees a clean repo.
@@ -153,18 +153,6 @@ There is one escape hatch and it is a path, not a package: `--exclude <repo-rela
 
 Excluding a directory is not a way to approve a dependency.
 The override, lockfile and installed-tree scans are unaffected by it — a `--exclude vendor` run still reads the other three lanes.
-
-This package's own self-audit passes `exclude: ['src/peer-floors/fixtures']`, for a stated reason: those trees exist to *contain* the violation, and a calibration tree that also had to be clean could not calibrate anything.
-
-## Calibration fixtures
-
-
-pnpm's virtual store nests a *second* module directory inside the first (`node_modules/.pnpm/<key>/node_modules/<pkg>`), so `modulesDir` is threaded through **both** levels rather than hardcoded at the inner one.
-In a real install both are `node_modules` and nothing changes; hardcoding the inner one put the fixture's install evidence back behind the gitignore rule the convention exists to dodge, where it would have vanished on a fresh clone and quietly degraded the scan.
-`dependency-source.test.ts` asserts that file's existence directly, so the trap cannot recur silently.
-
-- `vendored-tarball/` — insurance's defect, reproduced from `f7d0f51`: a clean `package.json`, the `pnpm-workspace.yaml` override, all three lockfile shapes, the committed pack, and the `file+vendor+agent-app+…tgz` virtual-store directory it installed as. Four findings across four lanes.
-- `in-repo-source/` — the exception's reference shape: a playground on `file:..`, a `link:` to an in-repo package, `workspace:*` and `catalog:`. Zero findings.
 
 ## Durability owners
 
