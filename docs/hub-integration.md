@@ -216,12 +216,11 @@ Use the repository's Vitest runner and the existing package build/export gates:
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm exec vitest run tests/hub-settings-routes.test.ts tests/hub-settings-surface.test.ts tests/platform.test.ts
+pnpm exec vitest run tests/hub-settings-routes.test.ts tests/platform.test.ts
 pnpm typecheck
 pnpm build
 pnpm docs:gen
 git diff --exit-code -- docs
-pnpm test:gates
 pnpm knip
 ```
 

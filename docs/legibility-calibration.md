@@ -4,7 +4,6 @@ A checker that finds nothing is worthless and one that floods false positives ge
 This page is that measurement: every check run over the two production verticals the product-clarity audit scored, every finding hand-read against the code it points at, and the precision that came out.
 
 It is a point-in-time measurement against repositories outside this one, so it cannot be re-derived in this package's CI.
-What IS committed and does run on every diff is [`src/legibility/calibration.test.ts`](../src/legibility/calibration.test.ts): the individual production shapes behind the numbers below, half asserting a report and half asserting silence.
 
 ## What was measured
 

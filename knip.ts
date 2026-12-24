@@ -40,7 +40,6 @@ export default {
     'create-agent-app/template/**',
     'create-agent-app/template-chat/**',
     'playground/**',
-    'tests/theme/fixtures/**',
   ],
   // Journeys and real TLS checks use these host tools rather than npm dependencies.
   ignoreBinaries: ['tsc', 'ffmpeg', 'ffprobe', 'openssl'],

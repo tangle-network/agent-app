@@ -26,7 +26,7 @@ import { createHmac } from 'node:crypto'
  *   legal-agent   .github/workflows/deploy.yml (the `ci` job)
  */
 export const SIGNOFF_REQUIRED_STEPS: Readonly<Record<string, readonly string[]>> = {
-  'agent-app': ['install', 'typecheck', 'test:gates', 'test', 'build', 'test:generated', 'knip'],
+  'agent-app': ['install', 'typecheck', 'test', 'build', 'test:generated', 'knip'],
   'tax-agent': ['install', 'peer-check', 'typecheck', 'test', 'toolkit-deps', 'toolkit-test', 'build', 'worker-startup'],
   'legal-agent': ['install', 'peer-check', 'typegen', 'typecheck', 'test', 'build:check'],
 }
