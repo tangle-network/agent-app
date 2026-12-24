@@ -276,6 +276,8 @@ jobs:
           NODE
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
+        # The version is already served by now. When GitHub refuses the file (a full storage quota), the release still passed.
+        continue-on-error: true
         with:
           name: agent-app-release-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
