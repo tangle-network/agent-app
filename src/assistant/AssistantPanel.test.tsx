@@ -45,7 +45,10 @@ function makeChat(over: Partial<AssistantState> = {}): AssistantChat {
     send: vi.fn(),
     stop: vi.fn(),
     draftRef: { current: "" },
+    preparedRef: { current: null },
     clearUnsentText: vi.fn(),
+    startPaying: vi.fn(),
+    balanceRead: vi.fn(),
     confirm: vi.fn(async () => {}),
     cancel: vi.fn(),
     canConnectRequirement: false,
@@ -172,20 +175,18 @@ describe("AssistantPanel credit, before anyone types", () => {
     expect(navigate).toHaveBeenCalledWith("/app/billing");
   });
 
-  it("asks someone whose last turn spent it all", () => {
-    renderPanel(
-      makeChat({
-        usage: {
-          costUsd: 0.4,
-          balanceUsd: 0,
-          promptTokens: null,
-          completionTokens: null,
-          durationMs: null,
-          replayed: false,
-        },
-      }),
-      { balanceUsd: 0.4 },
+  it("tells someone with a little credit that a message may be refused", () => {
+    const navigate = vi.fn();
+    renderPanel(makeChat(), { balanceUsd: 0.03, navigate });
+    expect(screen.getByRole("status").textContent).toBe(
+      "Your credit is low. A message may be refused until you add more.",
     );
+    fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
+    expect(navigate).toHaveBeenCalledWith("/app/billing");
+  });
+
+  it("asks someone whose last turn spent it all", () => {
+    renderPanel(makeChat({ balanceUsd: 0 }), { balanceUsd: 0.4 });
     expect(screen.getByText(needsCredit)).toBeTruthy();
   });
 

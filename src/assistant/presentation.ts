@@ -21,7 +21,7 @@ interface ErrorView {
   cta: ErrorCta | null;
 }
 
-const ADD_CREDITS_CTA: ErrorCta = { label: "Add credits", to: "/app/billing" };
+export const ADD_CREDITS_CTA: ErrorCta = { label: "Add credits", to: "/app/billing" };
 /** True for someone who spent their credit and for someone who never had any. */
 const NEEDS_CREDIT: ErrorView = {
   message: "The assistant needs credit on this account.",
@@ -323,12 +323,14 @@ export function describeFailure(output: unknown): string {
 }
 
 /** What to say beside the composer before anyone types. The server refuses a turn
- *  at zero, so zero says what is needed. An unknown balance says nothing. */
+ *  at zero, so zero says what is needed. A small balance may or may not cover
+ *  the next turn, so it says that. An unknown balance says nothing. */
 export function presentBalance(balanceUsd: number | null): ErrorView | null {
   if (balanceUsd == null || balanceUsd >= LOW_BALANCE_THRESHOLD) return null;
   if (balanceUsd <= 0) return NEEDS_CREDIT;
   return {
-    message: "Your credit balance is running low.",
+    message:
+      "Your credit is low. A message may be refused until you add more.",
     cta: ADD_CREDITS_CTA,
   };
 }

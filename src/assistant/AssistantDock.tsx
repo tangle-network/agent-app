@@ -29,13 +29,14 @@ import { ResizeHandle } from "../web-react/resize-handle";
 import { AssistantPanel, type AssistantPanelProps } from "./AssistantPanel";
 import { useAssistantLauncher } from "./launcher";
 import { ASSISTANT_PANEL_ID, AssistantPanelToggle } from "./panel-toggle";
+import { presentBalance } from "./presentation";
 import type {
   AssistantPageContext,
   ConfirmedResult,
   ConnectionRequirement,
   ConnectRequirementResult,
 } from "./types";
-import { useAssistantChat } from "./useAssistantChat";
+import { type AssistantChat, useAssistantChat } from "./useAssistantChat";
 import { MIN_PANEL_WIDTH, useMediaQuery } from "./usePanelPrefs";
 
 export interface AssistantDockProps {
@@ -53,6 +54,10 @@ export interface AssistantDockProps {
   /** Host navigation for error CTAs and connect targets. */
   navigate?: (path: string) => void;
   balanceUsd?: number | null;
+  /** Read the balance again and resolve to it, or reject when it cannot be
+   *  read. Called when the person comes back to this tab while the assistant is
+   *  asking for credit, so paying in another tab ends the notice. */
+  refreshBalance?: () => Promise<number | null>;
   formatMoney?: (usd: number | null) => string;
   /** Render workflow YAML as a node graph in a proposal card. */
   renderGraph?: (yaml: string) => ReactNode;
@@ -112,12 +117,58 @@ function initialFocus(panel: HTMLElement): HTMLElement {
   );
 }
 
+/** Keep the credit notice true as money arrives: every new reading of the
+ *  balance counts, and coming back to the tab while it shows takes one. Lives
+ *  with the dock, so it also works while the panel is closed. */
+function useCreditNotice(
+  chat: AssistantChat,
+  userId: string | null,
+  balanceUsd: number | null,
+  refreshBalance: AssistantDockProps["refreshBalance"],
+) {
+  const { state, balanceRead } = chat;
+  useEffect(() => {
+    if (balanceUsd != null) balanceRead(balanceUsd);
+  }, [balanceUsd, balanceRead]);
+
+  const refreshRef = useRef(refreshBalance);
+  refreshRef.current = refreshBalance;
+  const asking =
+    state.error?.code === "INSUFFICIENT_BALANCE" ||
+    presentBalance(state.balanceUsd ?? balanceUsd) !== null;
+  useEffect(() => {
+    if (!asking) return;
+    let live = true;
+    // Coming back fires both events; one reading answers them.
+    let reading = false;
+    const read = async () => {
+      if (reading || document.visibilityState === "hidden") return;
+      reading = true;
+      try {
+        const latest = await refreshRef.current?.();
+        if (live && latest != null) balanceRead(latest);
+      } catch {
+        // Unreadable: the notice stays as it is.
+      }
+      reading = false;
+    };
+    window.addEventListener("focus", read);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", read);
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, [asking, userId, balanceRead]);
+}
+
 export function AssistantDock({
   userId,
   context = null,
   floatingToggle = true,
   navigate,
   balanceUsd = null,
+  refreshBalance,
   formatMoney,
   renderGraph,
   renderProviderIcon,
@@ -145,6 +196,7 @@ export function AssistantDock({
     onConnectRequirement,
     context,
   });
+  useCreditNotice(chat, userId, balanceUsd, refreshBalance);
 
   const panelRef = useRef<HTMLDivElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);

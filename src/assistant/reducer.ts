@@ -9,6 +9,7 @@ import type {
   AssistantStreamEvent,
   ChatMessage,
   ConnectionRequirementKind,
+  ErrorEventData,
   PendingProposal,
   ToolOutcome,
   UsageInfo,
@@ -51,6 +52,9 @@ export interface AssistantState {
   pendingProposals: PendingProposal[];
   /** Cost/balance from the most recently settled turn. */
   usage: UsageInfo | null;
+  /** The newest balance seen here: a turn's own figure or a fresh reading. Null
+   *  until there is one, when the host's figure stands. */
+  balanceUsd: number | null;
   /** Model slug the current/most-recent turn ran against (from the thread
    *  event), or null before any turn this session. */
   model: string | null;
@@ -59,8 +63,9 @@ export interface AssistantState {
    *  reset at the start of each turn. Null when the model emits no reasoning. */
   reasoning: string | null;
   error: { code: string; message: string } | null;
-  /** The words of a send the server refused, on their way back to the composer.
-   *  Cleared once the composer has them. */
+  /** The words of a turn that was refused or ran out of credit, on their way
+   *  back to the composer. Cleared once the composer has them. The server may
+   *  have stored the turn, so the same words sent again keep its turn key. */
   unsentText: string | null;
   /** True when the most-recent turn stopped at the per-turn step limit before the
    *  model finished (a partial reply). Drives the one-click "Continue" affordance;
@@ -99,6 +104,7 @@ type AssistantAction =
       kind?: ConnectionRequirementKind;
     }
   | { type: "unsent_restored" }
+  | { type: "balance_read"; balanceUsd: number }
   | { type: "stopped" }
   | {
       type: "hydrate";
@@ -136,11 +142,21 @@ export function initialAssistantState(): AssistantState {
     segmentSeq: 0,
     pendingProposals: [],
     usage: null,
+    balanceUsd: null,
     model: null,
     reasoning: null,
     error: null,
     unsentText: null,
     capped: false,
+  };
+}
+
+/** An empty conversation for the same person, who keeps their balance. */
+function startOver(state: AssistantState): AssistantState {
+  return {
+    ...initialAssistantState(),
+    ownerId: state.ownerId,
+    balanceUsd: state.balanceUsd,
   };
 }
 
@@ -181,6 +197,12 @@ function appendDelta(
   return messages.map((m) =>
     m.id === streamingId ? { ...m, text: m.text + text } : m,
   );
+}
+
+/** Whether a failed turn's words go back to the composer: the server refused the
+ *  send, or credit ran out part way through the reply. */
+export function wordsGoBack(error: ErrorEventData): boolean {
+  return error.refused === true || error.code === "INSUFFICIENT_BALANCE";
 }
 
 function applyStreamEvent(
@@ -347,6 +369,7 @@ function applyStreamEvent(
           durationMs: event.data.durationMs ?? null,
           replayed: event.data.replayed ?? false,
         },
+        balanceUsd: event.data.balanceUsd ?? state.balanceUsd,
       };
 
     case "done": {
@@ -378,13 +401,15 @@ function applyStreamEvent(
 
     case "error": {
       const messages = dropEmptyStreaming(state.messages, state.streamingId);
-      // A refused send never reached the thread. Take its message back out of
-      // the transcript and hand the words to the composer.
-      const last = messages.at(-1);
-      const unsent = event.data.refused && last?.role === "user" ? last : null;
+      // A refused send got no reply, so its message leaves the transcript. When
+      // credit ran out part way, what there is of the reply stays to be read.
+      const unsent = wordsGoBack(event.data)
+        ? messages.filter((m) => m.role === "user").at(-1)
+        : undefined;
       return {
         ...state,
-        messages: unsent ? messages.slice(0, -1) : messages,
+        messages:
+          unsent && event.data.refused ? messages.slice(0, -1) : messages,
         unsentText: unsent?.text ?? null,
         streamingId: null,
         status: "idle",
@@ -402,7 +427,9 @@ export function assistantReducer(
   action: AssistantAction,
 ): AssistantState {
   switch (action.type) {
-    case "send":
+    case "send": {
+      // A turn sent again takes the place of its unfinished self.
+      const again = state.messages.findIndex((m) => m.id === action.messageId);
       // Pending proposals are intentionally preserved, not cleared: a new turn
       // must never silently drop an unconfirmed mutating action (which would
       // orphan its server-side proposal). The hook + composer block sending
@@ -411,7 +438,7 @@ export function assistantReducer(
       return {
         ...state,
         messages: capMessages([
-          ...state.messages,
+          ...(again < 0 ? state.messages : state.messages.slice(0, again)),
           { id: action.messageId, role: "user", text: action.text },
           { id: action.assistantId, role: "assistant", text: "" },
         ]),
@@ -428,6 +455,7 @@ export function assistantReducer(
         error: null,
         unsentText: null,
       };
+    }
 
     case "stream_batch":
       return action.events.reduce(applyStreamEvent, state);
@@ -534,6 +562,17 @@ export function assistantReducer(
     case "unsent_restored":
       return { ...state, unsentText: null };
 
+    case "balance_read":
+      // Credit on the account ends the refusal for want of it.
+      return {
+        ...state,
+        balanceUsd: action.balanceUsd,
+        error:
+          action.balanceUsd > 0 && state.error?.code === "INSUFFICIENT_BALANCE"
+            ? null
+            : state.error,
+      };
+
     case "stopped":
       // Keep whatever text already streamed; just stop accumulating. Drop the
       // assistant bubble if it never received a delta (stopped before the first
@@ -624,11 +663,7 @@ export function assistantReducer(
       ) {
         return state;
       }
-      return {
-        ...initialAssistantState(),
-        ownerId: state.ownerId,
-        error: action.error,
-      };
+      return { ...startOver(state), error: action.error };
 
     case "switch_thread":
       // Open an existing thread the user picked from history. Reset to a clean
@@ -637,16 +672,12 @@ export function assistantReducer(
       // matching owner+thread that is still idle/empty — lands its transcript
       // here. A no-op if it's already the active thread.
       if (state.threadId === action.threadId) return state;
-      return {
-        ...initialAssistantState(),
-        ownerId: state.ownerId,
-        threadId: action.threadId,
-      };
+      return { ...startOver(state), threadId: action.threadId };
 
     case "reset":
       // "New chat" for the same user — start a fresh thread while the prior ones
       // stay reachable from history. Keep the owner so the cleared state stays
       // visible (a null owner would be masked by selectVisibleState).
-      return { ...initialAssistantState(), ownerId: state.ownerId };
+      return startOver(state);
   }
 }

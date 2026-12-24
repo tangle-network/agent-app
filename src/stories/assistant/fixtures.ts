@@ -450,7 +450,10 @@ export function makeFakeChat(over: Partial<AssistantState> = {}): AssistantChat 
     send: (message) => console.log('[story] send', message),
     stop: () => console.log('[story] stop'),
     draftRef: { current: '' },
+    preparedRef: { current: null },
     clearUnsentText: () => console.log('[story] clearUnsentText'),
+    startPaying: () => console.log('[story] startPaying'),
+    balanceRead: () => {},
     confirm: async (proposal) => {
       console.log('[story] confirm', proposal.callId)
     },

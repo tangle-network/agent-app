@@ -228,7 +228,7 @@ describe("presentBalance", () => {
 
   it("warns below a dollar and says nothing at a dollar or when unknown", () => {
     expect(presentBalance(0.5)?.message).toBe(
-      "Your credit balance is running low.",
+      "Your credit is low. A message may be refused until you add more.",
     );
     expect(presentBalance(1)).toBeNull();
     expect(presentBalance(5)).toBeNull();

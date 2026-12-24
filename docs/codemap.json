@@ -1593,7 +1593,7 @@
         {
           "name": "AssistantDock",
           "kind": "function",
-          "signature": "({ userId, context, floatingToggle, navigate, balanceUsd, formatMoney, renderGraph, renderProviderIcon, onWorkflowMutat…",
+          "signature": "({ userId, context, floatingToggle, navigate, balanceUsd, refreshBalance, formatMoney, renderGraph, renderProviderIcon,…",
           "doc": null
         },
         {

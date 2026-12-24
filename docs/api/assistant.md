@@ -67,7 +67,7 @@ type AssistantDeliveryMode
 `function`
 
 ```ts
-({ userId, context, floatingToggle, navigate, balanceUsd, formatMoney, renderGraph, renderProviderIcon, onWorkflowMutat…
+({ userId, context, floatingToggle, navigate, balanceUsd, refreshBalance, formatMoney, renderGraph, renderProviderIcon,…
 ```
 
 ### `AssistantDockProps`

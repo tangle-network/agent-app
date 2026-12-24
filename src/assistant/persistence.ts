@@ -14,6 +14,11 @@
  * Keyed by user id so two accounts on one browser never share a thread.
  * Anonymous (null-user) sessions are NOT persisted — otherwise every
  * unauthenticated visitor on a shared device would read the same "anon" thread.
+ *
+ * One exception holds words, and only while the person is away paying: from
+ * pressing "Add credits" until a message is answered, leaving the page keeps the
+ * composer's unsent words in this tab's sessionStorage, and showing it again
+ * deletes them (see {@link saveDraft}).
  */
 
 const VERSION = "v1";
@@ -60,5 +65,83 @@ export function saveThread(
     );
   } catch {
     // Storage unavailable (private mode, quota) — persistence is best-effort.
+  }
+}
+
+const DRAFT_PREFIX = `assistant:${VERSION}:draft:`;
+/** A copy older than this is not put back. */
+const DRAFT_MAX_AGE_MS = 60 * 60 * 1000;
+
+/** A send the server refused. The same words sent again on the same thread
+ *  keep its turn key, so a turn the server had already stored is run in place
+ *  rather than stored twice. */
+export interface RefusedTurn {
+  text: string;
+  threadId: string | null;
+  turnKey: string;
+}
+
+/** The composer's unsent words, and the refused turn they are when unchanged. */
+export interface Draft {
+  text: string;
+  refused: RefusedTurn | null;
+}
+
+interface SavedDraft {
+  text: string;
+  savedAt: number;
+  /** Opaque ids only: the refused turn's words are `text` itself. */
+  turnKey?: string;
+  threadId?: string | null;
+}
+
+/** Keep one user's unsent words for this tab while they leave to pay. An empty
+ *  box is kept too: it says the person is still on their way to paying. */
+export function saveDraft(userId: string, { text, refused }: Draft): void {
+  clearDrafts();
+  const saved: SavedDraft = {
+    text,
+    savedAt: Date.now(),
+    ...(refused?.text === text.trim()
+      ? { turnKey: refused.turnKey, threadId: refused.threadId }
+      : {}),
+  };
+  try {
+    sessionStorage.setItem(`${DRAFT_PREFIX}${userId}`, JSON.stringify(saved));
+  } catch {
+    // Storage unavailable: the words last as long as the page does.
+  }
+}
+
+/** What this user left in this tab, or null when they did not leave to pay.
+ *  Reading leaves the copy in place, so a render may call it twice; the caller
+ *  clears it once the page has the words. */
+export function loadDraft(userId: string | null): Draft | null {
+  if (!userId) return null;
+  try {
+    const raw = sessionStorage.getItem(`${DRAFT_PREFIX}${userId}`);
+    if (!raw) return null;
+    const { text, savedAt, turnKey, threadId } = JSON.parse(raw) as Partial<SavedDraft>;
+    if (typeof text !== "string" || typeof savedAt !== "number") return null;
+    if (Date.now() - savedAt > DRAFT_MAX_AGE_MS) return null;
+    return {
+      text,
+      refused: turnKey
+        ? { text: text.trim(), threadId: threadId ?? null, turnKey }
+        : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Delete every user's copy in this tab. */
+export function clearDrafts(): void {
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(DRAFT_PREFIX)) sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Storage unavailable: nothing was kept.
   }
 }
