@@ -112,7 +112,7 @@ th:first-child,td:first-child{text-align:left}
 thead th{border:0;color:var(--soft)}
 .plants{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:28px 20px;padding-top:20px}
 .plants .shot{aspect-ratio:16/10}
-.plants .shot img{position:absolute;height:auto}
+.plants .shot img{position:absolute}
 .plants p{padding-top:8px}
 dialog{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#000d;overflow:auto}
 dialog[open]{display:grid;place-items:center}
@@ -124,11 +124,10 @@ dialog .close{position:fixed;right:16px;top:16px;min-width:44px;min-height:44px;
 .bar{padding:10px 16px}.bar h1{flex-basis:100%}
 .wide{padding:0 16px}
 .strip{padding-inline:16px;scroll-padding-inline:16px;gap:14px}
-.sum{grid-template-columns:1fr auto auto;gap:0 16px}
+.sum{grid-template-columns:1fr repeat(3,auto);gap:0 14px}
 .sum .name{grid-column:1/-1;padding-bottom:4px}
 .sum .pair,.sum .right{border:0;padding-top:0}
-.sum .head{display:none}
-.sum .head.small{display:contents}
+.sum .head>:first-child{display:none}.sum .head>*{padding-bottom:0}
 .top{grid-template-columns:minmax(0,1fr);gap:20px}
 video{width:100%;height:auto}.phone video{height:420px;width:auto;margin:0 auto}
 }
@@ -166,7 +165,8 @@ function client(): void {
   }, { rootMargin: '600px 1200px' })
 
   const kinds = ['1440-dark', '390-dark', '1440-light', '390-light'].filter((kind) => data.paths.some((path) => path.walks[kind as WalkKind]))
-  let size = kinds.some((kind) => kind.startsWith('1440')) ? '1440' : '390'
+  let size = matchMedia('(max-width: 800px)').matches ? '390' : '1440'
+  if (!kinds.some((kind) => kind.startsWith(size))) size = kinds[0]?.split('-')[0] ?? size
   let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   if (!kinds.some((kind) => kind.endsWith(theme))) theme = kinds[0]?.split('-')[1] ?? theme
 
@@ -245,7 +245,7 @@ function client(): void {
     const { frames } = walk
     const strip = $('div', { class: 'strip', tabindex: '0', role: 'group', 'aria-label': path.title })
     const film = walk.film && ($('video', { controls: true, playsinline: true, muted: true, preload: 'metadata' }) as HTMLVideoElement)
-    if (film) new IntersectionObserver((entries, seen) => { if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); film.src = picture(walk.film!) } }, { rootMargin: '400px' }).observe(film)
+    if (film) new IntersectionObserver((entries, seen) => { if (entries.some((e) => e.isIntersecting)) { seen.disconnect(); film.poster = picture(frames[0]!.picture); film.src = picture(walk.film!) } }, { rootMargin: '400px' }).observe(film)
     const play = (i: number) => { if (film) { film.currentTime = frames[i]!.filmS + 0.05; void film.play(); film.scrollIntoView({ block: 'nearest' }) } }
     const jump = (i: number) => {
       strip.scrollTo({ left: (strip.children[i] as HTMLElement).offsetLeft - parseFloat(getComputedStyle(strip).paddingLeft) })
@@ -287,12 +287,11 @@ function client(): void {
     const now = rows.map(({ frames }) => sum(frames.map((f) => f.waitS)))
     const was = rows.map(({ waitBefore }) => waitBefore ?? 0)
     const max = Math.max(1, ...now, ...was)
-    const head = (kind: string, ...names: string[]) => $('div', { class: `head ${kind}` }, ...names.map((name, i) => $('span', { class: names.length > 3 && i < 2 ? '' : i || names.length > 3 ? 'right' : '' }, name)))
     return $('div', { class: 'wide' },
-      $('div', { class: 'key' }, data.before && $('span', {}, $('i'), 'This version'), data.before && $('span', {}, $('i', { class: 'was' }), 'Version before'),
+      $('div', { class: 'key num' }, $('span', {}, $('i'), `This version, ${data.now}`), data.before && $('span', {}, $('i', { class: 'was' }), `The one before, ${data.before}`),
         data.before && $('span', {}, $('span', { class: 'dot' }, 'n'), ' New fault'), data.before && $('span', {}, $('span', { class: 'dot known' }, 'n'), ' Already there')),
       $('div', { class: 'sum' },
-        head('', '', 'Waiting', '', 'Presses', 'Faults'),
+        $('div', { class: 'head' }, ...['', 'Waiting', '', 'Presses', 'Faults'].map((name, i) => $('span', { class: i < 2 ? '' : 'right' }, name))),
         ...rows.map(({ path, frames }, i) => {
           const faults = frames.flatMap((f) => f.faults), fresh = faults.filter((f) => !f.known).length
           return $('a', { href: `#${path.id}` }, $('span', { class: 'name' }, path.title),
@@ -318,7 +317,7 @@ function client(): void {
         const box = plant.box ?? { x: 0, y: 0, width: plant.width, height: plant.height }
         const w = Math.min(plant.width, Math.max(360, box.width * 1.6)), h = w * 10 / 16
         const x = Math.max(0, Math.min(plant.width - w, box.x + box.width / 2 - w / 2)), y = Math.max(0, Math.min(plant.height - h, box.y + box.height / 2 - h / 2))
-        Object.assign(image.style, { width: `${plant.width / w * 100}%`, left: `${-x / w * 100}%`, top: `${-y / h * 100}%`, maxWidth: 'none' })
+        Object.assign(image.style, { width: `${plant.width / w * 100}%`, height: `${plant.height / h * 100}%`, left: `${-x / w * 100}%`, top: `${-y / h * 100}%`, maxWidth: 'none' })
         if (plant.box) card.append(mark({ ...box, x: box.x - x, y: box.y - y }, w, h, 1, false))
         return $('figure', {}, card, $('p', {}, plant.says), $('p', { class: 'soft' }, plant.found ? plant.detail ?? '' : 'Missed'))
       }))))
@@ -334,7 +333,7 @@ function client(): void {
     // Stay on the path a person is looking at.
     const here = [...document.querySelectorAll('section')].filter((el) => el.getBoundingClientRect().top < innerHeight / 2).at(-1)?.id
     document.getElementById('page')!.replaceChildren(
-      $('header', { class: 'bar' }, $('h1', {}, data.title), $('span', { class: 'soft num' }, data.before ? `${data.now}, beside ${data.before}` : data.now),
+      $('header', { class: 'bar' }, $('h1', {}, data.title),
         pick('Size', [['1440', 'Laptop'], ['390', 'Phone']], () => size, (value) => { size = value }),
         pick('Theme', [['light', 'Light'], ['dark', 'Dark']], () => theme, (value) => { theme = value })),
       $('main', {}, ...[overview(), ...data.paths.map(section), plants()].filter((el) => !!el)), tip)
