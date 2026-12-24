@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.213
+
+- Assistant keeps your words while you pay, and its credit notice stays true (#1823)
+
 ## 4.0.212
 
 - Give a picker's search box its own id (#1775)
