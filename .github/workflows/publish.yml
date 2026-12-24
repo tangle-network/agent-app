@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   package_release:
-    uses: tangle-network/agent-app/.github/workflows/prepare-publish.yml@6ac3a0fa85a1a4068ccc44ae775bec1def5a9fc9
+    uses: tangle-network/agent-app/.github/workflows/prepare-publish.yml@816a50b30a7af00bc68b66f18a0cc7c26c84c443
     permissions:
       contents: read
       actions: read
