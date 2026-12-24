@@ -345,6 +345,7 @@ async function readErrorEvent(res: Response): Promise<AssistantStreamEvent> {
       data: {
         code: body.error?.code ?? `HTTP_${res.status}`,
         message: body.error?.message ?? `Request failed (${res.status})`,
+        refused: true,
       },
     };
   } catch {
@@ -353,6 +354,7 @@ async function readErrorEvent(res: Response): Promise<AssistantStreamEvent> {
       data: {
         code: `HTTP_${res.status}`,
         message: `Request failed (${res.status})`,
+        refused: true,
       },
     };
   }

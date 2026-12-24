@@ -46,7 +46,7 @@ function Frame({ children }: { children: ReactNode }) {
   )
 }
 
-function Panel({ state }: { state?: Partial<AssistantState> }) {
+function Panel({ state, balanceUsd = 12.4 }: { state?: Partial<AssistantState>; balanceUsd?: number }) {
   return (
     <Frame>
       <AssistantPanel
@@ -54,7 +54,7 @@ function Panel({ state }: { state?: Partial<AssistantState> }) {
         userId={STORY_USER_ID}
         onClose={() => console.log('[story] close')}
         navigate={(path) => console.log('[story] navigate', path)}
-        balanceUsd={12.4}
+        balanceUsd={balanceUsd}
       />
     </Frame>
   )
@@ -64,6 +64,13 @@ function Panel({ state }: { state?: Partial<AssistantState> }) {
 export const PanelEmpty: Story = {
   name: 'Empty',
   render: () => <Panel />,
+}
+
+/** An account that cannot pay for a turn: the composer says so before anyone
+ *  types, whether the credit was spent or never added. */
+export const PanelNeedsCredit: Story = {
+  name: 'Needs credit',
+  render: () => <Panel balanceUsd={0} />,
 }
 
 /** A settled conversation: tool chip with an expandable result, the per-turn

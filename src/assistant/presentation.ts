@@ -22,6 +22,11 @@ interface ErrorView {
 }
 
 const ADD_CREDITS_CTA: ErrorCta = { label: "Add credits", to: "/app/billing" };
+/** True for someone who spent their credit and for someone who never had any. */
+const NEEDS_CREDIT: ErrorView = {
+  message: "The assistant needs credit on this account.",
+  cta: ADD_CREDITS_CTA,
+};
 const CONNECT_CTA: ErrorCta = {
   label: "Connect an integration",
   to: "/app/integrations",
@@ -35,11 +40,7 @@ const CONNECT_CTA: ErrorCta = {
 export function presentError(code: string, message: string): ErrorView {
   switch (code) {
     case "INSUFFICIENT_BALANCE":
-      return {
-        message:
-          "You're out of credits. Add credits to keep using the assistant.",
-        cta: ADD_CREDITS_CTA,
-      };
+      return NEEDS_CREDIT;
     case "MODEL_ACCESS_UNCONFIGURED":
       return {
         message:
@@ -321,8 +322,15 @@ export function describeFailure(output: unknown): string {
   return "The action could not be completed.";
 }
 
-export function isLowBalance(balanceUsd: number | null): boolean {
-  return balanceUsd != null && balanceUsd < LOW_BALANCE_THRESHOLD;
+/** What to say beside the composer before anyone types. The server refuses a turn
+ *  at zero, so zero says what is needed. An unknown balance says nothing. */
+export function presentBalance(balanceUsd: number | null): ErrorView | null {
+  if (balanceUsd == null || balanceUsd >= LOW_BALANCE_THRESHOLD) return null;
+  if (balanceUsd <= 0) return NEEDS_CREDIT;
+  return {
+    message: "Your credit balance is running low.",
+    cta: ADD_CREDITS_CTA,
+  };
 }
 
 /** The outcome of a confirmed tool call, mirroring `ConfirmResult` from the

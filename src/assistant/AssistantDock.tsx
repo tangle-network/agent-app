@@ -214,6 +214,15 @@ export function AssistantDock({
     }
   }, [open, openedOnLoad]);
 
+  // The sheet covers the page, so following one of its links closes it. The
+  // composer's words stay with the chat for the next open.
+  const leaveTo =
+    navigate &&
+    ((path: string) => {
+      if (sheet) closeAssistant();
+      navigate(path);
+    });
+
   if (!open) {
     return floatingToggle ? (
       <AssistantPanelToggle
@@ -264,7 +273,7 @@ export function AssistantDock({
       layout={layout}
       context={context}
       toggleRef={toggleRef}
-      navigate={navigate}
+      navigate={leaveTo}
       balanceUsd={balanceUsd}
       formatMoney={formatMoney}
       renderGraph={renderGraph}
