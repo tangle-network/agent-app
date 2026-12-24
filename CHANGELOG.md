@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.211
+
+- Add a responsive settings dialog (#1804)
+- Assistant says it needs credit before you type, and keeps what you typed (#1822)
+- Bump hono from 4.13.16 to 4.13.26 (#1805)
+
 ## 4.0.210
 
 - Let an app without the companion panel drop its code (#1821)
