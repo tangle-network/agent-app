@@ -170,6 +170,9 @@ function client(): void {
   let theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   if (!kinds.some((kind) => kind.endsWith(theme))) theme = kinds[0]?.split('-')[1] ?? theme
 
+  /** The walk the two switches name, or the nearest one there is. */
+  const kind = () => (kinds.find((k) => k === `${size}-${theme}`) ?? kinds.find((k) => k.startsWith(size)) ?? kinds[0]) as WalkKind
+
   const mark = (box: ScreenBox, width: number, height: number, n: number, known: boolean) => $('span', {
     class: `mark${known ? ' known' : ''}${box.x < 14 || box.y < 14 ? ' in' : ''}`,
     style: { left: `${box.x / width * 100}%`, top: `${box.y / height * 100}%`, width: `${box.width / width * 100}%`, height: `${box.height / height * 100}%` },
@@ -237,7 +240,7 @@ function client(): void {
   }
 
   const section = (path: TeardownData['paths'][number]) => {
-    const walk = path.walks[`${size}-${theme}` as WalkKind]
+    const walk = path.walks[kind()]
     if (!walk) return null
     const { frames } = walk
     const strip = $('div', { class: 'strip', tabindex: '0', role: 'group', 'aria-label': path.title })
@@ -280,7 +283,7 @@ function client(): void {
   }
 
   const overview = () => {
-    const rows = data.paths.flatMap((path) => { const walk = path.walks[`${size}-${theme}` as WalkKind]; return walk ? [{ path, ...walk }] : [] })
+    const rows = data.paths.flatMap((path) => { const walk = path.walks[kind()]; return walk ? [{ path, ...walk }] : [] })
     const now = rows.map(({ frames }) => sum(frames.map((f) => f.waitS)))
     const was = rows.map(({ waitBefore }) => waitBefore ?? 0)
     const max = Math.max(1, ...now, ...was)

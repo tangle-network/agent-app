@@ -77,7 +77,7 @@ export async function journeyRegistry(walks: readonly WalkRecord[], plants: read
 
 export async function journeyRows(registry: StageRegistry, walks: readonly WalkRecord[], plants: readonly PlantResult[] = []): Promise<MeasurementRow[]> {
   const { MEASUREMENT_ROW_SCHEMA } = await import('@tangle-network/agent-eval/stages')
-  const base = { schema: MEASUREMENT_ROW_SCHEMA, trial: 0, judge: null, timeMs: null, costUsd: null }
+  const base: Pick<MeasurementRow, 'schema' | 'trial' | 'judge' | 'timeMs' | 'costUsd'> = { schema: MEASUREMENT_ROW_SCHEMA, trial: 0, judge: null, timeMs: null, costUsd: null }
   const rows: MeasurementRow[] = []
   for (const walk of walks) {
     const ids = stageIds(walk)
