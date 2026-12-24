@@ -29,7 +29,7 @@ export interface FoldedShape {
 export const HEADER_LABEL = 'header.label'
 export const HEADER_COUNT = 'header.count'
 export const ITEM_AMOUNT = 'items.amount'
-export const ITEM_NOTE = 'items.note'
+const ITEM_NOTE = 'items.note'
 export const ITEM_COLLECTION = 'items'
 
 /** `header.label` carries forward; everything else is period-exact. */

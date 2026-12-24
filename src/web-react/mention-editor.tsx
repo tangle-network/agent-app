@@ -35,7 +35,7 @@ import {
 import type { ComposerMentionProp, MentionItem } from './use-file-mentions'
 
 /** The loaded namespaces of the five optional peers, as one bag. */
-export interface TiptapModules {
+interface TiptapModules {
   core: typeof TiptapCore
   extensionMention: typeof TiptapExtensionMention
   react: typeof TiptapReact
@@ -54,7 +54,7 @@ const PEERS_MISSING_MESSAGE =
 const RESOLUTION_FAILURE = /could not resolve|cannot find module|failed to resolve/i
 
 /** Resolve the optional peers, or throw naming every one of them. */
-export async function loadTiptapModules(): Promise<TiptapModules> {
+async function loadTiptapModules(): Promise<TiptapModules> {
   let modules: TiptapModules
   try {
     const [core, extensionMention, react, starterKit, suggestion] = await Promise.all([
@@ -123,7 +123,7 @@ export interface MentionEditorProps {
 }
 
 /** Only text, hard breaks, and atomic mention pills — no marks, no formatting. */
-export function buildComposerStarterKit(tiptap: TiptapModules) {
+function buildComposerStarterKit(tiptap: TiptapModules) {
   return tiptap.starterKit.default.configure({
     blockquote: false,
     bold: false,
@@ -152,7 +152,7 @@ export function buildComposerStarterKit(tiptap: TiptapModules) {
  * thing. The `suggestion` config is supplied by the caller so the popover's
  * fetch/keyboard wiring stays in the component.
  */
-export function buildMentionExtension(
+function buildMentionExtension(
   tiptap: TiptapModules,
   trigger: string,
   suggestion: MentionOptions['suggestion'],

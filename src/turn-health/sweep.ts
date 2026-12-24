@@ -147,7 +147,7 @@ function slimPart(row: ProjectedPart): unknown {
 }
 
 /** Most stored parts the sweep reads in one batch; a larger row is read alone. */
-export const TURN_HEALTH_PARTS_BATCH_SIZE = SIZED_READ_BYTES
+const TURN_HEALTH_PARTS_BATCH_SIZE = SIZED_READ_BYTES
 
 /** Consecutive rows whose listed parts size fits one read. */
 function partsBatches(rows: readonly PersistedTurnRow[]): PersistedTurnRow[][] {

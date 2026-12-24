@@ -46,7 +46,7 @@ const DEFAULT_SHUFFLE_ARGS: readonly string[] = [
   '--sequence.seed={seed}',
 ]
 
-export const DEFAULT_SHUFFLE_RUNS = 2
+const DEFAULT_SHUFFLE_RUNS = 2
 
 /** A fresh base seed. Random, then recorded — never a fixed constant, or the
  *  "randomized" order is one more fixed order. */
@@ -60,7 +60,7 @@ export function newSeedBase(): number {
  * A hash rather than `base + n`: adjacent seeds produce correlated orders in
  * some runners, and the point is independent samples of the order space.
  */
-export function deriveSeed(base: number, stepName: string, index: number): number {
+function deriveSeed(base: number, stepName: string, index: number): number {
   const digest = createHash('sha256').update(`${base}:${stepName}:${index}`).digest()
   return digest.readUInt32BE(0) % 2 ** 31
 }

@@ -32,7 +32,7 @@ function surfaceLadderUsage(): string {
   ].join('\n')
 }
 
-export class SurfaceLadderUsageError extends Error {}
+class SurfaceLadderUsageError extends Error {}
 
 export function parseSurfaceLadderArgs(argv: readonly string[]): SurfaceLadderOptions & { readonly jsonPath?: string } {
   const routes: string[] = []

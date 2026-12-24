@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 /** Narrowest the panel may be dragged; below this the chat is unusable. */
 export const MIN_PANEL_WIDTH = 360;
 /** Default panel width: the main chat's reading measure at the 15px body size. */
-export const DEFAULT_PANEL_WIDTH = 480;
+const DEFAULT_PANEL_WIDTH = 480;
 /** Widest the panel may be, whatever the viewport. */
 const MAX_PANEL_WIDTH = 800;
 /** A sheet over the page may take at most this share of the viewport. */

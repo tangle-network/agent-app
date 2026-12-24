@@ -35,7 +35,7 @@ export function realWorldOoxmlBytes(name: 'real-word.docx' | 'real-excel.xlsx' |
   return new Uint8Array(readFileSync(join(FIXTURE_DIR, name)))
 }
 
-export interface ZipEntryInput {
+interface ZipEntryInput {
   name: string
   content: string
   /** Store the entry uncompressed (compression method 0) instead of deflating
@@ -71,7 +71,7 @@ function u32(value: number): number[] {
 
 /** Write a real zip archive. Entry order is preserved, so a caller can put
  *  `[Content_Types].xml` first the way the OPC spec requires. */
-export function buildZip(entries: ZipEntryInput[]): Uint8Array {
+function buildZip(entries: ZipEntryInput[]): Uint8Array {
   const encoder = new TextEncoder()
   const chunks: number[] = []
   const directory: number[] = []
@@ -273,44 +273,3 @@ export function plainZipBytes(): Uint8Array {
   ])
 }
 
-/** An archive that borrowed the Office entry NAMES and filled them with
- *  arbitrary bytes, carrying no package-relationships part. The craft a
- *  name-only reader must still refuse. */
-export function zipNamedLikeAnOfficePackage(): Uint8Array {
-  return buildZip([
-    { name: '[Content_Types].xml', content: 'not even xml' },
-    { name: 'word/document.xml', content: 'not even xml' },
-    { name: 'payload.bin', content: 'MZ  arbitrary payload' },
-  ])
-}
-
-/** A package carrying both OPC parts whose STORED content-types part is not a
- *  content-types part at all — the case where the text is readable and says
- *  the archive is not what its entry names claim. */
-export function zipWithUnparseableStoredContentTypes(): Uint8Array {
-  return buildZip([
-    { name: '[Content_Types].xml', content: 'not even xml', stored: true },
-    { name: '_rels/.rels', content: RELATIONSHIPS.replace('MAIN_PART', '/word/document.xml') },
-    { name: 'word/document.xml', content: WORD_DOCUMENT_XML },
-  ])
-}
-
-/** An archive holding the parts of a Word package but no OPC content-types
- *  part — the near-miss that proves the content-types part, not the part
- *  names alone, is what admits a package. */
-export function zipWithWordPartsButNoContentTypes(): Uint8Array {
-  return buildZip([
-    { name: '_rels/.rels', content: RELATIONSHIPS.replace('MAIN_PART', '/word/document.xml') },
-    { name: 'word/document.xml', content: WORD_DOCUMENT_XML },
-  ])
-}
-
-/** An OPC package that is not a Word/Excel/PowerPoint document — Visio,
- *  XPS and theme packages all look like this. */
-export function opcPackageWithoutOfficeMainPart(): Uint8Array {
-  return buildZip([
-    { name: '[Content_Types].xml', content: contentTypesXml([['/visio/document.xml', 'application/vnd.ms-visio.drawing.main+xml']]) },
-    { name: '_rels/.rels', content: RELATIONSHIPS.replace('MAIN_PART', '/visio/document.xml') },
-    { name: 'visio/document.xml', content: '<VisioDocument/>' },
-  ])
-}
