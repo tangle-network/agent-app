@@ -24,18 +24,19 @@ export function counterpart(walk: WalkRecord, before: readonly WalkRecord[]): Wa
 
 export function walkFrames(walk: WalkRecord, before?: WalkRecord): Omit<TeardownFrame, 'picture'>[] {
   const known = new Set(before?.steps.flatMap((step) => step.screen.findings.map(faultKey)))
-  const then = new Map(before ? stageIds(before).map((id, i) => [id, before.steps[i]!.screen]) : [])
+  const then = new Map(before ? stageIds(before).map((id, i) => [id, before.steps[i]!]) : [])
   return walk.steps.map(({ caption, error, screen }, i) => {
-    const was = then.get(stageIds(walk)[i]!)
+    const past = then.get(stageIds(walk)[i]!), was = past?.screen
+    // A step a person could not do is the worst fault of all.
+    const stuck: TeardownFault[] = error ? [{ detail: screen.detour ? `${error} ${screen.detour}` : error, known: !!past?.error }] : []
     const faults = screen.findings.filter((finding) => !isCounted(finding.rule))
       .map((finding): TeardownFault => ({ detail: finding.detail, known: known.has(faultKey(finding)), ...(finding.box ? { box: finding.box } : {}) }))
     return {
       caption, waitS: screen.waitS, waitBefore: was?.waitS ?? null, presses: screen.presses, pressesBefore: was?.presses ?? null,
       words: screen.facts?.words ?? null, shift: screen.facts?.shift ?? null, frozenMs: screen.facts?.frozenMs ?? null,
       filmS: screen.filmS, width: screen.width, height: screen.height,
-      faults: [...faults.filter((fault) => !fault.known), ...faults.filter((fault) => fault.known)],
+      faults: [...stuck, ...faults.filter((fault) => !fault.known), ...faults.filter((fault) => fault.known)],
       ...(screen.standIn ? { standIn: screen.standIn } : {}),
-      ...(error ? { failed: screen.detour ? `${error} ${screen.detour}` : error } : {}),
     }
   })
 }

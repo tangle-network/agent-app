@@ -20,8 +20,6 @@ export interface TeardownFrame {
   height: number
   faults: TeardownFault[]
   standIn?: string
-  /** Why the step could not be done, and how the person goes on. */
-  failed?: string
 }
 export interface TeardownWalk {
   film: string | null
@@ -261,7 +259,6 @@ function client(): void {
       return $('figure', { class: 'frame' },
         $('figcaption', { class: 'cap' }, $('b', {}, `${i + 1}  ${frame.caption}`), meta && (film ? $('button', { class: 'soft num', title: 'Play the film from here', onclick: () => play(i) }, `▶ ${meta}`) : $('span', { class: 'soft num' }, meta))),
         $('button', { class: 'shot', 'aria-label': `Open ${frame.caption}`, style: { aspectRatio: `${frame.width} / ${frame.height}` }, onclick: () => { row = frames.map((f) => ({ frame: f, name: f.caption })); show(i) } }, image, ...marks(frame)),
-        frame.failed && $('p', { class: 'faults' }, frame.failed),
         frame.faults.length > 0 && faultList(frame.faults),
         frame.standIn && $('p', { class: 'soft', style: { paddingTop: '8px' } }, `Stand-in: ${frame.standIn}`))
     }))

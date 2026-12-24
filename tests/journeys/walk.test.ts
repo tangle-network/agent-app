@@ -23,6 +23,13 @@ describe('walks', () => {
     expect(counterpart(now, [before])).toBe(before)
     expect(counterpart(now, [{ ...before, ruler: 'older' }])).toBeUndefined()
   })
+
+  it('counts a step a person could not do as a fault', () => {
+    const [now, before] = [walk('390-dark', ['Opens', 'Sends']), walk('390-dark', ['Opens', 'Sends'], { candidate: 'live' })]
+    now.steps[1] = { ...now.steps[1]!, ok: false, error: 'There is no Send.', screen: { ...now.steps[1]!.screen, detour: 'Enter sends it.' } }
+    expect(walkFrames(now, before)[1]!.faults).toEqual([{ detail: 'There is no Send. Enter sends it.', known: false }])
+    expect(walkFrames(now, now)[1]!.faults).toMatchObject([{ known: true }])
+  })
 })
 
 describe('questions', () => {
