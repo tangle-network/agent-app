@@ -1,5 +1,4 @@
-import * as primitives from '@tangle-network/ui/primitives'
+import { ProductMark } from '@tangle-network/ui/primitives'
 
-// Read the optional export from the namespace so UI 11 ESM imports still load.
-export const SharedProductMark: typeof primitives.ProductMark | undefined =
-  Reflect.get(primitives, 'ProductMark')
+// Imported by name. Reading it from the namespace kept every export of that entry, and all its product logos, in each app.
+export const SharedProductMark: typeof ProductMark | undefined = ProductMark

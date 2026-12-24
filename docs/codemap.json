@@ -34105,6 +34105,54 @@
       ]
     },
     {
+      "id": "./web-react/choice-picker",
+      "source": "src/web-react/choice-picker.tsx",
+      "dependsOn": [
+        "brand",
+        "catalog",
+        "chat-routes",
+        "chat-store",
+        "harness",
+        "hub-approvals",
+        "hub-approvals-react",
+        "interactions",
+        "journeys",
+        "missions",
+        "plans",
+        "platform",
+        "profile-editor",
+        "runtime",
+        "session-shell",
+        "theme",
+        "trace",
+        "turn-trace",
+        "voice",
+        "web",
+        "work-product"
+      ],
+      "error": null,
+      "exports": [
+        {
+          "name": "ChoiceOption",
+          "kind": "interface",
+          "signature": "interface ChoiceOption",
+          "doc": "`description` is one muted line under the label, truncated with an ellipsis; the row's title carries the full text."
+        },
+        {
+          "name": "ChoicePicker",
+          "kind": "function",
+          "signature": "({ value, onChange, options, placeholder, fullWidth, lockReason, variant, disabled, id, title, \"aria-label\": ariaLabel,…",
+          "doc": null
+        },
+        {
+          "name": "ChoicePickerProps",
+          "kind": "interface",
+          "signature": "interface ChoicePickerProps",
+          "doc": null
+        }
+      ]
+    },
+    {
       "id": "./web-react/document",
       "source": "src/web-react/document.tsx",
       "dependsOn": [
@@ -34173,6 +34221,132 @@
           "kind": "function",
           "signature": "() => null",
           "doc": "The shared `useTheme` hook toggles only `.dark` on <html>."
+        }
+      ]
+    },
+    {
+      "id": "./web-react/lazy-load-boundary",
+      "source": "src/web-react/lazy-load-boundary.tsx",
+      "dependsOn": [
+        "brand",
+        "catalog",
+        "chat-routes",
+        "chat-store",
+        "harness",
+        "hub-approvals",
+        "hub-approvals-react",
+        "interactions",
+        "journeys",
+        "missions",
+        "plans",
+        "platform",
+        "profile-editor",
+        "runtime",
+        "session-shell",
+        "theme",
+        "trace",
+        "turn-trace",
+        "voice",
+        "web",
+        "work-product"
+      ],
+      "error": null,
+      "exports": [
+        {
+          "name": "LazyLoadBoundary",
+          "kind": "class",
+          "signature": "class LazyLoadBoundary",
+          "doc": "Keep a failed lazy import inside the surface that requested it."
+        },
+        {
+          "name": "lazyRoute",
+          "kind": "function",
+          "signature": "<P extends object>(load: () => Promise<ComponentType<P>>) => LazyRoute<P>",
+          "doc": null
+        },
+        {
+          "name": "LazyRoute",
+          "kind": "type",
+          "signature": "type LazyRoute",
+          "doc": "A lazily loaded route that renders synchronously once its module has loaded."
+        },
+        {
+          "name": "preloadWhenIdle",
+          "kind": "function",
+          "signature": "(routes: readonly { preload: () => Promise<void>; }[], timeoutMs?: number) => () => void",
+          "doc": "Load routes while the browser is idle (at most `timeoutMs` later), so a first visit waits only on its data."
+        },
+        {
+          "name": "RouteChunkBoundary",
+          "kind": "function",
+          "signature": "({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element",
+          "doc": "Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL."
+        },
+        {
+          "name": "RouteChunkBoundaryProps",
+          "kind": "interface",
+          "signature": "interface RouteChunkBoundaryProps",
+          "doc": null
+        }
+      ]
+    },
+    {
+      "id": "./web-react/popover-surface",
+      "source": "src/web-react/popover-surface.tsx",
+      "dependsOn": [
+        "brand",
+        "catalog",
+        "chat-routes",
+        "chat-store",
+        "harness",
+        "hub-approvals",
+        "hub-approvals-react",
+        "interactions",
+        "journeys",
+        "missions",
+        "plans",
+        "platform",
+        "profile-editor",
+        "runtime",
+        "session-shell",
+        "theme",
+        "trace",
+        "turn-trace",
+        "voice",
+        "web",
+        "work-product"
+      ],
+      "error": null,
+      "exports": [
+        {
+          "name": "POPOVER_SURFACE_ATTR",
+          "kind": "const",
+          "signature": "\"data-agent-app-popover\"",
+          "doc": "Marks the portaled panel in the DOM."
+        },
+        {
+          "name": "PopoverSurface",
+          "kind": "function",
+          "signature": "({ open, triggerRef, panelRef, className, role, id, \"aria-label\": ariaLabel, matchTriggerWidth, side, align, contentKey…",
+          "doc": "The floating panel every canonical picker opens."
+        },
+        {
+          "name": "PopoverSurfaceProps",
+          "kind": "interface",
+          "signature": "interface PopoverSurfaceProps",
+          "doc": null
+        },
+        {
+          "name": "useBrowserLayoutEffect",
+          "kind": "function",
+          "signature": "(effect: EffectCallback, deps?: DependencyList | undefined) => void",
+          "doc": "`PopoverSurface` is now mounted (closed) inside every server-rendered composer, so its hooks run on the server once per composer per request."
+        },
+        {
+          "name": "usePopover",
+          "kind": "function",
+          "signature": "<Trigger extends HTMLElement = HTMLButtonElement>(open: boolean, setOpen: (open: boolean) => void) => { containerRef: R…",
+          "doc": "Keyboard + pointer model for a trigger-and-popover pair, dependency-free."
         }
       ]
     },
