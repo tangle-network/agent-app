@@ -74,10 +74,6 @@ circle), and `rounded-2xl`/`rounded-3xl` follow this package's
 `--radius-2xl`/`--radius-3xl` (18px and 22px at the default scale) instead of
 Tailwind's 16px and 24px.
 
-`tests/theme/tailwind-entry.test.ts` compiles the built entry from outside
-the repo and fails if an Agent App, Sandbox UI or ui component utility is
-missing, if a utility is emitted twice, or if Brand overrides the preset.
-
 Legacy `--background`, `--card`, `--popover`, `--border`, `--input`, status,
 and related values remain HSL **channels** so existing `hsl(var(--…))` callers
 continue to paint. Brand's full-color MD3 surface ladder remains available as
@@ -128,12 +124,8 @@ surface pairings; inspect it in the consuming product.
 
 ## Verification
 
-`tests/theme/tokens-contract.test.ts` checks the canonical input hash,
-self-contained packed stylesheet, generated freshness, required HSL and bitmap
-forms, and utility mappings. The theme-contract
-scanner follows the source stylesheet's local and package CSS imports; the
-installed public stylesheet has already inlined them. Focus and loading
-announcement tests keep their independent accessibility protections.
+`pnpm build` refuses stale generated CSS (`src/theme/build.mjs --check`), and `pnpm test:theme:packed`
+reads the packed stylesheet as an installed consumer does.
 
 Tests on the stylesheet do not prove a product layout. Capture the actual
 Canvas and Chat React stories in light and dark modes at desktop and phone

@@ -665,7 +665,7 @@ So a cell whose caller did not state a basis — the default path, the one every
 Three lanes reached for this concept in the same week and produced three vocabularies — `source|confirmed|derived` in the grid, `extracted|entered|computed|asserted` in `src/web-react/provenance-model.ts`, and an invented `source|confirmed|derived` in the first draft of this very document.
 That is the four-verticals failure reproducing inside one branch, which is why `RecordGridSourceBasis` (`src/web-react/record-grid-model.ts`) is now a type alias of `ProvenanceBasis` rather than a lookalike: one canonical four-value union, so a fifth lane cannot reintroduce the drift.
 Unifying the union is only half of it, and the half that fabricates the claim is the DEFAULT: renaming `source` to `extracted` carries the same sentence to the same CPA, so the grid now falls back to `asserted` — the union's own "nothing outside the model behind it", which is precisely what a caller who stated no basis has established.
-`RecordGridCellSource.basis` stays optional rather than required like `ProvenanceRecord.basis`, so the honest fallback is what closes it; `src/web-react/record-grid.test.tsx` pins the rendered tooltip, because the defect is invisible to the type.
+`RecordGridCellSource.basis` stays optional rather than required like `ProvenanceRecord.basis`, so the honest fallback is what closes it.
 The grid still renders its own `SourceMarker` rather than composing `ProvenanceValue` directly, which stays this pattern's live gap — the vocabulary is shared now; the disclosure component is not.
 
 ---
@@ -780,7 +780,7 @@ Hiding the checkable part behind the unverifiable one inverts the entire trust a
 Three layers, because a doc alone is what produced the audit.
 
 - **Per diff** — [`legibility-rubric.md`](./legibility-rubric.md): six fixed questions a person or an agent answers against the running UI. Fails on Q2, Q3, or Q5 block the diff.
-- **In the product's CI** — `agent-app-legibility-check` (`src/legibility/`): five static checks a vertical runs over its OWN source, each naming `file:line:column` plus the fix, exit 1 on any finding. This is the only layer that fails a diff without a person in it. Its measured behaviour on two real verticals — 84 findings, 82% of them true, and which historical defect each check does and does not catch — is [`legibility-calibration.md`](./legibility-calibration.md); the production shapes behind those numbers are pinned in `src/legibility/calibration.test.ts`.
+- **In the product's CI** — `agent-app-legibility-check` (`src/legibility/`): five static checks a vertical runs over its OWN source, each naming `file:line:column` plus the fix, exit 1 on any finding. This is the only layer that fails a diff without a person in it. Its measured behaviour on two real verticals — 84 findings, 82% of them true, and which historical defect each check does and does not catch — is [`legibility-calibration.md`](./legibility-calibration.md).
 - **Structurally** — a pattern is only *structural* where the wrong shape stops compiling. Rounding this up is the failure this document is a response to, so the state of each is named rather than summarized:
 
 | Pattern | Structural guarantee | Where it lands | Still not structural |

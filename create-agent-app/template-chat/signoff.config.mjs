@@ -7,7 +7,7 @@ export default {
   install: { run: 'pnpm install --frozen-lockfile --ignore-scripts=false' },
   steps: [
     { name: 'typecheck', run: 'pnpm run typecheck' },
-    { name: 'unit tests', run: 'pnpm run test', shuffle: true },
+    { name: 'unit tests', run: 'pnpm run test' },
     { name: 'build', run: 'pnpm run build:web' },
   ],
   workerConfigs: ['wrangler.toml'],
