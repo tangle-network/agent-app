@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.214
+
+- Keep a served release green when GitHub refuses its evidence file (#1825)
+
 ## 4.0.213
 
 - Assistant keeps your words while you pay, and its credit notice stays true (#1823)
