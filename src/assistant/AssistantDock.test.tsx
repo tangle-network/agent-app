@@ -183,11 +183,19 @@ describe("AssistantDock when a send is refused for credit", () => {
         'event: thread\ndata: {"threadId":"t1","turnId":"r1"}\n\nevent: done\ndata: {"turnId":"r1","status":"completed"}\n\n',
       ),
     );
-  const sent = (): Array<{ message: string; turnKey: string }> =>
+  const sent = (): Array<{ message: string; turnKey: string; threadId?: string }> =>
     vi
       .mocked(fetch)
       .mock.calls.filter(([url]) => String(url).endsWith("/chat"))
       .map(([, init]) => JSON.parse(String(init?.body)));
+  const lead = "Let me look at your workflows.";
+  /** A reply that begins, then stops because credit ran out. */
+  const runOut = () =>
+    answer(
+      new Response(
+        `event: thread\ndata: {"threadId":"t1","turnId":"r1"}\n\nevent: delta\ndata: {"text":"${lead}"}\n\nevent: error\ndata: {"code":"INSUFFICIENT_BALANCE","message":"No credit"}\n\n`,
+      ),
+    );
   const live = createAssistantClient({ baseUrl: "/api/v1/assistant" });
   const dock = (props: Partial<AssistantDockProps> = {}) => (
     <AssistantClientProvider client={live}>
@@ -251,6 +259,24 @@ describe("AssistantDock when a send is refused for credit", () => {
     expect(again).not.toBe(first);
   });
 
+  it("puts them back when credit runs out part way, and runs that turn again", async () => {
+    render(dock());
+    open();
+    type(words);
+    send();
+    runOut();
+    await waitFor(() => expect(box().value).toBe(words));
+    // What there is of the reply can still be read.
+    expect(screen.getByText(lead)).toBeTruthy();
+    send();
+    const [first, again] = sent();
+    expect(again).toMatchObject({ turnKey: first!.turnKey, threadId: "t1" });
+    // The turn is on the server once, and on the page once.
+    expect(document.body.textContent!.split("Every Monday")).toHaveLength(2);
+    accept();
+    await waitFor(() => expect(screen.queryByText(lead)).toBeNull());
+  });
+
   it("keeps what was typed while the send was in flight", async () => {
     render(dock());
     open();
@@ -282,35 +308,44 @@ describe("AssistantDock when a send is refused for credit", () => {
     const addCredits = () =>
       fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
     const stored = () => Object.entries({ ...window.sessionStorage });
+    const leave = () => fireEvent(window, new Event("pagehide"));
 
     /** Leaving the site runs no React cleanup, so put back what unmounting
-     *  removed, then load the page again as `userId`. */
-    function comeBack(unmount: () => void, userId = "u1") {
+     *  removed, then load the page again. */
+    function comeBack(
+      unmount: () => void,
+      props: Partial<AssistantDockProps> = { balanceUsd: 5 },
+    ) {
+      leave();
       const left = stored();
       unmount();
       for (const [key, value] of left) window.sessionStorage.setItem(key, value);
-      return render(dock({ userId, balanceUsd: 5 }));
+      const view = render(dock(props));
+      open();
+      return view;
     }
 
-    async function refusedThenPay() {
+    async function refusedThenPay(stop: () => void = refuse) {
       const view = render(dock({ navigate: () => {} }));
       open();
       type(words);
       send();
-      refuse();
+      stop();
       await waitFor(() => expect(box().value).toBe(words));
+      leave();
       expect(stored()).toEqual([]);
       addCredits();
       return view;
     }
 
-    it("puts the words back in the box, and keeps no copy", async () => {
+    it("puts the words back in the box, and keeps a copy only while away", async () => {
       const { unmount } = await refusedThenPay();
+      expect(stored()).toEqual([]);
+      leave();
       expect(stored()).toHaveLength(1);
       expect(stored()[0]![0]).toContain("u1");
       comeBack(unmount);
       expect(stored()).toEqual([]);
-      open();
       expect(box().value).toBe(words);
       // The refused turn may be stored on the server: the words keep its key.
       send();
@@ -318,60 +353,97 @@ describe("AssistantDock when a send is refused for credit", () => {
       expect(after).toBe(before);
     });
 
-    it("keeps words typed before any send", () => {
+    it("runs a turn again that credit cut short", async () => {
+      const { unmount } = await refusedThenPay(runOut);
+      comeBack(unmount);
+      expect(box().value).toBe(words);
+      send();
+      const [first, again] = sent();
+      expect(again).toMatchObject({ turnKey: first!.turnKey, threadId: "t1" });
+    });
+
+    it("keeps them through a cancelled checkout and a second payment", async () => {
+      const { unmount } = await refusedThenPay();
+      const cancelled = comeBack(unmount, { balanceUsd: 0 });
+      expect(box().value).toBe(words);
+      type(`${words} please`);
+      comeBack(cancelled.unmount);
+      expect(box().value).toBe(`${words} please`);
+    });
+
+    it("keeps words typed after pressing Add credits, on that trip or the next", () => {
       const { unmount } = render(dock({ balanceUsd: 0, navigate: () => {} }));
       open();
-      type(words);
-      expect(stored()).toEqual([]);
       addCredits();
+      const cancelled = comeBack(unmount, { balanceUsd: 0 });
+      expect(box().value).toBe("");
+      type(words);
+      comeBack(cancelled.unmount);
+      expect(box().value).toBe(words);
+    });
+
+    it("stops keeping them once a message is answered", async () => {
+      const { unmount } = await refusedThenPay();
+      send();
+      accept();
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: /stop/i })).toBeNull(),
+      );
+      type("Something else");
       comeBack(unmount);
-      open();
+      expect(box().value).toBe("");
+    });
+
+    it("deletes the copy when the back button shows the same page again", async () => {
+      await refusedThenPay();
+      leave();
+      fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+      expect(stored()).toEqual([]);
       expect(box().value).toBe(words);
     });
 
     it("shows them to nobody else", async () => {
       const { unmount } = await refusedThenPay();
-      comeBack(unmount, "u2");
+      comeBack(unmount, { userId: "u2" });
       expect(stored()).toEqual([]);
-      open();
       expect(box().value).toBe("");
     });
 
     it("ignores a copy older than an hour", async () => {
       const { unmount } = await refusedThenPay();
+      leave();
+      const old = stored();
+      unmount();
+      for (const [key, value] of old) window.sessionStorage.setItem(key, value);
       const now = Date.now();
       const clock = vi.spyOn(Date, "now").mockReturnValue(now + 61 * 60 * 1000);
-      comeBack(unmount);
-      clock.mockRestore();
+      render(dock());
       open();
+      clock.mockRestore();
       expect(box().value).toBe("");
       expect(stored()).toEqual([]);
     });
 
-    it("deletes the copy when a send is accepted, on sign-out, and when the user changes", async () => {
-      const { rerender } = await refusedThenPay();
-      send();
-      expect(stored()).toHaveLength(1);
-      accept();
-      await waitFor(() => expect(stored()).toEqual([]));
+    it("deletes the copy on sign-out and when the user changes, and keeps no more", () => {
+      const { rerender } = render(dock());
+      open();
       for (const userId of [null, "u2"]) {
         rerender(dock({ balanceUsd: 0, navigate: () => {} }));
         type(words);
         addCredits();
+        leave();
         expect(stored()).toHaveLength(1);
         rerender(dock({ userId }));
+        expect(stored()).toEqual([]);
+        leave();
         expect(stored()).toEqual([]);
       }
     });
 
     it("waits for the session before deciding whose words they are", async () => {
       const { unmount } = await refusedThenPay();
-      const left = stored();
-      unmount();
-      for (const [key, value] of left) window.sessionStorage.setItem(key, value);
-      const { rerender } = render(dock({ userId: null }));
+      const { rerender } = comeBack(unmount, { userId: null });
       rerender(dock());
-      open();
       expect(box().value).toBe(words);
     });
 
@@ -386,6 +458,7 @@ describe("AssistantDock when a send is refused for credit", () => {
       open();
       type(words);
       addCredits();
+      leave();
       blocked.mockRestore();
       expect(navigate).toHaveBeenCalledWith("/app/billing");
       expect(box().value).toBe(words);
@@ -447,6 +520,20 @@ describe("AssistantDock when a send is refused for credit", () => {
       rerender(dock({ balanceUsd: 5, refreshBalance }));
       fireEvent.focus(window);
       expect(refreshBalance).toHaveBeenCalledTimes(3);
+    });
+
+    it("shows the balance it read, when the page's own figure stays the same", async () => {
+      render(dock({ balanceUsd: 0, refreshBalance: async () => 5 }));
+      open();
+      expect(screen.getByText(needsCredit)).toBeTruthy();
+      await act(async () => {
+        fireEvent.focus(window);
+      });
+      expect(screen.queryByText(needsCredit)).toBeNull();
+      const shown = () => screen.getByLabelText("Your credit balance").textContent;
+      expect(shown()).toContain("5.00");
+      fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+      expect(shown()).toContain("5.00");
     });
 
     it("drops the notice from the turn that spent it all", async () => {

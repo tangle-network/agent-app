@@ -426,9 +426,8 @@ function useAssistantPanelViewState({
     if (emptyThread && logRef.current) logRef.current.scrollTop = 0;
   }, [emptyThread]);
 
-  // Prefer the just-settled turn's balance (from the usage event, immediate)
-  // over the injected fetched balance, which may lag a turn behind.
-  const effectiveBalance = state.usage?.balanceUsd ?? balanceUsd;
+  // The chat's own figure is the newest: the injected one may lag a turn behind.
+  const effectiveBalance = state.balanceUsd ?? balanceUsd;
   const errorView = state.error
     ? presentError(state.error.code, state.error.message)
     : null;
@@ -596,7 +595,7 @@ function AssistantPanelView({ layout, onClose, toggleRef, effectiveBalance, form
                 ? {
                     label: notice.cta.label,
                     onClick: () => {
-                      if (notice.cta === ADD_CREDITS_CTA) chat.keepDraft();
+                      if (notice.cta === ADD_CREDITS_CTA) chat.startPaying();
                       navigate?.(notice.cta?.to ?? "");
                     },
                   }

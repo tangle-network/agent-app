@@ -47,7 +47,7 @@ function makeChat(over: Partial<AssistantState> = {}): AssistantChat {
     draftRef: { current: "" },
     preparedRef: { current: null },
     clearUnsentText: vi.fn(),
-    keepDraft: vi.fn(),
+    startPaying: vi.fn(),
     balanceRead: vi.fn(),
     confirm: vi.fn(async () => {}),
     cancel: vi.fn(),
@@ -186,19 +186,7 @@ describe("AssistantPanel credit, before anyone types", () => {
   });
 
   it("asks someone whose last turn spent it all", () => {
-    renderPanel(
-      makeChat({
-        usage: {
-          costUsd: 0.4,
-          balanceUsd: 0,
-          promptTokens: null,
-          completionTokens: null,
-          durationMs: null,
-          replayed: false,
-        },
-      }),
-      { balanceUsd: 0.4 },
-    );
+    renderPanel(makeChat({ balanceUsd: 0 }), { balanceUsd: 0.4 });
     expect(screen.getByText(needsCredit)).toBeTruthy();
   });
 

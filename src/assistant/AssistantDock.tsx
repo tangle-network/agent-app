@@ -135,7 +135,7 @@ function useCreditNotice(
   refreshRef.current = refreshBalance;
   const asking =
     state.error?.code === "INSUFFICIENT_BALANCE" ||
-    presentBalance(state.usage?.balanceUsd ?? balanceUsd) !== null;
+    presentBalance(state.balanceUsd ?? balanceUsd) !== null;
   useEffect(() => {
     if (!asking) return;
     let live = true;

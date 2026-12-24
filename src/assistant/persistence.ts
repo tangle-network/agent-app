@@ -15,9 +15,10 @@
  * Anonymous (null-user) sessions are NOT persisted — otherwise every
  * unauthenticated visitor on a shared device would read the same "anon" thread.
  *
- * One exception holds words, and only for one trip: paying leaves the site, so
- * pressing "Add credits" keeps the composer's unsent words in this tab's
- * sessionStorage until the page loads again (see {@link saveDraft}).
+ * One exception holds words, and only while the person is away paying: from
+ * pressing "Add credits" until a message is answered, leaving the page keeps the
+ * composer's unsent words in this tab's sessionStorage, and showing it again
+ * deletes them (see {@link saveDraft}).
  */
 
 const VERSION = "v1";
@@ -94,11 +95,10 @@ interface SavedDraft {
   threadId?: string | null;
 }
 
-/** Keep one user's unsent words for this tab while they leave to pay. */
-export function saveDraft(userId: string | null, draft: Draft): void {
+/** Keep one user's unsent words for this tab while they leave to pay. An empty
+ *  box is kept too: it says the person is still on their way to paying. */
+export function saveDraft(userId: string, { text, refused }: Draft): void {
   clearDrafts();
-  if (!userId || !draft.text.trim()) return;
-  const { text, refused } = draft;
   const saved: SavedDraft = {
     text,
     savedAt: Date.now(),
@@ -113,17 +113,17 @@ export function saveDraft(userId: string | null, draft: Draft): void {
   }
 }
 
-/** The words this user left in this tab. Reading leaves the copy in place, so
- *  a render may call it twice; the caller clears it once the page has them. */
-export function loadDraft(userId: string | null): Draft {
-  const none: Draft = { text: "", refused: null };
-  if (!userId) return none;
+/** What this user left in this tab, or null when they did not leave to pay.
+ *  Reading leaves the copy in place, so a render may call it twice; the caller
+ *  clears it once the page has the words. */
+export function loadDraft(userId: string | null): Draft | null {
+  if (!userId) return null;
   try {
     const raw = sessionStorage.getItem(`${DRAFT_PREFIX}${userId}`);
-    if (!raw) return none;
+    if (!raw) return null;
     const { text, savedAt, turnKey, threadId } = JSON.parse(raw) as Partial<SavedDraft>;
-    if (typeof text !== "string" || typeof savedAt !== "number") return none;
-    if (Date.now() - savedAt > DRAFT_MAX_AGE_MS) return none;
+    if (typeof text !== "string" || typeof savedAt !== "number") return null;
+    if (Date.now() - savedAt > DRAFT_MAX_AGE_MS) return null;
     return {
       text,
       refused: turnKey
@@ -131,7 +131,7 @@ export function loadDraft(userId: string | null): Draft {
         : null,
     };
   } catch {
-    return none;
+    return null;
   }
 }
 
