@@ -227,7 +227,7 @@ export function installScreenKit(o: { phone: boolean; width: number; sizes: read
   /** The part of the page a box can be seen through, and whether it slides sideways on purpose. */
   const windows = new Map<Element, Box & { slides?: boolean }>()
   const windowOf = (el: Element | null): Box & { slides?: boolean } => {
-    const all = { left: -1e4, top: 0, right: 1e4, bottom: H, width: 2e4, height: H }
+    const all: Box & { slides?: boolean } = { left: -1e4, top: 0, right: 1e4, bottom: H, width: 2e4, height: H }
     if (!el || el === document.body || el === document.documentElement) return all
     let w = windows.get(el)
     if (w) return w

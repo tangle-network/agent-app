@@ -263,7 +263,7 @@ function client(): void {
     const buttons = [...bars.querySelectorAll('button')]
     strip.addEventListener('scroll', () => {
       const edge = strip.scrollLeft + strip.clientWidth / 3
-      const on = [...strip.children].findLastIndex((el) => (el as HTMLElement).offsetLeft <= edge)
+      const on = [...strip.children].filter((el) => (el as HTMLElement).offsetLeft <= edge).length - 1
       buttons.forEach((button, i) => i === Math.max(0, on) ? button.setAttribute('aria-current', 'step') : button.removeAttribute('aria-current'))
     }, { passive: true })
     buttons[0]?.setAttribute('aria-current', 'step')
@@ -329,7 +329,7 @@ function client(): void {
   function draw() {
     document.documentElement.dataset.theme = theme
     // Stay on the path a person is looking at.
-    const here = [...document.querySelectorAll('section')].findLast((el) => el.getBoundingClientRect().top < innerHeight / 2)?.id
+    const here = [...document.querySelectorAll('section')].filter((el) => el.getBoundingClientRect().top < innerHeight / 2).at(-1)?.id
     document.getElementById('page')!.replaceChildren(
       $('header', { class: 'bar' }, $('h1', {}, data.title), $('span', { class: 'soft num' }, data.before ? `${data.now}, beside ${data.before}` : data.now),
         pick('Size', [['1440', 'Laptop'], ['390', 'Phone']], () => size, (value) => { size = value }),
