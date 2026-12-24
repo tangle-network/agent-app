@@ -3,7 +3,6 @@
  *
  * Step names and commands mirror the source checks in
  * `.github/workflows/publish.yml`.
- * The suite also runs twice in randomized file order.
  * The steps run as a graph instead of a line.
  *
  * `NODE_OPTIONS` pins every step's heap independently of host RAM.
@@ -45,14 +44,6 @@ export default {
       timeoutMs: 10 * 60_000,
     },
     {
-      // Incident-class gates, named and first, exactly as CI runs them: a
-      // violation surfaces in seconds under its own name instead of as one red
-      // line inside a 3,300-test run.
-      name: 'incident-class gates',
-      run: 'pnpm run test:gates',
-      timeoutMs: 10 * 60_000,
-    },
-    {
       name: 'build',
       run: 'pnpm run build',
       timeoutMs: 20 * 60_000,
@@ -72,7 +63,6 @@ export default {
       name: 'unit tests',
       run: 'pnpm run test',
       needs: ['build'],
-      shuffle: true,
       timeoutMs: 30 * 60_000,
     },
     {

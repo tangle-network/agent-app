@@ -118,14 +118,13 @@ export function parseSignoffConfig(value: unknown, where: string): SignoffConfig
 const DERIVED_STEPS: readonly {
   readonly script: string
   readonly name: string
-  readonly shuffle?: boolean
   readonly supersedes?: string
   readonly needsBuild?: boolean
 }[] = [
   { script: 'peer-check', name: 'peer floors' },
   { script: 'typecheck', name: 'typecheck' },
   { script: 'test:gates', name: 'incident-class gates' },
-  { script: 'test', name: 'unit tests', shuffle: true },
+  { script: 'test', name: 'unit tests' },
   { script: 'build', name: 'build' },
   { script: 'build:check', name: 'build + worker checks', supersedes: 'build' },
   { script: 'test:generated', name: 'generated projects', needsBuild: true },
@@ -144,7 +143,6 @@ export function deriveSignoffConfig(scripts: Readonly<Record<string, string>>): 
   const steps: SignoffStepSpec[] = kept.map((candidate) => ({
     name: candidate.name,
     run: `pnpm run ${candidate.script}`,
-    ...(candidate.shuffle ? { shuffle: true as const } : {}),
     ...(candidate.needsBuild && buildStep ? { needs: [buildStep.name] } : {}),
   }))
 

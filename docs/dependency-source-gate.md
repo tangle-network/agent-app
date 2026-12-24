@@ -152,13 +152,12 @@ Limits 1 and 2 are pinned by tests named `CANNOT catch …`, so the ceiling cann
 There is one escape hatch and it is a path, not a package: `--exclude <repo-relative-prefix>` (repeatable) removes a directory from the **source-tree walk**, which is what a repo carrying a `.tgz` as genuine test data needs.
 
 Excluding a directory is not a way to approve a dependency.
-The override, lockfile and installed-tree scans are unaffected by it — `src/peer-floors/dependency-source.test.ts` pins that a `--exclude vendor` run still fails the insurance fixture on the other three lanes.
+The override, lockfile and installed-tree scans are unaffected by it — a `--exclude vendor` run still reads the other three lanes.
 
 This package's own self-audit passes `exclude: ['src/peer-floors/fixtures']`, for a stated reason: those trees exist to *contain* the violation, and a calibration tree that also had to be clean could not calibrate anything.
 
 ## Calibration fixtures
 
-Committed trees under `src/peer-floors/fixtures/`, whose module directory is `fixture_modules` rather than `node_modules` — every repo gitignores that name, so a fixture using it could not be committed, and a calibration proof that is not committed is a proof that stops running.
 
 pnpm's virtual store nests a *second* module directory inside the first (`node_modules/.pnpm/<key>/node_modules/<pkg>`), so `modulesDir` is threaded through **both** levels rather than hardcoded at the inner one.
 In a real install both are `node_modules` and nothing changes; hardcoding the inner one put the fixture's install evidence back behind the gitignore rule the convention exists to dodge, where it would have vanished on a fresh clone and quietly degraded the scan.

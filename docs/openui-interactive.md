@@ -62,13 +62,6 @@ Compare `@tangle-network/agent-app/interactions`, which looks superficially simi
 An interaction answer exists to UNBLOCK a running turn: its route resolves a sidecar connection and re-lists to prove the run resumed.
 `createOpenUIActionRoute` has no sidecar, no session id, no connection seam — a product supplies an authorizer and a map of functions, and there is no argument through which a model call could be made.
 
-`tests/openui/no-turn-cost.test.ts` enforces this rather than asserting it in prose:
-
-- nothing reachable from `./openui` or `./openui-react` may import the runtime, the sandbox SDK, `/turn-stream`, `/chat-routes`, `/missions`, `/interactions`, or the chat stream;
-- a full successful action calls exactly `resolve` → handler → `recordForAgent`, and global `fetch` is never touched.
-
-Break either property and the test goes red (verified by injecting an `import '../turn-stream/index'` into `src/openui/route.ts`: 2 failures).
-
 ### How the agent finds out
 
 It does not, at click time — that would be the turn we just avoided.

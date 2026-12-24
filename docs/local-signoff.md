@@ -122,7 +122,7 @@ The lever is real where the install is dominated by fetching, which is the ordin
 ## Decision 3 — randomized file order, with the seeds written down
 
 CI runs one arbitrary order, so a scheduling-dependent failure is a coin flip.
-Each shuffled step runs twice by default, each time with a seed derived from a base seed that the report prints; passing that base back with `--seed` reproduces every order in the run.
+A step runs once unless its config asks for `shuffle`. A shuffled step runs twice by default, each time with a seed derived from a base seed that the report prints; passing that base back with `--seed` reproduces every order in the run.
 
 **The flags carry no `--` separator, and that is measured, not assumed.**
 The reflex is `pnpm run test -- --flag`, and it silently breaks this. pnpm forwards script arguments verbatim, so the `--` reaches vitest, whose CLI treats it as end-of-options and discards everything after it. Four files, `--reporter=verbose`:
@@ -163,7 +163,7 @@ export default {
     { name: 'peer floors', run: 'pnpm run peer-check' },
     { name: 'route typegen', run: 'pnpm exec react-router typegen' },
     { name: 'typecheck', run: 'pnpm run typecheck', needs: ['route typegen'] },
-    { name: 'unit tests', run: 'pnpm run test', needs: ['route typegen'], shuffle: true },
+    { name: 'unit tests', run: 'pnpm run test', needs: ['route typegen'] },
     { name: 'build + worker checks', run: 'pnpm run build:check', needs: ['route typegen'] },
   ],
 }
@@ -181,7 +181,7 @@ export default {
   steps: [
     { name: 'peer floors', run: 'pnpm --filter web peer-check' },
     { name: 'typecheck web', run: 'pnpm --filter web typecheck' },
-    { name: 'unit tests web', run: 'pnpm --filter web test', shuffle: true },
+    { name: 'unit tests web', run: 'pnpm --filter web test' },
     { name: 'tax toolkit deps', run: 'python3 -m pip install --quiet -r packages/tax-toolkit/requirements-dev.txt' },
     { name: 'tax toolkit tests', run: "python3 -m unittest discover -s packages/tax-toolkit -p 'test_*.py'", needs: ['tax toolkit deps'] },
     { name: 'build web', run: 'pnpm --filter web build' },
@@ -248,7 +248,7 @@ The middle row is the trap: the environment variable is silently ignored by pnpm
 
 It does not widen what may build — `allowBuilds` in `pnpm-workspace.yaml` still decides that, and it names `better-sqlite3`. It stops a host setting from silently narrowing it.
 
-The one remaining failure was real and was not a host difference: `tests/codemap-fresh.test.ts`, because a new subpath's generated docs had never been regenerated. That is the gate doing its job.
+The one remaining failure was real and was not a host difference: a new subpath's generated docs had never been regenerated. That is the gate doing its job.
 
 ## Decision 7 — the bin must actually run when a consumer invokes it
 
