@@ -88,7 +88,7 @@ export interface AgentWorkspaceCompanionProps {
 }
 
 /** Product-owned tools beside a conversation; omitted tools have no tabs or effects. */
-export const AgentWorkspaceCompanion = forwardRef<AgentWorkspaceCompanionHandle, AgentWorkspaceCompanionProps>(function AgentWorkspaceCompanion({
+export const AgentWorkspaceCompanion = /* @__PURE__ */ forwardRef<AgentWorkspaceCompanionHandle, AgentWorkspaceCompanionProps>(function AgentWorkspaceCompanion({
   children,
   header,
   tabs: customTabs,
