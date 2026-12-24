@@ -28,6 +28,9 @@ const fixture = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name
 const framed = fixture.replace('<h1>', '<h1 style="justify-self:center;text-align:left">').replace('<p id="said">', `<iframe sandbox="allow-scripts" style="width:100%;height:200px;border:0" srcdoc="${`
 <body style='background:#1c1c1c;color:#eee;font:16px sans-serif'><button style='min-height:44px;color:#eee;background:#3a3a3a;border:0' onclick='n.textContent=0'>Untangle</button> <p id='n'>9 crossings</p>`}"></iframe><p id="said">`)
 
+/** A line that is still faint when the step ends, and as clear as the rest a moment later. */
+const arriving = fixture.replace('</style>', '@keyframes in{0%,90%{opacity:.2}} #said{animation:in 1.8s}</style>')
+
 const home = (page: Page) => page.goto('/')
 const plants: Plant[] = [
   { id: 'cut-control', rule: 'cut-control', says: 'A button is cut', open: home, css: '#row{overflow:hidden;height:50px} #go{margin-top:12px}' },
@@ -61,7 +64,7 @@ describe.skipIf(!hasChromium)('screen checks in Chromium', () => {
   beforeAll(async () => {
     server = createServer((req, res) => {
       res.writeHead(req.url === '/broken' ? 500 : 200, { 'content-type': 'text/html' })
-      res.end(req.url === '/broken' ? '' : req.url === '/framed' ? framed : fixture)
+      res.end(req.url === '/broken' ? '' : req.url === '/framed' ? framed : req.url === '/arriving' ? arriving : fixture)
     })
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     out = mkdtempSync(join(tmpdir(), 'screen-'))
@@ -86,6 +89,14 @@ describe.skipIf(!hasChromium)('screen checks in Chromium', () => {
     await j.step('Presses it', () => j.click(page.frameLocator('iframe').getByRole('button', { name: 'Untangle' })), page)
     await j.finish()
     expect(readWalks(join(out, 'frame')).flatMap((walk) => walk.steps.map((step) => step.screen.findings))).toEqual([[], []])
+  }, 60_000)
+
+  it('waits for a line that is still fading in', async () => {
+    const j = await startJourney('arriving', { config: { ...config, outDir: join(out, 'arriving') }, walk: { kind: '1440-dark', candidate: 'now', title: 'Reads a line' } })
+    const page = await j.open('person', 'anon')
+    await j.step('Opens the page', () => page.goto('/arriving'), page)
+    await j.finish()
+    expect(readWalks(join(out, 'arriving')).flatMap((walk) => walk.steps.map((step) => step.screen.findings))).toEqual([[]])
   }, 60_000)
 
   it('reads the finished page as clean, in both themes and at both widths, and shows the walk beside the last one', async () => {

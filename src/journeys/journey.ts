@@ -28,7 +28,7 @@ import { pruneJourneyArtifacts } from './artifacts.js'
 import { loadJourneysConfig, resolveJourneysConfig, threadRouteIn, type JourneysConfig, type ResolvedJourneysConfig, type ThreadRoute } from './config.js'
 import { promptHead, readChatPage } from './page-reading.js'
 import { scoreTurn, turnLooksActive, TurnEvidence, type TranscriptSnapshot, type TurnOutcome } from './score.js'
-import { checkScreen, screenMemory, watchMotion, watchPress, type ScreenFinding } from './screen.js'
+import { checkScreen, screenMemory, settled, watchMotion, watchPress, type ScreenFinding } from './screen.js'
 import { assertNoSecrets, scrubTrace } from './scrub.js'
 import { clickUntilSubmitted, composerText, createSubmissionTracker, settleText } from './send.js'
 import { secretNeedles, storageStateFor } from './session.js'
@@ -299,6 +299,7 @@ export class Journey {
     // What is still coming in belongs in the picture. A person sees it before they can move on.
     await sleep(900)
     await shown.evaluate(() => document.fonts.ready.then(() => undefined)).catch(() => {})
+    await settled(shown).catch(() => {})
     const at = (ms: number) => Math.max(0, (ms - r.t0) / 1000)
     r.shown.push([at(start), at(Date.now())])
     const name = `${String(this.steps.length).padStart(2, '0')}-${slug(entry.caption)}`

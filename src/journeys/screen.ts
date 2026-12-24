@@ -657,12 +657,22 @@ async function stuckWheel(page: Page, boxes: ReturnType<PageKit['read']>['wheels
   return found
 }
 
+/** Waits, for a second at most, until nothing is on its way in or out: words halfway through a fade are not faint. What never stops does not count. */
+export async function settled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const end = performance.now() + 1_000
+    const moving = () => document.getAnimations().some((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
+    while (moving() && performance.now() < end) await new Promise((next) => setTimeout(next, 50))
+  })
+}
+
 /** Everything wrong on the screen as it stands, and the numbers worth watching. Leaves the page as it found it. */
 export async function checkScreen(page: Page, o: ScreenCheckOptions = {}): Promise<ScreenReading> {
   const memory = o.memory ?? screenMemory()
   const width = page.viewportSize()?.width ?? await page.evaluate(() => innerWidth)
   const phone = width < 768
   await page.evaluate(installScreenKit, { phone, width, sizes: o.sizes ?? BRAND_SIZES })
+  await settled(page)
   const motion = await page.evaluate(() => {
     const seen = (window as KitWindow).__journeyMotion
     return seen ? { shifts: seen.shifts.splice(0), frames: seen.frames.splice(0) } : { shifts: [], frames: [] }
