@@ -28,7 +28,7 @@ import { join } from 'node:path'
  * Each one refuses and names the config key that settles it.
  */
 
-export interface WorkflowNodePin {
+interface WorkflowNodePin {
   /** Repo-relative workflow path, for the proof. */
   readonly file: string
   /** The version as written: `22`, `24.18.0`, `v20`. */
@@ -63,7 +63,7 @@ function isBlank(line: string): boolean {
  * some repos because YAML 1.1 reads a bare `on` as the boolean true, so the
  * quoted keys are matched too.
  */
-export function triggersOnPullRequest(source: string): boolean {
+function triggersOnPullRequest(source: string): boolean {
   const lines = source.split('\n')
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] as string
@@ -132,7 +132,7 @@ function pinsInWorkflow(repoRoot: string, file: string, source: string): Workflo
 }
 
 /** Node pins declared by every workflow that gates a merge, in filename order. */
-export function scanMergeGateNodePins(repoRoot: string): WorkflowNodePin[] {
+function scanMergeGateNodePins(repoRoot: string): WorkflowNodePin[] {
   const dir = join(repoRoot, WORKFLOW_DIR)
   if (!existsSync(dir)) return []
 

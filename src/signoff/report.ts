@@ -23,7 +23,7 @@ function seedList(step: SignoffStepResult): string {
 
 /** Concurrency actually achieved, measured from the step windows rather than
  *  asserted from the config. A claimed speedup nobody measured is a wish. */
-export function peakConcurrency(steps: readonly SignoffStepResult[]): number {
+function peakConcurrency(steps: readonly SignoffStepResult[]): number {
   const events: { at: number; delta: number }[] = []
   for (const step of steps) {
     if (step.startedAtMs === null || step.finishedAtMs === null) continue

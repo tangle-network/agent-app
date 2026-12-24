@@ -247,7 +247,7 @@ function renderAll(webm: string, work: string, videoDir: string, label: string, 
 }
 
 /** Seconds at which to grab frames: one per caption (1.5 s in), at most `max`, evenly spread. */
-export function frameTimes(srt: string | null, times: readonly number[], max = 10): number[] {
+function frameTimes(srt: string | null, times: readonly number[], max = 10): number[] {
   let ts = [...times]
   if (!ts.length && srt) {
     ts = srt.split('\n').filter((l) => l.includes('-->')).map((l) => {

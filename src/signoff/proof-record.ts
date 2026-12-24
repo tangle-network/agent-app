@@ -144,7 +144,7 @@ type CanonicalValue = string | number | boolean | null | readonly CanonicalValue
  * bytes from the same record. `undefined` throws rather than vanishing — a field
  * that silently disappears is a field the hash stops covering.
  */
-export function canonicalJson(value: CanonicalValue): string {
+function canonicalJson(value: CanonicalValue): string {
   if (value === null) return 'null'
   if (typeof value === 'string') return JSON.stringify(value)
   if (typeof value === 'boolean') return value ? 'true' : 'false'
@@ -176,7 +176,7 @@ export function hashStepOutput(output: string): string {
   return createHash('sha256').update(output, 'utf8').digest('hex')
 }
 
-export function signoffKeyId(key: Uint8Array): string {
+function signoffKeyId(key: Uint8Array): string {
   return createHash('sha256').update(key).digest('hex').slice(0, 12)
 }
 
@@ -187,7 +187,7 @@ export function readSignoffKey(path: string): Uint8Array {
   return new Uint8Array(raw)
 }
 
-export function sealProof(body: SignoffProofBody, key?: Uint8Array): SignoffProof {
+function sealProof(body: SignoffProofBody, key?: Uint8Array): SignoffProof {
   const canonical = canonicalizeProofBody(body)
   const bodySha256 = createHash('sha256').update(canonical, 'utf8').digest('hex')
   if (key === undefined) {
@@ -307,10 +307,6 @@ export function buildSignoffProof(input: BuildSignoffProofInput): SignoffProof {
 /** Parse an untrusted proof document, failing loud on any shape the verifier cannot reason about. */
 export function parseSignoffProof(json: string): SignoffProof {
   return signoffProofSchema.parse(JSON.parse(json))
-}
-
-export function serializeSignoffProof(proof: SignoffProof): string {
-  return `${JSON.stringify(proof, null, 2)}\n`
 }
 
 function formatDuration(ms: number): string {

@@ -42,7 +42,7 @@
 import { parseSignoffProof, type SignoffProof } from './proof-record'
 import { gitText, readCommitFacts, resolveCommit, runGit, SignoffGitError } from './proof-git'
 
-export const SIGNOFF_NOTES_REF = 'refs/notes/signoff'
+const SIGNOFF_NOTES_REF = 'refs/notes/signoff'
 
 /**
  * The git configuration a repo needs for notes to travel. Emitted by the CLI
@@ -86,7 +86,7 @@ export type SignoffProofLookup =
   | { readonly found: false; readonly commit: string }
 
 /** The note attached to exactly this commit, or `found: false`. Never searches. */
-export function readSignoffProofNote(repoDir: string, rev: string): SignoffProofLookup {
+function readSignoffProofNote(repoDir: string, rev: string): SignoffProofLookup {
   const commit = resolveCommit(repoDir, rev)
   const result = runGit(repoDir, ['notes', `--ref=${SIGNOFF_NOTES_REF}`, 'show', commit])
   if (result.status !== 0) return { found: false, commit }
@@ -94,7 +94,7 @@ export function readSignoffProofNote(repoDir: string, rev: string): SignoffProof
 }
 
 /** Every proof stored under the notes ref, paired with the commit it annotates. */
-export function listSignoffProofs(repoDir: string): readonly { readonly commit: string; readonly proof: SignoffProof }[] {
+function listSignoffProofs(repoDir: string): readonly { readonly commit: string; readonly proof: SignoffProof }[] {
   const listed = runGit(repoDir, ['notes', `--ref=${SIGNOFF_NOTES_REF}`, 'list'])
   if (listed.status !== 0) return []
   const out: { commit: string; proof: SignoffProof }[] = []

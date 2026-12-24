@@ -25,19 +25,10 @@ import { createHmac } from 'node:crypto'
  *   tax-agent     .github/workflows/deploy.yml (the `ci` job)
  *   legal-agent   .github/workflows/deploy.yml (the `ci` job)
  */
-export const SIGNOFF_REQUIRED_STEPS: Readonly<Record<string, readonly string[]>> = {
+const SIGNOFF_REQUIRED_STEPS: Readonly<Record<string, readonly string[]>> = {
   'agent-app': ['install', 'typecheck', 'test', 'build', 'test:generated', 'knip'],
   'tax-agent': ['install', 'peer-check', 'typecheck', 'test', 'toolkit-deps', 'toolkit-test', 'build', 'worker-startup'],
   'legal-agent': ['install', 'peer-check', 'typegen', 'typecheck', 'test', 'build:check'],
-}
-
-/** Throws for a repo with no table — an unrecognised repo has no bar, and no bar is not a pass. */
-export function requiredStepsFor(repo: string): readonly string[] {
-  const steps = SIGNOFF_REQUIRED_STEPS[repo]
-  if (steps === undefined) {
-    throw new Error(`no required-step table for repo ${JSON.stringify(repo)}; known: ${Object.keys(SIGNOFF_REQUIRED_STEPS).sort().join(', ')}`)
-  }
-  return steps
 }
 
 export type SignoffFailureCode =

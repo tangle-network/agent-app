@@ -243,23 +243,6 @@ export function snapRotation(angleDeg: number, thresholdDeg = 5): number {
 }
 
 // ---------------------------------------------------------------------------
-// Marquee hit-test
-// ---------------------------------------------------------------------------
-
-/**
- * Return true when bounds B is entirely contained within marquee A.
- * Partial intersection does NOT select — the marquee must fully enclose.
- */
-export function marqueeContains(marquee: MarqueeRect, bounds: MarqueeRect): boolean {
-  return (
-    bounds.x >= marquee.x &&
-    bounds.y >= marquee.y &&
-    bounds.x + bounds.width <= marquee.x + marquee.width &&
-    bounds.y + bounds.height <= marquee.y + marquee.height
-  )
-}
-
-// ---------------------------------------------------------------------------
 // Grid ruler tick density
 // ---------------------------------------------------------------------------
 
