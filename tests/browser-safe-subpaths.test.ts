@@ -175,6 +175,12 @@ const FORBIDDEN = [
   ...NODE_BUILTINS.map((name) => new RegExp(`^${name.replace('/', '\\/')}$`)),
 ]
 
+/** Server halves no client graph may reach: the sidecar bearer and its answer
+ *  route, vault deletion policy, work-product store writes, and the turn-stream
+ *  lock and broadcast protocol. */
+const SERVER_ONLY_FILES =
+  /src\/(?:interactions\/(?:sidecar|route)|vault\/server|work-product\/(?:route|tools|service|provenance))\.ts$|src\/turn-stream\//
+
 /** Static + dynamic + side-effect import specifiers in a source file. */
 function importSpecs(src: string): string[] {
   const specs: string[] = []
@@ -205,6 +211,7 @@ function walk(entry: string): Set<string> {
     const file = queue.pop()!
     if (seen.has(file)) continue
     seen.add(file)
+    expect(file, `${entry} reaches server-only module ${file}`).not.toMatch(SERVER_ONLY_FILES)
     for (const spec of importSpecs(readFileSync(file, 'utf8'))) {
       for (const bad of FORBIDDEN) {
         expect(spec, `${file} imports forbidden "${spec}"`).not.toMatch(bad)
@@ -257,5 +264,14 @@ describe('browser-safe subpath manifest', () => {
     const webReact = walk(BROWSER_SAFE_ENTRYPOINTS['web-react']!)
     expect([...webReact].some((f) => f.endsWith('web-react/chat-stream.ts'))).toBe(true)
     expect([...webReact].some((f) => f.endsWith('web-react/chat-interactions.ts'))).toBe(true)
+    // The clients of those server-only files must themselves be walked.
+    for (const [name, file] of [
+      ['web-react', 'web-react/interaction-question-card.tsx'],
+      ['web-react', 'web-react/use-chat-interactions.ts'],
+      ['vault/lazy', 'vault/VaultPane.tsx'],
+      ['work-product-react', 'work-product/types.ts'],
+    ] as const) {
+      expect([...walk(BROWSER_SAFE_ENTRYPOINTS[name]!)].some((f) => f.endsWith(file)), `${name} walks ${file}`).toBe(true)
+    }
   })
 })

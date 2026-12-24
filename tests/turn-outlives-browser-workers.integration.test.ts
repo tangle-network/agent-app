@@ -117,7 +117,7 @@ it('finishes, stores and replays a member’s turn after the browser that sent i
 // after its client disconnects, as Cloudflare does? It reports the last mark and never fails on it: a last mark near
 // 45 s means workerd does not cancel the work, one near 32 s means it does, and 0 means the work never ran.
 it.runIf(process.env.WORKERD_WAIT_UNTIL_PROBE === '1')('measures how long a Worker request’s waitUntil work runs after its client disconnects', async () => {
-  // test-quality:probe-only — a measurement printed for the reader, not an assertion.
+  // A measurement printed for the reader, not an assertion.
   const worker = createTestHarness({ workers: [{ configPath }] })
   try {
     const { url } = await worker.listen()
