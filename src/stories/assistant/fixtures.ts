@@ -449,6 +449,8 @@ export function makeFakeChat(over: Partial<AssistantState> = {}): AssistantChat 
     setModel: (model) => console.log('[story] setModel', model),
     send: (message) => console.log('[story] send', message),
     stop: () => console.log('[story] stop'),
+    draftRef: { current: '' },
+    clearUnsentText: () => console.log('[story] clearUnsentText'),
     confirm: async (proposal) => {
       console.log('[story] confirm', proposal.callId)
     },

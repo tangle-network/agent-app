@@ -99,6 +99,11 @@ export interface AssistantChat {
   setModel: (model: string | null) => void;
   send: (message: string, options?: AssistantSendOptions) => void;
   stop: () => void;
+  /** What is in the composer. Closing the panel unmounts the composer; the
+   *  words wait here for the next open. */
+  draftRef: { current: string };
+  /** The composer has taken back `state.unsentText`. */
+  clearUnsentText: () => void;
   confirm: (proposal: PendingProposal) => Promise<void>;
   cancel: (proposal: PendingProposal) => void;
   /** True when the host supplied an in-place connect handler
@@ -136,6 +141,15 @@ export function useAssistantChat(
       };
     },
   );
+
+  // Reset during render, not in an effect: the new user's composer reads it on
+  // its first render, before any effect runs.
+  const draftRef = useRef("");
+  const draftOwnerRef = useRef(userId);
+  if (draftOwnerRef.current !== userId) {
+    draftOwnerRef.current = userId;
+    draftRef.current = "";
+  }
 
   const abortRef = useRef<AbortController | null>(null);
   const pendingQueuedSendRef = useRef<PendingQueuedSend | null>(null);
@@ -312,6 +326,8 @@ export function useAssistantChat(
     dispatch({ type: "stopped" });
   }, [abortActiveStream, clearPendingQueuedSend]);
 
+  const clearUnsentText = useCallback(() => dispatch({ type: "unsent_restored" }), []);
+
   const confirm = useCallback((proposal: PendingProposal) => confirmAssistantChatProposal(proposal,
     { dispatch, confirmingRef, setConfirmingIds, confirmSeqRef, clientRef, onWorkflowMutationRef }), []);
 
@@ -372,6 +388,8 @@ export function useAssistantChat(
     setModel,
     send,
     stop,
+    draftRef,
+    clearUnsentText,
     confirm,
     cancel,
     canConnectRequirement: Boolean(options?.onConnectRequirement),

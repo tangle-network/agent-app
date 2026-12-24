@@ -44,6 +44,8 @@ function makeChat(over: Partial<AssistantState> = {}): AssistantChat {
     setModel: vi.fn(),
     send: vi.fn(),
     stop: vi.fn(),
+    draftRef: { current: "" },
+    clearUnsentText: vi.fn(),
     confirm: vi.fn(async () => {}),
     cancel: vi.fn(),
     canConnectRequirement: false,
@@ -155,6 +157,47 @@ describe("AssistantPanel transcript", () => {
       "noopener,noreferrer",
     );
     openSpy.mockRestore();
+  });
+});
+
+describe("AssistantPanel credit, before anyone types", () => {
+  const needsCredit = "The assistant needs credit on this account.";
+
+  it("asks someone with no credit to add it, with the way to do so", () => {
+    const navigate = vi.fn();
+    renderPanel(makeChat(), { balanceUsd: 0, navigate });
+    expect(screen.getByRole("status").textContent).toBe(needsCredit);
+    expect(screen.queryByText(/running low|out of credits/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
+    expect(navigate).toHaveBeenCalledWith("/app/billing");
+  });
+
+  it("asks someone whose last turn spent it all", () => {
+    renderPanel(
+      makeChat({
+        usage: {
+          costUsd: 0.4,
+          balanceUsd: 0,
+          promptTokens: null,
+          completionTokens: null,
+          durationMs: null,
+          replayed: false,
+        },
+      }),
+      { balanceUsd: 0.4 },
+    );
+    expect(screen.getByText(needsCredit)).toBeTruthy();
+  });
+
+  it("says nothing to someone with credit, or when the balance is unknown", () => {
+    for (const balanceUsd of [5, null]) {
+      const { unmount } = renderPanel(makeChat(), { balanceUsd });
+      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Add credits" })).toBeNull();
+      const input = screen.getByLabelText("Message input") as HTMLTextAreaElement;
+      expect(input.disabled).toBe(false);
+      unmount();
+    }
   });
 });
 

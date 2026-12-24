@@ -3,7 +3,7 @@ import {
   describeFailure,
   describeOutcome,
   describeProposal,
-  isLowBalance,
+  presentBalance,
   presentError,
   resolveConfirmation,
 } from "./presentation";
@@ -20,7 +20,7 @@ describe("presentError", () => {
       "Credit balance is exhausted",
     );
     expect(v.cta).toEqual({ label: "Add credits", to: "/app/billing" });
-    expect(v.message).toMatch(/out of credits/i);
+    expect(v.message).toBe("The assistant needs credit on this account.");
   });
 
   it("maps INTEGRATION_DISCONNECTED to a Connect CTA pointing at integrations", () => {
@@ -216,12 +216,23 @@ describe("describeFailure", () => {
   });
 });
 
-describe("isLowBalance", () => {
-  it("is true below the threshold, false at/above it, false when unknown", () => {
-    expect(isLowBalance(0.5)).toBe(true);
-    expect(isLowBalance(1)).toBe(false);
-    expect(isLowBalance(5)).toBe(false);
-    expect(isLowBalance(null)).toBe(false);
+describe("presentBalance", () => {
+  it("asks for credit when the balance cannot pay for a turn", () => {
+    for (const balance of [0, -0.02]) {
+      expect(presentBalance(balance)).toEqual({
+        message: "The assistant needs credit on this account.",
+        cta: { label: "Add credits", to: "/app/billing" },
+      });
+    }
+  });
+
+  it("warns below a dollar and says nothing at a dollar or when unknown", () => {
+    expect(presentBalance(0.5)?.message).toBe(
+      "Your credit balance is running low.",
+    );
+    expect(presentBalance(1)).toBeNull();
+    expect(presentBalance(5)).toBeNull();
+    expect(presentBalance(null)).toBeNull();
   });
 });
 

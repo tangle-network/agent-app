@@ -59,6 +59,9 @@ export interface AssistantState {
    *  reset at the start of each turn. Null when the model emits no reasoning. */
   reasoning: string | null;
   error: { code: string; message: string } | null;
+  /** The words of a send the server refused, on their way back to the composer.
+   *  Cleared once the composer has them. */
+  unsentText: string | null;
   /** True when the most-recent turn stopped at the per-turn step limit before the
    *  model finished (a partial reply). Drives the one-click "Continue" affordance;
    *  cleared when the next turn starts. */
@@ -95,6 +98,7 @@ type AssistantAction =
       provider: string;
       kind?: ConnectionRequirementKind;
     }
+  | { type: "unsent_restored" }
   | { type: "stopped" }
   | {
       type: "hydrate";
@@ -135,6 +139,7 @@ export function initialAssistantState(): AssistantState {
     model: null,
     reasoning: null,
     error: null,
+    unsentText: null,
     capped: false,
   };
 }
@@ -373,9 +378,14 @@ function applyStreamEvent(
 
     case "error": {
       const messages = dropEmptyStreaming(state.messages, state.streamingId);
+      // A refused send never reached the thread. Take its message back out of
+      // the transcript and hand the words to the composer.
+      const last = messages.at(-1);
+      const unsent = event.data.refused && last?.role === "user" ? last : null;
       return {
         ...state,
-        messages,
+        messages: unsent ? messages.slice(0, -1) : messages,
+        unsentText: unsent?.text ?? null,
         streamingId: null,
         status: "idle",
         // A turn that didn't complete cleanly leaves no confirmable action: a
@@ -416,6 +426,7 @@ export function assistantReducer(
         usage: null,
         reasoning: null,
         error: null,
+        unsentText: null,
       };
 
     case "stream_batch":
@@ -519,6 +530,9 @@ export function assistantReducer(
       });
       return changed ? { ...state, pendingProposals } : state;
     }
+
+    case "unsent_restored":
+      return { ...state, unsentText: null };
 
     case "stopped":
       // Keep whatever text already streamed; just stop accumulating. Drop the

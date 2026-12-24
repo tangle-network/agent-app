@@ -3,13 +3,15 @@
  * Dock-level behavior the panel's own tests cannot cover: the composer's model
  * picker opens INSIDE the docked panel, Escape unwinds one layer at a time (an
  * open composer popover first, the panel second), and the panel toggle and
- * its ⌘E / Ctrl+E shortcut open and close the panel. The test viewport is wide enough for the docked layout.
+ * its ⌘E / Ctrl+E shortcut open and close the panel. The test viewport is wide
+ * enough for the docked layout, except where a test narrows it to a phone. The
+ * refused-send tests run the real client over a stubbed `fetch`.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { type ReactNode, useEffect } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
-import { AssistantDock } from "./AssistantDock";
-import type { AssistantClient } from "./client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AssistantDock, type AssistantDockProps } from "./AssistantDock";
+import { type AssistantClient, createAssistantClient } from "./client";
 import { AssistantClientProvider } from "./client-context";
 import {
   AssistantLauncherProvider,
@@ -141,5 +143,113 @@ describe("AssistantDock", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Open assistant" })).toBeTruthy(),
     );
+  });
+});
+
+describe("AssistantDock when a send is refused for credit", () => {
+  const words = "Every Monday, read the signup sheet\nand post the count to Slack";
+  const wide = window.innerWidth;
+  let answer: (response: Response) => void;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.endsWith("/chat")
+          ? new Promise<Response>((resolve) => {
+              answer = resolve;
+            })
+          : new Response("{}", { status: 503 }),
+      ),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.innerWidth = wide;
+  });
+
+  function refuse() {
+    answer(
+      Response.json(
+        {
+          success: false,
+          error: { code: "INSUFFICIENT_BALANCE", message: "No credit" },
+        },
+        { status: 402 },
+      ),
+    );
+  }
+  const live = createAssistantClient({ baseUrl: "/api/v1/assistant" });
+  const dock = (props: Partial<AssistantDockProps> = {}) => (
+    <AssistantClientProvider client={live}>
+      <AssistantLauncherProvider>
+        <AssistantDock userId="u1" {...props} />
+      </AssistantLauncherProvider>
+    </AssistantClientProvider>
+  );
+  const box = () =>
+    screen.getByLabelText("Message input") as HTMLTextAreaElement;
+  const open = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Open assistant" }));
+  const type = (text: string) =>
+    fireEvent.change(box(), { target: { value: text } });
+  const send = () => fireEvent.keyDown(box(), { key: "Enter" });
+
+  it("puts every word back in the box and says what is needed", async () => {
+    render(dock());
+    open();
+    type(words);
+    send();
+    expect(box().value).toBe("");
+    refuse();
+    await waitFor(() => expect(box().value).toBe(words));
+    expect(screen.getByRole("alert").textContent).toBe(
+      "The assistant needs credit on this account.",
+    );
+    // The message never reached the thread, so the transcript is still empty.
+    expect(screen.getByText("What should the assistant do?")).toBeTruthy();
+    // Sending again sends the same words.
+    send();
+    const chats = vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => String(url).endsWith("/chat"));
+    expect(
+      chats.map(([, init]) => JSON.parse(String(init?.body)).message),
+    ).toEqual([words, words]);
+  });
+
+  it("keeps what was typed while the send was in flight", async () => {
+    render(dock());
+    open();
+    type(words);
+    send();
+    type("and the total");
+    refuse();
+    await waitFor(() => expect(box().value).toBe(`${words}\n\nand the total`));
+  });
+
+  it("on a phone, Add credits shows the page and the words wait for the next open", async () => {
+    window.innerWidth = 390;
+    const navigate = vi.fn();
+    render(dock({ navigate }));
+    open();
+    type(words);
+    send();
+    refuse();
+    await waitFor(() => expect(box().value).toBe(words));
+    type(`${words} please`);
+    fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
+    expect(navigate).toHaveBeenCalledWith("/app/billing");
+    expect(screen.queryByRole("dialog", { name: "Assistant" })).toBeNull();
+    open();
+    expect(box().value).toBe(`${words} please`);
+  });
+
+  it("never shows one person's unsent words to the next", async () => {
+    const { rerender } = render(dock());
+    open();
+    type(words);
+    rerender(dock({ userId: "u2" }));
+    expect(box().value).toBe("");
   });
 });
