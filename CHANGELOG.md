@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.209
+
+- Regenerate the reference docs for three new modules (#1820)
+
 ## 4.0.208
 
 - Use a past date in the provider limit test (#1819)
