@@ -97,8 +97,10 @@ export class AsyncRequestError extends Error {
   /** First 200 characters of the response body when it could be read, else `''`.
    *  Kept off `message` so a server's HTML error page never becomes UI copy. */
   readonly body: string
+  /** How long the server asked to be left alone, from `Retry-After`. */
+  readonly retryAfterMs?: number
 
-  constructor(response: { status: number; statusText?: string; url?: string }, body = '') {
+  constructor(response: { status: number; statusText?: string; url?: string; headers?: Pick<Headers, 'get'> }, body = '') {
     const statusText = response.statusText ?? ''
     super(`Request failed (${response.status}${statusText ? ` ${statusText}` : ''})`)
     this.name = 'AsyncRequestError'
@@ -106,6 +108,11 @@ export class AsyncRequestError extends Error {
     this.statusText = statusText
     this.url = response.url ?? ''
     this.body = body
+    const retryAfter = response.headers?.get('retry-after')
+    if (retryAfter) {
+      const wait = /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - Date.now()
+      if (Number.isFinite(wait)) this.retryAfterMs = Math.max(0, wait)
+    }
   }
 }
 

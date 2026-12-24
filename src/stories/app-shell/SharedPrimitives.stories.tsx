@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { ActionDialog, ActionDialogButton } from '../../web-react/action-dialog'
 import { StatusPill } from '@tangle-network/ui/primitives'
 import { Section } from '../../web-react/agent-profile-form-kit'
-import { AsyncView, type AsyncResourceState } from '../../web-react/async'
+import { AsyncRequestError, AsyncView, FailedRead, type AsyncResourceState, type ReadFailure } from '../../web-react/async'
 import { RecordGrid, type RecordGridRow } from '../../web-react/record-grid'
 import { ApiAccessPanel } from '../../web-react/api-access-panel'
 import { ChatMessages } from '../../web-react'
@@ -63,3 +63,14 @@ function DismissControls() {
   </main>
 }
 export const Dismiss: StoryObj<typeof SharedPrimitives> = { render: () => <DismissControls /> }
+
+const reads: Array<[string, ReadFailure]> = [
+  ['The newest activity could not be read. What was read before is here.', { path: '/activity', status: 0, code: 'network', nextAt: 1 }],
+  ['This file could not be read.', { path: '/file', status: 404, code: null }],
+  ['The reports could not be read.', { path: '/reports', status: 503, code: null, trying: true }],
+]
+export const FailedReads: StoryObj<typeof SharedPrimitives> = { render: () => <main className="mx-auto max-w-3xl space-y-4 p-4 text-foreground sm:p-8">
+  {reads.map(([what, failure]) => <FailedRead key={failure.path} failure={failure} retry={() => {}}>{what}</FailedRead>)}
+  <AsyncView state={{ status: 'error', message: 'Request failed (500)', error: new AsyncRequestError({ status: 500 }), retry: () => {} }}
+    empty={{ title: 'No reports yet' }} couldNotRead="The reports could not be read.">{() => null}</AsyncView>
+</main> }

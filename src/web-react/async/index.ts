@@ -26,6 +26,9 @@ export {
   type AsyncRetryable,
 } from './state'
 
+export { canRepairRead, readFailure, readFailureReason, readRepairWait, type ReadFailure } from './read-failure'
+export { FailedRead, type FailedReadProps } from './failed-read'
+
 export { useAsyncResource, type AsyncLoadContext, type UseAsyncResourceOptions } from './use-async-resource'
 
 export {
