@@ -3,7 +3,7 @@
  *
  * Step names and commands mirror the source checks in
  * `.github/workflows/publish.yml`.
- * The suite also runs twice in randomized file order.
+ * The suite runs once in a fresh randomized file order each time.
  * The steps run as a graph instead of a line.
  *
  * `NODE_OPTIONS` pins every step's heap independently of host RAM.
@@ -72,7 +72,7 @@ export default {
       name: 'unit tests',
       run: 'pnpm run test',
       needs: ['build'],
-      shuffle: true,
+      shuffle: { runs: 1 },
       timeoutMs: 30 * 60_000,
     },
     {

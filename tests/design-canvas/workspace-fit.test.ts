@@ -12,8 +12,7 @@
  *  - a page switch (which re-subscribes the effect and re-fires the observer
  *    with the same size) NEVER re-fits — the user's zoom+pan is preserved.
  *
- * Driven through a controllable ResizeObserver stub; mirrors the rendered-test
- * pattern in canvas-snappiness.test.ts.
+ * Driven through a controllable ResizeObserver stub.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

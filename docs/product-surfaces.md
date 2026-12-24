@@ -287,8 +287,7 @@ gates `settings_layout`: a settings route or page file that imports nothing from
 that does) counts against its product. Each product's baseline in
 `drift-baseline.json` only falls, so a new local settings page fails that
 product's drift check, and adopting `SettingsLayout` and deleting the local
-layout lowers the count. In this repository, `tests/web-react/shell-type-floor.test.ts`
-holds `settings-react` to the 14px floor, and `scripts/prove-settings-pages.mjs`
+layout lowers the count. In this repository, `scripts/prove-settings-pages.mjs`
 drives the built package through every saving, saved, failed, locked and
 confirm state at 1280 and 390 wide in both themes.
 
@@ -727,7 +726,7 @@ Marketing density on a work surface is a defect, not a matter of taste.
 | Accent colour at rest | exactly one, on the single next action | every interactive element |
 | Numeric columns | tabular figures, right-aligned, fixed decimals | proportional, left-aligned, ragged |
 
-The 14px floor holds for supporting text too: badges, captions, dates, field hints and notes use `text-sm`, never `text-xs` or a literal size. The shared shell, workspace listing, API access panel and question card meet it, and `tests/web-react/shell-type-floor.test.ts` fails if one of them drops below.
+The 14px floor holds for supporting text too: badges, captions, dates, field hints and notes use `text-sm`, never `text-xs` or a literal size. The shared shell, workspace listing, API access panel and question card meet it.
 
 Use compact rows for scanning and larger gaps between related groups. Keep the second most important action in view. Give the primary action the strongest visual weight. On first use, show how to populate the screen (Pattern 2).
 

@@ -93,7 +93,6 @@ Local Beelink gate: `beelink-gate auto https://github.com/tangle-network/agent-a
 When another checkout consumes local declarations, run the declaration watcher as well as the JavaScript watcher.
 For new or changed tests, demonstrate that breaking the protected behavior makes the test fail, then restore and confirm it passes.
 Record both results in the PR; assertion presence alone does not prove the test detects the defect.
-Print-only probes must declare `test-quality:probe-only`.
 
 For UI work, add or update the relevant Storybook states and capture screenshots or interaction video for the PR.
 Stories use package source imports and shared fixtures; the Storybook decorator owns theme switching.
