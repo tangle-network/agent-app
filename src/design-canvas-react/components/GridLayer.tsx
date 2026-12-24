@@ -45,9 +45,8 @@ export interface GridLayerProps {
   opacity?: number
 }
 
-/** Document-space x positions of every vertical grid line on the page. Pure so
- *  the single-Shape sceneFunc and tests share one definition (no drift). */
-export function gridVerticalLines(pageWidth: number, gridSize: number): number[] {
+/** Document-space x positions of every vertical grid line on the page. */
+function gridVerticalLines(pageWidth: number, gridSize: number): number[] {
   const out: number[] = []
   if (gridSize <= 0) return out
   for (let x = gridSize; x < pageWidth; x += gridSize) out.push(x)
@@ -55,7 +54,7 @@ export function gridVerticalLines(pageWidth: number, gridSize: number): number[]
 }
 
 /** Document-space y positions of every horizontal grid line on the page. */
-export function gridHorizontalLines(pageHeight: number, gridSize: number): number[] {
+function gridHorizontalLines(pageHeight: number, gridSize: number): number[] {
   const out: number[] = []
   if (gridSize <= 0) return out
   for (let y = gridSize; y < pageHeight; y += gridSize) out.push(y)
