@@ -330,9 +330,12 @@ export class Journey {
     this.memory = screenMemory()
   }
 
-  /** Something wrong on the last screen that no check can see. */
-  fault(detail: string): void {
-    this.steps.at(-1)?.screen?.findings.push({ rule: 'noted', detail })
+  /** Something wrong on the last screen that no check can see, and the element it is about. */
+  async fault(detail: string, at?: Locator): Promise<void> {
+    const finding: ScreenFinding = { rule: 'noted', detail }
+    this.steps.at(-1)?.screen?.findings.push(finding)
+    const r = await at?.boundingBox({ timeout: 1_000 }).catch(() => null)
+    if (r) finding.box = { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }
   }
 
   /** A waiting span: real speed in the full video, sped up and labelled in the highlights. */

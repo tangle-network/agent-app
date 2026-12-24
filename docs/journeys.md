@@ -272,7 +272,7 @@ await j.finish()
 | `detour` | How the person can go on when the step cannot be done. Without one the walk stops there. |
 | `tab` | The second tab the step ends in. |
 
-`j.fault(text)` adds something wrong that no check can see.
+`await j.fault(text, locator)` adds something wrong that no check can see, with a mark on the element when you name one.
 A walk keeps one film with only what the person did, and no trace.
 
 **The checks** are the table `SCREEN_RULES` in `src/journeys/screen.ts`; `checkScreen(page)` runs them on any Playwright page.
