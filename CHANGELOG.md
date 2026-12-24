@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.0.215
+
+- Delete tests that pin markup and source text, and run the suite once per release (#1827)
+- Take back the release-check deletion so packages publish again (#1834)
+- Return publishing to the approved prepare step and its checks (#1833)
+- Drop the exports and files only the deleted tests used (#1832)
+- Publish with the preparation workflow that no longer runs deleted tests (#1830)
+- Point publishing at the prepare step without the deleted scripts (#1829)
+- Delete 311 low-value test files and the steps that ran the rest twice (#1826)
+
 ## 4.0.214
 
 - Keep a served release green when GitHub refuses its evidence file (#1825)
