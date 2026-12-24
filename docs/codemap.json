@@ -10727,6 +10727,18 @@
       "error": null,
       "exports": [
         {
+          "name": "Answer",
+          "kind": "interface",
+          "signature": "interface Answer",
+          "doc": null
+        },
+        {
+          "name": "Ask",
+          "kind": "interface",
+          "signature": "interface Ask",
+          "doc": null
+        },
+        {
           "name": "assertNoSecrets",
           "kind": "function",
           "signature": "(dir: string, needles: { hard: readonly string[]; soft: readonly string[]; }) => { softHits: string[]; }",
@@ -10773,6 +10785,18 @@
           "kind": "function",
           "signature": "(view: ConversationView, prior?: ConversationView | undefined, prompt?: string | undefined) => void",
           "doc": "A new chat may acquire its address on the first submission."
+        },
+        {
+          "name": "checkPlants",
+          "kind": "function",
+          "signature": "(registry: StageRegistry, rows: readonly MeasurementRow[]) => Promise<ControlCheck>",
+          "doc": "Whether the checks may be believed: every plant was found by its own rule."
+        },
+        {
+          "name": "checkScreen",
+          "kind": "function",
+          "signature": "(page: Page, o?: ScreenCheckOptions) => Promise<ScreenReading>",
+          "doc": "Everything wrong on the screen as it stands, and the numbers worth watching."
         },
         {
           "name": "clickUntilSubmitted",
@@ -10913,6 +10937,12 @@
           "doc": null
         },
         {
+          "name": "isCounted",
+          "kind": "function",
+          "signature": "(rule: \"refused\" | \"loading\" | \"cut-control\" | \"cut-letters\" | \"faint\" | \"field-order\" | \"control-order\" | \"hover-order…",
+          "doc": null
+        },
+        {
           "name": "Journey",
           "kind": "class",
           "signature": "class Journey",
@@ -10979,6 +11009,18 @@
           "doc": "Opaque persisted record and immutable revision IDs, plus the host's grading evidence."
         },
         {
+          "name": "journeyRegistry",
+          "kind": "function",
+          "signature": "(walks: readonly WalkRecord[], plants?: readonly PlantResult[]) => Promise<StageRegistry>",
+          "doc": "One registry for the walks and for the checks that read them."
+        },
+        {
+          "name": "journeyRows",
+          "kind": "function",
+          "signature": "(registry: StageRegistry, walks: readonly WalkRecord[], plants?: readonly PlantResult[]) => Promise<MeasurementRow[]>",
+          "doc": null
+        },
+        {
           "name": "JourneysConfig",
           "kind": "interface",
           "signature": "interface JourneysConfig",
@@ -11039,16 +11081,76 @@
           "doc": null
         },
         {
+          "name": "Plant",
+          "kind": "interface",
+          "signature": "interface Plant",
+          "doc": null
+        },
+        {
+          "name": "PlantedPicture",
+          "kind": "interface",
+          "signature": "interface PlantedPicture",
+          "doc": null
+        },
+        {
+          "name": "PlantedScreen",
+          "kind": "interface",
+          "signature": "interface PlantedScreen",
+          "doc": "A screen made to be answered one way: `good` must get a yes, and any other a no."
+        },
+        {
+          "name": "PlantResult",
+          "kind": "interface",
+          "signature": "interface PlantResult",
+          "doc": null
+        },
+        {
           "name": "postProcessVideo",
           "kind": "function",
           "signature": "(o: PostProcessInput) => string[]",
           "doc": null
         },
         {
+          "name": "provePlants",
+          "kind": "function",
+          "signature": "(plants: readonly Plant[], o: { config: JourneysConfig; out: string; atOnce?: number | undefined; }) => Promise<PlantRe…",
+          "doc": "Runs every plant, a few at a time, and leaves both pictures of each and `plants.json` in `out`."
+        },
+        {
+          "name": "QuestionId",
+          "kind": "type",
+          "signature": "type QuestionId",
+          "doc": null
+        },
+        {
+          "name": "QUESTIONS",
+          "kind": "const",
+          "signature": "{ readonly 'says-what': \"A stranger lands here from a link. From this picture alone, can they say what this place is an…",
+          "doc": "Yes is the good answer to each."
+        },
+        {
           "name": "readConversation",
           "kind": "function",
           "signature": "(page: Page, surface: ConversationSurface) => Promise<ConversationView>",
           "doc": "Measure what the reader can see before Playwright scrolls anything into view."
+        },
+        {
+          "name": "readPlants",
+          "kind": "function",
+          "signature": "(folder: string) => PlantResult[]",
+          "doc": null
+        },
+        {
+          "name": "readVerdict",
+          "kind": "function",
+          "signature": "(key: readonly KeyEntry[], answers: readonly Answer[]) => Verdict[]",
+          "doc": null
+        },
+        {
+          "name": "readWalks",
+          "kind": "function",
+          "signature": "(folder: string) => WalkRecord[]",
+          "doc": "Every walk under a folder, in the order the paths first ran."
         },
         {
           "name": "rebuildVideo",
@@ -11147,6 +11249,66 @@
           "doc": "The one place a turn's outcome is decided."
         },
         {
+          "name": "SCREEN_RULER",
+          "kind": "const",
+          "signature": "string",
+          "doc": "The identity of the checks: findings under two different sets of checks are never compared."
+        },
+        {
+          "name": "SCREEN_RULES",
+          "kind": "const",
+          "signature": "{ readonly 'cut-control': { readonly says: \"A button or name is cut at its edge\"; }; readonly 'cut-letters': { readonly…",
+          "doc": null
+        },
+        {
+          "name": "ScreenBox",
+          "kind": "interface",
+          "signature": "interface ScreenBox",
+          "doc": "CSS pixels from the top left of the screen."
+        },
+        {
+          "name": "ScreenCheckOptions",
+          "kind": "interface",
+          "signature": "interface ScreenCheckOptions",
+          "doc": null
+        },
+        {
+          "name": "ScreenFacts",
+          "kind": "interface",
+          "signature": "interface ScreenFacts",
+          "doc": null
+        },
+        {
+          "name": "ScreenFinding",
+          "kind": "interface",
+          "signature": "interface ScreenFinding",
+          "doc": null
+        },
+        {
+          "name": "screenMemory",
+          "kind": "function",
+          "signature": "() => ScreenMemory",
+          "doc": null
+        },
+        {
+          "name": "ScreenMemory",
+          "kind": "interface",
+          "signature": "interface ScreenMemory",
+          "doc": "What one walk already knows, so the same header is photographed and the same button hovered once."
+        },
+        {
+          "name": "ScreenReading",
+          "kind": "interface",
+          "signature": "interface ScreenReading",
+          "doc": null
+        },
+        {
+          "name": "ScreenRule",
+          "kind": "type",
+          "signature": "type ScreenRule",
+          "doc": null
+        },
+        {
           "name": "scrubTrace",
           "kind": "function",
           "signature": "(src: string, dst: string, needles: readonly string[]) => { entries: number; dropped: number; rewritten: number; }",
@@ -11207,10 +11369,22 @@
           "doc": "Whether a turn is still going, from what the page shows."
         },
         {
+          "name": "StepOptions",
+          "kind": "interface",
+          "signature": "interface StepOptions",
+          "doc": null
+        },
+        {
           "name": "StepRecord",
           "kind": "interface",
           "signature": "interface StepRecord",
           "doc": null
+        },
+        {
+          "name": "StepScreen",
+          "kind": "interface",
+          "signature": "interface StepScreen",
+          "doc": "The screen a step ended on."
         },
         {
           "name": "storageStateFor",
@@ -11225,10 +11399,28 @@
           "doc": null
         },
         {
+          "name": "takePlanted",
+          "kind": "function",
+          "signature": "(screens: readonly PlantedScreen[], o: { config: JourneysConfig; out: string; }) => Promise<PlantedPicture[]>",
+          "doc": "Takes the picture of each planted screen and leaves `questions.json` in `out`."
+        },
+        {
           "name": "tallyTurns",
           "kind": "function",
           "signature": "(journeys: readonly JourneyFiles[]) => { total: number; byOutcome: Record<string, number>; }",
           "doc": "Every recorded turn's outcome, counted."
+        },
+        {
+          "name": "TeardownInput",
+          "kind": "interface",
+          "signature": "interface TeardownInput",
+          "doc": null
+        },
+        {
+          "name": "teardownSummary",
+          "kind": "function",
+          "signature": "(data: TeardownData) => string",
+          "doc": "One line per path and size, then the faults the compared version does not have."
         },
         {
           "name": "ThreadRoute",
@@ -11285,10 +11477,76 @@
           "doc": null
         },
         {
+          "name": "Verdict",
+          "kind": "interface",
+          "signature": "interface Verdict",
+          "doc": null
+        },
+        {
           "name": "verifyJourneyChapters",
           "kind": "function",
           "signature": "(root: string, manifest: JourneyChapters, originals?: ReadonlyMap<string, string> | undefined, checkLink?: CheckLink |…",
           "doc": "Recheck distributed clips and linked evidence."
+        },
+        {
+          "name": "Walk",
+          "kind": "interface",
+          "signature": "interface Walk",
+          "doc": null
+        },
+        {
+          "name": "WALK_KINDS",
+          "kind": "const",
+          "signature": "readonly [\"1440-dark\", \"390-dark\", \"1440-light\", \"390-light\"]",
+          "doc": "Both widths in both themes."
+        },
+        {
+          "name": "WalkKind",
+          "kind": "type",
+          "signature": "type WalkKind",
+          "doc": null
+        },
+        {
+          "name": "WalkRecord",
+          "kind": "interface",
+          "signature": "interface WalkRecord",
+          "doc": null
+        },
+        {
+          "name": "WalkStep",
+          "kind": "interface",
+          "signature": "interface WalkStep",
+          "doc": null
+        },
+        {
+          "name": "watchMotion",
+          "kind": "function",
+          "signature": "() => void",
+          "doc": "Runs before the page's own scripts: what moves without the person, and what freezes."
+        },
+        {
+          "name": "watchPress",
+          "kind": "function",
+          "signature": "(target: Locator) => Promise<{ name: string; seen(over: () => boolean): Promise<ScreenFinding | null>; } | null>",
+          "doc": "Watches for the first thing a press changes."
+        },
+        {
+          "name": "writePacket",
+          "kind": "function",
+          "signature": "(walks: readonly WalkRecord[], plantedDir: string, out: string) => { asks: number; key: string; }",
+          "doc": "Writes the packet a reader gets, and the key beside it."
+        },
+        {
+          "name": "writeTeardown",
+          "kind": "function",
+          "signature": "(o: TeardownInput) => Promise<{ data: TeardownData; rows: MeasurementRow[]; checks: \"refused\" | \"admitted\" | \"unproven\"…",
+          "doc": null
+        },
+        {
+          "name": "writeVerdict",
+          "kind": "function",
+          "signature": "(packet: string, answersFile: string, reader: string) => Promise<{ verdicts: Verdict[]; rows: MeasurementRow[]; }>",
+          "doc": "Reads a packet's key and a reader's answers, and writes the verdict and its ledger rows beside the packet."
         }
       ]
     },

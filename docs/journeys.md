@@ -251,6 +251,54 @@ Failure-marked elements are read with `textContent`, so a typed code inside a co
 The default failure lines include agent-app's own sandbox failure copy, so an app adds only the copy it renders itself.
 A turn that shows any failure is not a pass; read `failures` to tell a dead turn from a degraded one.
 
+## Walk a path and read every screen
+
+A **walk** is one path through the app by one person, at one width and in one theme.
+Give `startJourney` a `walk`, and every `j.step` ends with a picture of the screen, the seconds from the last press to the next screen, the presses it took, and each fault with its box on the picture.
+
+```ts
+const j = await startJourney('asker', { walk: { kind: '390-dark', title: 'Asks a first question', candidate: commit, harness: 'onboarding-1' } })
+const page = await j.open('person', 'anon')
+await j.step('Presses Create account', () => j.click(page.getByRole('button', { name: 'Create account' })), page, { standIn: 'the sign-in page', check: false })
+await j.finish()
+```
+
+`agent-app-journeys walk <journey.ts>` runs an existing script as four walks, both widths in both themes, with no change to it.
+
+| `step` option | Meaning |
+|---|---|
+| `standIn` | What on this screen is not the real thing. The page says so under the picture. |
+| `check: false` | The screen is not the app's own. It is pictured and timed, and nothing on it is a fault. |
+| `detour` | How the person can go on when the step cannot be done. Without one the walk stops there. |
+| `tab` | The second tab the step ends in. |
+
+`await j.fault(text, locator)` adds something wrong that no check can see, with a mark on the element when you name one.
+A walk keeps one film with only what the person did, and no trace.
+
+**The checks** are the table `SCREEN_RULES` in `src/journeys/screen.ts`; `checkScreen(page)` runs them on any Playwright page.
+Two need more than reading the page: letters count as cut only when a photograph of the box with its overflow let go shows ink that was hidden, and a press counts as dead only when nothing a person can see changed for 1.5 seconds.
+A rule marked `counted` is a number to watch, never a fault, because screens that work show it too.
+
+**Controls.** `provePlants` puts a shipped fault back on a working page, one `Plant` at a time, through the same recorder.
+Its rule must find it and must be silent before it.
+Write one for each fault your app has shipped, and include one `inert` plant (a blank page) and one `false-claim` plant (a button that does nothing), which the ledger needs before it admits the checks.
+
+**The page.** `agent-app-journeys teardown <walks> --against <walks of the version before> --plants <folder>` writes one self-contained HTML file: each path as a filmstrip with numbered marks, the wait at every step beside the version before, and the film.
+Beside it go `summary.md` and `ledger.jsonl`, an agent-eval measurement ledger whose paths are the journeys and whose stages are the steps.
+Two walks are compared only under the same checks (`ruler`) and the same `harness`, and a fault is new only when the walk before it does not have it.
+The ledger needs `@tangle-network/agent-eval` 3.0.6 or later.
+Times from two machines differ by themselves, so read a small difference in seconds as none.
+
+**What no check can measure** is asked as yes or no about the saved pictures, by an agent, away from CI:
+
+```bash
+agent-app-journeys questions <walks> --planted <folder> --out packet   # pictures under blind names, and packet.json
+agent-app-journeys verdict packet answers.json --reader <name>         # what the answers say, and which to believe
+```
+
+`takePlanted` pictures the screens that were made to pass or to fail. Take them at the size you ask about, or the size gives them away.
+The packet mixes them in without saying which, and a question counts only when the reader got every one of them right.
+
 ## The report
 
 Pause on each person's return with captions hidden. Use the

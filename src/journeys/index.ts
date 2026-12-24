@@ -32,6 +32,7 @@ export {
   PHONE,
   startJourney,
   type SendOptions,
+  type StepOptions,
   type StepRecord,
   type TurnRecord,
 } from './journey.js'
@@ -70,3 +71,15 @@ export {
   CHAT_MESSAGE_SELECTORS, checkConversation, followSavedResult, readConversation, runConversationVisit,
   type ConversationSurface, type ConversationTurn, type ConversationView, type ConversationVisit,
 } from './continuity.js'
+export {
+  checkScreen, isCounted, SCREEN_RULES, screenMemory, watchMotion, watchPress,
+  type ScreenBox, type ScreenCheckOptions, type ScreenFacts, type ScreenFinding, type ScreenMemory, type ScreenReading, type ScreenRule,
+} from './screen.js'
+export { readWalks, SCREEN_RULER, WALK_KINDS, type StepScreen, type Walk, type WalkKind, type WalkRecord, type WalkStep } from './walk.js'
+export { provePlants, readPlants, type Plant, type PlantResult } from './plants.js'
+export { checkPlants, journeyRegistry, journeyRows } from './walk-ledger.js'
+export { teardownSummary, writeTeardown, type TeardownInput } from './teardown.js'
+export {
+  QUESTIONS, readVerdict, takePlanted, writePacket, writeVerdict,
+  type Answer, type Ask, type PlantedPicture, type PlantedScreen, type QuestionId, type Verdict,
+} from './questions.js'
