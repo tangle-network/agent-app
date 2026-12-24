@@ -155,8 +155,22 @@ data. A section holds at most four cards. From 60rem of content the sections are
 a sticky column; below it they are a 56px tab strip that keeps the current tab
 in view. The nav marks a clicked section current at once and never dims the
 page; a progress line shows only after the pending delay. Every card has an
-`id`, and `#id` links scroll to it and focus its heading. A page with its own
-frame passes `SettingsNav` to `PageShell measure="settings"` instead.
+`id`, and `#id` links scroll to it and focus its heading. Hash lookup stays
+within that layout, so a dialog and its background can reuse card IDs; below
+60rem the reveal leaves the target clear of the sticky tab strip. A page with
+its own frame passes `SettingsNav` to `PageShell measure="settings"` instead.
+
+**Dialog presentation.** When settings open from a workspace without leaving its
+route, `SettingsDialog` accepts the same `SettingsLayoutProps` plus controlled
+`open` and `onOpenChange`. It renders that same layout and the product's real
+section content inside the brand `Dialog`: bounded on desktop and a full-screen,
+internally scrolling workspace on phones. The section `href`, `LinkComponent`,
+optimistic navigation and `#hash` reveal stay unchanged. Escape and the Close
+button dismiss it, Tab stays inside, and closing returns focus without scrolling
+the opener and restores the background scroll position. Pass `returnFocusTo`
+when a transient menu item opens settings and a stable control should receive
+focus instead. The Dialog portals out of clipping hosts. See the Account, Usage
+and Agent examples in the [settings dialog story](../src/stories/settings/SettingsDialog.stories.tsx).
 
 **Rows.**
 

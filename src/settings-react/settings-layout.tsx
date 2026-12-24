@@ -229,24 +229,54 @@ function readHash(): string {
   }
 }
 
+function findById(root: HTMLElement, id: string): HTMLElement | null {
+  for (const element of root.querySelectorAll<HTMLElement>('[id]')) {
+    if (element.id === id) return element
+  }
+  return null
+}
+
+function clearStickyNav(root: HTMLElement, target: HTMLElement) {
+  const nav = root.querySelector<HTMLElement>('.tangle-reading-nav')
+  if (!nav || getComputedStyle(nav).position !== 'sticky') return
+  const navRect = nav.getBoundingClientRect()
+  const targetRect = target.getBoundingClientRect()
+  if (!navRect.height || !targetRect.height || navRect.left > targetRect.left || navRect.right < targetRect.right) return
+  const correction = targetRect.top - navRect.bottom - 16
+  if (correction >= 0) return
+  let parent = target.parentElement
+  while (parent) {
+    const overflow = getComputedStyle(parent).overflowY
+    if ((overflow === 'auto' || overflow === 'scroll') && parent.scrollHeight > parent.clientHeight) {
+      parent.scrollTop += correction
+      return
+    }
+    parent = parent.parentElement
+  }
+  window.scrollBy({ top: correction })
+}
+
 /** Scrolls `#hash` into view and focuses its heading — a card that lands after mount is revealed once it appears — and without a hash, a section change starts at the top. */
 function useSectionScroll(activeId: string, rootRef: RefObject<HTMLDivElement | null>) {
   const first = useRef(true)
   useEffect(() => {
+    const root = rootRef.current
+    if (!root) return
     const reveal = () => {
       const hash = readHash()
-      const target = hash ? document.getElementById(hash) : null
+      const target = hash ? findById(root, hash) : null
       if (!target) return false
       target.scrollIntoView({ block: 'start' })
-      const heading = document.getElementById(`${hash}-title`) ?? target.querySelector<HTMLElement>('h2, h3, label') ?? target
+      clearStickyNav(root, target)
+      const heading = findById(root, `${hash}-title`) ?? target.querySelector<HTMLElement>('h2, h3, label') ?? target
       if (!heading.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(heading.tagName)) heading.setAttribute('tabindex', '-1')
       heading.focus({ preventScroll: true })
       return true
     }
-    if (!reveal() && !first.current) rootRef.current?.scrollIntoView({ block: 'start' })
+    if (!reveal() && !first.current) root.scrollIntoView({ block: 'start' })
     first.current = false
     const pending = readHash()
-    const watch = pending && !document.getElementById(pending)
+    const watch = pending && !findById(root, pending)
       ? new MutationObserver(() => { if (readHash() === pending && reveal()) watch?.disconnect() })
       : null
     watch?.observe(document.body, { childList: true, subtree: true })

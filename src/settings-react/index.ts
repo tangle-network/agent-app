@@ -1,7 +1,7 @@
 /**
  * `settings-react` — the settings page every agent product composes: the
- * section layout and links, one save behaviour for every field, the
- * confirmation for costly or destructive actions, a grouped save bar, and the
+ * section layout and links, its dialog presentation, one save behaviour for
+ * every field, the confirmation for costly or destructive actions, a grouped save bar, and the
  * shared sections (members, invitations, export, delete) plus the timezone
  * field. Rows, sections and fields are `@tangle-network/ui/primitives`
  * (`SettingsRow`, `SettingsSection`, `SettingsList`, `Field`); this entry
@@ -20,6 +20,8 @@ export {
   type SettingsNavProps,
   type SettingsNavSection,
 } from './settings-layout'
+
+export { SettingsDialog, type SettingsDialogProps } from './settings-dialog'
 
 export {
   useSettingField,

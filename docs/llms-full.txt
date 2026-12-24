@@ -28965,6 +28965,22 @@ interface SettingFieldRowProps
 type SettingFieldState
 ```
 
+### `SettingsDialog`
+
+`function` — The routed settings page in a modal: full-screen on phones, bounded on desktop.
+
+```ts
+({ open, onOpenChange, returnFocusTo, ...layoutProps }: SettingsDialogProps) => Element
+```
+
+### `SettingsDialogProps`
+
+`interface`
+
+```ts
+interface SettingsDialogProps
+```
+
 ### `SettingsIcon`
 
 `type` — An icon component such as a `lucide-react` icon.
