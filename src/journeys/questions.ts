@@ -99,9 +99,12 @@ export function writePacket(walks: readonly WalkRecord[], plantedDir: string, ou
     const next = walk.steps[i + 1]?.screen
     if (next?.pressed) add({ question: 'button-guess', picture, press: next.pressed, then: blind(join(walk.dir, next.picture)) }, about)
   })
-  for (const { id, question, good, says, picture, press, then } of planted) add(
-    { question, picture: blind(join(plantedDir, picture)), ...(press && then ? { press, then: blind(join(plantedDir, then)) } : {}) },
-    { item: id, candidate: 'planted', expected: good ? 'yes' : 'no', says })
+  for (const { id, question, good, says, picture, press, then } of planted) {
+    const file = blind(join(plantedDir, picture))
+    add({ question, picture: file, ...(press && then ? { press, then: blind(join(plantedDir, then)) } : {}) }, { item: id, candidate: 'planted', expected: good ? 'yes' : 'no', says })
+    // Asked as much as any other screen, or the number of questions would give it away. These answers are not counted.
+    for (const other of ['labels-earn', 'marks-read'] as const) if (other !== question) add({ question: other, picture: file }, { item: id, candidate: 'planted' })
+  }
   asks.sort((a, b) => a.id.localeCompare(b.id))
   writeFileSync(join(out, 'packet.json'), JSON.stringify({
     how: 'Look at each picture before you answer. Answer every ask with { id, answer: "yes" or "no", why }, and write guess first where there is a second picture. Some screens were made to fail.',
@@ -128,7 +131,7 @@ export function readVerdict(key: readonly KeyEntry[], answers: readonly Answer[]
   const missing = key.filter(({ id }) => !['yes', 'no'].includes(given.get(id)?.answer ?? ''))
   if (missing.length) throw new Error(`${missing.length} of ${key.length} asks have no yes or no: ${missing.slice(0, 5).map(({ id }) => id).join(', ')}`)
   return (Object.keys(QUESTIONS) as QuestionId[]).flatMap((question) => {
-    const own = key.filter((entry) => entry.question === question)
+    const own = key.filter((entry) => entry.question === question && (entry.expected || entry.candidate !== 'planted'))
     if (!own.length) return []
     const planted = own.filter((entry) => entry.expected)
     const wrong = planted.filter((entry) => given.get(entry.id)!.answer !== entry.expected)
@@ -155,7 +158,7 @@ export async function writeVerdict(packet: string, answersFile: string, reader: 
     paths: [{ id: 'screen-questions', description: 'Yes or no about a saved picture', stages: ids }],
   })
   const at = new Date().toISOString()
-  const rows = key.map(({ id, question, item, candidate, expected }): MeasurementRow => ({
+  const rows = key.filter((entry) => entry.expected || entry.candidate !== 'planted').map(({ id, question, item, candidate, expected }): MeasurementRow => ({
     schema: MEASUREMENT_ROW_SCHEMA, run: basename(base), path: 'screen-questions', candidate, item, trial: 0, split: expected ? 'planted' : 'walk', stage: question, metric: 'yes',
     value: answers.find((answer) => answer.id === id)!.answer === 'yes' ? 1 : 0, unit: 'answer', judge: reader, ruler: 'screen-questions-1', harness: 'saved-pictures', timeMs: null, costUsd: null, at,
   }))

@@ -296,7 +296,7 @@ agent-app-journeys questions <walks> --planted <folder> --out packet   # picture
 agent-app-journeys verdict packet answers.json --reader <name>         # what the answers say, and which to believe
 ```
 
-`takePlanted` pictures the screens that were made to pass or to fail.
+`takePlanted` pictures the screens that were made to pass or to fail. Take them at the size you ask about, or the size gives them away.
 The packet mixes them in without saying which, and a question counts only when the reader got every one of them right.
 
 ## The report
