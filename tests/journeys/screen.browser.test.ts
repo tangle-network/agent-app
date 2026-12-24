@@ -75,6 +75,25 @@ describe.skipIf(!hasChromium)('screen checks in Chromium', () => {
     expect({ before: result.before, found: result.found > 0 }, result.detail).toEqual({ before: 0, found: true })
   })
 
+  it('sees a press that shows only inside a frame, and a heading its parent centres', async () => {
+    const j = await startJourney('frame', { config: { ...config, outDir: join(out, 'frame') }, walk: { kind: '1440-dark', candidate: 'now', title: 'Uses a piece' } })
+    const page = await j.open('person', 'anon')
+    await j.step('Opens the page', async () => {
+      await home(page)
+      await page.evaluate(() => {
+        document.querySelector('h1')!.style.cssText = 'justify-self:center;text-align:left'
+        const frame = document.createElement('iframe')
+        frame.setAttribute('sandbox', 'allow-scripts')
+        frame.style.cssText = 'width:100%;height:200px;border:0'
+        frame.srcdoc = `<body style="background:#1c1c1c;color:#eee;font:16px sans-serif"><button style="min-height:44px;color:#eee;background:#3a3a3a;border:0" onclick="n.textContent='0 crossings'">Untangle</button><p id="n">9 crossings</p>`
+        document.getElementById('card')!.append(frame)
+      })
+    }, page)
+    await j.step('Presses it', () => j.click(page.frameLocator('iframe').getByRole('button', { name: 'Untangle' })), page)
+    await j.finish()
+    expect(readWalks(join(out, 'frame')).flatMap((walk) => walk.steps.map((step) => step.screen.findings))).toEqual([[], []])
+  }, 60_000)
+
   it('reads the finished page as clean, in both themes and at both widths, and shows the walk beside the last one', async () => {
     for (const kind of ['1440-dark', '390-light'] as const) for (const candidate of ['before', 'now']) {
       const j = await startJourney('asker', { config: { ...config, outDir: join(out, candidate) }, walk: { kind, candidate, title: 'Asks a question' } })
