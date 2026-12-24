@@ -243,8 +243,16 @@ export const describedProposals: PendingProposal[] = [
       title: 'Change checkout-api',
       confirmLabel: 'Approve',
       rows: [
-        { label: 'Can reach', before: 'the whole internet', value: 'github.com, npm, Tangle and the models' },
-        { label: 'Limit', before: 'none', value: '$2 in all' },
+        {
+          label: 'Can reach',
+          before: 'Package registries, GitHub and other developer hosts',
+          value: 'Only *.github.com, registry.npmjs.org, its models and Tangle',
+        },
+        { label: 'Spending limit', before: 'None', value: '$2.00 from now on' },
+        {
+          label: 'Restart',
+          value: 'It stops and starts again to take the limit. Running work ends; files stay.',
+        },
       ],
       done: 'Changed checkout-api.',
     },
@@ -257,7 +265,7 @@ export const describedProposals: PendingProposal[] = [
     display: {
       title: 'Add the script install-tools',
       confirmLabel: 'Add',
-      rows: [{ label: 'Runs', value: 'when each new sandbox starts' }],
+      rows: [{ label: 'Runs', value: 'When each new sandbox starts, as root' }],
       code: 'set -e\napt-get update\napt-get install -y ffmpeg\nnpm install -g pnpm',
       done: 'Added install-tools.',
     },
@@ -271,8 +279,13 @@ export const describedProposals: PendingProposal[] = [
       title: 'Delete 3 sandboxes',
       confirmLabel: 'Delete',
       destructive: true,
-      rows: [{ label: 'Sandboxes', value: 'old-demo, test-build, scratch' }],
-      done: 'Deleted 3 sandboxes.',
+      rows: [
+        { label: 'old-demo', before: 'last used 41 days ago', value: 'deleted' },
+        { label: 'test-build', before: 'last used 9 days ago', value: 'deleted' },
+        { label: 'scratch', before: 'running', value: 'stopped and deleted' },
+        { label: 'Files', value: 'Deleted too. Saved snapshots can be restored for 30 days.' },
+      ],
+      done: 'Deleting 3 sandboxes.',
     },
   },
 ]
