@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.212
+
+- Give a picker's search box its own id (#1775)
+
 ## 4.0.211
 
 - Add a responsive settings dialog (#1804)
