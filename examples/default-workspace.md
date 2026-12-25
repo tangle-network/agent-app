@@ -103,7 +103,8 @@ For a lazy route, place `RouteChunkBoundary` outside its `Suspense` fallback.
 A stale chunk leaves a visible Reload action instead of an empty page.
 Reload requests a fresh document URL so a browser does not reuse the old shell.
 The boundary retries automatically at most once in 60 seconds when `autoReloadOnChunkError` is set.
-Set that prop only when a full page reload cannot discard unsaved work.
+Set that prop only when a full page reload cannot discard unsaved work, or pass a function that looks for some.
+It reloads the same history entry, so `history.state` still says what was open.
 
 ```tsx
 import { Suspense, lazy } from 'react'
