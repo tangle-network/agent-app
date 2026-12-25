@@ -40,8 +40,10 @@ export interface AssistantClientConfig {
   /**
    * Headers applied to every request — the auth token and/or the CSRF marker.
    * Called per request so a rotating token is read fresh, never captured once.
+   * A host that has to look its session up first may return a promise; if that
+   * rejects, the request fails as a dropped connection would.
    */
-  headers?: () => Record<string, string>;
+  headers?: () => Record<string, string> | Promise<Record<string, string>>;
 }
 
 /** Define options for an assistant model including identifier, label, pricing, and context tokens */
@@ -84,13 +86,19 @@ export interface AssistantModelsResult {
 
 /**
  * Outcome of a thread-history restore. The three cases drive different recovery:
- * `ok` rehydrates the transcript; `gone` (the thread 404s — deleted or from a
+ * `ok` rehydrates the transcript, with `answering` while the reply to the last
+ * question is still being written; `gone` (the thread 404s — deleted or from a
  * reset DB) tells the caller to drop the dead thread id so the next turn starts
  * fresh; `error` (transient/network/aborted) keeps the thread id and simply
  * doesn't restore, so a later attempt or send still targets the live thread.
  */
 export type ThreadHistoryResult =
-  | { status: "ok"; messages: ChatMessage[]; proposals: PendingProposal[] }
+  | {
+      status: "ok";
+      messages: ChatMessage[];
+      proposals: PendingProposal[];
+      answering?: boolean;
+    }
   | { status: "gone" }
   | { status: "error" };
 
@@ -98,6 +106,10 @@ export type ThreadHistoryResult =
 export type ConfirmResult =
   | { ok: true; output: unknown; retryable?: boolean }
   | { ok: false; error: string };
+
+/** Whether the server took a cancel. `cancelled: false` means the card was no
+ *  longer open: approved somewhere else, or expired. */
+export type CancelResult = { ok: true; cancelled: boolean } | { ok: false };
 
 /** Represent invalid client input errors with a specific code INVALID_REQUEST */
 export class AssistantClientInputError extends Error {
@@ -118,6 +130,9 @@ export interface AssistantClient {
     signal: AbortSignal,
   ): Promise<void>;
   confirmProposal(proposalId: string): Promise<ConfirmResult>;
+  /** Tell the server a card was cancelled, so it neither comes back on reload nor
+   *  can still run. Optional: a client without it only takes the card away. */
+  cancelProposal?(proposalId: string): Promise<CancelResult>;
   /** Delete a thread and its server-side turns/proposals. Resolves `{ ok }`; a
    *  404 (already gone) is treated as success so a double-delete is harmless.
    *  Optional so a host with no delete endpoint stays a valid client — the panel
@@ -436,8 +451,21 @@ export function createAssistantClient(
 ): AssistantClient {
   const base = config.baseUrl.replace(/\/+$/, "");
   const credentials: RequestCredentials = config.credentials ?? "include";
-  const authHeaders = (): Record<string, string> => config.headers?.() ?? {};
-  const url = (path: string): string => `${base}${path}`;
+
+  /** Every request carries the host's credentials and headers. Headers that are
+   *  at hand send it in the same tick; only a promise is waited for. */
+  async function request(
+    path: string,
+    init: Omit<RequestInit, "headers"> & { headers?: Record<string, string> },
+  ): Promise<Response> {
+    const own = config.headers?.();
+    const headers = own instanceof Promise ? await own : own;
+    return fetch(`${base}${path}`, {
+      ...init,
+      credentials,
+      headers: { ...headers, ...init.headers },
+    });
+  }
 
   /**
    * POST JSON and flatten the response to `{ success, data, error }`. On a
@@ -449,10 +477,9 @@ export function createAssistantClient(
     body: unknown,
   ): Promise<{ success: boolean; data?: T; error?: string }> {
     try {
-      const res = await fetch(url(path), {
+      const res = await request(path, {
         method: "POST",
-        headers: { ...authHeaders(), "Content-Type": "application/json" },
-        credentials,
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       const json = (await res.json()) as {
@@ -477,12 +504,7 @@ export function createAssistantClient(
   return {
     async fetchModels(signal) {
       try {
-        const res = await fetch(url("/models"), {
-          method: "GET",
-          headers: authHeaders(),
-          credentials,
-          signal,
-        });
+        const res = await request("/models", { method: "GET", signal });
         if (!res.ok) return { ok: false, data: EMPTY_MODELS };
         const body = (await res.json()) as {
           default?: unknown;
@@ -527,12 +549,7 @@ export function createAssistantClient(
 
     async fetchThreads(signal) {
       try {
-        const res = await fetch(url("/threads"), {
-          method: "GET",
-          headers: authHeaders(),
-          credentials,
-          signal,
-        });
+        const res = await request("/threads", { method: "GET", signal });
         if (!res.ok) return null;
         const body = (await res.json()) as {
           threads?: Array<{
@@ -562,14 +579,9 @@ export function createAssistantClient(
 
     async fetchThreadHistory(threadId, signal) {
       try {
-        const res = await fetch(
-          url(`/threads/${encodeURIComponent(threadId)}/messages`),
-          {
-            method: "GET",
-            headers: authHeaders(),
-            credentials,
-            signal,
-          },
+        const res = await request(
+          `/threads/${encodeURIComponent(threadId)}/messages`,
+          { method: "GET", signal },
         );
         // A 404 means the thread no longer exists — distinct from a transient
         // failure: the caller must drop the dead id rather than keep retrying it.
@@ -578,6 +590,7 @@ export function createAssistantClient(
         const body = (await res.json()) as {
           messages?: Array<{ id?: unknown; role?: unknown; text?: unknown; reasoning?: unknown }>;
           proposals?: unknown[];
+          answering?: unknown;
         };
         if (!Array.isArray(body.messages)) return { status: "error" };
         const out: ChatMessage[] = [];
@@ -603,7 +616,12 @@ export function createAssistantClient(
             if (parsed) proposals.push(parsed);
           }
         }
-        return { status: "ok", messages: out, proposals };
+        return {
+          status: "ok",
+          messages: out,
+          proposals,
+          ...(body.answering === true ? { answering: true } : {}),
+        };
       } catch {
         if (signal?.aborted) return { status: "error" };
         return { status: "error" };
@@ -619,16 +637,14 @@ export function createAssistantClient(
       // Raw fetch, not `postJson`: that helper reads `res.json()`, which would
       // consume the body and defeat streaming. CSRF is covered the same way as
       // every other authenticated POST in the app — a SameSite cookie plus the
-      // configured `X-Requested-With` marker (in `authHeaders`) and Origin
+      // configured `X-Requested-With` marker (in `config.headers`) and Origin
       // validation server-side; this only adds the SSE `Accept`.
-      const res = await fetch(url("/chat"), {
+      const res = await request("/chat", {
         method: "POST",
         headers: {
-          ...authHeaders(),
           "Content-Type": "application/json",
           Accept: "text/event-stream",
         },
-        credentials,
         body: JSON.stringify(body),
         signal,
       });
@@ -695,12 +711,27 @@ export function createAssistantClient(
       };
     },
 
+    async cancelProposal(proposalId) {
+      try {
+        const res = await request("/tools/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ proposalId }),
+        });
+        // An older server has no such endpoint, and there a cancel stays here.
+        if (res.status === 404) return { ok: true, cancelled: true };
+        if (!res.ok) return { ok: false };
+        const body = (await res.json()) as { cancelled?: unknown };
+        return { ok: true, cancelled: body.cancelled === true };
+      } catch {
+        return { ok: false };
+      }
+    },
+
     async deleteThread(threadId) {
       try {
-        const res = await fetch(url(`/threads/${encodeURIComponent(threadId)}`), {
+        const res = await request(`/threads/${encodeURIComponent(threadId)}`, {
           method: "DELETE",
-          headers: authHeaders(),
-          credentials,
         });
         // 404 ⇒ already gone; treat as success so a retry/double-delete is a no-op.
         return { ok: res.ok || res.status === 404 };

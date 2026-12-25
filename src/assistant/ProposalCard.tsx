@@ -195,7 +195,7 @@ export function ProposalCard({
       )}
 
       {proposal.retryError && (
-        <p role="alert" className="mt-2 text-destructive text-xs">
+        <p role="alert" className="mt-2 text-destructive">
           {proposal.retryError}
         </p>
       )}

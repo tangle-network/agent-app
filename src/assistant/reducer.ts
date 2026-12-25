@@ -120,6 +120,8 @@ type AssistantAction =
       /** Unconfirmed proposals restored alongside the transcript so a card
        *  survives reload. Empty when none are pending. */
       proposals: PendingProposal[];
+      /** The last question is still being answered, so another restore follows. */
+      answering?: boolean;
     }
   | { type: "thread_gone"; ownerId: string | null; threadId: string }
   | {
@@ -158,6 +160,33 @@ function startOver(state: AssistantState): AssistantState {
     ownerId: state.ownerId,
     balanceUsd: state.balanceUsd,
   };
+}
+
+/** Whether the last question was restored from the server while its answer was
+ *  still being written. This page has no stream of its own for it. */
+function awaitsRestoredAnswer(state: AssistantState): boolean {
+  return state.status === "streaming" && state.streamBaseId === null;
+}
+
+/**
+ * Whether what the server says about a thread may replace what is here: the same
+ * owner and thread, and either nothing shown yet or a restored question that
+ * waits for its answer. Otherwise the person already started something, switched
+ * account or opened another chat, and a late response must not overwrite that.
+ */
+function takesServerHistory(
+  state: AssistantState,
+  action: { ownerId: string | null; threadId: string },
+): boolean {
+  if (state.ownerId !== action.ownerId || state.threadId !== action.threadId) {
+    return false;
+  }
+  return (
+    awaitsRestoredAnswer(state) ||
+    (state.status === "idle" &&
+      state.messages.length === 0 &&
+      state.pendingProposals.length === 0)
+  );
 }
 
 /**
@@ -387,6 +416,7 @@ function applyStreamEvent(
             id: `cap-${event.data.turnId}`,
             role: "status",
             text: "Paused at the step limit — continue when you're ready and I'll pick up where I left off.",
+            quiet: true,
           },
         ]);
       }
@@ -598,27 +628,25 @@ export function assistantReducer(
         messages: action.messages,
       };
 
-    case "restore_history":
-      // Apply the server-restored transcript ONLY if the conversation hasn't
-      // moved on since the fetch began: same owner + thread, still idle, nothing
-      // shown yet, AND no live proposal already pending. Otherwise the user
-      // already started interacting (or switched account / started a new chat)
-      // and a late restore must not clobber the live state or resurrect a prior
-      // thread. The `pendingProposals` check is belt-and-suspenders: an idle,
-      // empty conversation has no pending proposals (the `done`/resolve handlers
-      // keep `idle ⟺ no proposals`), so this can't fire in normal flow — but it
-      // makes the restore self-protective against a future invariant change
-      // rather than relying on a cross-handler guarantee to avoid dropping a
-      // live, unconfirmed proposal (the exact loss this PR exists to prevent).
-      if (
-        state.ownerId !== action.ownerId ||
-        state.threadId !== action.threadId ||
-        state.status !== "idle" ||
-        state.messages.length > 0 ||
-        state.pendingProposals.length > 0
-      ) {
-        return state;
+    case "restore_history": {
+      if (!takesServerHistory(state, action)) return state;
+      // The server keeps no failed turn, so a question that was being answered
+      // and is now missing got no answer. Its words go back to the composer.
+      const asked = awaitsRestoredAnswer(state) && state.messages.at(-1);
+      if (asked && !action.messages.some((m) => m.id === asked.id)) {
+        return applyStreamEvent(state, {
+          type: "error",
+          data: {
+            code: "ANSWER_LOST",
+            message: "That answer didn't finish. Your message is back in the box.",
+            refused: true,
+          },
+        });
       }
+      const messages = capMessages(action.messages);
+      // Cards wait until the answer is there. Answering one adds a note to this
+      // transcript, which the next restore would overwrite.
+      if (action.answering) return { ...state, messages, status: "streaming" };
       // Restore the transcript AND any unconfirmed proposals — a card is
       // otherwise client-ephemeral, so without this the user loses the ability to
       // confirm a pending action on reload. A restored proposal puts the
@@ -626,27 +654,17 @@ export function assistantReducer(
       // composer stays gated until it's resolved.
       return {
         ...state,
-        messages: capMessages(action.messages),
+        messages,
         pendingProposals: action.proposals,
-        status: action.proposals.length > 0 ? "awaiting_confirm" : state.status,
+        status: action.proposals.length > 0 ? "awaiting_confirm" : "idle",
       };
+    }
 
     case "thread_gone":
       // The persisted thread no longer exists server-side (history restore got a
-      // 404). Drop the dead id — but only if the conversation hasn't moved on
-      // (same owner + thread, still idle, nothing shown), mirroring the
-      // restore_history guard — so the next send starts a fresh thread instead of
-      // 404-ing forever against a thread that's gone. A started turn / new chat /
-      // switched account is left untouched.
-      if (
-        state.ownerId !== action.ownerId ||
-        state.threadId !== action.threadId ||
-        state.status !== "idle" ||
-        state.messages.length > 0
-      ) {
-        return state;
-      }
-      return { ...state, threadId: null };
+      // 404). Drop the dead id, so the next send starts a fresh thread instead of
+      // 404-ing forever against a thread that's gone.
+      return takesServerHistory(state, action) ? startOver(state) : state;
 
     case "history_failed":
       // A switched-to thread's transcript couldn't be loaded. Drop the active
@@ -655,13 +673,10 @@ export function assistantReducer(
       // must NOT run against it; it starts a fresh thread instead. Guarded like
       // restore_history so a late failure can't reset a conversation that has
       // since moved on (a started turn / new chat / switched account).
-      if (
-        state.ownerId !== action.ownerId ||
-        state.threadId !== action.threadId ||
-        state.status !== "idle" ||
-        state.messages.length > 0
-      ) {
-        return state;
+      if (!takesServerHistory(state, action)) return state;
+      // A restored question is on screen, so it stays; only the wait ends.
+      if (awaitsRestoredAnswer(state)) {
+        return { ...state, status: "idle", error: action.error };
       }
       return { ...startOver(state), error: action.error };
 

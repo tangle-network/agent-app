@@ -261,6 +261,9 @@ export interface ChatMessage {
   role: ChatRole;
   partId?: string;
   text: string;
+  /** Set on a `status` message that reports no success, such as a cancelled
+   *  action, so it carries no tick. */
+  quiet?: boolean;
   /** Present only on `tool` messages — the activity's tool name, the arguments it
    *  was called with, its state, and (once finished) its outcome. */
   tool?: {
