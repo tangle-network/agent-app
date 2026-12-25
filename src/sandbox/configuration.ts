@@ -162,6 +162,12 @@ export interface SandboxRuntimeConfig {
   permissionRole?: (workspaceRole: string) => SandboxPermissionLevel
   resources?: SandboxResourceConfig
   provider?: ProviderResolutionConfig
+  /**
+   * The provider a new box is created with ({@link backendModelAtCreate}), resolved only when one is created. With it a
+   * turn can claim its box as soon as it is allowed, while the key the provider carries is still being made: a box that
+   * exists is reused or resumed without it, and a rejection (the turn was refused) creates none. Default: `provider`.
+   */
+  providerAtCreate?: () => Promise<ProviderResolutionConfig>
 
   /**
    * Portable directory where the sandbox starts its agent processes.
@@ -194,8 +200,9 @@ export interface SandboxRuntimeConfig {
    * exec probe, the egress read, the runtime environment delivered). A request is
    * not promised the isolate that served the last one, so without a shared store
    * a reuse often finds nothing to trust. Default: the runtime's Cache API when
-   * it has one; `null` keeps the state in the isolate. Holds ids, times and
-   * digests only.
+   * it has one, which keeps the id for 15 minutes; `createD1ReuseStore` keeps it
+   * until the box is replaced. `null` keeps the state in the isolate. Holds ids,
+   * times and digests only.
    */
   reuseState?: ReuseStateStore | null
   // BYOS3/R2 snapshot storage. Returns undefined => key omitted entirely
@@ -311,6 +318,17 @@ export const DEFAULT_SANDBOX_RESOURCES: SandboxResourceConfig = {
 }
 
 /** Define options for ensuring a workspace sandbox with provisioning and progress handling */
+/** The box last used for a workspace, as `previewWorkspaceSandbox` read it. */
+export interface WorkspaceSandboxPreview {
+  /** The box name it was read under. */
+  name: string
+  box: SandboxInstance
+  /** When the box was read, epoch ms. */
+  at: number
+  /** The egress policy of a running box, when a reuse would read it. Never rejects. */
+  egress?: Promise<Outcome<Awaited<ReturnType<SandboxInstance['egress']['get']>>>>
+}
+
 export interface EnsureWorkspaceSandboxOptions {
   workspaceId: string
   /** This caller's lifetime. A cancellation aborts SDK transport and forbids
@@ -347,6 +365,11 @@ export interface EnsureWorkspaceSandboxOptions {
   // dependency on it — /spend composes /sandbox, and importing back the other
   // way would invert the layering.
   spend?: SandboxSpendHooks
+  /**
+   * What `previewWorkspaceSandbox` started reading about this workspace's box while the caller was still being checked.
+   * A preview of another box name, or one 15 s old, is read again. Not used with {@link forceNew}.
+   */
+  preview?: Promise<WorkspaceSandboxPreview | undefined>
   /** Optional stage timing for the steps of an ensure (`sandbox.ensure.*`), so a
    *  product can see which round trip a slow acquisition spent its time in.
    *  Omitted, nothing is measured. */
