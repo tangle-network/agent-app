@@ -1,9 +1,9 @@
 /** Name filtering and cancellable, debounced file-content search. */
 import { useEffect, useMemo, useState } from 'react'
-import { filterFileNodes } from '@tangle-network/sandbox-ui/vault-tree'
 import type { VaultDataPort, VaultTreeNode } from './contracts'
 import type { ContentSearchState } from './VaultContentResults'
 import { operationMessage } from './VaultPaneStates'
+import { filterVaultNodes } from './VaultTree'
 
 /** Characters a content search needs before it asks the port. */
 const CONTENT_SEARCH_MIN = 2
@@ -20,7 +20,7 @@ export function useVaultSearch({ port, treeRoot }: { port: Pick<VaultDataPort, '
   const visibleRoot = useMemo<VaultTreeNode>(() => {
     const q = query.trim().toLowerCase()
     if (!q) return treeRoot
-    return { ...treeRoot, children: filterFileNodes(treeRoot.children ?? [], q) }
+    return { ...treeRoot, children: filterVaultNodes(treeRoot.children ?? [], q) }
   }, [treeRoot, query])
 
   // Words inside files, from the port, a moment after the reader stops typing.
