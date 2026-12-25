@@ -98,7 +98,7 @@ async function film(name, act) {
   try {
     await act({ page, dress, point, begin: () => cdp.send('Page.startScreencast', { format: 'jpeg', quality: 82, everyNthFrame: 2 }) })
     await cdp.send('Page.stopScreencast')
-    const end = Date.now() / 1000, folder = join(work, name)
+    const end = Date.now() / 1000, folder = join(work, 'film-' + name)
     mkdirSync(folder)
     const lines = frames.map((frame, n) => {
       writeFileSync(join(folder, `${String(n).padStart(4, '0')}.jpg`), Buffer.from(frame.data, 'base64'))
@@ -110,11 +110,15 @@ async function film(name, act) {
   } catch (error) { failures.push(`film ${name}: ${error.message.split('\n')[0]}`) } finally { await context.close() }
 }
 
+// Three parts that do not need each other run side by side: "after", "before" (main) and "films".
+const part = process.argv[2]
+if (part === 'after' || part === 'films') {
 const violet = await site('violet')
-await capture(violet, [card, several, settings, email, ['dark-buttons', 'Proof/Violet', 'dark-buttons']])
+if (part === 'after') await capture(violet, [card, several, settings, email, ['dark-buttons', 'Proof/Violet', 'dark-buttons']])
 execFileSync('tar', ['-xf', 'proof/hand.tar'])
 const hand = await site('hand')
-await capture(hand, all)
+if (part === 'after') await capture(hand, all)
+else {
 await film('hand', async ({ page, dress, point, begin }) => {
   await page.goto(hand.address(several, 'light'), { waitUntil: 'networkidle' })
   await dress()
@@ -139,13 +143,17 @@ await film('violet', async ({ page, dress, point, begin }) => {
   await show(hand, settings, 'light', 'Before'); await show(violet, settings, 'light', 'After')
   await show(violet, settings, 'dark', 'After, dark: unchanged')
 })
+}
+} else if (part === 'before') {
 execFileSync('tar', ['-xf', 'proof/main.tar'])
 execFileSync('pnpm', ['install', '--frozen-lockfile'], { stdio: ['ignore', 'ignore', 'inherit'] })
 log('installed as main is')
 await capture(await site('main'), all)
+} else throw Error('Say which part: after, before or films')
 await browser.close()
 for (const failure of failures) console.log('FAILED ' + failure)
 for (const fact of facts.sort((a, b) => a.shot.localeCompare(b.shot))) console.log('FACT ' + JSON.stringify(fact))
 print(films)
 print(shots)
-process.exit(failures.length ? 1 : 0)
+// The servers keep this process alive, and leaving before the pipe is empty would cut the pictures off.
+process.stdout.write('ALL PRINTED\n', () => process.exit(failures.length ? 1 : 0))
