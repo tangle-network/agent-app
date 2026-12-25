@@ -116,6 +116,7 @@ function useChatComposerViewState({
   attachmentsNotReadyMessage,
   canSubmitWhileBusy = false,
   sendWhileStreaming = false,
+  runningStatus = 'Responding',
   onStopAndSend,
   autoFocus,
   minRows = 1,
@@ -398,7 +399,7 @@ function useChatComposerViewState({
     fileChips, onRetryFile, onRemoveFile, cardRef, floating, mention, inputProps, textareaInput, MentionEditor,
     text, setText, send, placeholder, autoFocus, inputMinHeight, maxHeight, registerRichFocus,
     handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered,
-    slashActiveIndex, ingestPastedFiles, filePicker, trailing, dictation, isStreaming,
+    slashActiveIndex, ingestPastedFiles, filePicker, trailing, dictation, isStreaming, runningStatus,
     twoRows, sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
     hasSkills, setSlashActive, pickSlash, steering, stopAndSend, canStopAndSend,
     showStopAndSend: steering && Boolean(onStopAndSend) }
@@ -418,7 +419,7 @@ function ChatComposerView(view: ChatComposerViewState) {
     failedSend, setFailedSend, retryFailedSend, sendBlockedByStream, disabled, selectedSkillId,
     eligibleSkills, onSelectedSkillChange, contextItems, pendingFiles, folderChips, fileChips,
     onRetryFile, onRemoveFile, cardRef, floating, mention, text, setText, send, filePicker,
-    isStreaming, onCancel, canSend, slashOpen, slashListId, slashActiveIndex,
+    isStreaming, runningStatus, onCancel, canSend, slashOpen, slashListId, slashActiveIndex,
     slashFiltered, textareaRef, slashPanelRef, skillQuery, hasSkills, setSlashActive, pickSlash,
   } = view
   const frameProps = { ref: cardRef, className: floating ? 'shadow-raised' : undefined, 'data-testid': 'composer-card' }
@@ -537,7 +538,7 @@ function ChatComposerView(view: ChatComposerViewState) {
         rootProps={frameProps}
         placeholder={view.placeholder} inputProps={view.inputProps}
         editor={mention && <ComposerEditor {...view} />}
-        running={isStreaming ? { status: 'Responding', onStop: () => onCancel?.() } : undefined}
+        running={isStreaming ? { status: runningStatus, onStop: () => onCancel?.() } : undefined}
         attachMenu={filePicker}
         attachments={(selectedSkillId || pendingFiles.length > 0) ? <>
           {selectedSkillId && (

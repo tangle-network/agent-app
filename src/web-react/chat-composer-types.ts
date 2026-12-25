@@ -275,6 +275,12 @@ export interface ChatComposerProps {
    */
   sendWhileStreaming?: boolean
   /**
+   * What the running turn is doing, in the box while `isStreaming`. Default
+   * "Responding". Say so when the agent stands still, as when it waits for the
+   * person to answer.
+   */
+  runningStatus?: string
+  /**
    * "Stop and send", shown beside Stop while `isStreaming` with a draft: cut the
    * agent's current step and hand it this message instead. Same result and
    * draft recovery as a send.
