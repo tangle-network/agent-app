@@ -55,7 +55,8 @@ export type PlanStep =
   | { at: 'idle' }
   /** The app's own consent is open in the window. */
   | { at: 'account'; blocked?: string; back?: boolean }
-  | { at: 'opening' }
+  /** `slow` once it takes longer than usual: the person can start it again. */
+  | { at: 'opening'; slow?: boolean }
   | {
     at: 'waiting'
     code?: string
@@ -106,6 +107,14 @@ const READ_MS = 1_400
 /** A vendor's page can close some seconds before its command line has the login. */
 const BACK_MS = 6_000
 const LOST_AFTER = 5
+/** A person who sees nothing move for longer than this closes the window. */
+const SLOW_MS = 15_000
+/** A read of a sign-in that is opening answers at once. One that hangs must not hold up the next. */
+const OPENING_READ_MS = 10_000
+/** The server may work inside any other request, so it gets longer than its own limits. */
+const REQUEST_MS = 45_000
+/** How long a new sign-in waits for the one before it to end. */
+const CANCEL_MS = 5_000
 
 const TIMED_OUT = 'That took too long, so the sign-in ran out.'
 /** The server no longer has it: it ended, or another page started one for the same vendor. */
@@ -129,6 +138,7 @@ interface Run {
   turn: number
   /** The code is being copied and the window sent on. The row waits for the outcome. */
   sending?: boolean
+  slow?: boolean
   following?: boolean
   /** The problem already on the row, so a later reply repeating it does not undo what the person did next. */
   told?: string
@@ -162,8 +172,8 @@ function openWindow(words: string): Window | null {
   return opened
 }
 
-/** One line in the app's colours while the window is still ours. The vendor's page replaces it. */
-function hold(target: Window | null, words: string, code?: string) {
+/** One line in the app's colours while the window is still ours, and a button when there is something to press. The vendor's page replaces it. */
+function hold(target: Window | null, words: string, code?: string, again?: () => void) {
   if (!target) return
   try {
     const page = target.document
@@ -188,6 +198,15 @@ function hold(target: Window | null, words: string, code?: string) {
       text.textContent = code
       Object.assign(text.style, { fontFamily: 'ui-monospace, monospace', fontSize: '30px', letterSpacing: '.06em' })
       shown.push(text)
+    }
+    if (again) {
+      const button = page.createElement('button')
+      button.type = 'button'
+      button.textContent = 'Try again'
+      Object.assign(button.style, { font: 'inherit', color: 'inherit', background: 'transparent', border: '1px solid', cursor: 'pointer',
+        borderRadius: root.getPropertyValue('--radius-md') || '10px', minHeight: '44px', padding: '0 20px' })
+      button.addEventListener('click', again)
+      shown.push(button)
     }
     page.body.replaceChildren(...shown)
   } catch { /* the vendor's page is already there */ }
@@ -253,9 +272,11 @@ async function copyFrom(target: Window | null, code: string): Promise<boolean> {
 
 const codeLine = (copied: boolean) => copied ? 'Code copied. Paste it on the next page.' : 'Type this code on the next page.'
 
-/** What the page behind tells a window it cannot reach: where to go and the code to copy, or that it is not needed. */
-interface WindowNews { go?: string; code?: string; over?: true }
+/** What the page behind tells a window it cannot reach: where to go and the code to copy, that it takes long, or that it is not needed. */
+interface WindowNews { go?: string; code?: string; slow?: string; over?: true }
 
+const openingWords = ({ label }: PlanFlowProvider) => `Opening ${label}…`
+const within = (ms: number, signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(ms)])
 const refusal = (error: unknown) => error instanceof PlanSignInError && error.message ? error.message : UNREACHED
 
 /**
@@ -305,7 +326,7 @@ export class PlanSignInFlow {
       code: signsIn || account ? copyLater() : { copied: Promise.resolve(false), give() {}, none() {} },
     }
     this.run = run
-    if (signsIn || account || planPage(provider.keyPage)) run.window = openWindow(account ? 'One moment…' : `Opening ${provider.label}…`)
+    if (signsIn || account || planPage(provider.keyPage)) run.window = openWindow(account ? 'One moment…' : openingWords(provider))
     if (!account) return this.begin(run)
     if (run.window) askConsent(run.window, account)
     this.show(run, { at: 'account', ...(!run.window && { blocked: consentLink(account) }) })
@@ -325,13 +346,28 @@ export class PlanSignInFlow {
     this.show(run, { at: 'waiting', wantsAnswer: true, opens: !!page, ...(page && !run.window && !run.consented && { blocked: page }) })
   }
 
+  /** Ends a sign-in that does not open and starts a new one in the same window: a press in there cannot open another. */
+  readonly retry = () => {
+    const run = this.run
+    // Once the vendor's page is known, the window goes there.
+    if (!run?.slow || run.sentTo) return
+    const { provider, connection, consented, code, left, signIn } = run, words = openingWords(provider)
+    const held = consented || (run.window && !run.window.closed) ? run.window : openWindow(words)
+    run.controller.abort()
+    const next: Run = { provider, connection, consented, code, left, window: held, controller: new AbortController(), turn: 0 }
+    this.run = next
+    hold(held, words)
+    this.show(next, { at: 'opening' })
+    void this.start(next, signIn)
+  }
+
   /** The vendor's page again, with its code copied again. */
   readonly openAgain = () => {
     const run = this.run, open = run?.signIn?.open
     const page = planPage(open?.url ?? run?.provider.keyPage)
     if (!run || !page) return
     const copying = open?.code ? copyFrom(window, open.code) : null
-    const opened = openWindow(`Opening ${run.provider.label}…`)
+    const opened = openWindow(openingWords(run.provider))
     run.left = false
     run.returnedAt = undefined
     if (opened) { run.window = opened; opened.location.replace(page) }
@@ -471,10 +507,16 @@ export class PlanSignInFlow {
     }
   }
 
-  private async start(run: Run) {
+  /** `before` is one that did not open. While it is there, the server answers with it again. */
+  private async start(run: Run, before?: PlanSignIn) {
     const { signal } = run.controller
+    void pause(SLOW_MS, signal).then(() => this.saySlow(run))
     try {
-      const signIn = await this.options.client.start(run.provider.id, signal, run.connection)
+      if (before && !ended(before)) {
+        await Promise.race([this.options.client.cancel(before.id).catch(() => undefined), pause(CANCEL_MS, signal)])
+        if (signal.aborted) return
+      }
+      const signIn = await this.options.client.start(run.provider.id, within(REQUEST_MS, signal), run.connection)
       // Cancelled while the server was starting it.
       if (signal.aborted) return void this.options.client.cancel(signIn.id).catch(() => undefined)
       this.apply(run, signIn)
@@ -485,6 +527,16 @@ export class PlanSignInFlow {
       this.tellWindow(run, { over: true })
       this.show(run, { at: 'stopped', said: refusal(error), fix: 'again' })
     }
+  }
+
+  /** Still opening: the row and the window both say so, and a press in either starts it again. */
+  private saySlow(run: Run) {
+    if (this.run !== run || run.sending || this.snapshot.step.at !== 'opening') return
+    run.slow = true
+    this.show(run, { at: 'opening', slow: true })
+    const words = `${run.provider.label} is taking longer than usual.`
+    hold(run.window, words, undefined, this.retry)
+    this.tellWindow(run, { slow: words })
   }
 
   /** Waits for the next look, or for the person to come back. */
@@ -511,7 +563,7 @@ export class PlanSignInFlow {
       if (signal.aborted) return
       const { turn } = run
       try {
-        const next = await this.options.client.read(run.signIn.id, signal)
+        const next = await this.options.client.read(run.signIn.id, within(run.signIn.state === 'opening' ? OPENING_READ_MS : REQUEST_MS, signal))
         misses = 0
         if (turn !== run.turn || turn % 2) continue
         this.apply(run, next)
@@ -554,7 +606,7 @@ export class PlanSignInFlow {
     if (problem || run.sending) return
     run.told = undefined
     if (state === 'checking') return this.show(run, { at: 'checking' })
-    if (state !== 'waiting' || !open) return this.show(run, { at: 'opening' })
+    if (state !== 'waiting' || !open) return this.show(run, { at: 'opening', slow: run.slow })
     const page = planPage(open.url)
     if (!page) {
       closeWindow(run)
@@ -594,8 +646,9 @@ export class PlanSignInFlow {
     const channel = new BroadcastChannel(CHANNEL)
     const tell = () => channel.postMessage(news)
     channel.onmessage = event => {
-      const said = event.data as { ready?: unknown; copied?: unknown } | null
+      const said = event.data as { ready?: unknown; copied?: unknown; again?: unknown } | null
       if (said?.ready === true) tell()
+      else if (news.slow && said?.again === true) this.retry()
       else if (news.code && said?.copied === news.code) this.patch(run, { copied: true })
     }
     run.controller.signal.addEventListener('abort', () => channel.close(), { once: true })
@@ -620,18 +673,26 @@ function closeWindow(run: Run) {
 /**
  * For the page an app's own consent returns to, inside the small window: waits
  * for the vendor's address from the page behind it, copies the vendor's code
- * when there is one, and goes there. `show` draws the one line, and the code
- * beside it. Returns the stop.
+ * when there is one, and goes there. `show` draws the one line, the code beside
+ * it, and a "Try again" button when it gets `again`. Returns the stop.
  */
-export function continuePlanWindow(show: (words: string, code?: string) => void): () => void {
+export function continuePlanWindow(show: (words: string, code?: string, again?: () => void) => void): () => void {
   const over = () => show('You can close this window.')
   if (typeof BroadcastChannel === 'undefined') { over(); return () => undefined }
   const channel = new BroadcastChannel(CHANNEL), leaving = new AbortController()
   // The page behind may be closed. A server can take a minute to start a vendor's command, so this waits longer.
-  const timer = setTimeout(over, 90_000)
-  let going = false
+  const wait = () => setTimeout(over, 90_000)
+  let going = false, timer = wait()
   channel.onmessage = async event => {
     const news = event.data as WindowNews | null, page = planPage(news?.go)
+    if (!going && news?.slow) {
+      clearTimeout(timer)
+      timer = wait()
+      return show(news.slow, undefined, () => {
+        show('One moment…')
+        channel.postMessage({ again: true })
+      })
+    }
     if (going || (!page && !news?.over)) return
     clearTimeout(timer)
     if (!page) { over(); return window.close() }

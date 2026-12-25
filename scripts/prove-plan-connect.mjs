@@ -53,7 +53,10 @@ function App() {
     : params.has('only') ? <ConnectPlans plans={plans} only={params.get('only')}/>
     : <ModelPlansSection plans={plans} errand={errand} choose={!params.has('apps')} apps={params.has('apps') ? apps : undefined}/>}</main>
 }
-if (location.pathname === '/window') continuePlanWindow((words, code = '') => { document.body.textContent = words + ' ' + code })
+if (location.pathname === '/window') continuePlanWindow((words, code = '', again) => {
+  document.body.textContent = words + ' ' + code
+  if (again) document.body.append(Object.assign(document.createElement('button'), { textContent: 'Try again', onclick: again }))
+})
 else createRoot(document.getElementById('root')).render(<App/>)`
 
 const built = {
@@ -99,6 +102,8 @@ const server = createServer(async (request, response) => {
       response.writeHead(200, { 'content-type': 'application/json' })
       return response.end(JSON.stringify(await held.backend.apps.read(id)))
     }
+    // A read that is lost on its way: the connection stays open and nothing comes.
+    if (held.losesRead && request.method === 'GET' && rest) { held.losesRead = false; return }
     const answer = await held.backend.handle(rest, { method: request.method, body: text || undefined })
     const sent = await answer.text()
     // A slow network: what was read before an answer arrives after it.
@@ -286,6 +291,42 @@ const cases = [
   problem('kimi-code', 'Kimi Code', { 'kimi-code': 'expires' }, 'The code ran out before it was used.', 'Try again'),
   problem('grok', 'Grok', { grok: 'refused' }, 'This sign-in can’t start right now.', 'Try again'),
   problem('kimi-code', 'Kimi Code', { 'kimi-code': 'lost' }, 'We lost touch with the sign-in.', 'Check again'),
+  // The server never opens it. Both places say so and offer the same way out: here the window's, on a phone the row's.
+  ...[1440, 390].map(width => ['takes long', { width, theme: width === 390 ? 'dark' : 'light', backend: { cases: { codex: 'stuck' } } }, async ({ page, row, press, shot, popup, backend, context }) => {
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' }))), tag = `takes-long-${width}`
+    await expect(row('codex')).toContainText('Opening the sign-in…')
+    await expect(opened.getByRole('status')).toHaveText('Opening ChatGPT…')
+    await expect(row('codex').getByRole('button', { name: 'Try again' })).toHaveCount(0)
+    await expect(row('codex').getByRole('status')).toHaveText('This is taking longer than usual.', { timeout: 17_000 })
+    await expect(opened.getByRole('status')).toHaveText('ChatGPT is taking longer than usual.')
+    await shot('said')
+    await opened.screenshot({ path: path.join(output, tag + '-window.jpg'), type: 'jpeg', quality: 80 })
+    // The next reads still say "opening". Neither place forgets that it takes long.
+    const reads = backend.requests.length
+    await expect.poll(() => backend.requests.length, { timeout: 10_000 }).toBeGreaterThan(reads + 1)
+    await expect(row('codex').getByRole('button', { name: 'Try again' })).toBeVisible()
+    await press((width === 1440 ? opened : row('codex')).getByRole('button', { name: 'Try again' }))
+    // The same window goes on, and the one that hung is ended before the next is started.
+    await opened.waitForURL(vendorOrigin + '/**')
+    assert.equal(context.pages().length, 2, 'a second window was opened')
+    assert.deepEqual(backend.requests.filter(line => !line.startsWith('GET')).map(line => line.replace(/signin_\d+/, 'ID')), ['POST /sign-ins', 'DELETE /sign-ins/ID', 'POST /sign-ins'])
+    await expect(row('codex')).toContainText('Paste it in the window.')
+    await approve(opened)
+    await connected(row('codex'), 'ChatGPT')
+  }]),
+  ['takes long, window closed', { backend: { cases: { 'claude-subscription': 'stuck' } } }, async ({ page, row, press, popup }) => {
+    const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
+    await opened.close()
+    await page.bringToFront()
+    const again = row('claude-subscription').getByRole('button', { name: 'Try again' })
+    await expect(again).toBeVisible({ timeout: 17_000 })
+    await (await popup(() => press(again))).waitForURL(vendorOrigin + '/**')
+  }],
+  // One read never comes back. The next one is asked all the same, and nobody has to press anything.
+  ['a read is lost', { setup: (_, held) => { held.losesRead = true } }, async ({ row, press, popup }) => {
+    const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
+    await opened.waitForURL(vendorOrigin + '/**', { timeout: 15_000 })
+  }],
   ['window blocked', { setup: context => context.addInitScript(() => { window.open = () => null }) }, async ({ row, press, shot }) => {
     await press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' }))
     await expect(row('claude-subscription')).toContainText('Your browser blocked the window.')
@@ -605,6 +646,15 @@ const cases = [
     await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()
     await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
     await connected(row('claude-subscription'), 'Claude')
+  }],
+  ['consent first, takes long', { backend: { consent: true, cases: { codex: 'stuck' } }, setup: consent }, async ({ row, press, popup, backend }) => {
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await press(opened.getByRole('link', { name: 'Allow' }))
+    // The window's handle was cut, so the words and the press go over a channel.
+    await expect(opened.getByText('ChatGPT is taking longer than usual.')).toBeVisible({ timeout: 25_000 })
+    await press(opened.getByRole('button', { name: 'Try again' }))
+    await opened.waitForURL(vendorOrigin + '/**provider=codex', { timeout: 15_000 })
+    assert.equal(backend.requests.filter(line => line === 'POST /sign-ins').length, 2)
   }],
   ['consent once', { backend: { consent: true }, setup: consent }, async ({ page, row, press, popup }) => {
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
