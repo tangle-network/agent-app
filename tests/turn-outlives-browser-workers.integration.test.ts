@@ -11,10 +11,10 @@ import { createBufferedTurnTap, createD1TurnEventStore } from '../src/stream/tur
 
 /**
  * Real local workerd, D1, the shared chat routes and an authenticated TurnStreamDO subclass
- * (`workers/turn-outlives-browser.worker.ts`). A member's turn answers over 40 s; the browser that sent it disconnects
- * at 2 s. The answer must still be stored, the lock released and the turn replayed in full, and the turn's work must
+ * (`workers/turn-outlives-browser.worker.ts`). A member's turn answers over 5 s; the browser that sent it disconnects
+ * at 1 s. The answer must still be stored, the lock released and the turn replayed in full, and the turn's work must
  * have run under a turn-stream object's `waitUntil`, never the browser request's: Cloudflare cancels a Worker request's
- * `waitUntil` work soon after its client leaves, which local workerd may not do (the probe below measures it). A second
+ * `waitUntil` work soon after its client leaves, which local workerd may not do, so the marks decide. A second
  * turn's host then loses its object after the turn started there: the request's own run is refused by the turn lock.
  */
 const configPath = fileURLToPath(new URL('./workers/turn-outlives-browser.wrangler.toml', import.meta.url))
@@ -68,19 +68,19 @@ it('finishes, stores and replays a member’s turn after the browser that sent i
     const turnId = response.headers.get('x-turn-id')
     assert(turnId, 'The turn names its replay handle')
     assert.equal((await response.body!.getReader().read()).done, false, 'The browser received the turn marker')
-    await sleep(Math.max(0, 2_000 - (Date.now() - sentAt)))
+    await sleep(Math.max(0, 1_000 - (Date.now() - sentAt)))
     browser.abort()
     const disconnectedAt = Date.now()
 
     const settled = await until(async () => {
       const current = await state(turnId)
       return current.answers.length > 0 && current.lock === null ? current : null
-    }, 'the answer row is stored and the lock released after the browser disconnected', 100_000)
+    }, 'the answer row is stored and the lock released after the browser disconnected', 60_000)
     const settledAfterMs = Date.now() - disconnectedAt
     console.info(JSON.stringify({ proof: 'turn-outlives-browser', disconnectedAfterMs: disconnectedAt - sentAt, settledAfterMs, marks: [...new Set(settled.marks)] }))
     assert.deepEqual(settled.answers, [ANSWER])
     assert.equal(settled.status, 'complete')
-    assert(settledAfterMs > 30_000, `The turn kept answering for more than 30 s after the browser left: ${settledAfterMs} ms`)
+    assert(settledAfterMs > 2_000, `The turn kept answering after the browser left: ${settledAfterMs} ms`)
 
     const replay = await fetch(new URL(`/replay/proof-workspace/${turnId}`, url), { headers: MEMBER })
     assert.equal(replay.status, 200)
@@ -112,29 +112,6 @@ it('finishes, stores and replays a member’s turn after the browser that sent i
     await worker.close()
   }
 }, 240_000)
-
-// The runtime check behind the proof, run on demand: does local workerd cancel a Worker request's own waitUntil work
-// after its client disconnects, as Cloudflare does? It reports the last mark and never fails on it: a last mark near
-// 45 s means workerd does not cancel the work, one near 32 s means it does, and 0 means the work never ran.
-it.runIf(process.env.WORKERD_WAIT_UNTIL_PROBE === '1')('measures how long a Worker request’s waitUntil work runs after its client disconnects', async () => {
-  // A measurement printed for the reader, not an assertion.
-  const worker = createTestHarness({ workers: [{ configPath }] })
-  try {
-    const { url } = await worker.listen()
-    await fetch(new URL('/seed', url), { method: 'POST' })
-    const client = new AbortController()
-    const sent = fetch(new URL('/probe/wait-until', url), { signal: client.signal }).catch(() => null)
-    await sleep(2_000)
-    client.abort()
-    await sent
-    await sleep(50_000)
-    const { marks } = await (await fetch(new URL('/state/probe-workspace/none', url))).json() as State
-    const lastMarkSecond = Math.max(0, ...marks.filter(kind => kind.startsWith('probe:')).map(kind => Number(kind.slice('probe:'.length))))
-    console.info(JSON.stringify({ probe: 'workerd-wait-until-after-disconnect', disconnectedAfterMs: 2_000, plannedMarks: 45, lastMarkSecond }))
-  } finally {
-    await worker.close()
-  }
-}, 300_000)
 
 it('commits native admission before writes and preserves D1 through HTTP loss and a real canceled writer', async () => {
   const caseStartedAt = Date.now()

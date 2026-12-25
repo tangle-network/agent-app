@@ -180,9 +180,13 @@ export function sessionLabel(session: SessionSummary, untitled = UNTITLED_SESSIO
 // Compare that much of the displayed title without cutting surrogate pairs.
 const visibleTitleLength = 18
 
+/** Writes a moment on the reader's clock: `useLocalTime()` from `@tangle-network/ui/hooks`. */
+export type SessionLocalTime = (at: Date, options?: Intl.DateTimeFormatOptions) => string
+
 /** Distinguish sessions whose titles look alike in a narrow list. Never use a
- *  timestamp as identity or change the title used for search and rename. */
-export function sessionRowDetails(sessions: readonly SessionSummary[], untitled = UNTITLED_SESSION_LABEL) {
+ *  timestamp as identity or change the title used for search and rename.
+ *  Without `localTime`, as on a server, the times are in UTC and say so. */
+export function sessionRowDetails(sessions: readonly SessionSummary[], untitled = UNTITLED_SESSION_LABEL, localTime?: SessionLocalTime) {
   const groups = new Map<string, SessionSummary[]>()
   for (const session of sessions) {
     const label = sessionLabel(session, untitled).replace(/\s+/g, ' ').toLowerCase()
@@ -202,13 +206,14 @@ export function sessionRowDetails(sessions: readonly SessionSummary[], untitled 
     const years = new Set(dates.flatMap(date => date ? [date.getUTCFullYear()] : []))
     const minutes = dates.flatMap(date => date ? [Math.floor(date.getTime() / 60000)] : [])
     const withSeconds = new Set(minutes).size < minutes.length
-    const day = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'UTC', day: 'numeric', month: 'short', year: years.size > 1 ? 'numeric' : undefined,
-    })
+    const parts = { day: 'numeric', month: 'short', year: years.size > 1 ? 'numeric' : undefined } as const
+    const day = new Intl.DateTimeFormat('en-GB', { ...parts, timeZone: 'UTC' })
+    const stampOf = (date: Date) => localTime?.(date, { ...parts, second: withSeconds ? '2-digit' : undefined })
+      ?? `${day.format(date)} · ${date.toISOString().slice(11, withSeconds ? 19 : 16)} UTC`
     const sameTime = new Map<string, string[]>()
     group.forEach(({ id }, index) => {
       const date = dates[index]
-      const stamp = date ? `${day.format(date)} · ${date.toISOString().slice(11, withSeconds ? 19 : 16)} UTC` : 'Time unknown'
+      const stamp = date ? stampOf(date) : 'Time unknown'
       const ids = sameTime.get(stamp)
       if (ids) ids.push(id)
       else sameTime.set(stamp, [id])
@@ -239,6 +244,8 @@ export interface BuildSessionSubItemsOptions<TIcon = unknown> {
    * session can turn it off, and a row's `reason` still shows.
    */
   dateDetails?: boolean
+  /** Put that line on the reader's clock. */
+  localTime?: SessionLocalTime
 }
 
 /** Session rows for the rail's expandable history item. */
@@ -251,6 +258,7 @@ export function buildSessionSubItems<TIcon = unknown>({
   prefetch = 'intent',
   overflow,
   dateDetails = true,
+  localTime,
 }: BuildSessionSubItemsOptions<TIcon>): SessionRailSubItem<TIcon>[] {
   /**
    * Only the handlers the product actually supplied. An empty result becomes
@@ -283,7 +291,7 @@ export function buildSessionSubItems<TIcon = unknown>({
     return built.length ? built : undefined
   }
 
-  const details = dateDetails ? sessionRowDetails(sessions, untitledLabel) : new Map<string, string>()
+  const details = dateDetails ? sessionRowDetails(sessions, untitledLabel, localTime) : new Map<string, string>()
   const rows: SessionRailSubItem<TIcon>[] = sessions.map((session) => ({
     id: session.id,
     label: sessionLabel(session, untitledLabel),

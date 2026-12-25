@@ -16055,6 +16055,12 @@
           "doc": "Server-authorized identities."
         },
         {
+          "name": "NativeCompletionRegistration",
+          "kind": "interface",
+          "signature": "interface NativeCompletionRegistration",
+          "doc": "The registered owner, as the request that registered it uses it."
+        },
+        {
           "name": "nativeCompletionTerminalTrace",
           "kind": "function",
           "signature": "(checkpoint: NativeCompletionCheckpoint, endedAt: number, error?: string | undefined) => TurnTraceSnapshot",
@@ -18986,6 +18992,12 @@
           "doc": "A fenced `PrewarmClaimStore` backed by one D1 table."
         },
         {
+          "name": "createD1ReuseStore",
+          "kind": "function",
+          "signature": "(db: ReuseStateD1Like, options?: { table?: string | undefined; }) => ReuseStateStore",
+          "doc": "A store over one D1 table, for a product whose boxes sit idle longer than a cache keeps an entry."
+        },
+        {
           "name": "createD1WarmLeaseStore",
           "kind": "function",
           "signature": "(db: WarmLeaseD1Like, options?: { table?: string | undefined; }) => WarmLeaseStore",
@@ -19112,6 +19124,12 @@
           "doc": "Default wait for a box to reach `running`."
         },
         {
+          "name": "DEFAULT_REUSE_STATE_TABLE",
+          "kind": "const",
+          "signature": "\"sandbox_reuse_state\"",
+          "doc": null
+        },
+        {
           "name": "DEFAULT_SANDBOX_RESOURCES",
           "kind": "const",
           "signature": "SandboxResourceConfig",
@@ -19193,7 +19211,7 @@
           "name": "EnsureWorkspaceSandboxOptions",
           "kind": "interface",
           "signature": "interface EnsureWorkspaceSandboxOptions",
-          "doc": "Define options for ensuring a workspace sandbox with provisioning and progress handling"
+          "doc": null
         },
         {
           "name": "ENV_TOTAL_MAX_BYTES",
@@ -19502,6 +19520,12 @@
           "doc": "Create the turn's isolated session if needed and prepare the exact backend it will send."
         },
         {
+          "name": "previewWorkspaceSandbox",
+          "kind": "function",
+          "signature": "(shell: SandboxRuntimeConfig, options: Pick<EnsureWorkspaceSandboxOptions, \"workspaceId\" | \"userId\" | \"trace\" | \"harnes…",
+          "doc": "Read the box last used for this workspace, for a caller that may not use it yet: its state, and the egress policy a reuse would check."
+        },
+        {
           "name": "PREWARM_CLAIM_TABLE_DDL",
           "kind": "const",
           "signature": "\"CREATE TABLE IF NOT EXISTS sandbox_prewarm_claims (\\n key TEXT PRIMARY KEY,\\n expires_at INTEGER NOT NULL\\n)\"",
@@ -19694,6 +19718,12 @@
           "doc": "Run `attempt` until it succeeds, it fails with something this policy does not consider transient, or a transient failure outlasts the deadline."
         },
         {
+          "name": "REUSE_STATE_TABLE_DDL",
+          "kind": "const",
+          "signature": "\"CREATE TABLE IF NOT EXISTS sandbox_reuse_state (\\n name TEXT PRIMARY KEY,\\n state TEXT NOT NULL,\\n updated_at INTEGER…",
+          "doc": "Paste into a migration."
+        },
+        {
           "name": "ReuseCacheLike",
           "kind": "interface",
           "signature": "interface ReuseCacheLike",
@@ -19704,6 +19734,12 @@
           "kind": "interface",
           "signature": "interface ReuseChecks",
           "doc": "What isolates share about a running box: its id and the checks a reuse may trust (see `ReuseChecks` in `./index`)."
+        },
+        {
+          "name": "ReuseStateD1Like",
+          "kind": "interface",
+          "signature": "interface ReuseStateD1Like",
+          "doc": "The slice of a D1 database this store uses; a real `D1Database` satisfies it."
         },
         {
           "name": "ReuseStateStore",
@@ -20562,6 +20598,12 @@
           "kind": "type",
           "signature": "type WorkspaceSandboxOriginalRecoveryResult",
           "doc": null
+        },
+        {
+          "name": "WorkspaceSandboxPreview",
+          "kind": "interface",
+          "signature": "interface WorkspaceSandboxPreview",
+          "doc": "The box last used for a workspace, as `previewWorkspaceSandbox` read it."
         },
         {
           "name": "WorkspaceSandboxRecoveryAction",
@@ -22411,6 +22453,12 @@
           "doc": "Display title for a session row — trims, and falls back rather than rendering an empty row the user cannot aim at."
         },
         {
+          "name": "SessionLocalTime",
+          "kind": "type",
+          "signature": "type SessionLocalTime",
+          "doc": "Writes a moment on the reader's clock: `useLocalTime()` from `@tangle-network/ui/hooks`."
+        },
+        {
           "name": "SessionPage",
           "kind": "interface",
           "signature": "interface SessionPage",
@@ -22449,7 +22497,7 @@
         {
           "name": "sessionRowDetails",
           "kind": "function",
-          "signature": "(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>",
+          "signature": "(sessions: readonly SessionSummary[], untitled?: string, localTime?: SessionLocalTime | undefined) => Map<string, strin…",
           "doc": "Distinguish sessions whose titles look alike in a narrow list."
         },
         {

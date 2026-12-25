@@ -24,7 +24,9 @@ agent_app.turn                       wall time of the turn; coverage and time pe
 │  └─ sandbox.exec                   the command, sent with the turn's trace id
 ├─ produce.setup                     the product producer's own time before its first event: its keys, reads, prompt, a box it resolves itself
 ├─ produce.settle                    after its last event until its stream ends: the cleanup it runs before returning (revocations, a charge)
-├─ sandbox.claim                     ensureWorkspaceSandbox: its steps are children (credentials, get_running or list_running, egress, liveness, finalize, resume, create, wait_running)
+├─ sandbox.preview                   previewWorkspaceSandbox: the box and its egress policy read beside authorize, before anything may be woken
+├─ sandbox.claim                     ensureWorkspaceSandbox: its steps are children (credentials, preview, get_running or list_running, egress, liveness, finalize, resume, create, wait_running)
+├─ completion.admit | .workflow | .handoff   createNativeCompletionOwner: the durable admission row, the Workflow's creation, the route's hand-over
 ├─ sandbox.lease.*                   the foreground provisioning lease a product's single-flight takes: inspect, acquire, release
 ├─ sandbox.spend.*                   the spend seam around the claim: before_provision, observe
 ├─ sandbox.prompt                    the in-box lane
@@ -57,7 +59,9 @@ A span records metadata only: ids, durations, status codes, model names and toke
 
 ## The claim of a reused box
 
-A reuse asks the platform for the box this isolate used last under that name (`sandbox.ensure.get_running`), and lists every running box (`list_running`) only when that id is gone, stopped or renamed.
+A reuse asks the platform for the box last used under that name (`sandbox.ensure.get_running`), and lists every running box (`list_running`) only when that id is unknown, gone or renamed. One found stopped is resumed at once, with neither list. The id is remembered in `reuseState`: the runtime's cache keeps it 15 minutes, and `createD1ReuseStore(env.DB)` (table `REUSE_STATE_TABLE_DDL`) until the box is replaced, which is what a product whose chats come hours apart needs.
+
+To claim sooner, start `previewWorkspaceSandbox` once the caller is identified and `ensureWorkspaceSandbox(shell, { preview })` in `afterAuthorize`, once they are allowed. The preview only reads, so a refused turn wakes and charges nothing. When the turn's model key is still being made, give the shell `providerAtCreate`: only a new box waits for it.
 For ten minutes after a check passed on a box, the same reuse skips it: the exec probe (`liveness`), the egress read, the runtime environment push and the deferred-corpus marker read.
 A request is not promised the isolate that served the last one (eight consecutive Legal turns found no check from the turn before), so the box id and its checks are also kept in the Workers Cache API under the box name (`SandboxRuntimeConfig.reuseState` replaces it; `null` keeps them in the isolate): one read when the isolate has not seen the box, a write only when a check changed.
 The checks belong to the box's identity, its `startedAt` and `filesystemIncarnationId` (the Sandbox API reports no `startedAt` today); a box that is not running when read, a resume, a delete and a failed probe forget them.
