@@ -1,6 +1,10 @@
 // Proof only: the theme's browser test passes on this head, and fails without each of the two changes.
 import { spawn } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { chromium } from 'playwright'
+
+// Without a browser nothing below means anything, so that is known first.
+await (await chromium.launch()).close()
 
 const started = Date.now(), problems = []
 /** `wanted` is what a failing run must say; without it the command must succeed. */
