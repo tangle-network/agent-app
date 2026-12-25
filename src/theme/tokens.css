@@ -81,7 +81,7 @@
     --radius-md: calc(var(--radius-base) * var(--agent-app-radius-md-factor));
     --radius-lg: var(--radius-base);
     --radius-xl: calc(var(--radius-base) * var(--agent-app-radius-xl-factor));
-    --radius-2xl: calc(var(--radius-lg) + var(--radius-md));
+    --radius-2xl: calc(var(--radius-base) * 4 / 3);
     --radius-3xl: calc(var(--radius-xl) + var(--radius-lg));
 
     /* A studio notice, not a shared palette role. */

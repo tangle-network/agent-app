@@ -105,11 +105,12 @@ function adapters(own, inherited = darkValues) {
   if (['sm', 'md', 'lg', 'xl'].some((size) => `--radius-${size}` in own)) {
     const sizes = Object.fromEntries(['sm', 'md', 'lg', 'xl'].map((size) => {
       const value = resolve(defs[`--radius-${size}`], defs)
-      if (!/^\d+(?:\.\d+)?px$/.test(value)) throw new Error(`Unsupported canonical radius unit: ${value}`)
-      return [size, Number.parseFloat(value)]
+      const unit = /^\d*\.?\d+(px|rem)$/.exec(value)?.[1]
+      if (!unit) throw new Error(`Unsupported canonical radius unit: ${value}`)
+      return [size, Number.parseFloat(value) * (unit === 'rem' ? 16 : 1)]
     }))
     if (!(sizes.lg > 0)) throw new Error('Canonical radius-lg must be positive')
-    result['--agent-app-radius-lg'] = defs['--radius-lg']
+    result['--agent-app-radius-lg'] = resolve(defs['--radius-lg'], defs)
     for (const size of ['sm', 'md', 'xl']) result[`--agent-app-radius-${size}-factor`] = round(sizes[size] / sizes.lg)
   }
   return result
