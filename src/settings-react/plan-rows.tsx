@@ -279,15 +279,17 @@ function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; ste
   </li>
 }
 
-function ConnectedRow({ provider, plan, plans, step, flow, apps, errand, onUse }: {
+/** `renew` is where its login can be renewed, when there is a reason to. */
+function ConnectedRow({ provider, plan, plans, step, flow, apps, errand, onUse, renew }: {
   provider: ModelPlanProvider; plan: ModelPlan; plans: Plans; step: PlanStep; flow: PlanSignInFlow; apps?: PlanApps; errand?: PlanErrand; onUse: (planId: string) => void
+  renew?: true | string
 }) {
   // A named connection keeps its name. The rest go by the vendor's.
   const name = plan.displayName || provider.label, key = plan.kind === 'api-key'
   const works = !plan.unavailableReason, active = step.at !== 'idle' && step.at !== 'connected'
-  const press = !works && typeof plan.reconnect === 'string' ? <Button asChild className={PRESS}>
-      <a data-plan-first href={plan.reconnect} target="_blank" rel="noreferrer" aria-label={'Reconnect ' + name}>Reconnect<ArrowUpRight aria-hidden/></a></Button>
-    : active || (!works && plan.reconnect) ? <RowActions step={step} provider={provider} flow={flow} plan={plan}/>
+  const press = typeof renew === 'string' ? <Button asChild className={PRESS}>
+      <a data-plan-first href={renew} target="_blank" rel="noreferrer" aria-label={'Reconnect ' + name}>Reconnect<ArrowUpRight aria-hidden/></a></Button>
+    : active || renew ? <RowActions step={step} provider={provider} flow={flow} plan={plan}/>
     : works && errand?.use && <Button type="button" data-plan-first className={PRESS} onClick={() => onUse(plan.id)}>{errand.use}</Button>
   return <li data-plan={provider.id} data-connection={plan.id} data-active={active} data-step={step.at} tabIndex={-1} className={ROW}>
     <Mark provider={provider} connected={works || step.at === 'connected'}/>
@@ -348,7 +350,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
   plans: Plans; data: ModelPlansDocument; apps?: PlanApps; errand?: PlanErrand
   /** Shows only what can be added. Whatever is added ends the errand. */
   adding?: boolean
-  /** Shows only this saved plan. */
+  /** Shows only this saved plan, with Reconnect even while it works. */
   only?: string
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -435,6 +437,8 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
   const rowOf = (plan: ModelPlan) => <ConnectedRow key={plan.id} plan={plan} plans={plans} step={stepOf(plan.provider, plan.id)} flow={flow} apps={apps}
     // A plan whose vendor left the list is still the person's to see and disconnect.
     provider={providers.find(({ id }) => id === plan.provider) ?? { id: plan.provider, label: plan.displayName, kind: plan.kind }}
+    // Shown alone, a plan that works can be renewed too, once: that is what its row was opened for.
+    renew={plan.unavailableReason || (only && !joinedId) ? plan.reconnect : undefined}
     errand={errand && (!errand.providers || isWanted(plan.provider)) ? errand : undefined} onUse={id => void end(id)}/>
   const connect = <PlanTiles label="Connect a plan" providers={tiles} flow={flow}/>
   return <TooltipProvider><div ref={root} tabIndex={-1} className="@container/plans grid min-w-0 gap-3 outline-none">

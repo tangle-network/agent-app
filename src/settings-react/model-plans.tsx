@@ -19,7 +19,7 @@ export interface ModelPlan {
   canRevoke: boolean
   /** Why it stopped, in one sentence. Unset while it works. */
   unavailableReason?: string
-  /** Once it stopped: true when its login can be renewed here, or the address of the page that can renew it. */
+  /** True when its login can be renewed here, or the address of the page that can renew it. Its row offers that once it stopped. */
   reconnect?: true | string
   model?: string
   models?: string[]

@@ -4,7 +4,7 @@
 
 Source: `src/settings-react/index.ts`
 
-54 exports.
+63 exports.
 
 ### `AgentAccessConnection`
 
@@ -116,6 +116,22 @@ interface ConfirmChange
 
 ```ts
 interface ConnectionSource
+```
+
+### `ConnectPlans`
+
+`function` — The plans, without a card around them: for a dialog, or a page that draws its own.
+
+```ts
+({ plans, apps, errand, adding, only }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocum…
+```
+
+### `continuePlanWindow`
+
+`function` — For the page an app's own consent returns to, inside the small window: waits for the vendor's address from the page behind it, copies the vendor's code when there is one, and goes there.
+
+```ts
+(show: (words: string, code?: string | undefined) => void) => () => void
 ```
 
 ### `DeleteCount`
@@ -230,6 +246,14 @@ interface ModelPlan
 ({ plans, manageHref, computeNotice }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocume…
 ```
 
+### `ModelPlanProvider`
+
+`interface`
+
+```ts
+interface ModelPlanProvider
+```
+
 ### `ModelPlansDocument`
 
 `interface`
@@ -240,10 +264,58 @@ interface ModelPlansDocument
 
 ### `ModelPlansSection`
 
-`function`
+`function` — The settings card: every plan, and below them which one conversations use, where the server keeps such a choice.
 
 ```ts
-({ plans, computeNotice }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocument | null; s…
+({ plans, title, computeNotice, apps, errand, choose }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data:…
+```
+
+### `PlanApp`
+
+`interface`
+
+```ts
+interface PlanApp
+```
+
+### `PlanApps`
+
+`interface` — Which of the person's apps may use a plan.
+
+```ts
+interface PlanApps
+```
+
+### `PlanErrand`
+
+`interface` — Why the person came here, when something is waiting for a plan.
+
+```ts
+interface PlanErrand
+```
+
+### `PlanSignIn`
+
+`interface` — A vendor's own sign-in, run by the server on a computer that belongs to the person.
+
+```ts
+interface PlanSignIn
+```
+
+### `PlanSignInNext`
+
+`type` — What the one button after a problem does: start over, open the vendor again, bring the code again, or get a plan.
+
+```ts
+type PlanSignInNext
+```
+
+### `PlanSignInState`
+
+`type` — One person's sign-in to a vendor's plan, from the press to the connected row.
+
+```ts
+type PlanSignInState
 ```
 
 ### `providerSource`
@@ -419,7 +491,7 @@ interface TimezonePickerProps
 `function` — A model plan selection belongs to the signed-in account.
 
 ```ts
-({ endpoint, enabled, refreshOnFocus, request }?: { endpoint?: string | undefined; enabled?: boolean | undefined; refre…
+({ endpoint, connectionsPath, enabled, refreshOnFocus, request, load }?: { endpoint?: string | undefined; enabled?: boo…
 ```
 
 ### `useSettingField`

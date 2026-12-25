@@ -128,17 +128,16 @@ vendor.listen(0, '127.0.0.1')
 await Promise.all([once(server, 'listening'), once(vendor, 'listening')])
 const origin = `http://127.0.0.1:${server.address().port}`, vendorOrigin = `http://localhost:${vendor.address().port}`
 
-const browser = await chromium.launch({ headless: true })
 const results = [], errors = []
 
-/** One person at one screen, with a server of their own. */
+/** One person at one screen, with a server and a browser of their own: every page of one browser shares its clipboard. */
 async function person(name, { width = 1440, theme = 'light', backend = {}, query = '', slowReads, clipboard = true, film = false, setup }, run) {
   if (only && !name.includes(only)) return
   const key = name.replace(/\W+/g, '-') + '-' + width + '-' + theme, phone = width < 600, tag = `${name.replace(/\W+/g, '-')}-${width}-${theme}`
   const held = { slowReads, backend: createPlansBackend({ startMs: 500, vendorPage: (id, provider) => `${vendorOrigin}/${key}/${id}?provider=${provider}`,
     ...backend, says: { openrouter: { keyPage: vendorOrigin + '/keys?for=proof#new' }, ...backend.says }, ...(backend.consent && { consent: `/${key}-consent` }) }) }
   backends.set(key, held)
-  const size = { width, height: phone ? 844 : 900 }
+  const size = { width, height: phone ? 844 : 900 }, browser = await chromium.launch({ headless: true })
   const context = await browser.newContext({ viewport: size, colorScheme: theme, reducedMotion: 'reduce', ...(phone && { isMobile: true, hasTouch: true }),
     ...(film && films && { recordVideo: { dir: path.join(temp, 'film'), size } }) })
   if (clipboard) await Promise.all([origin, vendorOrigin].map(site => context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: site })))
@@ -166,6 +165,7 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
   const video = page.video()
   await context.close()
   if (video) await video.saveAs(path.join(output, `${tag}.webm`))
+  await browser.close()
 }
 
 const connected = (row, name) => expect(row.getByRole('button', { name: 'Disconnect ' + name })).toBeVisible({ timeout: 15_000 })
@@ -397,6 +397,13 @@ const cases = [
     assert.equal(backend.requests.filter(line => line === 'POST ').length, 1)
     await shot('connected')
   }],
+  ['renew one that works', { query: 'only=plan_0001', backend: { connected: ['codex'] }, setup: (_, held) => held.backend.end('codex', '') }, async ({ page, row, press, popup }) => {
+    await expect(row('codex')).toContainText('Runs GPT-5.6-codex')
+    await approve(await popup(() => press(row('codex').getByRole('button', { name: 'Reconnect ChatGPT' }))))
+    await expect(page.getByText('ChatGPT is connected.')).toBeAttached({ timeout: 15_000 })
+    await expect(row('codex').getByRole('button', { name: /^Reconnect/ })).toHaveCount(0)
+    await expect(page.locator('[data-connection=plan_0001]')).toHaveCount(1)
+  }],
   // A play waits for the plan that stopped, in a dialog that otherwise only adds: that plan is renewed, not a second one added.
   ['reconnect, a play is waiting', { query: 'errand&bare&adding', backend: { connected: ['codex', 'claude-subscription'] },
     setup: (_, held) => held.backend.end('claude-subscription', 'You were signed out at Claude.') }, async ({ page, row, press, shot, popup }) => {
@@ -593,7 +600,6 @@ try {
   const queue = [...cases]
   await Promise.all(Array.from({ length: Math.min(8, Math.max(3, os.availableParallelism())) }, async () => { for (let next = queue.shift(); next; next = queue.shift()) await person(...next) }))
 } finally {
-  await browser.close()
   server.close()
   vendor.close()
   await rm(temp, { recursive: true, force: true })

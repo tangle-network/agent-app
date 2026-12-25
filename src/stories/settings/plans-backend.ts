@@ -179,9 +179,9 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
     answerOf: (id: string) => open.get(id)?.answer,
     codeOf: (id: string) => open.get(id)?.signIn.open?.code,
     consent() { consented = true },
-    /** A login the vendor ended, or a plan that stopped answering, and where it can be renewed. */
+    /** A login the vendor ended, or a plan that stopped answering, and where it can be renewed. Without a reason it still works. */
     end(provider: string, reason: string, reconnect: ModelPlan['reconnect'] | null = true) {
-      plans = plans.map(item => item.provider === provider ? { ...item, unavailableReason: reason, reconnect: reconnect ?? undefined } : item)
+      plans = plans.map(item => item.provider === provider ? { ...item, unavailableReason: reason || undefined, reconnect: reconnect ?? undefined } : item)
     },
     apps: {
       read: async (planId: string) => [...grants.get(planId) ?? []].map(([id, allowed]) => ({ id, name: id === 'disco' ? 'Disco' : 'GTM', allowed })),
