@@ -36,8 +36,12 @@ export interface ModelPlanProvider {
   account?: string
   /** The vendor's page where the person makes the key. */
   keyPage?: string
-  /** Why this account can't connect it now, in place of the button. `href` is the way out, when there is one. */
-  unavailable?: { said: string; label?: string; href?: string }
+  /** What to copy, in the vendor's words, where a key is not what it is called: "The token that claude setup-token prints". */
+  keyHint?: string
+  /** One sentence to read before connecting it, such as the vendor's own condition. It never blocks. */
+  note?: string
+  /** What the person has to do before it can be connected. The link takes the place of the button. */
+  first?: { said: string; label: string; href: string }
 }
 export interface ModelPlansDocument {
   plans: ModelPlan[]

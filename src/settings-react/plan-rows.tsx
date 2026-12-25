@@ -78,7 +78,7 @@ function IconAction({ name, icon, onPress }: { name: string; icon: ReactNode; on
 /** What the row says at each step. One short line. */
 function lineOf(step: PlanStep, provider: ModelPlanProvider): string {
   switch (step.at) {
-    case 'idle': return provider.unavailable?.said ?? provider.account ?? ''
+    case 'idle': return provider.first?.said ?? provider.account ?? ''
     case 'account': return step.blocked ? 'Your browser blocked the window.' : step.back ? 'Not finished yet.' : 'Allow it in the window that opened.'
     case 'opening': return 'Opening the sign-in…'
     case 'checking': return 'Checking your plan…'
@@ -89,7 +89,8 @@ function lineOf(step: PlanStep, provider: ModelPlanProvider): string {
       if (step.note) return step.note
       if (step.field) return 'Your browser keeps the clipboard closed. Paste it here.'
       if (step.code) return (step.back ? 'Not finished yet. ' : '') + (step.copied ? 'Code copied. Paste it in the window.' : 'Type this code in the window.')
-      if (step.wantsAnswer && provider.how !== 'sign-in') return step.opens ? 'Make a key in the window and copy it.' : `Copy your ${provider.label} key.`
+      if (step.wantsAnswer && provider.how !== 'sign-in') return provider.keyHint ? provider.keyHint + '. Copy it.'
+        : step.opens ? 'Make a key in the window and copy it.' : `Copy your ${provider.label} key.`
       if (step.wantsAnswer) return 'Approve it in the window, then copy the code it shows.'
       return step.back ? 'Not finished yet.' : 'Approve it in the window.'
     }
@@ -122,9 +123,8 @@ function PasteField({ provider, onAnswer }: { provider: ModelPlanProvider; onAns
 
 /** The buttons of a row that is not connected. The first stays the same element through every step, so focus stays too. */
 function RowActions({ step, provider, flow, plan }: { step: PlanStep; provider: ModelPlanProvider; flow: PlanSignInFlow; plan?: ModelPlan }) {
-  const { unavailable } = provider
-  if (step.at === 'idle' && unavailable) return unavailable.href ? <Button asChild variant="outline" className={TOUCH}>
-    <a data-plan-first href={unavailable.href} target="_blank" rel="noreferrer">{unavailable.label}<ArrowUpRight aria-hidden/></a></Button> : null
+  if (step.at === 'idle' && provider.first) return <Button asChild className={TOUCH}>
+    <a data-plan-first href={provider.first.href} target="_blank" rel="noreferrer">{provider.first.label}<ArrowUpRight aria-hidden/></a></Button>
   // The mark says it. The list's next read puts the connected plan here.
   if (step.at === 'connected' && !plan) return null
   const blocked = step.at === 'waiting' || step.at === 'account' ? step.blocked : undefined
@@ -208,6 +208,7 @@ function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; ste
       <h3 className="text-base font-semibold leading-6 text-foreground [overflow-wrap:anywhere]">{provider.label}</h3>
       {/* One region for the whole wait: a reader hears each line as it changes. */}
       <div role={stopped ? 'alert' : 'status'} className={TEXT + ' text-muted-foreground'}>{line}</div>
+      {step.at === 'idle' && provider.note && <p className={TEXT + ' text-muted-foreground'}>{provider.note}</p>}
     </div>
     <div className={'flex items-center justify-end gap-1.5' + (active ? ' @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start @max-[34rem]/plans:pl-13.5' : '')}>
       <RowActions step={step} provider={provider} flow={flow}/>
@@ -357,7 +358,7 @@ export function PlanRows({ plans, data, apps, errand, adding }: {
   const subscriptions = others.filter(provider => provider.kind !== 'api-key' && !(adding && active !== provider.id && works(provider)))
   const first = wanted.length ? wanted : subscriptions, rest = wanted.length ? subscriptions : []
   const used = adding ? [] : keys.filter(provider => data.plans.some(plan => plan.provider === provider.id)), unused = keys.filter(provider => !used.includes(provider))
-  const again = (adding ? others : all).filter(provider => provider.kind !== 'api-key' && !provider.unavailable && (adding || provider.how === 'sign-in') && active !== provider.id && works(provider))
+  const again = (adding ? others : all).filter(provider => provider.kind !== 'api-key' && !provider.first && (adding || provider.how === 'sign-in') && active !== provider.id && works(provider))
   const ul = 'grid min-w-0 gap-1'
   return <TooltipProvider><div ref={root} tabIndex={-1} className="@container/plans grid min-w-0 gap-3 outline-none">
     {(errand?.said || errand?.note) && <div role="note" className="mx-3 grid gap-0.5">

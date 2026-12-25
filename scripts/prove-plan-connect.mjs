@@ -299,14 +299,17 @@ const cases = [
     await connected(row('claude-subscription'), 'Claude')
   }],
   ...[1440, 390].map(width => ['only what can be added', { width, theme: width === 390 ? 'dark' : 'light', query: 'adding&bare',
-    backend: { connected: ['codex'], keys: true, closed: { grok: { said: 'Not open to your account yet.' }, 'kimi-code': { said: 'Your sign-in has ended.', label: 'Sign in again', href: 'https://example.com/' } } } }, async ({ page, row, press, shot, popup }) => {
+    backend: { connected: ['codex'], keys: true, says: { grok: { note: 'Uses the same limits as the vendor’s own app.' }, 'zai-coding-plan': { keyHint: 'The key under API keys' }, 'kimi-code': { first: { said: 'Your sign-in has ended.', label: 'Sign in again', href: 'https://example.com/' } } } } }, async ({ page, row, press, shot, popup }) => {
     // Connected already, so it is not in the list. It is there as another account.
     await expect(row('codex')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Disconnect/ })).toHaveCount(0)
-    await expect(row('grok')).toContainText('Not open to your account yet.')
-    await expect(row('grok').getByRole('button')).toHaveCount(0)
+    // A vendor's condition is beside the button and never in its way.
+    await expect(row('grok')).toContainText('Uses the same limits as the vendor’s own app.')
+    await expect(row('grok').getByRole('button', { name: 'Connect Grok' })).toBeEnabled()
     await expect(row('kimi-code').getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', 'https://example.com/')
     await shot('1-list')
+    await press(row('zai-coding-plan').getByRole('button', { name: 'Connect GLM Coding Plan' }))
+    await expect(row('zai-coding-plan')).toContainText('The key under API keys. Copy it.')
     await press(page.getByRole('button', { name: 'Add another account' }))
     const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
     await approve(opened)

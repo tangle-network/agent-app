@@ -32,8 +32,8 @@ export const SignedOutAtTheVendor: Story = { args: { connected: ['claude-subscri
 export const WithApiKeys: Story = { args: { connected: ['codex'], keys: true } }
 /** ChatGPT has no paid plan, Kimi's code runs out, Grok is not open to this account, Copilot was signed out. */
 export const EachProblem: Story = { args: { cases: { codex: 'no-plan', 'kimi-code': 'expires', grok: 'refused', 'github-copilot': 'signed-out' } } }
-/** For a dialog over a list of what is connected: ChatGPT is, so it is only another account here. Claude says why it can't be added. */
-export const OnlyWhatCanBeAdded: Story = { args: { adding: true, connected: ['codex'], keys: true, closed: { 'claude-subscription': { said: 'Not open to your account yet.' } } } }
+/** For a dialog over a list of what is connected: ChatGPT is, so it is only another account here. Grok has a sentence to read first. */
+export const OnlyWhatCanBeAdded: Story = { args: { adding: true, connected: ['codex'], keys: true, says: { grok: { note: 'Uses the same limits as the vendor’s own app.' } } } }
 /** A play waits for a plan: it comes first, and the page goes back by itself. */
 export const APlayIsWaiting: Story = { args: { bare: true, errand: {
   said: '“Tiny sailing” is waiting for a Claude plan.', note: 'Machinist’s plays can use this plan too.', providers: ['claude-subscription'],
