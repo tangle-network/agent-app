@@ -322,7 +322,7 @@ export function HubApprovalDock({ items, onDecide, resolveRevisionDigest, permis
     <section
       aria-label={active.phase === 'unknown' ? 'Action may have run' : 'Waiting for your approval'}
       data-hub-approval-dock={active.id}
-      {/* the app the action is about; one without a colour stays grey */ ...appColor(presentation.provider.id)}
+      {...appColor(presentation.provider.id)}
       className={`overflow-hidden rounded-2xl border-2 bg-card shadow-md ${active.phase === 'unknown' ? 'border-[var(--surface-warning-border)]' : 'border-[var(--app-frame,hsl(var(--border)))]'} ${className}`}
     >
       {queue.length > 1 ? (
