@@ -8,7 +8,7 @@
  */
 
 import { focusRing } from "@tangle-network/ui/utils";
-import { PanelRight } from "lucide-react";
+import { MessageSquare, PanelRight } from "lucide-react";
 import type { CSSProperties, Ref } from "react";
 import { useOptionalAssistantLauncher } from "./launcher";
 import { useMediaQuery } from "./usePanelPrefs";
@@ -33,6 +33,10 @@ export interface AssistantPanelToggleProps {
   open?: boolean;
   /** Override the launcher's toggle (the panel header passes its `onClose`). */
   onToggle?: () => void;
+  /** Words on the control, so it says what it opens. A verb the name can finish:
+   *  "Ask" is read out as "Ask the assistant". Without it the control is the
+   *  panel glyph alone. */
+  label?: string;
   className?: string;
   style?: CSSProperties;
   buttonRef?: Ref<HTMLButtonElement>;
@@ -41,6 +45,7 @@ export interface AssistantPanelToggleProps {
 export function AssistantPanelToggle({
   open: openOverride,
   onToggle,
+  label: words,
   className,
   style,
   buttonRef,
@@ -48,7 +53,12 @@ export function AssistantPanelToggle({
   const launcher = useOptionalAssistantLauncher();
   const open = openOverride ?? launcher?.open ?? false;
   const toggleAssistant = onToggle ?? launcher?.toggleAssistant;
-  const label = open ? "Close assistant" : "Open assistant";
+  const label = open
+    ? "Close assistant"
+    : words
+      ? `${words} the assistant`
+      : "Open assistant";
+  const Glyph = words ? MessageSquare : PanelRight;
   // A touch screen has no keyboard shortcut to advertise.
   const touch = useMediaQuery("(pointer: coarse)", false);
   return (
@@ -63,9 +73,14 @@ export function AssistantPanelToggle({
       aria-keyshortcuts="Meta+E Control+E"
       title={touch ? label : `${label} (${assistantShortcutLabel()})`}
       style={style}
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--accent-surface-soft)] hover:text-foreground ${focusRing} ${className ?? ""}`}
+      className={`flex h-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[var(--accent-surface-soft)] hover:text-foreground ${
+        words
+          ? "gap-1.5 px-2 font-medium text-foreground text-sm"
+          : "w-8 text-muted-foreground"
+      } ${focusRing} ${className ?? ""}`}
     >
-      <PanelRight aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+      <Glyph aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+      {words}
     </button>
   );
 }

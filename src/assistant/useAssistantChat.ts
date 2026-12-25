@@ -60,6 +60,12 @@ export interface UseAssistantChatOptions {
    */
   onWorkflowMutation?: () => void;
   /**
+   * Called each time the server answers an approval, with the tool's name, so
+   * the host can read again whatever the page shows of it. The action may have
+   * changed all of what was asked, part of it, or nothing.
+   */
+  onActionSettled?: (toolName: string) => void;
+  /**
    * Called when the user activates a proposal requirement's connect affordance.
    * The host runs whatever connect flow it owns — an OAuth popup, an api-key
    * modal, an app install — and resolves whether the requirement is now
@@ -81,14 +87,17 @@ export interface UseAssistantChatOptions {
 
 const EMPTY_IDS: ReadonlySet<string> = new Set();
 
-/** Confirmed tools whose success changes the caller's workflow set — on success
- *  the Workflows page is signaled to refetch so the result appears without a
+/** Confirmed tools whose success changes what the Workflows page shows — on
+ *  success the page is signaled to refetch so the result appears without a
  *  manual reload. */
 const WORKFLOW_MUTATING_TOOLS: ReadonlySet<string> = new Set([
   "create_workflow",
   "author_workflow",
   "update_workflow",
   "set_workflow_enabled",
+  "rollback_workflow",
+  "run_workflow",
+  "cancel_workflow_run",
 ]);
 
 /** Showing the page again without a load leaves its words where they were. */
@@ -255,6 +264,8 @@ export function useAssistantChat(
   // stable identities while still calling the latest-supplied handler.
   const onWorkflowMutationRef = useRef(options?.onWorkflowMutation);
   onWorkflowMutationRef.current = options?.onWorkflowMutation;
+  const onSettledRef = useRef(options?.onActionSettled);
+  onSettledRef.current = options?.onActionSettled;
   const onConnectRequirementRef = useRef(options?.onConnectRequirement);
   onConnectRequirementRef.current = options?.onConnectRequirement;
   const contextRef = useRef(options?.context ?? null);
@@ -391,7 +402,7 @@ export function useAssistantChat(
   const balanceRead = useCallback((balanceUsd: number) => dispatch({ type: "balance_read", balanceUsd }), []);
 
   const confirm = useCallback((proposal: PendingProposal) => confirmAssistantChatProposal(proposal,
-    { dispatch, confirmingRef, setConfirmingIds, confirmSeqRef, clientRef, onWorkflowMutationRef }), []);
+    { dispatch, confirmingRef, setConfirmingIds, confirmSeqRef, clientRef, onWorkflowMutationRef, onSettledRef }), []);
 
   const cancel = useCallback((proposal: PendingProposal) => cancelAssistantChatProposal(proposal, { confirmingRef, dispatch }), []);
 
@@ -554,11 +565,12 @@ function startAssistantChatStream(text: string, deliveryMode: AssistantDeliveryM
 
 
 async function confirmAssistantChatProposal(proposal: PendingProposal, { dispatch, confirmingRef,
-  setConfirmingIds, confirmSeqRef, clientRef,
-  onWorkflowMutationRef }: { dispatch: (action: Parameters<typeof assistantReducer>[1]) => void;
+  setConfirmingIds, confirmSeqRef, clientRef, onWorkflowMutationRef,
+  onSettledRef }: { dispatch: (action: Parameters<typeof assistantReducer>[1]) => void;
   confirmingRef: { current: Set<string> }; setConfirmingIds: (ids: ReadonlySet<string>) => void;
   confirmSeqRef: { current: number };
-    clientRef: { current: ReturnType<typeof useAssistantClient> }; onWorkflowMutationRef: { current: UseAssistantChatOptions['onWorkflowMutation'] } }) {
+    clientRef: { current: ReturnType<typeof useAssistantClient> }; onWorkflowMutationRef: { current: UseAssistantChatOptions['onWorkflowMutation'] };
+    onSettledRef: { current: UseAssistantChatOptions['onActionSettled'] } }) {
     const pid = proposal.proposalId;
     if (!pid) {
       dispatch({
@@ -586,6 +598,10 @@ async function confirmAssistantChatProposal(proposal: PendingProposal, { dispatc
     const seq = confirmSeqRef.current;
     try {
       const result = await clientRef.current.confirmProposal(pid);
+      // Told on a failure too, since one approval can change two things and the
+      // first may have happened. Told even when the person has moved on to a new
+      // chat: the page beside it still shows what changed.
+      onSettledRef.current?.(proposal.name);
       if (confirmSeqRef.current !== seq) return;
       // A RETRYABLE failure (the workflow references an integration that isn't
       // connected): the server re-opened the proposal, so KEEP the card and show
@@ -602,7 +618,11 @@ async function confirmAssistantChatProposal(proposal: PendingProposal, { dispatc
         });
         return;
       }
-      const { statusText, error } = resolveConfirmation(proposal.name, result);
+      const { statusText, error } = resolveConfirmation(
+        proposal.name,
+        result,
+        proposal.display?.done,
+      );
       // On a clean success, retain the tool's output on the resolving status
       // message so the transcript can render a host card for it (e.g. a one-time
       // API-key reveal). Only for an ok, non-error confirm — a domain failure

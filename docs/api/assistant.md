@@ -4,7 +4,7 @@
 
 Source: `src/assistant/index.ts`
 
-69 exports.
+72 exports.
 
 ### `ASSISTANT_PANEL_ID`
 
@@ -67,7 +67,7 @@ type AssistantDeliveryMode
 `function`
 
 ```ts
-({ userId, context, floatingToggle, navigate, balanceUsd, refreshBalance, formatMoney, renderGraph, renderProviderIcon,…
+({ userId, context, floatingToggle, toggleLabel, intro, navigate, balanceUsd, showBalance, refreshBalance, formatMoney,…
 ```
 
 ### `AssistantDockProps`
@@ -76,6 +76,14 @@ type AssistantDeliveryMode
 
 ```ts
 interface AssistantDockProps
+```
+
+### `AssistantIntro`
+
+`interface` — What an empty conversation says and offers.
+
+```ts
+interface AssistantIntro
 ```
 
 ### `assistantIsThinking`
@@ -163,7 +171,7 @@ interface AssistantPanelProps
 `function`
 
 ```ts
-({ open: openOverride, onToggle, className, style, buttonRef, }: AssistantPanelToggleProps) => Element
+({ open: openOverride, onToggle, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => Element
 ```
 
 ### `AssistantPanelToggleProps`
@@ -276,6 +284,14 @@ interface ChatRequest
 
 ```ts
 type ChatRole
+```
+
+### `confirmedKeyCard`
+
+`function` — The key card for a `create_api_key` result that carries a secret; null for every other result.
+
+```ts
+(result: ConfirmedResult) => ReactNode
 ```
 
 ### `ConfirmedResult`
@@ -412,6 +428,14 @@ interface PendingProposal
 
 ```ts
 interface ProposalCardProps
+```
+
+### `ProposalDisplay`
+
+`interface` — What an approval card says, written by the server from the live resource.
+
+```ts
+interface ProposalDisplay
 ```
 
 ### `ReasoningEventData`

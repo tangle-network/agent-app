@@ -231,6 +231,65 @@ export const apiKeyProposal: PendingProposal = {
   args: { name: 'ci-runner', product: 'sandbox', budgetUsd: 25 },
 }
 
+/** Changes whose words the server wrote: before → after, code it will run, and
+ *  a deletion the card asks about twice. */
+export const describedProposals: PendingProposal[] = [
+  {
+    proposalId: 'prop-4',
+    callId: 'call-4',
+    name: 'update_sandbox',
+    args: { id: 'sbx_1' },
+    display: {
+      title: 'Change checkout-api',
+      confirmLabel: 'Approve',
+      rows: [
+        {
+          label: 'Can reach',
+          before: 'Package registries, GitHub and other developer hosts',
+          value: 'Only *.github.com, registry.npmjs.org, its models and Tangle',
+        },
+        { label: 'Spending limit', before: 'None', value: '$2.00 from now on' },
+        {
+          label: 'Restart',
+          value: 'It stops and starts again to take the limit. Running work ends; files stay.',
+        },
+      ],
+      done: 'Changed checkout-api.',
+    },
+  },
+  {
+    proposalId: 'prop-5',
+    callId: 'call-5',
+    name: 'add_startup_script',
+    args: {},
+    display: {
+      title: 'Add the script install-tools',
+      confirmLabel: 'Add',
+      rows: [{ label: 'Runs', value: 'When each new sandbox starts, as root' }],
+      code: 'set -e\napt-get update\napt-get install -y ffmpeg\nnpm install -g pnpm',
+      done: 'Added install-tools.',
+    },
+  },
+  {
+    proposalId: 'prop-6',
+    callId: 'call-6',
+    name: 'delete_sandboxes',
+    args: {},
+    display: {
+      title: 'Delete 3 sandboxes',
+      confirmLabel: 'Delete',
+      destructive: true,
+      rows: [
+        { label: 'old-demo', before: 'last used 41 days ago', value: 'deleted' },
+        { label: 'customer-import-nightly-staging-2 (team)', before: 'last used 9 days ago', value: 'deleted' },
+        { label: 'scratch', before: 'running', value: 'stopped and deleted' },
+        { label: 'Files', value: 'Deleted too. Saved snapshots can be restored for 30 days.' },
+      ],
+      done: 'Deleting 3 sandboxes.',
+    },
+  },
+]
+
 // ── Long history (scroll rhythm) ─────────────────────────────────────────────
 
 const LONG_THREAD_TURNS: ReadonlyArray<readonly [string, string]> = [
