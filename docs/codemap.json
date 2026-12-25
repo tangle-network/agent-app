@@ -30422,7 +30422,7 @@
           "name": "AgentSessionControls",
           "kind": "function",
           "signature": "(props: AgentSessionControlsProps) => Element",
-          "doc": null
+          "doc": "Who answers a chat: one button, and the one panel it opens."
         },
         {
           "name": "AgentSessionControlsProps",
@@ -31379,18 +31379,6 @@
           "doc": "Filled-segment count for a level: 0 for off/none (or an id the levels list does not carry); otherwise the level's position among the non-off choices scaled onto the meter, so the ladder reads low < m…"
         },
         {
-          "name": "EffortPicker",
-          "kind": "function",
-          "signature": "({ value, onChange, levels, label, id, disabled, fullWidth, variant, \"aria-describedby\": describedBy }: EffortPickerPro…",
-          "doc": null
-        },
-        {
-          "name": "EffortPickerProps",
-          "kind": "interface",
-          "signature": "interface EffortPickerProps",
-          "doc": null
-        },
-        {
           "name": "EMPTY_RECORD_GRID_OVERLAY",
           "kind": "const",
           "signature": "RecordGridOverlay",
@@ -32257,8 +32245,8 @@
         {
           "name": "ModelPicker",
           "kind": "function",
-          "signature": "(props: ModelPickerProps) => Element",
-          "doc": "The shared model list over a host's catalogue: a settings row, a form field or a small button opens it."
+          "signature": "({ models, value, priorityGroup, groups, recommendedLabel, renderProviderBadge, defaultOption, variant, triggerContent,…",
+          "doc": "The shared model list over a host's catalogue."
         },
         {
           "name": "ModelPickerProps",

@@ -55,8 +55,7 @@ it('is the list in a form too, with a default, and in the session’s controls w
   render(<AgentSessionControls models={[]} model="a" onModelChange={() => {}} harness="opencode" onHarnessChange={() => {}} effort="low" onEffortChange={() => {}}
     modelsError="" onModelsRetry={onRetry} />)
   fireEvent.click(document.querySelector('.tc-control')!)
-  fireEvent.click(document.querySelector('[data-opens="model"]')!)
   expect(screen.getByRole('alert').textContent).toContain('Couldn’t load the models.')
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(onRetry).toHaveBeenCalledOnce()
 })

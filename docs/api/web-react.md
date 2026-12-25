@@ -4,7 +4,7 @@
 
 Source: `src/web-react/index.tsx`
 
-669 exports.
+667 exports.
 
 ### `acceptRejectionReason`
 
@@ -296,7 +296,7 @@ interface AgentProfileViewerProps
 
 ### `AgentSessionControls`
 
-`function`
+`function` — Who answers a chat: one button, and the one panel it opens.
 
 ```ts
 (props: AgentSessionControlsProps) => Element
@@ -1574,22 +1574,6 @@ interface EffortLevel
 (levelId: string, levels?: readonly EffortLevel[]) => number
 ```
 
-### `EffortPicker`
-
-`function`
-
-```ts
-({ value, onChange, levels, label, id, disabled, fullWidth, variant, "aria-describedby": describedBy }: EffortPickerPro…
-```
-
-### `EffortPickerProps`
-
-`interface`
-
-```ts
-interface EffortPickerProps
-```
-
 ### `EMPTY_RECORD_GRID_OVERLAY`
 
 `const` — An overlay holding nothing.
@@ -2744,10 +2728,10 @@ interface MissionActivityLaneProps
 
 ### `ModelPicker`
 
-`function` — The shared model list over a host's catalogue: a settings row, a form field or a small button opens it.
+`function` — The shared model list over a host's catalogue.
 
 ```ts
-(props: ModelPickerProps) => Element
+({ models, value, priorityGroup, groups, recommendedLabel, renderProviderBadge, defaultOption, variant, triggerContent,…
 ```
 
 ### `ModelPickerProps`
