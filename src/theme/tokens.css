@@ -82,7 +82,7 @@
     --radius-lg: var(--radius-base);
     --radius-xl: calc(var(--radius-base) * var(--agent-app-radius-xl-factor));
     --radius-2xl: calc(var(--radius-base) * 4 / 3);
-    --radius-3xl: calc(var(--radius-xl) + var(--radius-lg));
+    --radius-3xl: var(--radius-2xl);
 
     /* A studio notice, not a shared palette role. */
     --studio-notice-bg: color-mix(in srgb, hsl(var(--primary)) 8%, hsl(var(--card)));
