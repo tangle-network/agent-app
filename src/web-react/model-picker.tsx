@@ -110,8 +110,8 @@ const reading = (choice: ComposerChoice) => typeof choice.price === 'object' ? c
 
 /** The host's catalogue as the groups of the one list: a saved model the catalogue lacks, the host's own sections in its
  *  order, the recommended models by price, highest first, then every other one. A model is in the first section it
- *  matches. The list says once, over the first prices, what they are for. */
-export function modelChoiceGroups({ models, value, priorityGroup, groups = [], recommendedLabel = 'Recommended', renderProviderBadge }:
+ *  matches, and the one in use is never among the others. The list says once, over the first prices, what they are for. */
+export function modelChoiceGroups({ models, value, priorityGroup, groups = [], recommendedLabel, renderProviderBadge }:
   Pick<ModelPickerProps, 'models' | 'value' | 'priorityGroup' | 'groups' | 'recommendedLabel' | 'renderProviderBadge'>): ComposerChoiceGroup[] {
   const sections = [...priorityGroup ? [{ key: 'priority', ...priorityGroup }] : [], ...groups]
   const placed = new Map<string, CatalogModel[]>(sections.map(section => [section.key, []]))
@@ -120,12 +120,14 @@ export function modelChoiceGroups({ models, value, priorityGroup, groups = [], r
   // Models that can run come first; the rest follow with their reasons.
   const sorted = sortModelsByFreshness(rest).sort((a, b) => Number(isModelAvailable(b)) - Number(isModelAvailable(a)))
   const featured = sorted.filter(row => row.featured)
-  const recommended = new Set((featured.length ? featured : sorted).slice(0, MAX_RECOMMENDED_MODELS))
-  const choices = (rows: CatalogModel[]) => rows.map(row => modelChoice(row, renderProviderBadge))
+  const recommended = new Set([...sorted.filter(row => row.id === value), ...(featured.length ? featured : sorted).slice(0, MAX_RECOMMENDED_MODELS)])
+  const others = sorted.filter(row => !recommended.has(row))
+  const choices = (rows: Iterable<CatalogModel>) => [...rows].map(row => modelChoice(row, renderProviderBadge))
   const listed = [
     ...sections.map(({ key, label }) => ({ key, label, options: choices(placed.get(key)!) })),
-    { key: 'recommended', label: recommendedLabel, options: choices([...recommended]).sort((a, b) => Number(a.disabled) - Number(b.disabled) || reading(b) - reading(a)) },
-    { key: 'others', label: 'Other models', options: choices(sorted.filter(row => !recommended.has(row))) },
+    { key: 'recommended', label: recommendedLabel ?? (sections.length || others.length ? 'Recommended' : 'Models'),
+      options: choices(recommended).sort((a, b) => Number(a.disabled) - Number(b.disabled) || reading(b) - reading(a)) },
+    { key: 'others', label: 'Other models', options: choices(others) },
   ].filter(group => group.options.length)
   const priced = listed.find(group => group.options.some(choice => typeof choice.price === 'object'))
   return [...value && !models.some(row => row.id === value) ? [{ key: 'saved', options: [savedChoice(value, models.length > 0)] }] : [],
