@@ -404,7 +404,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
     last.current = { active, connection }
     if (!now.active) return
     const find = (which: string) => root.current?.querySelector<HTMLElement>(which), plan = `[data-plan="${CSS.escape(now.active)}"]`
-    const saved = adding ? undefined : joinedId ?? now.connection
+    const saved = now.connection ?? (adding ? undefined : joinedId)
     const row = (saved && find(`[data-connection="${CSS.escape(saved)}"]`)) || find(plan + '[data-active=true]') || find(plan)
     // The tile may be far below the row it became.
     if (started) row?.scrollIntoView({ block: 'nearest' })
@@ -413,13 +413,15 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
 
   /** The step of a saved plan's row, or of the vendor's own while a new one is connected. */
   const stepOf = (id: string, planId?: string) => active === id && connection === planId ? step : idleStep
-  /** Whether the person has this one. A plan that stopped, with no way back on a row here, can be connected anew. */
-  const has = (id: string) => data.plans.some(plan => plan.provider === id && !(plan.unavailableReason && (adding || !plan.reconnect)))
+  /** Whether the person has this one. A plan that stopped and can't be renewed is connected anew. */
+  const has = (id: string) => data.plans.some(plan => plan.provider === id && !(plan.unavailableReason && !plan.reconnect))
   const isWanted = (id: string) => !!errand?.providers?.includes(id)
-  // Another list on the page shows what is connected when this one only adds.
-  const connected = adding ? [] : only ? data.plans.filter(({ id }) => id === only) : data.plans
+  // Another list on the page shows what is connected when this one only adds. What waits for a plan that stopped waits for
+  // that very one, so it is renewed here too.
+  const connected = data.plans.filter(plan => only ? plan.id === only
+    : !adding || plan.id === connection || (isWanted(plan.provider) && !!plan.unavailableReason && !!plan.reconnect))
   const vendors = only ? [] : providers
-  const asked = vendors.filter(({ id }) => isWanted(id) && (adding || !has(id)))
+  const asked = vendors.filter(({ id }) => isWanted(id) && !(adding ? connected.some(plan => plan.provider === id) : has(id)))
   // What is being connected is the last row, until the list has the plan there. A login is renewed in its plan's own row.
   const going = connection ? undefined : vendors.find(provider => provider.id === active && !asked.includes(provider))
   const narrowed = !!asked.length || connected.some(plan => isWanted(plan.provider))

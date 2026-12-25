@@ -397,6 +397,23 @@ const cases = [
     assert.equal(backend.requests.filter(line => line === 'POST ').length, 1)
     await shot('connected')
   }],
+  // A play waits for the plan that stopped, in a dialog that otherwise only adds: that plan is renewed, not a second one added.
+  ['reconnect, a play is waiting', { query: 'errand&bare&adding', backend: { connected: ['codex', 'claude-subscription'] },
+    setup: (_, held) => held.backend.end('claude-subscription', 'You were signed out at Claude.') }, async ({ page, row, press, shot, popup }) => {
+    await expect(row('claude-subscription')).toContainText('You were signed out at Claude.')
+    await expect(page.locator('[data-plan="claude-subscription"]')).toHaveCount(1)
+    await expect(page.locator('[data-connection]')).toHaveCount(1)
+    await shot('1-stopped')
+    const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Reconnect Claude' })))
+    await opened.waitForURL(vendorOrigin + '/**')
+    await press(opened.getByRole('button', { name: 'Approve and copy code' }))
+    await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()
+    await opened.close()
+    await page.bringToFront()
+    await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
+    await expect(row('claude-subscription')).toContainText('Connected', { timeout: 15_000 })
+    await page.waitForURL(origin + '/play?plan=plan_0002', { timeout: 10_000 })
+  }],
   ['reconnect elsewhere', { backend: { connected: ['claude-subscription'] },
     setup: (_, held) => held.backend.end('claude-subscription', 'You were signed out at Claude.', 'https://example.com/coding-plans') }, async ({ row, shot }) => {
     await expect(row('claude-subscription').getByRole('link', { name: 'Reconnect Claude' })).toHaveAttribute('href', 'https://example.com/coding-plans')
