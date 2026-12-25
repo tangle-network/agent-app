@@ -23,7 +23,7 @@ export async function resolveWorkspaceRuntimeEnv(
   return env
 }
 
-export type EgressRead = Awaited<ReturnType<SandboxInstance['egress']['get']>>
+type EgressRead = Awaited<ReturnType<SandboxInstance['egress']['get']>>
 
 async function readEgress(box: SandboxInstance): Promise<Outcome<EgressRead>> {
   try {
