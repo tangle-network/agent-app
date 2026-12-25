@@ -8,7 +8,7 @@ import { isModelCompatibleWithHarness, snapModelToHarness, type Harness } from '
 import type { CatalogModel } from '../runtime/model-catalog'
 import { publicHttpsUrlProblem, readSkillFrontmatter, type GitHubSourceCheck, type ProfileEditorGitHubPort, type ProfileEditorMcpPort } from '../profile-editor'
 import { ThinkingPicker } from '@tangle-network/ui/chat'
-import { ModelPicker, type EffortLevel } from './controls'
+import { ModelPicker, type EffortLevel, type ModelPickerProps } from './controls'
 import { HarnessPicker, harnessLabel } from './agent-session-controls'
 import type { AgentProfileRegistryPort } from './agent-profile-registry'
 import { AgentProfileRegistrySkillSearch } from './agent-profile-registry-search'
@@ -33,7 +33,7 @@ export interface AgentProfileEditorSaveState {
 }
 
 /** The model catalog the selectors offer: the same list the product's chat composer uses. */
-export interface AgentProfileEditorModelCatalog {
+export interface AgentProfileEditorModelCatalog extends Pick<ModelPickerProps, 'groups' | 'footer' | 'noMatches' | 'renderProviderBadge'> {
   models: CatalogModel[]
   loading?: boolean
   error?: string | null
@@ -359,6 +359,7 @@ function useAgentProfileEditorViewState({ value, onChange, disabled = false, cla
       {catalog
         ? <ModelPicker id={fieldId} variant="field" value={current} onChange={next => model({ ...value.model, [field]: next || undefined })}
           models={offeredModels} loading={catalog.loading} error={catalog.error} onRetry={catalog.onRetry} disabled={editingDisabled}
+          groups={catalog.groups} footer={catalog.footer} noMatches={catalog.noMatches} renderProviderBadge={catalog.renderProviderBadge}
           defaultOption={{ label: catalog.defaultLabel ?? 'Product default' }} />
         : <Input id={fieldId} size="compact" value={current} disabled={editingDisabled} placeholder="provider/model" {...noAutofill}
           onChange={event => model({ ...value.model, [field]: event.target.value || undefined })} />}
