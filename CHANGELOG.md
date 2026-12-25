@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.240
+
+- Use brand's button violet for main buttons, and grey card edges (#1869)
+
 ## 4.0.239
 
 - Mark what waits for approval with the raised hand instead of amber (#1868)
