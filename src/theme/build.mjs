@@ -190,7 +190,7 @@ function stylesheet() {
   // A reviewed stylesheet's own relative imports are inlined too, so the package ships no runtime @import.
   const nested = new Set([
     'work-reader.css', 'code-surfaces.css', 'comparison-table.css',
-    'chat-sidebar.css', 'composer.css', 'wire.css',
+    'chat-sidebar.css', 'composer.css', 'wire.css', 'app-color.css',
   ])
   const inline = (text, from) => {
     const root = postcss.parse(text)
