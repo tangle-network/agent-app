@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.221
+
+- One confirmation dialog for settings, the vault and products (#1840)
+
+## 4.0.220
+
+- Give a failed read one notice that says why and keeps trying (#1839)
+
 ## 4.0.219
 
 - Draw the agent in the model's row, and offer the modes one agent has (#1838)

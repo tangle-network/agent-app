@@ -1,8 +1,10 @@
-import { isValidElement, type ReactElement, type ReactNode } from 'react'
+import { isValidElement, useId, type ReactElement, type ReactNode } from 'react'
 
 import { Button, EmptyState } from '@tangle-network/ui/primitives'
 
-import type { AsyncResourceState } from './state'
+import { FailedRead } from './failed-read'
+import { readFailure } from './read-failure'
+import { AsyncRequestError, type AsyncResourceState } from './state'
 import type { MutationState } from './use-confirmed-mutation'
 
 export interface AsyncEmptyAction {
@@ -38,6 +40,11 @@ export interface AsyncViewProps<T> {
    *  built-in block rather than rendering nothing. */
   renderLoading?: () => ReactElement
   renderError?: (props: AsyncErrorRenderProps) => ReactElement
+  /** What could not be read, as a sentence: "The reports could not be read."
+   *  With it the error branch is the shared `FailedRead` notice: that sentence,
+   *  why in plain words instead of the raw message, and repeated tries of its
+   *  own where they can help. Without it the branch shows `message` and Retry. */
+  couldNotRead?: ReactNode
   /** `idle` renders the loading block by default — from the reader's side,
    *  "not started" and "in flight" are the same wait. */
   renderIdle?: () => ReactElement
@@ -67,11 +74,14 @@ export function AsyncView<T>({
   empty,
   renderLoading,
   renderError,
+  couldNotRead,
   renderIdle,
   loadingLabel = 'Loading…',
   retryLabel = 'Retry',
   className,
 }: AsyncViewProps<T>): ReactElement {
+  // One notice's tries are counted apart from another's, across its redraws.
+  const place = useId()
   if (state.status === 'ready') return <>{children(state.value)}</>
 
   // Every `??` here is the guarantee: a custom renderer that returns nothing
@@ -84,9 +94,14 @@ export function AsyncView<T>({
         return renderLoading?.() ?? <LoadingBlock label={loadingLabel} />
       case 'error':
         return (
-          renderError?.({ message: state.message, retry: state.retry }) ?? (
+          renderError?.({ message: state.message, retry: state.retry }) ?? (couldNotRead != null ? (
+            <FailedRead place={place} repair retry={state.retry}
+              failure={readFailure(state.error, state.error instanceof AsyncRequestError ? state.error.url : '')}>
+              {couldNotRead}
+            </FailedRead>
+          ) : (
             <ErrorBlock message={state.message} retry={state.retry} retryLabel={retryLabel} />
-          )
+          ))
         )
       case 'empty':
         if (isValidElement(empty)) return empty

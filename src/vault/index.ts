@@ -13,4 +13,4 @@
 export * from './contracts'
 export { VaultPane } from './VaultPane'
 export { VaultTree, VAULT_TREE_CHILD_PAGE, type VaultTreeProps } from '@tangle-network/sandbox-ui/vault-tree'
-export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog'
+export { ConfirmDialog, type ConfirmDialogProps } from '../web-react/confirm-dialog'

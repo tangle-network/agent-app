@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useEffect, useRef, useState } from 'react'
 
-import { ConfirmDialog } from '../../vault/ConfirmDialog'
+import { ConfirmDialog } from '../../web-react/confirm-dialog'
 import { MediaViewerModal } from '../../studio-react/media-viewer'
 import { useStudioToast } from '../../studio-react/studio-toasts'
 import { VaultPathPopover } from '../../studio-react/vault-path-popover'
