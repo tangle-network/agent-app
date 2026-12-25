@@ -19,7 +19,7 @@ it('says one thing under a name, searches by words and draws the maker', () => {
   expect(document.getElementById(trigger.getAttribute('aria-controls')!)).toBe(screen.getByRole('dialog', { name: 'Choose a model' }))
   expect(screen.getByTitle('GPT-5.6 (a)').textContent).toBe('openaiGPT-5.6mark Included')
   expect(screen.getByTitle('Kimi K3 (b)').textContent).toBe('togetherKimi K3Unavailable right now.')
-  const search = screen.getByRole('combobox', { name: 'Search models' })
+  const search = screen.getByPlaceholderText('Find a model')
   fireEvent.change(search, { target: { value: '5 6 gpt' } })
   expect(screen.getAllByRole('option')).toHaveLength(1)
   fireEvent.change(search, { target: { value: 'llama' } })
