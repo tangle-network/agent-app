@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.223
+
+- Connect an agent from its link, and never lose a new key (#1844)
+
+## 4.0.222
+
+- Return the approval link from connect start (#1842)
+
 ## 4.0.221
 
 - One confirmation dialog for settings, the vault and products (#1840)

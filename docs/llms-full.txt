@@ -29077,6 +29077,14 @@ Source: `src/settings-react/index.ts` · depends on `agent-access`, `teams`, `te
 interface AgentAccessConnection
 ```
 
+### `AgentAccessFields`
+
+`interface`
+
+```ts
+interface AgentAccessFields
+```
+
 ### `AgentAccessPanel`
 
 `function`
@@ -29091,6 +29099,30 @@ interface AgentAccessConnection
 
 ```ts
 interface AgentAccessPanelProps
+```
+
+### `AgentAccessPanelRole`
+
+`interface` — A role as the panel shows it: `card` may be more than a sentence, such as what the role can reach.
+
+```ts
+interface AgentAccessPanelRole
+```
+
+### `AgentAccessRefusal`
+
+`interface` — A server's refusal of an answer: `field` names what to answer again.
+
+```ts
+interface AgentAccessRefusal
+```
+
+### `AgentAccessRequest`
+
+`interface` — An agent waiting for its owner, with any field the product's server adds to the lookup.
+
+```ts
+interface AgentAccessRequest
 ```
 
 ### `ConfirmAction`
@@ -43215,10 +43247,10 @@ type SubmitInteractionAnswer
 
 ### `TeamChips`
 
-`function` — A team as chips, each with a role avatar.
+`function` — A team as chips, each with its `avatar`, a mark up to 20px, or else its initials.
 
 ```ts
-({ members }: { members: { name: string; role?: string | undefined; }[]; }) => Element
+({ members }: { members: { name: string; role?: string | undefined; avatar?: ReactNode; }[]; }) => Element
 ```
 
 ### `TerminalCard`

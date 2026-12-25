@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { StrictMode } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AgentAccessPanel, type AgentAccessConnection } from '../../src/settings-react/agent-access-panel'
 
@@ -60,10 +61,29 @@ it('starts a request from another network at the least access', async () => {
   expect(screen.getByText('It will read your chats.')).toBeTruthy()
 })
 
+it('starts at the access asked for when no smaller role fits inside it', async () => {
+  lookup = { status: 200, body: { id: 'd'.repeat(32), name: 'Codex', role: 'author', askedAt: new Date().toISOString(), place: null, sameNetwork: false } }
+  render(<AgentAccessPanel productName="Disco" setupUrl="https://disco.example/agent-setup.md" roles={[
+    ...roles, { id: 'author', label: 'Can post', line: 'Posts, reads nothing', card: 'It will post.', scopes: ['posts:write'] },
+    { id: 'all', label: 'Can do it all', line: 'Everything', card: 'It will do it all.', scopes: ['operator:read', 'operator:run', 'posts:write'] },
+  ]} />)
+  fireEvent.change(screen.getByLabelText('Code from your agent'), { target: { value: 'WDJB-MJHT' } })
+  await screen.findByText('Connect Codex?')
+  // Can read is first in the list, but this agent never asked to read.
+  expect(screen.getByText('It will post.')).toBeTruthy()
+})
+
+it('opens the review from a link once, and approves nothing', async () => {
+  lookup = { status: 200, body: { id: 'e'.repeat(32), name: 'Codex', role: 'reader', askedAt: new Date().toISOString(), place: null, sameNetwork: true } }
+  render(<StrictMode><AgentAccessPanel roles={roles} productName="Disco" setupUrl="https://disco.example/agent-setup.md" initialCode="WDJB-MJHT" /></StrictMode>)
+  await screen.findByText('Connect Codex?')
+  expect(calls.filter(call => call.url.startsWith('/api/connect/'))).toEqual([{ url: '/api/connect/lookup', body: { code: 'WDJBMJHT' } }])
+})
+
 it('says why a code did not match and keeps it', async () => {
   panel()
   fireEvent.change(screen.getByLabelText('Code from your agent'), { target: { value: 'WDJBMJHT' } })
-  expect((await screen.findByRole('alert')).textContent).toContain('doesn’t match an agent that’s waiting')
+  expect((await screen.findByRole('alert')).textContent).toContain('wrong or has expired')
   expect((screen.getByLabelText('Code from your agent') as HTMLInputElement).value).toBe('WDJBMJHT')
 })
 

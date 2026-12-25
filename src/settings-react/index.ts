@@ -57,4 +57,7 @@ export { ModelPlanPicker, ModelPlansSection, useModelPlans, type ModelPlan, type
 
 export { InferenceConnectionPicker, type InferenceConnectionOption, type InferenceSelection } from './inference-connection-picker'
 export { ConnectionEditor, ConnectionSecret, providerSource, type ConnectionSource } from './connection-editor'
-export { AgentAccessPanel, type AgentAccessPanelProps, type AgentAccessConnection } from './agent-access-panel'
+export {
+  AgentAccessPanel, type AgentAccessConnection, type AgentAccessFields, type AgentAccessPanelProps, type AgentAccessPanelRole,
+  type AgentAccessRefusal, type AgentAccessRequest,
+} from './agent-access-panel'
