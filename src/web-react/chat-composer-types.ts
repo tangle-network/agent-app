@@ -341,7 +341,7 @@ export interface ChatComposerProps {
    *  shown its own dismissible notice. For hosts that log or track. */
   onDictateError?: (message: string) => void
 
-  /** Cmd/Ctrl+L focuses the input. Default true. */
+  /** Cmd/Ctrl+L focuses the input, unless something on the page already used the key. Default true. */
   focusShortcut?: boolean
   /** Called when focus enters the composer: the input or any of its controls.
    *  Default: the surrounding workspace shell's prewarm `reassert`

@@ -362,7 +362,7 @@ try {
     await expect(tabs).toBeVisible()
     if (faultWorkProductLayout) {
       await pane.evaluate((element, fault) => {
-        if (fault === 'header') element.firstElementChild.firstElementChild.firstElementChild.classList.remove('basis-full', '@[640px]/work-product:basis-0')
+        if (fault === 'header') element.firstElementChild.firstElementChild.firstElementChild.classList.remove('basis-80')
         if (fault === 'tabs') element.querySelector('[role="tablist"]').parentElement.classList.remove('overflow-x-auto')
       }, faultWorkProductLayout)
     }

@@ -122,6 +122,7 @@ export function CommandPalette({
   useEffect(() => {
     if (!hotkey) return
     function onKeyDown(e: globalThis.KeyboardEvent) {
+      if (e.defaultPrevented) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setOpen(!open)

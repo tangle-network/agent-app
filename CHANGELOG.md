@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.0.227
+
+- Stop a release whose starter projects would not install (#1856)
+- Let a new chat project install: brand 1.31.37 and ui 12.0.51 (#1855)
+- Leave a key alone that something else on the page used (#1854)
+- Keep the record grid's buttons and a work product's name in view (#1853)
+
 ## 4.0.226
 
 - Let a product say what a running turn is doing (#1852)

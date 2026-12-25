@@ -308,6 +308,8 @@ function useChatComposerViewState({
   useEffect(() => {
     if (!focusShortcut || disabled) return
     function onKeyDown(e: globalThis.KeyboardEvent) {
+      // An editor or a remote desktop on the page may have used the key already.
+      if (e.defaultPrevented) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'l') {
         if (mentionEnabled) {
           const focus = richFocusRef.current

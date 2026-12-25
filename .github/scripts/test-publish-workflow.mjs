@@ -299,4 +299,7 @@ for (const [name, input] of [
   check(parsePackFilename(input).status !== 0, `npm pack parser accepted ${name}`)
 }
 
+// A release also carries the starter projects, so their versions are checked in the same step.
+await import('./check-starter-versions.mjs')
+
 console.log('publish workflow contract: ok')
