@@ -478,10 +478,13 @@ try {
       })
       await linkInvite.getByLabel('Email').fill('dana@fieldnote.example')
       await check(`${tag}: invitation fields stay aligned when the available width changes`, async () => {
-        const email = await linkInvite.getByLabel('Email').boundingBox()
-        const role = await linkInvite.getByRole('combobox', { name: 'Role' }).boundingBox()
-        assert.ok(role.y >= email.y + email.height - 1)
-        assert.ok(Math.abs(role.x - email.x) <= 1 && Math.abs(role.width - email.width) <= 1)
+        // The two fields are measured one after the other, so the sheet must have stopped sliding up.
+        await expect(async () => {
+          const email = await linkInvite.getByLabel('Email').boundingBox()
+          const role = await linkInvite.getByRole('combobox', { name: 'Role' }).boundingBox()
+          assert.ok(role.y >= email.y + email.height - 1)
+          assert.ok(Math.abs(role.x - email.x) <= 1 && Math.abs(role.width - email.width) <= 1)
+        }).toPass({ timeout: 3_000 })
       })
       await shot('invite-link-dialog')
       await linkInvite.locator('[data-confirm-action]').click()
