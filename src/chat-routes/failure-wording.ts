@@ -81,7 +81,11 @@ const WARNING_SENTENCES = new Map<string, string>([
   ['CODEX_UNEXPECTED_QUESTION', 'The agent asked a question it cannot ask here, and it was declined.'],
   ['EXECUTION_INTERRUPTED', 'This answer was interrupted before it finished.'],
   ['FILE_DENIED', 'The agent was refused access to a file.'],
+  ['OWN_RULES_NOT_APPLIED', 'Rules in your ~/.claude/settings.json do not apply here, so what they forbid is not forbidden.'],
 ])
+
+/** Where a person mends their own rules file: the one part of a warning's text that is read, and only as two numbers. */
+const FILE_PLACE = /\bline (\d{1,7}), column (\d{1,7})\b/
 
 /** A model failover trail: `All N model(s) failed. <model>: <reason> | <model>: <reason>`. */
 const FAILOVER_TRAIL = /^All \d+ model\(s\) failed\. /
@@ -232,7 +236,9 @@ export function personFacing(options: { log?: Log; failedTurnText: string; hasAn
   }
   /** An allowed warning's sentence, or `undefined` for any other warning, which is dropped and logged once. */
   const warning = (code: string | undefined, message: string, meta: Record<string, unknown> = {}): string | undefined => {
-    const shown = WARNING_SENTENCES.get(code ?? '')
+    const sentence = WARNING_SENTENCES.get(code ?? '')
+    const [, line, column] = (code === 'OWN_RULES_NOT_APPLIED' && FILE_PLACE.exec(message)) || []
+    const shown = sentence && line ? `${sentence} Look at line ${line}, column ${column}.` : sentence
     if (shown || droppedWarnings.has(`${code}\n${message}`)) return shown
     droppedWarnings.add(`${code}\n${message}`)
     warn('[chat-routes] harness warning withheld from the person', { failureClass: 'harness_warning', code, error: message, ...meta })
