@@ -125,7 +125,22 @@ For account settings, render `ModelPlansSection` with `useModelPlans({ endpoint 
 
 When sign-in can change in another tab, supply a stable `request` function to `useModelPlans`. Keep the request on the same origin, preserve its redirect policy and abort signal, and attach the workspace identity the person opened. Check that identity against the current session before reading a plan or saving a key. Reject a mismatch and ask the person to reload. The session determines access. A browser header can only narrow it.
 
-The [first provider story](../src/stories/settings/ModelSubscriptions.stories.tsx) starts without a connection. Changing providers clears the key and model fields. The connection name stays editable. Wider panels keep a searchable provider list beside the form. In a narrow panel, use the provider picker above the fields.
+`ModelPlansSection` lists every plan the account service offers as a row with the vendor's mark, its name and one Connect button. `ConnectPlans` is the same list without the surrounding section, for a step inside another screen. A plan whose provider says `how: 'sign-in'` connects through these routes under your endpoint:
+
+| Request | Reply |
+|---|---|
+| `POST /sign-ins {provider}` | The sign-in. `201` when new, `200` when this person already has one open for that provider. |
+| `GET /sign-ins/:id` | The sign-in as it stands. |
+| `POST /sign-ins/:id/answer {text}` | The sign-in, after the vendor's code was handed over. |
+| `DELETE /sign-ins/:id` | Ends it. |
+
+A sign-in is `{ id, provider, state, open?, connection?, problem?, expiresAt }`. Its `state` is `opening`, `waiting`, `checking`, `connected`, `failed` or `expired`. `open` holds the vendor's page, a `code` to type there, and `wantsAnswer` when the vendor hands a code back. `problem` holds one sentence for the person and `next`, which picks the one button that fixes it.
+
+The press opens the vendor's window, because a browser blocks a window opened later. Several vendors isolate their page from the one that opened it, so the browser reports that window as closed while it is still open. The row therefore never says the window was closed. A page your own consent step returns to inside that window calls `continuePlanWindow` to hand the window back.
+
+Pass `apps` to show a switch for each app that may use a plan, by the app's own name. Pass `errand` when a person arrives from something that waits for a plan: the page says what is waiting, grants that app in the same step and sends them back. A provider with `how: 'key'` keeps a key field, under "Use an API key".
+
+The [plans stories](../src/stories/settings/ModelSubscriptions.stories.tsx) show each state against recorded replies. `node scripts/prove-plan-connect.mjs --output <dir>` drives the same component in a browser against a vendor page on another origin, and writes pictures, films, and the clicks and seconds each plan took.
 
 `ConnectionEditor` accepts public labels and opaque choice IDs. Key `ConnectionSecret` by provider so changing provider destroys the previous input. Read the password field only at submit and clear it before sending. A missing Sandbox link can coexist with Router keys. The server advertises only the sources the current user can connect.
 

@@ -305,6 +305,8 @@ const cases = [
     assert.ok(!backend.requests.some(line => line.startsWith('DELETE')))
   }],
   ['consent first', { backend: { consent: true }, film: true, setup: (context, held, key) => context.route(`${origin}/${key}-consent`, route => {
+    // The window posts at once: no page of the app's own asks the person to go on.
+    if (route.request().method() !== 'POST' || route.request().postData() !== 'returnTo=plan') return route.fulfill({ status: 400, body: 'The consent was not posted.' })
     held.backend.consent()
     return route.fulfill({ status: 302, headers: { location: `${vendorOrigin}/${key}/consent` } })
   }) }, async ({ row, press, popup }) => {

@@ -79,12 +79,15 @@ export interface PlanFlowSnapshot { provider: string | null; step: PlanStep }
 
 export interface PlanFlowProvider { id: string; label: string; how?: 'sign-in' | 'key'; keyPage?: string }
 
+/** With fields the window posts them, so the person skips a page whose only button does the same. */
+interface PlanConsent { href: string; fields?: Record<string, string> }
+
 export interface PlanFlowOptions {
   client: PlanSignInClient
   /** Saves a key the person copied from the vendor. Resolves with the refusal's sentence, or null once it is saved. */
   saveKey: (provider: string, key: string) => Promise<string | null>
-  /** The app's own consent, when it has to come first: its page, and whether it is done. */
-  account?: { href: string; ready: (signal: AbortSignal) => Promise<boolean> }
+  /** The app's own consent, when it has to come first: its page, the fields to post there, and whether it is done. */
+  account?: PlanConsent & { ready: (signal: AbortSignal) => Promise<boolean> }
   onConnected: (provider: string, planId?: string) => void
 }
 
@@ -174,6 +177,21 @@ function hold(target: Window | null, words: string, code?: string) {
     }
     page.body.replaceChildren(...shown)
   } catch { /* the vendor's page is already there */ }
+}
+
+/** Sends a window that still holds our own line to the app's consent. */
+function askConsent(target: Window, { href, fields }: PlanConsent) {
+  if (!fields) return target.location.replace(href)
+  const page = target.document, form = page.createElement('form')
+  form.method = 'post'
+  form.action = href
+  for (const [name, value] of Object.entries(fields)) {
+    const field = page.createElement('input')
+    Object.assign(field, { type: 'hidden', name, value })
+    form.append(field)
+  }
+  page.body.append(form)
+  form.submit()
 }
 
 const pause = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => {
@@ -269,7 +287,7 @@ export class PlanSignInFlow {
     }
     run.window = openWindow(account ? 'One moment…' : `Opening ${provider.label}…`)
     if (account) {
-      if (run.window) run.window.location.replace(account.href)
+      if (run.window) askConsent(run.window, account)
       this.show(run, { at: 'account', ...(!run.window && { blocked: account.href }) })
       void this.afterConsent(run, account)
     } else {

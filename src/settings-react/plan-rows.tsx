@@ -255,7 +255,7 @@ function usePlanFlow(plans: Plans, data: ModelPlansDocument, onConnected: (provi
       return result.succeeded ? null : result.message
     },
     ...(consent?.origin === (typeof window === 'undefined' ? '' : window.location.origin) && { account: {
-      href: consent!.href,
+      href: consent!.href, fields: personalSandbox?.connectFields,
       ready: async (signal: AbortSignal) => (await plans.read(signal)).personalSandbox?.connected !== false,
     } }),
     onConnected(provider: string, planId?: string) { plans.state.retry(); onConnected(provider, planId) },

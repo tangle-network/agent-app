@@ -89,7 +89,7 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
 
   const page = (): ModelPlansDocument => ({
     plans, providers: options.keys ? [...providers, ...apiKeys] : providers, selectedPlanId: selected,
-    ...(options.consent && { personalSandbox: { connected: consented, connectHref: options.consent } }),
+    ...(options.consent && { personalSandbox: { connected: consented, connectHref: options.consent, connectFields: { returnTo: 'plan' } } }),
   })
 
   async function handle(path: string, init: { method?: string; body?: BodyInit | null } = {}): Promise<Response> {

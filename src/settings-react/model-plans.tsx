@@ -44,8 +44,9 @@ export interface ModelPlansDocument {
   inheritedModel?: string | null
   selectedModel?: string | null
   selectedPlanId: string | null
-  /** The person's Sandbox account holds their plans. When it is not linked, a press on Connect opens `connectHref` first. */
-  personalSandbox?: { connected: boolean; connectHref?: string }
+  /** The person's Sandbox account holds their plans. When it is not linked, a press on Connect opens `connectHref` first,
+   *  or posts `connectFields` there when the server names them. */
+  personalSandbox?: { connected: boolean; connectHref?: string; connectFields?: Record<string, string> }
   providers: ModelPlanProvider[]
 }
 type ModelPlanMutation = 'connect' | 'select' | 'revoke'
