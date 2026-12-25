@@ -441,7 +441,7 @@ export function ProvenanceValue({
 
           {inputs.length > 0 && (
             <div className="border-t border-border pt-2">
-              <p className="text-xs font-medium uppercase tracking-[0.05em] text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 {record.derivation ? `Computed from ${record.derivation}` : 'Computed from'}
               </p>
               <ul className="mt-1.5 space-y-1.5">

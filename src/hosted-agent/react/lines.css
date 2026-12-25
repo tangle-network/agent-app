@@ -52,7 +52,7 @@
 .tangle-lines__row-main code { color: var(--tl-text); font-size: .92em; font-weight: 600; overflow-wrap: anywhere; }
 .tangle-lines__eyebrow { color: var(--tl-muted); display: block; font-size: .79rem; margin-bottom: .25rem; }
 .tangle-lines__row-heading { align-items: center; display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .45rem; }
-.tangle-lines__transport { color: var(--tl-muted); font-size: .78rem; font-weight: 650; letter-spacing: .055em; text-transform: uppercase; }
+.tangle-lines__transport { color: var(--tl-muted); font-size: .78rem; font-weight: 650; }
 .tangle-lines__status { border: 1px solid var(--tl-border); border-radius: 999px; color: var(--tl-muted); font-size: .76rem; font-weight: 600; line-height: 1.3; padding: .2rem .55rem; }
 .tangle-lines__status--answering { background: color-mix(in srgb, var(--tl-panel) 90%, var(--tl-success)); border-color: color-mix(in srgb, var(--tl-border) 75%, var(--tl-success)); color: var(--tl-success); }
 .tangle-lines__row-actions { align-items: end; display: flex; flex-direction: column; gap: .5rem; }

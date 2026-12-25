@@ -49,7 +49,7 @@ export function ChatEmptyState({
       <span className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/15">
         <BrandMark size={32} className="shrink-0" />
       </span>
-      <p className="text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">{productName}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{productName}</p>
       <h2 className="mt-1.5 text-balance text-2xl font-semibold leading-tight text-foreground">
         {headline}
       </h2>

@@ -248,13 +248,13 @@ function DefaultToolDetail({ call }: { call: ChatToolCallInfo }) {
     <div className="space-y-2">
       {call.args && Object.keys(call.args).length > 0 && (
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Called with</p>
+          <p className="mb-1 text-xs font-semibold text-muted-foreground">Called with</p>
           <KvRows data={call.args} />
         </div>
       )}
       {envelope ? (
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="mb-1 text-xs font-semibold text-muted-foreground">
             {envelope.ok === false ? 'Failed' : 'Result'}
           </p>
           {envelope.ok === false ? (
@@ -267,7 +267,7 @@ function DefaultToolDetail({ call }: { call: ChatToolCallInfo }) {
         </div>
       ) : result != null ? (
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Result</p>
+          <p className="mb-1 text-xs font-semibold text-muted-foreground">Result</p>
           <pre className="whitespace-pre-wrap break-words font-mono text-sm">{typeof result === 'string' ? result : truncate(result)}</pre>
         </div>
       ) : null}
@@ -308,7 +308,7 @@ function ProposalCard({
           {/* Without handlers the card is read-only: the eyebrow reports the
               state ("Awaiting approval") instead of demanding an action the
               viewer cannot take, and the footer adds no second note. */}
-          <p className="text-xs font-semibold uppercase tracking-[0.05em] text-warning-strong">
+          <p className="text-xs font-semibold text-warning-strong">
             {approval ? 'Needs your approval' : 'Awaiting approval'}
           </p>
           <p className="mt-0.5 text-[15px] font-semibold leading-snug text-foreground">{friendlyToolTitle(call)}</p>

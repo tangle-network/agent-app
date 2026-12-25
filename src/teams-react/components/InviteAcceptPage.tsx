@@ -210,10 +210,7 @@ function Invitation({ details, onAccept, onNavigate, onResendVerification }: Inv
 function Shell({ title, body, children }: { title: string; body?: string; children: React.ReactNode }) {
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-sm flex-col [overflow-wrap:anywhere]">
-      <span className="mb-4 flex items-center gap-2 text-[var(--text-muted)]">
-        <BrandMark size={22} className="shrink-0" />
-        <span className="text-xs font-semibold uppercase tracking-[0.05em]">Tangle Teams</span>
-      </span>
+      <BrandMark size={28} className="mb-4 shrink-0" />
       <h1 className="mb-1 text-xl font-semibold tracking-tight text-[var(--text-primary)]">{title}</h1>
       {body && <p className="mb-6 text-sm text-[var(--text-secondary)]">{body}</p>}
       {children}

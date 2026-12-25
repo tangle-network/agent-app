@@ -473,7 +473,7 @@ function RecordGridView({ state, className, toolbar, caption, loadingRowCount, a
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-card-edge bg-card px-4 py-2.5"
     >
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+        <p className="text-xs font-semibold text-muted-foreground">
           Proposed changes
         </p>
         <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">{reviewSummary}</p>
@@ -517,7 +517,7 @@ function RecordGridView({ state, className, toolbar, caption, loadingRowCount, a
           onKeyDown={handleGridKeyDown}
         >
           <TableHeader>
-            <TableRow role="row" className="text-xs uppercase tracking-[0.05em] text-muted-foreground">
+            <TableRow role="row" className="text-xs text-muted-foreground">
               {columns.map((column) => (
                 <TableHead
                   key={column.id}
@@ -702,7 +702,7 @@ function RecordGridRows({ visibleRows, columns, pendingRows, rowErrors, reviewin
                         >
                           <span className="inline-flex max-w-full items-center gap-1.5">
                             {column.id === columns[0]?.id && removedRow && (
-                              <span className="inline-flex shrink-0 rounded border border-destructive/60 px-1 py-px text-[11px] font-semibold uppercase tracking-[0.05em] text-destructive">
+                              <span className="inline-flex shrink-0 rounded border border-destructive/60 px-1 py-px text-xs font-semibold text-destructive">
                                 Remove
                               </span>
                             )}
@@ -822,7 +822,7 @@ function RecordGridRows({ visibleRows, columns, pendingRows, rowErrors, reviewin
                         <TableCell key={column.id} role="gridcell" className={`px-3 py-2 ${alignmentClass(column)}`}>
                           <span className="inline-flex max-w-full items-center gap-1.5">
                             {columnIndex === 0 && (
-                              <span className="inline-flex shrink-0 rounded border border-success/60 px-1 py-px text-[11px] font-semibold uppercase tracking-[0.05em] text-success">
+                              <span className="inline-flex shrink-0 rounded border border-success/60 px-1 py-px text-xs font-semibold text-success">
                                 New
                               </span>
                             )}
