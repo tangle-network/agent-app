@@ -110,7 +110,7 @@ _164 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./sequences-react`](api/sequences-react.md) | 106 | `sequences`, `web-react` |
 | [`./sequences/drizzle`](api/sequences-drizzle.md) | 13 | `tools`, `web` |
 | [`./session-shell`](api/session-shell.md) | 62 | — |
-| [`./settings-react`](api/settings-react.md) | 50 | `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export` |
+| [`./settings-react`](api/settings-react.md) | 54 | `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export` |
 | [`./signoff`](api/signoff.md) | 89 | `launch-invariants` |
 | [`./signoff/cli`](api/signoff-cli.md) | 1 | `launch-invariants` |
 | [`./signoff/proof`](api/signoff-proof.md) | 22 | `launch-invariants` |
@@ -1137,11 +1137,11 @@ Source: `src/session-shell/index.ts` · 62 exports
 
 ## `./settings-react`
 
-Source: `src/settings-react/index.ts` · 50 exports
+Source: `src/settings-react/index.ts` · 54 exports
 
 Depends on: `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export`
 
-`AgentAccessConnection`, `AgentAccessPanel`, `AgentAccessPanelProps`, `ConfirmAction`, `ConfirmActionProps`, `ConfirmChange`, `confirmSettingResponse`, `ConnectionEditor`, `ConnectionSecret`, `ConnectionSource`, `DeleteCount`, `DeleteWorkspaceSection`, `DeleteWorkspaceSectionProps`, `ExportSection`, `ExportSectionProps`, `InferenceConnectionOption`, `InferenceConnectionPicker`, `InferenceSelection`, `InvitationsSection`, `InvitationsSectionProps`, `MembersSection`, `MembersSectionProps`, `ModelPlan`, `ModelPlanPicker`, `ModelPlansDocument`, `ModelPlansSection`, `providerSource`, `settingFailure`, `SettingFailure`, `SettingFailureCode`, `SettingField`, `SettingFieldRowProps`, `SettingFieldState`, `SettingsDialog`, `SettingsDialogProps`, `SettingsIcon`, `SettingsLayout`, `SettingsLayoutProps`, `SettingsLinkComponent`, `SettingsLinkProps`, `SettingsNav`, `SettingsNavProps`, `SettingsNavSection`, `SettingsSaveBar`, `SettingsSaveBarProps`, `TimezonePicker`, `TimezonePickerProps`, `useModelPlans`, `useSettingField`, `UseSettingFieldOptions`
+`AgentAccessConnection`, `AgentAccessFields`, `AgentAccessPanel`, `AgentAccessPanelProps`, `AgentAccessPanelRole`, `AgentAccessRefusal`, `AgentAccessRequest`, `ConfirmAction`, `ConfirmActionProps`, `ConfirmChange`, `confirmSettingResponse`, `ConnectionEditor`, `ConnectionSecret`, `ConnectionSource`, `DeleteCount`, `DeleteWorkspaceSection`, `DeleteWorkspaceSectionProps`, `ExportSection`, `ExportSectionProps`, `InferenceConnectionOption`, `InferenceConnectionPicker`, `InferenceSelection`, `InvitationsSection`, `InvitationsSectionProps`, `MembersSection`, `MembersSectionProps`, `ModelPlan`, `ModelPlanPicker`, `ModelPlansDocument`, `ModelPlansSection`, `providerSource`, `settingFailure`, `SettingFailure`, `SettingFailureCode`, `SettingField`, `SettingFieldRowProps`, `SettingFieldState`, `SettingsDialog`, `SettingsDialogProps`, `SettingsIcon`, `SettingsLayout`, `SettingsLayoutProps`, `SettingsLinkComponent`, `SettingsLinkProps`, `SettingsNav`, `SettingsNavProps`, `SettingsNavSection`, `SettingsSaveBar`, `SettingsSaveBarProps`, `TimezonePicker`, `TimezonePickerProps`, `useModelPlans`, `useSettingField`, `UseSettingFieldOptions`
 
 [Full API →](api/settings-react.md)
 
