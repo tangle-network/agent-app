@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.0.230
+
+- Draw the Vault's files with the shared tree (#1858)
+
+## 4.0.229
+
+- Connect a plan with clicks: every vendor a tile, every connected plan a row (#1857)
+
+## 4.0.228
+
+- Let a new chat project build again (#1860)
+
 ## 4.0.227
 
 - Stop a release whose starter projects would not install (#1856)
