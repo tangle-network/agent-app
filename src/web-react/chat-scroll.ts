@@ -9,6 +9,11 @@ const managed = new WeakMap<HTMLElement, () => void>()
  * Bind the refs to the scrolling viewport and its content. ResizeObserver also
  * covers streamed markdown, image loads and tool disclosures without callers
  * maintaining a list of every update that can change the transcript height.
+ *
+ * Call `pauseFollowing(event.currentTarget)` when the reader opens something
+ * inside the transcript, such as a file: following stops, and that element
+ * keeps its place on screen while content above or below it loads, until the
+ * reader scrolls or jumps to the latest message.
  */
 export function useChatScroll() {
   const scroll = useScrollController()
@@ -21,7 +26,7 @@ export function useChatScroll() {
     if (node) managed.set(node, () => resume.current())
     scroll.viewportRef(node)
   }, [scroll.viewportRef])
-  return { viewportRef, contentRef: scroll.contentRef, following: scroll.following, jumpToLatest: scroll.jumpToLatest }
+  return { viewportRef, contentRef: scroll.contentRef, following: scroll.following, jumpToLatest: scroll.jumpToLatest, pauseFollowing: scroll.pauseFollowing }
 }
 
 function useScrollController() {
@@ -30,10 +35,17 @@ function useScrollController() {
   const [following, setFollowing] = useState(true)
   const followingRef = useRef(true)
   const previousTop = useRef(0)
+  // What the reader opened, and how far below the viewport's top it was.
+  const held = useRef<{ target: Element; top: number } | null>(null)
   const follow = useCallback((value: boolean) => {
+    held.current = null
     followingRef.current = value
     setFollowing(value)
   }, [])
+  const pauseFollowing = useCallback((target?: Element | null) => {
+    follow(false)
+    if (viewport && target) held.current = { target, top: target.getBoundingClientRect().top - viewport.getBoundingClientRect().top }
+  }, [follow, viewport])
   const scrollToBottom = useCallback(() => {
     if (viewport) {
       viewport.scrollTop = viewport.scrollHeight
@@ -58,12 +70,16 @@ function useScrollController() {
       if (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 24) follow(true)
     })
     const wheel = (event: WheelEvent) => {
+      held.current = null
       if (viewport.scrollHeight <= viewport.clientHeight) return
       if (event.deltaY < 0) follow(false)
       else if (event.deltaY > 0) resumeAtBottom()
     }
     let touchY = 0
-    const touchStart = (event: TouchEvent) => { touchY = event.touches[0]?.clientY ?? 0 }
+    const touchStart = (event: TouchEvent) => {
+      held.current = null
+      touchY = event.touches[0]?.clientY ?? 0
+    }
     const touchMove = (event: TouchEvent) => {
       const nextY = event.touches[0]?.clientY ?? touchY
       if (nextY > touchY && viewport.scrollHeight > viewport.clientHeight) follow(false)
@@ -71,6 +87,7 @@ function useScrollController() {
       touchY = nextY
     }
     const key = (event: KeyboardEvent) => {
+      held.current = null
       // Native End targets an old bottom while output is still growing.
       // An explicit return to latest follows the current bottom immediately.
       if (event.key === 'End' && event.target === viewport) {
@@ -83,6 +100,7 @@ function useScrollController() {
     }
     let scrollbar = false
     const pointerDown = (event: PointerEvent) => {
+      held.current = null
       scrollbar = event.target === viewport && event.offsetX >= viewport.clientWidth
       if (scrollbar) follow(false)
     }
@@ -90,7 +108,13 @@ function useScrollController() {
       if (scrollbar) resumeAtBottom()
       scrollbar = false
     }
-    const resize = () => { if (followingRef.current) scrollToBottom() }
+    const resize = () => {
+      if (followingRef.current) return scrollToBottom()
+      if (!held.current || !viewport.contains(held.current.target)) return
+      const { target, top } = held.current
+      const moved = target.getBoundingClientRect().top - viewport.getBoundingClientRect().top - top
+      if (Math.abs(moved) >= 1) viewport.scrollTop += moved
+    }
     viewport.addEventListener('scroll', scroll)
     viewport.addEventListener('wheel', wheel, { passive: true })
     viewport.addEventListener('touchstart', touchStart, { passive: true })
@@ -128,7 +152,7 @@ function useScrollController() {
     }
   }, [viewport, content, follow, scrollToBottom])
 
-  return { viewportRef, contentRef, following, jumpToLatest, resume }
+  return { viewportRef, contentRef, following, jumpToLatest, pauseFollowing, resume }
 }
 
 // Only the nearest bounded transcript may move. Never scroll the page,
