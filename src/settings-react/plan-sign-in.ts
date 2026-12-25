@@ -180,11 +180,6 @@ function hold(target: Window | null, words: string, code?: string, again?: () =>
     const look = getComputedStyle(document.body)
     const root = getComputedStyle(document.documentElement)
     const solid = [look.backgroundColor, root.backgroundColor].find(colour => colour && !/^(?:transparent|rgba\(.*, 0\))$/.test(colour))
-    // Without it a phone lays the window out as wide as a desk and draws the words at half their size.
-    const view = page.createElement('meta')
-    view.name = 'viewport'
-    view.content = 'width=device-width, initial-scale=1'
-    page.head.replaceChildren(view)
     page.title = words
     page.documentElement.lang = document.documentElement.lang || 'en'
     page.documentElement.style.colorScheme = root.colorScheme
@@ -522,12 +517,8 @@ export class PlanSignInFlow {
         if (signal.aborted) return
       }
       const signIn = await this.options.client.start(run.provider.id, within(REQUEST_MS, signal), run.connection)
-      if (signal.aborted) {
-        // Cancelled while the server was starting it. A new try for the same plan is answered with this very one, so it stays.
-        const now = this.run
-        if (now?.provider.id !== run.provider.id || now.connection !== run.connection) void this.options.client.cancel(signIn.id).catch(() => undefined)
-        return
-      }
+      // Cancelled while the server was starting it.
+      if (signal.aborted) return void this.options.client.cancel(signIn.id).catch(() => undefined)
       this.apply(run, signIn)
       await this.follow(run)
     } catch (error) {
