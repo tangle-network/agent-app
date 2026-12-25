@@ -375,7 +375,7 @@ function useChatComposerViewState({
   const customAttach = onAttach && renderAttachButton?.({ openFilePicker, disabled })
   const attachActions = [
     ...(onAttach && customAttach == null ? [{
-      id: 'files', label: 'Files and photos', icon: <PaperclipGlyph className="size-4" />,
+      id: 'files', label: onAttachFolder ? 'Files and photos' : 'Attach files', icon: <PaperclipGlyph className="size-4" />,
       disabled, onSelect: openFilePicker,
     }] : []),
     ...(onAttachFolder ? [{

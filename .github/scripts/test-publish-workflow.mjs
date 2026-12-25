@@ -6,6 +6,9 @@ import process from 'node:process'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
+// The run that built this release already checked it.
+if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') process.exit(0)
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const workflowDirectory = path.join(root, '.github/workflows')
 const workflows = fs.readdirSync(workflowDirectory)
