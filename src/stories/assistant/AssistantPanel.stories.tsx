@@ -138,6 +138,43 @@ export const PanelWithProposal: Story = {
   ),
 }
 
+/** A deletion at the bottom of a full panel. Press Delete: the card grows to ask
+ *  again, and "Yes, delete" stays in view above the composer. */
+export const PanelWithDeletion: Story = {
+  name: 'With Deletion',
+  render: () => (
+    <Panel
+      state={{
+        threadId: 't-poster',
+        status: 'awaiting_confirm',
+        messages: [
+          ...populatedMessages,
+          { id: 'u-delete', role: 'user', text: 'Now delete checkout-api.' },
+        ],
+        pendingProposals: [
+          {
+            proposalId: 'p-delete',
+            callId: 'c-delete',
+            name: 'delete_sandboxes',
+            args: { ids: ['sbx_1'] },
+            display: {
+              title: 'Delete checkout-api',
+              confirmLabel: 'Delete',
+              destructive: true,
+              rows: [
+                { label: 'Sandbox', before: 'running', value: 'stopped and deleted' },
+                { label: 'Files', value: 'Deleted too.' },
+              ],
+            },
+          },
+        ],
+        model: 'anthropic/claude-sonnet-4-6',
+        usage: settledUsage,
+      }}
+    />
+  ),
+}
+
 /** A terminal stream error with a remedy: the banner carries the CTA and the
  *  low-balance nudge stays hidden while an error is showing. */
 export const PanelError: Story = {
