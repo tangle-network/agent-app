@@ -1,6 +1,7 @@
 /** History search, rows, and bulk actions over caller-owned session data. */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { sessionLabel, sessionRowDetails, UNTITLED_SESSION_LABEL, type SessionRailAction, type SessionSort, type SessionSummary } from '../session-shell/index'
+import { useLocalTime } from '@tangle-network/ui/hooks'
 import { Button, Checkbox, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton } from '@tangle-network/ui/primitives'
 import { ShellHeader } from '@tangle-network/sandbox-ui/workspace'
 import { ActionDialog, ActionDialogButton } from './action-dialog'
@@ -294,9 +295,10 @@ function SessionHistoryPanelView({ className, showHeader, column, title, newSess
   hrefForSession, respondingSessionIds, untitledLabel, formatTimestamp, onRename, onDelete,
   renameLabel, extraActions, sentinelRef, bulkTarget, bulkBusy, setBulkTarget, setBulkError,
   bulkError, confirmBulkAction }: SessionHistoryPanelViewState) {
+  const localTime = useLocalTime()
   const details = useMemo(() => formatTimestamp === formatSessionTimestamp
-    ? sessionRowDetails(history.items, untitledLabel)
-    : undefined, [formatTimestamp, history.items, untitledLabel])
+    ? sessionRowDetails(history.items, untitledLabel, localTime)
+    : undefined, [formatTimestamp, history.items, localTime, untitledLabel])
   const sections = useMemo(() => historySections(history.items, formatTimestamp === formatSessionTimestamp), [history.items, formatTimestamp])
   return ((
     <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${className ?? ''}`}>
