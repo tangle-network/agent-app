@@ -28,12 +28,23 @@ export interface PlansBackendOptions {
 
 interface Open { signIn: PlanSignIn; at: number; approvedAt?: number; answer: string }
 
+/** In the order a server might keep them. The list puts the ones most people have first. */
 const providers: ModelPlanProvider[] = [
+  { id: 'amp', label: 'Amp', how: 'key' },
   { id: 'claude-subscription', label: 'Claude', account: 'Pro or Max', how: 'sign-in' },
   { id: 'codex', label: 'ChatGPT', account: 'Plus, Pro or Team', how: 'sign-in' },
-  { id: 'kimi-code', label: 'Kimi Code', account: 'Any membership', how: 'sign-in' },
-  { id: 'grok', label: 'Grok', account: 'SuperGrok', how: 'sign-in' },
+  { id: 'cursor', label: 'Cursor', how: 'key' },
+  { id: 'deepseek', label: 'DeepSeek', how: 'key' },
+  { id: 'factory', label: 'Factory Droid', how: 'key' },
+  { id: 'gemini', label: 'Gemini', how: 'sign-in' },
   { id: 'github-copilot', label: 'GitHub Copilot', account: 'Pro or Business', how: 'sign-in' },
+  { id: 'grok', label: 'Grok', account: 'SuperGrok', how: 'sign-in' },
+  { id: 'kimi-code', label: 'Kimi Code', account: 'Any membership', how: 'sign-in' },
+  { id: 'minimax-coding-plan', label: 'MiniMax', how: 'key' },
+  { id: 'opencode-go', label: 'OpenCode Go', how: 'key' },
+  { id: 'opencode-zen', label: 'OpenCode Zen', how: 'key' },
+  { id: 'openrouter', label: 'OpenRouter', how: 'key' },
+  { id: 'vercel-ai-gateway', label: 'Vercel AI Gateway', how: 'key' },
   { id: 'zai-coding-plan', label: 'GLM Coding Plan', account: 'Lite, Pro or Max', how: 'key' },
 ]
 const runs: Record<string, Pick<ModelPlan, 'models' | 'plan' | 'limits'>> = {
@@ -44,7 +55,7 @@ const runs: Record<string, Pick<ModelPlan, 'models' | 'plan' | 'limits'>> = {
   'github-copilot': { models: ['gpt-5.6', 'sonnet'] },
   'zai-coding-plan': { plan: 'Pro', models: ['glm-5.4', 'glm-5.3'] },
 }
-const NEEDS_CODE = new Set(['codex', 'kimi-code', 'github-copilot'])
+const NEEDS_CODE = new Set(['codex', 'gemini', 'kimi-code', 'github-copilot'])
 const apiKeys: ModelPlanProvider[] = ['OpenAI', 'Anthropic', 'DeepSeek'].map(label => ({ id: 'key/' + label.toLowerCase(), label, kind: 'api-key', how: 'key' }))
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
@@ -105,7 +116,7 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
     if (path === '/sign-ins') {
       const provider = String(body.provider)
       if (!consented) return json({ error: 'Link your Tangle account first.' }, 403)
-      if (cases[provider] === 'refused') return json({ error: 'This plan isn’t open to your account yet.' }, 403)
+      if (cases[provider] === 'refused') return json({ error: 'This sign-in can’t start right now.' }, 503)
       const held = [...open.values()].find(item => item.signIn.provider === provider && !['connected', 'failed', 'expired'].includes(item.signIn.state))
       if (held) return json(settle(held))
       const signIn: PlanSignIn = { id: 'signin_' + ++count, provider, state: 'opening' }

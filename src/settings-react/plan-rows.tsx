@@ -1,14 +1,19 @@
 /**
- * The plans a person may use, one row each: the vendor's mark, its name and one
- * button. The row itself says what to do while the vendor's page is open, so
- * there is no second screen, form or dialog. `plan-sign-in.ts` runs the steps.
+ * The plans a person may use. A connected one is a row. Each of the others is a
+ * tile with the vendor's logo and name, and the whole tile connects it: there
+ * can be a score of vendors, and a list of buttons that long is a wall.
+ *
+ * The pressed tile becomes the last row of the connected list, where the plan
+ * stays once it is connected, so nothing moves at the end. The row itself says
+ * what to do while the vendor's page is open. There is no second screen, form
+ * or dialog. `plan-sign-in.ts` runs the steps.
  */
 
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { forwardRef, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentPropsWithoutRef, type FormEvent, type ReactNode } from 'react'
 import {
   Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Input, Progress, Skeleton, Switch, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '@tangle-network/ui/primitives'
-import { ArrowUpRight, Check, Copy, Plus, X } from 'lucide-react'
+import { ArrowUpRight, Check, Copy, Plus, Unplug, X } from 'lucide-react'
 import { ProviderLogo } from '../web-react/provider-logo'
 import { useAsyncResource } from '../web-react/async/use-async-resource'
 import type { MutationOutcome } from '../web-react/async'
@@ -44,6 +49,8 @@ export interface PlanApps {
 
 const TEXT = 'min-w-0 text-sm leading-5 [overflow-wrap:anywhere]'
 const TOUCH = 'pointer-coarse:min-h-11'
+/** A button beside others in a row never gives up the width its words need. */
+const PRESS = TOUCH + ' shrink-0 whitespace-nowrap'
 const list = (names: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(names)
 
 /** A model id as a person reads it: "GLM-5.4", "Sonnet". */
@@ -54,6 +61,10 @@ function runs(models: readonly string[] | undefined) {
   const shown = models.slice(0, 3).map(modelName), more = models.length - shown.length
   return 'Runs ' + list(more ? [...shown, more + ' more'] : shown)
 }
+
+/** The plans most people have come first. The others keep the server's order. */
+const COMMON = [/^claude/, /^(?:chatgpt|codex|openai)/, /^kimi/, /^(?:grok|xai)/, /^(?:zai|glm)/, /copilot/, /gemini/, /^cursor/]
+const rank = ({ id }: ModelPlanProvider) => { const at = COMMON.findIndex(vendor => vendor.test(id)); return at < 0 ? COMMON.length : at }
 
 /** The logo as the model list shows it: 40px, on no tile. */
 function Mark({ provider, connected }: { provider: ModelPlanProvider; connected?: boolean }) {
@@ -66,14 +77,15 @@ function Mark({ provider, connected }: { provider: ModelPlanProvider; connected?
 }
 
 /** An action whose name shows on pointing or focus. */
-function IconAction({ name, icon, onPress }: { name: string; icon: ReactNode; onPress: () => void }) {
-  return <Tooltip>
-    <TooltipTrigger asChild>
-      <Button type="button" variant="ghost" size="icon" className="pointer-coarse:size-11" aria-label={name} onClick={onPress}>{icon}</Button>
-    </TooltipTrigger>
-    <TooltipContent>{name}</TooltipContent>
-  </Tooltip>
-}
+const IconAction = forwardRef<HTMLButtonElement, { name: string; icon: ReactNode } & ComponentPropsWithoutRef<typeof Button>>(
+  function IconAction({ name, icon, ...props }, ref) {
+    return <Tooltip>
+      <TooltipTrigger asChild>
+        <Button ref={ref} type="button" variant="ghost" size="icon" className="shrink-0 text-muted-foreground pointer-coarse:size-11" aria-label={name} {...props}>{icon}</Button>
+      </TooltipTrigger>
+      <TooltipContent>{name}</TooltipContent>
+    </Tooltip>
+  })
 
 /** What the row says at each step. One short line. */
 function lineOf(step: PlanStep, provider: ModelPlanProvider): string {
@@ -123,7 +135,7 @@ function PasteField({ provider, onAnswer }: { provider: ModelPlanProvider; onAns
 
 /** The buttons of a row that is not connected. The first stays the same element through every step, so focus stays too. */
 function RowActions({ step, provider, flow, plan }: { step: PlanStep; provider: ModelPlanProvider; flow: PlanSignInFlow; plan?: ModelPlan }) {
-  if (step.at === 'idle' && provider.first) return <Button asChild className={TOUCH}>
+  if (step.at === 'idle' && provider.first) return <Button asChild className={PRESS}>
     <a data-plan-first href={provider.first.href} target="_blank" rel="noreferrer">{provider.first.label}<ArrowUpRight aria-hidden/></a></Button>
   // The mark says it. The list's next read puts the connected plan here.
   if (step.at === 'connected' && !plan) return null
@@ -138,13 +150,13 @@ function RowActions({ step, provider, flow, plan }: { step: PlanStep; provider: 
       : { label: step.at === 'checking' ? 'Checking…' : 'Opening…', quiet: true }
   const name = first.label + (step.at === 'idle' || step.at === 'connected' ? ' ' + provider.label : '')
   return <>
-    {away ? <Button asChild className={TOUCH}><a data-plan-first href={away} target="_blank" rel="noreferrer">
+    {away ? <Button asChild className={PRESS}><a data-plan-first href={away} target="_blank" rel="noreferrer">
       {blocked ? 'Open ' + provider.label : 'See plans'}<ArrowUpRight aria-hidden/></a></Button>
-      : !(step.at === 'waiting' && step.field) && <Button type="button" data-plan-first className={TOUCH} variant={first.quiet ? 'outline' : 'default'} aria-label={name}
+      : !(step.at === 'waiting' && step.field) && <Button type="button" data-plan-first className={PRESS} variant={first.quiet ? 'outline' : 'default'} aria-label={name}
         aria-disabled={!first.press || undefined} onClick={first.press}>{first.label}</Button>}
     {step.at === 'waiting' && step.wantsAnswer && step.opens && !blocked &&
-      <IconAction name="Open the window again" icon={<ArrowUpRight aria-hidden/>} onPress={flow.openAgain}/>}
-    {step.at !== 'idle' && step.at !== 'connected' && <IconAction name="Cancel" icon={<X aria-hidden/>} onPress={flow.cancel}/>}
+      <IconAction name="Open the window again" icon={<ArrowUpRight aria-hidden/>} onClick={flow.openAgain}/>}
+    {step.at !== 'idle' && step.at !== 'connected' && <IconAction name="Cancel" icon={<X aria-hidden/>} onClick={flow.cancel}/>}
   </>
 }
 
@@ -196,7 +208,35 @@ function Apps({ plan, apps }: { plan: ModelPlan; apps: PlanApps }) {
   </div>
 }
 
-const ROW = 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 rounded-xl p-3 outline-none transition-colors motion-reduce:transition-none data-[active=true]:bg-raised'
+const LIST = 'grid min-w-0 gap-1'
+const ROW = 'grid min-w-0 scroll-my-20 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 rounded-xl p-3 outline-none transition-colors motion-reduce:transition-none data-[active=true]:bg-[var(--state-hover)]'
+/** Below the words on a phone, from the row's own edge: beside them, the name and the buttons would both be cut. */
+const BELOW = ' flex-wrap @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start'
+const INSET = ' @min-[34rem]/plans:pl-13.5'
+
+/** A plan that is not connected. The whole tile is the button. */
+function PlanTile({ provider, flow }: { provider: ModelPlanProvider; flow: PlanSignInFlow }) {
+  const more = [provider.account, provider.note].filter(Boolean)
+  const tile = <Button type="button" variant="bare" data-plan-first aria-label={'Connect ' + provider.label}
+    className="flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl bg-[var(--state-hover)] p-3 text-left hover:bg-[var(--state-selected)] active:bg-[var(--state-pressed)]"
+    // A double click is one press. Its second half would land on whichever tile moved under the pointer.
+    onClick={event => { if (event.detail < 2) flow.connect(provider) }}>
+    <span aria-hidden className="grid size-8 shrink-0 place-items-center"><ProviderLogo provider={providerMark(provider.id)} size={32}/></span>
+    <span className="min-w-0 text-sm font-medium leading-5 text-foreground [overflow-wrap:anywhere]">{provider.label}</span>
+  </Button>
+  return <li data-plan={provider.id} className="flex min-w-0">{more.length
+    ? <Tooltip><TooltipTrigger asChild>{tile}</TooltipTrigger><TooltipContent>{more.map(line => <p key={line}>{line}</p>)}</TooltipContent></Tooltip> : tile}</li>
+}
+
+/** What can be connected. One that needs something else first says so in a row above the tiles. */
+function PlanTiles({ label, providers, flow }: { label: string; providers: ModelPlanProvider[]; flow: PlanSignInFlow }) {
+  const held = providers.filter(provider => provider.first), free = providers.filter(provider => !provider.first)
+  return <>
+    {held.map(provider => <ul key={provider.id} className={LIST}><ConnectRow provider={provider} step={idleStep} flow={flow}/></ul>)}
+    {!!free.length && <ul aria-label={label} className={TILES}>{free.map(provider => <PlanTile key={provider.id} provider={provider} flow={flow}/>)}</ul>}
+  </>
+}
+const TILES = 'grid min-w-0 grid-cols-2 gap-2 @min-[30rem]/plans:grid-cols-3'
 
 function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; step: PlanStep; flow: PlanSignInFlow }) {
   const active = step.at !== 'idle' && step.at !== 'connected'
@@ -208,16 +248,16 @@ function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; ste
       <h3 className="text-base font-semibold leading-6 text-foreground [overflow-wrap:anywhere]">{provider.label}</h3>
       {/* One region for the whole wait: a reader hears each line as it changes. */}
       <div role={stopped ? 'alert' : 'status'} className={TEXT + ' text-muted-foreground'}>{line}</div>
-      {step.at === 'idle' && provider.note && <p className={TEXT + ' text-muted-foreground'}>{provider.note}</p>}
+      {step.at !== 'connected' && provider.note && <p className={TEXT + ' text-muted-foreground'}>{provider.note}</p>}
     </div>
-    <div className={'flex items-center justify-end gap-1.5' + (active ? ' @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start @max-[34rem]/plans:pl-13.5' : '')}>
+    <div className={'flex items-center justify-end gap-1.5' + (active ? BELOW : '')}>
       <RowActions step={step} provider={provider} flow={flow}/>
     </div>
-    {code && <div className="col-span-full flex min-w-0 items-center gap-2 pl-13.5">
+    {code && <div className={'col-span-full flex min-w-0 items-center gap-2' + INSET}>
       <code className="min-w-0 font-mono text-2xl tracking-wider text-foreground [overflow-wrap:anywhere]">{code}</code>
-      <IconAction name={step.at === 'waiting' && step.copied ? 'Copy again' : 'Copy the code'} icon={<Copy aria-hidden/>} onPress={() => void flow.copyCode()}/>
+      <IconAction name={step.at === 'waiting' && step.copied ? 'Copy again' : 'Copy the code'} icon={<Copy aria-hidden/>} onClick={() => void flow.copyCode()}/>
     </div>}
-    {step.at === 'waiting' && step.field && <div className="col-span-full min-w-0 @min-[34rem]/plans:pl-13.5">
+    {step.at === 'waiting' && step.field && <div className={'col-span-full min-w-0' + INSET}>
       <PasteField provider={provider} onAnswer={text => void flow.answer(text)}/>
     </div>}
   </li>
@@ -229,6 +269,8 @@ function ConnectedRow({ provider, plan, plans, step, flow, apps, errand, onUse }
   // A named connection keeps its name. The rest go by the vendor's.
   const name = plan.displayName || provider.label, key = plan.kind === 'api-key'
   const active = !!plan.unavailableReason && step.at !== 'idle' && step.at !== 'connected'
+  const press = plan.unavailableReason && !key ? <RowActions step={step} provider={provider} flow={flow} plan={plan}/>
+    : errand?.use && <Button type="button" data-plan-first className={PRESS} onClick={() => onUse(plan.id)}>{errand.use}</Button>
   return <li data-plan={provider.id} data-connection={plan.id} data-active={active} tabIndex={-1} className={ROW}>
     <Mark provider={provider} connected={!plan.unavailableReason}/>
     <div className="min-w-0">
@@ -238,11 +280,10 @@ function ConnectedRow({ provider, plan, plans, step, flow, apps, errand, onUse }
         {active ? lineOf(step, provider) : plan.unavailableReason ?? (runs(plan.models ?? (plan.model ? [plan.model] : [])) || 'Connected')}</div>
       {!!plan.limits?.length && !plan.unavailableReason && <Left limits={plan.limits}/>}
     </div>
-    <div className="flex items-center justify-end gap-1.5 @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start @max-[34rem]/plans:pl-13.5">
-      {plan.unavailableReason && !key ? <RowActions step={step} provider={provider} flow={flow} plan={plan}/>
-        : errand?.use && <Button type="button" data-plan-first className={TOUCH} onClick={() => onUse(plan.id)}>{errand.use}</Button>}
+    <div className={'flex items-center justify-end gap-1.5' + (press ? BELOW : '')}>
+      {press}
       {!active && plan.canRevoke && <ConfirmAction title={`Disconnect ${name}?`} consequence="Whatever uses it stops at its next step. You can connect it again."
-        confirmLabel="Disconnect" trigger={<Button type="button" variant="ghost" className={TOUCH + ' text-muted-foreground'} aria-label={'Disconnect ' + name}>Disconnect</Button>}
+        confirmLabel="Disconnect" trigger={<IconAction name="Disconnect" aria-label={'Disconnect ' + name} icon={<Unplug aria-hidden/>}/>}
         onConfirm={() => {
           // A sign-in that ended here still says Connected. Its row must not, once this is gone.
           if (step.at === 'connected') flow.cancel()
@@ -327,39 +368,44 @@ export function PlanRows({ plans, data, apps, errand, adding }: {
     const timer = setTimeout(() => { setJoined(undefined); void end(joinedId) }, 900)
     return () => clearTimeout(timer)
   }, [joinedId, done, fits, end])
-  // A step can take away the button that had focus. Hand it to the row's next one.
+  // A step can take away the button that had focus. Hand it to the row's next one, or back to the tile once it is over.
   const stepKey = active + step.at + (step.at === 'waiting' ? [step.blocked, step.back, step.field].join() : '') + (joinedId ?? '')
+  const last = useRef('')
   useEffect(() => {
-    if (!active || document.activeElement !== document.body) return
-    const row = root.current?.querySelector<HTMLElement>(joinedId && !adding ? `[data-connection="${CSS.escape(joinedId)}"]` : `[data-plan="${CSS.escape(active)}"]`)
-    ;(row?.querySelector<HTMLElement>('[data-plan-first]') ?? row)?.focus({ preventScroll: true })
+    const id = active ?? last.current, started = !!active && active !== last.current
+    last.current = active ?? ''
+    if (!id) return
+    const find = (which: string) => root.current?.querySelector<HTMLElement>(which), plan = `[data-plan="${CSS.escape(id)}"]`
+    const row = (joinedId && !adding && find(`[data-connection="${CSS.escape(joinedId)}"]`)) || find(plan + '[data-active=true]') || find(plan)
+    // The tile may be far below the row it became.
+    if (started) row?.scrollIntoView({ block: 'nearest' })
+    if (document.activeElement === document.body) (row?.querySelector<HTMLElement>('[data-plan-first]') ?? row ?? root.current)?.focus({ preventScroll: true })
   }, [stepKey, active, joinedId, adding])
 
   const stepOf = (id: string) => active === id ? step : idleStep
-  const works = (provider: ModelPlanProvider) => data.plans.some(plan => plan.provider === provider.id && !plan.unavailableReason)
-  const rows = (provider: ModelPlanProvider) => {
-    if (adding) return [<ConnectRow key={provider.id} provider={provider} step={stepOf(provider.id)} flow={flow}/>]
-    const connected = data.plans.filter(plan => plan.provider === provider.id)
-    const another = active === provider.id && step.at !== 'idle' && step.at !== 'connected' && !connected.some(plan => plan.unavailableReason)
-    return [
-      ...connected.map(plan => <ConnectedRow key={plan.id} provider={provider} plan={plan} plans={plans} step={stepOf(provider.id)} flow={flow} apps={apps}
-        errand={errand && (!errand.providers || errand.providers.includes(provider.id)) ? errand : undefined} onUse={id => void end(id)}/>),
-      (!connected.length || another) && <ConnectRow key={provider.id} provider={provider} step={stepOf(provider.id)} flow={flow}/>,
-    ]
-  }
-  // A plan whose vendor left the list is still the person's to see and disconnect.
-  const known = new Set(data.providers.map(provider => provider.id))
-  const orphans = adding ? [] : [...new Set(data.plans.filter(plan => !known.has(plan.provider)).map(plan => plan.provider))]
-    .map((id): ModelPlanProvider => ({ id, label: data.plans.find(plan => plan.provider === id)!.displayName, kind: data.plans.find(plan => plan.provider === id)!.kind }))
-  const all = [...data.providers, ...orphans]
-  const wanted = errand?.providers ? all.filter(provider => errand.providers!.includes(provider.id)) : []
-  const others = all.filter(provider => !wanted.includes(provider)), keys = others.filter(provider => provider.kind === 'api-key')
-  // Another list shows a plan that works, so here it is only another account.
-  const subscriptions = others.filter(provider => provider.kind !== 'api-key' && !(adding && active !== provider.id && works(provider)))
-  const first = wanted.length ? wanted : subscriptions, rest = wanted.length ? subscriptions : []
-  const used = adding ? [] : keys.filter(provider => data.plans.some(plan => plan.provider === provider.id)), unused = keys.filter(provider => !used.includes(provider))
-  const again = (adding ? others : all).filter(provider => provider.kind !== 'api-key' && !provider.first && (adding || provider.how === 'sign-in') && active !== provider.id && works(provider))
-  const ul = 'grid min-w-0 gap-1'
+  /** Whether the person has this one, and with `works`, one that still answers. */
+  const has = (id: string, works?: boolean) => data.plans.some(plan => plan.provider === id && !(works && plan.unavailableReason))
+  const isWanted = (id: string) => !!errand?.providers?.includes(id)
+  // Another list on the page shows what is connected when this one only adds.
+  const connected = adding ? [] : data.plans
+  const asked = data.providers.filter(({ id }) => isWanted(id) && (adding || !has(id)))
+  // What is being connected is the last row, until the list has the plan there. One to connect again does it in its own row.
+  const going = step.at === 'idle' ? undefined : data.providers.find(provider => provider.id === active && !asked.includes(provider)
+    && (adding || (!connected.some(plan => plan.provider === active && plan.unavailableReason) && (step.at !== 'connected' || (!!joined && !joinedPlan)))))
+  const narrowed = !!asked.length || connected.some(plan => isWanted(plan.provider))
+  const shown = narrowed ? connected.filter(plan => isWanted(plan.provider)) : connected, folded = connected.filter(plan => !shown.includes(plan))
+  const common = (providers: ModelPlanProvider[]) => providers.sort((one, other) => rank(one) - rank(other))
+  const others = data.providers.filter(provider => !isWanted(provider.id) && provider !== going)
+  // One that stopped answering can be added again where its own row is elsewhere.
+  const tiles = common(others.filter(({ id, kind }) => kind !== 'api-key' && !has(id, adding)))
+  const keys = others.filter(({ id, kind }) => kind === 'api-key' && (adding || !has(id)))
+  const again = common(data.providers.filter(provider => provider.kind !== 'api-key' && !provider.first && (adding || provider.how === 'sign-in')
+    && provider !== going && !asked.includes(provider) && has(provider.id, true)))
+  const rowOf = (plan: ModelPlan) => <ConnectedRow key={plan.id} plan={plan} plans={plans} step={stepOf(plan.provider)} flow={flow} apps={apps}
+    // A plan whose vendor left the list is still the person's to see and disconnect.
+    provider={data.providers.find(({ id }) => id === plan.provider) ?? { id: plan.provider, label: plan.displayName, kind: plan.kind }}
+    errand={errand && (!errand.providers || isWanted(plan.provider)) ? errand : undefined} onUse={id => void end(id)}/>
+  const connect = <PlanTiles label="Connect a plan" providers={tiles} flow={flow}/>
   return <TooltipProvider><div ref={root} tabIndex={-1} className="@container/plans grid min-w-0 gap-3 outline-none">
     {(errand?.said || errand?.note) && <div role="note" className="mx-3 grid gap-0.5">
       {errand.said && <p className="text-base leading-6 text-foreground [overflow-wrap:anywhere]">{errand.said}</p>}
@@ -368,12 +414,21 @@ export function PlanRows({ plans, data, apps, errand, adding }: {
     <p role="status" className={ending && !ending.failed ? 'mx-3 text-sm text-foreground' : 'sr-only'}>
       {ending && !ending.failed ? ending.said : joinedPlan ? joinedPlan.displayName + ' is connected.' : ''}</p>
     {ending?.failed && <p role="alert" className="mx-3 text-sm text-[color:var(--surface-danger-text)]">{ending.said}</p>}
-    {!!first.length && <ul aria-label="Plans" className={ul}>{first.flatMap(rows)}</ul>}
-    {!!used.length && <ul aria-label="API keys" className={ul}>{used.flatMap(rows)}</ul>}
-    {!!again.length && <Fold label="Add another account">
-      <ul aria-label="Add another account" className={ul}>{again.map(provider => <ConnectRow key={provider.id} provider={provider} step={idleStep} flow={flow}/>)}</ul></Fold>}
-    {!!rest.length && <Fold label="Other plans"><ul aria-label="Other plans" className={ul}>{rest.flatMap(rows)}</ul></Fold>}
-    {!!unused.length && <Fold label="Use an API key" open={!first.length}><ul aria-label="Use an API key" className={ul}>{unused.flatMap(rows)}</ul></Fold>}
+    {(!!shown.length || !!asked.length || going) && <ul aria-label="Your plans" className={LIST}>
+      {asked.map(provider => <ConnectRow key={provider.id} provider={provider} step={stepOf(provider.id)} flow={flow}/>)}
+      {shown.map(rowOf)}
+      {going && <ConnectRow key={going.id} provider={going} step={step} flow={flow}/>}
+    </ul>}
+    {!narrowed && !!tiles.length && <div className="grid min-w-0 gap-2">
+      <p aria-hidden className={TEXT + ' mx-3 text-muted-foreground'}>Connect a plan</p>
+      {connect}
+    </div>}
+    {!!again.length && <Fold label="Add another account"><PlanTiles label="Add another account" providers={again} flow={flow}/></Fold>}
+    {narrowed && !!(folded.length + tiles.length) && <Fold label="Other plans">
+      {!!folded.length && <ul aria-label="Other plans" className={LIST}>{folded.map(rowOf)}</ul>}
+      {connect}
+    </Fold>}
+    {!!keys.length && <Fold label="Use an API key" open={!connected.length && !asked.length && !tiles.length}><PlanTiles label="Use an API key" providers={keys} flow={flow}/></Fold>}
   </div></TooltipProvider>
 }
 
@@ -383,16 +438,12 @@ function Fold({ label, open, children }: { label: string; open?: boolean; childr
       <Button type="button" variant="ghost" className={TOUCH + ' group ml-1 text-muted-foreground'}>
         <Plus aria-hidden className="transition-transform group-data-[state=open]:rotate-45 motion-reduce:transition-none"/>{label}</Button>
     </CollapsibleTrigger>
-    <CollapsibleContent className="pt-1">{children}</CollapsibleContent>
+    <CollapsibleContent><div className="grid min-w-0 gap-2 pt-1">{children}</div></CollapsibleContent>
   </Collapsible>
 }
 
 export function PlanRowsLoading() {
-  return <div role="status" aria-label="Loading your plans" className="grid gap-1">
-    {[0, 1, 2].map(row => <div key={row} className="flex items-center gap-3.5 p-3">
-      <Skeleton className="size-10 rounded-xl"/>
-      <div className="grid flex-1 gap-2"><Skeleton className="h-4 w-32"/><Skeleton className="h-3 w-24"/></div>
-      <Skeleton className="h-9 w-24 rounded-lg"/>
-    </div>)}
-  </div>
+  return <div role="status" aria-label="Loading your plans" className="@container/plans"><div className={TILES}>
+    {[0, 1, 2, 3, 4, 5].map(tile => <Skeleton key={tile} className="h-16 rounded-xl"/>)}
+  </div></div>
 }

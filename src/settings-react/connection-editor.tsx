@@ -87,7 +87,12 @@ export function ConnectionEditor({ label, value, sources, onChange, children, di
 }
 
 /** The artwork's name for a provider id, such as "claude" for "claude-subscription". */
-export const providerMark = (id: string) => id.replace(/^key\//, '').replace(/-(?:coding-plan|subscription|plan|api)$/, '')
+export const providerMark = (id: string) => {
+  const vendor = id.replace(/^key\//, '').replace(/-(?:coding-plan|subscription|plan|api)$/, '')
+  return MARKS.find(([known]) => known.test(vendor))?.[1] ?? vendor
+}
+/** Plans that go by another name than the vendor whose logo they carry. */
+const MARKS: [RegExp, string][] = [[/^chatgpt/, 'openai'], [/^copilot/, 'github-copilot'], [/^opencode-/, 'opencode'], [/^vercel-/, 'vercel']]
 
 export function providerSource(provider: { id: string; label: string; kind?: 'subscription' | 'api-key' }): ConnectionSource {
   const api = provider.kind === 'api-key'

@@ -38,7 +38,7 @@ export interface ModelPlanProvider {
   keyPage?: string
   /** What to copy, in the vendor's words, where a key is not what it is called: "The token that claude setup-token prints". */
   keyHint?: string
-  /** One sentence to read before connecting it, such as the vendor's own condition. It never blocks. */
+  /** One sentence to read before it is connected, such as the vendor's own condition. It never blocks. */
   note?: string
   /** What the person has to do before it can be connected. The link takes the place of the button. */
   first?: { said: string; label: string; href: string }

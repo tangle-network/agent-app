@@ -146,10 +146,13 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
   page.on('pageerror', error => errors.push(`${tag}: ${error.message}`))
   const row = id => page.locator(`[data-plan="${id}"]`).first()
   const press = async target => { clicks++; await target.click() }
-  const shot = async label => { await page.screenshot({ path: path.join(output, `${tag}-${label}.jpg`), type: 'jpeg', quality: 80 }) }
+  const shot = async label => {
+    await page.screenshot({ path: path.join(output, `${tag}-${label}.jpg`), type: 'jpeg', quality: 80 })
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('button, a')].filter(item => item.textContent.trim() && item.scrollWidth > item.clientWidth + 1).map(item => item.textContent)), [], 'words are cut in ' + label)
+  }
   try {
     await page.goto(`${origin}/?key=${key}&theme=${theme}${query && '&' + query}`)
-    await expect(page.getByRole('heading', { name: 'Claude', exact: true }).or(page.getByRole('heading', { name: 'Claude Max' })).first()).toBeVisible()
+    await expect(row('claude-subscription')).toBeVisible()
     await run({ page, context, backend: held.backend, held, row, press, shot, popup: action => Promise.all([context.waitForEvent('page'), action()]).then(([opened]) => opened) })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the page scrolls sideways')
     assert.ok(!held.backend.requests.some(line => /claude-|WDJB|sk-/.test(line)), 'a code or an answer reached an address')
@@ -164,7 +167,11 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
 }
 
 const connected = (row, name) => expect(row.getByRole('button', { name: 'Disconnect ' + name })).toBeVisible({ timeout: 15_000 })
+const tiles = page => page.getByRole('list', { name: 'Connect a plan', exact: true }).getByRole('button')
 const claude = async ({ page, row, press, shot, popup, backend }) => {
+  // Sixteen, and the ones most people have first.
+  assert.deepEqual((await tiles(page).allInnerTexts()).slice(0, 8), ['Claude', 'ChatGPT', 'Kimi Code', 'Grok', 'GLM Coding Plan', 'GitHub Copilot', 'Gemini', 'Cursor'])
+  await expect(tiles(page)).toHaveCount(16)
   await shot('1-list')
   const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
   await expect(row('claude-subscription')).toContainText('Approve it in the window, then copy the code it shows.')
@@ -176,7 +183,10 @@ const claude = async ({ page, row, press, shot, popup, backend }) => {
   await page.bringToFront()
   await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
   await expect(row('claude-subscription')).toContainText('Checking your plan…')
+  const at = (await row('claude-subscription').boundingBox()).y
   await connected(row('claude-subscription'), 'Claude')
+  assert.ok(Math.abs((await row('claude-subscription').boundingBox()).y - at) < 2, 'the row moved when its plan was connected')
+  await expect(tiles(page)).toHaveCount(15)
   await expect(row('claude-subscription')).toContainText('Runs Opus, Sonnet, and Haiku')
   await expect(page.getByText('Claude is connected.')).toBeAttached()
   await shot('3-connected')
@@ -247,7 +257,7 @@ const cases = [
   problem('codex', 'ChatGPT', { codex: 'no-plan' }, 'That account has no paid plan.', 'See plans', approve),
   problem('github-copilot', 'GitHub Copilot', { 'github-copilot': 'signed-out' }, 'You were signed out there.', 'Open again', approve),
   problem('kimi-code', 'Kimi Code', { 'kimi-code': 'expires' }, 'The code ran out before it was used.', 'Try again'),
-  problem('grok', 'Grok', { grok: 'refused' }, 'This plan isn’t open to your account yet.', 'Try again'),
+  problem('grok', 'Grok', { grok: 'refused' }, 'This sign-in can’t start right now.', 'Try again'),
   problem('kimi-code', 'Kimi Code', { 'kimi-code': 'lost' }, 'We lost touch with the sign-in.', 'Check again'),
   ['window blocked', { setup: context => context.addInitScript(() => { window.open = () => null }) }, async ({ row, press, shot }) => {
     await press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' }))
@@ -303,11 +313,19 @@ const cases = [
     // Connected already, so it is not in the list. It is there as another account.
     await expect(row('codex')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Disconnect/ })).toHaveCount(0)
-    // A vendor's condition is beside the button and never in its way.
-    await expect(row('grok')).toContainText('Uses the same limits as the vendor’s own app.')
-    await expect(row('grok').getByRole('button', { name: 'Connect Grok' })).toBeEnabled()
     await expect(row('kimi-code').getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', 'https://example.com/')
     await shot('1-list')
+    // A vendor's condition shows on pointing, stands in the row from the press, and is never in the way.
+    await row('grok').getByRole('button', { name: 'Connect Grok' }).hover()
+    await expect(page.getByRole('tooltip')).toContainText('Uses the same limits as the vendor’s own app.')
+    const grok = await popup(() => press(row('grok').getByRole('button', { name: 'Connect Grok' })))
+    await expect(row('grok')).toContainText('Uses the same limits as the vendor’s own app.')
+    await expect(row('grok')).toContainText('Approve it in the window.')
+    await grok.close()
+    await page.bringToFront()
+    await press(row('grok').getByRole('button', { name: 'Cancel' }))
+    // Given up, it is a tile again, and focus is on it.
+    await expect(row('grok').getByRole('button', { name: 'Connect Grok' })).toBeFocused()
     await press(row('zai-coding-plan').getByRole('button', { name: 'Connect GLM Coding Plan' }))
     await expect(row('zai-coding-plan')).toContainText('The key under API keys. Copy it.')
     await press(page.getByRole('button', { name: 'Add another account' }))
@@ -320,10 +338,26 @@ const cases = [
     await expect.poll(() => page.title(), { timeout: 10_000 }).toMatch(/^Added plan_/)
     assert.notEqual(await page.title(), 'Added plan_0001')
     await expect(page.getByText('Added.', { exact: true })).toBeVisible()
-    // Then the row goes back to where it was, ready for one more.
-    await expect(page.getByRole('list', { name: 'Plans', exact: true }).locator('[data-plan="codex"]')).toHaveCount(0)
+    // Then its row goes, and one more can be added.
+    await expect(row('codex')).toHaveCount(0)
+    await press(page.getByRole('button', { name: 'Add another account' }))
     await expect(page.getByRole('list', { name: 'Add another account' }).getByRole('button', { name: 'Connect ChatGPT' })).toBeVisible()
   }]),
+  ['the last tile', { width: 390 }, async ({ page, row, press, shot }) => {
+    const last = tiles(page).last(), name = (await last.innerText()).trim()
+    assert.equal(name, 'Vercel AI Gateway')
+    await press(last)
+    // Its row is above sixteen tiles, and the page goes there.
+    await expect(row('vercel-ai-gateway')).toBeInViewport({ ratio: 1 })
+    await expect(row('vercel-ai-gateway').getByRole('button', { name: 'Paste and finish' })).toBeFocused()
+    await shot('row')
+  }],
+  ['a double click', {}, async ({ page, row, popup, backend }) => {
+    await popup(() => row('codex').getByRole('button', { name: 'Connect ChatGPT' }).dblclick())
+    await expect(row('codex').locator('code')).toBeVisible()
+    assert.deepEqual(backend.requests.filter(line => /^(?:POST|DELETE)/.test(line)), ['POST /sign-ins'], 'the second half of a double click started or ended something')
+    await expect(page.locator('[data-active=true]')).toHaveCount(1)
+  }],
   ['a key needs no consent', { backend: { consent: true, keys: true } }, async ({ page, context, row, press }) => {
     await press(page.getByRole('button', { name: 'Use an API key' }))
     await press(row('key/openai').getByRole('button', { name: 'Connect OpenAI' }))
