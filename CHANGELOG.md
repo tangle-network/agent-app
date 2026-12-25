@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.0.225
+
+- One list for choosing a model or a coding agent, everywhere (#1846)
+- Let the settings page proof run to the end again (#1851)
+- Bring the assistant chat back as it was after a reload (#1849)
+- Write small labels as sentences, not capitals (#1850)
+- Show what an agent may do before asking anything else (#1848)
+- Let the title on an approval card grow with the text size (#1843)
+- Reload a stale route in place, and never over something unsent (#1841)
+
 ## 4.0.224
 
 - Point the design links at the new bible and drop uppercase labels from the stories (#1845)
