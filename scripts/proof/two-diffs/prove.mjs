@@ -26,8 +26,8 @@ function make(name, pin, port) {
   for (const file of ['diffs.html', 'diffs.tsx']) copyFileSync(join(here, file), join(project, 'web', file))
   copyFileSync(join(here, 'diffs.config.mjs'), join(project, 'diffs.config.mjs'))
   run(project, 'exec', 'vite', 'build', '--config', 'diffs.config.mjs')
-  const server = spawn('pnpm', ['exec', 'vite', 'preview', '--config', 'diffs.config.mjs', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: project, stdio: 'ignore', detached: true })
-  return { name, copies, build, server, url: `http://127.0.0.1:${port}/diffs.html` }
+  const serve = (config, at) => spawn('pnpm', ['exec', 'vite', 'preview', '--config', config, '--host', '127.0.0.1', '--port', String(at), '--strictPort'], { cwd: project, stdio: 'ignore', detached: true })
+  return { name, copies, build, servers: [serve('diffs.config.mjs', port), serve('vite.config.mjs', port + 10)], url: `http://127.0.0.1:${port}/diffs.html`, home: `http://127.0.0.1:${port + 10}/` }
 }
 
 const orders = ['ui', 'code', 'sandbox', 'ui,code,sandbox', 'sandbox,ui,code']
@@ -72,16 +72,52 @@ async function draw(project, theme, order) {
   return { shots, errors, sheets, marks }
 }
 
+/** The project's own first page, for somebody who is not signed in: is the form visible, and if not, what hides it? */
+async function signInPage(project) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }), errors = [], failed = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('requestfailed', request => failed.push(request.url()))
+  await page.route('**/api/**', route => route.fulfill({ contentType: 'application/json', body: 'null' }))
+  await page.goto(project.home)
+  await page.locator('h1').waitFor({ state: 'attached', timeout: 20_000 })
+  await page.waitForTimeout(2_000)
+  const chain = await page.evaluate(() => {
+    const all = []
+    for (let at = document.querySelector('h1'); at; at = at.parentElement) {
+      const style = getComputedStyle(at), { width, height, top } = at.getBoundingClientRect()
+      all.push(`${at.tagName.toLowerCase()}${at.id ? '#' + at.id : ''} display ${style.display} visibility ${style.visibility} opacity ${style.opacity} size ${Math.round(width)}x${Math.round(height)} top ${Math.round(top)}`)
+    }
+    return all
+  })
+  const visible = await page.locator('h1').isVisible()
+  const rules = visible ? [] : await page.evaluate(() => {
+    const found = [], targets = [...document.querySelectorAll('html, body, #root, main, form, h1')]
+    const walk = (list, where) => { for (const rule of list) {
+      if (rule.selectorText && /hidden|none|0px|clip/.test(rule.style?.cssText ?? '')) {
+        const hit = targets.find(node => { try { return node.matches(rule.selectorText) } catch { return false } })
+        if (hit && /visibility: hidden|display: none|content-visibility|clip-path|clip:|width: (0|1px)|height: (0|1px)/.test(rule.style.cssText)) found.push(`${where} ${hit.tagName}: ${rule.cssText.slice(0, 260)}`)
+      }
+      if (rule.cssRules?.length) walk(rule.cssRules, where)
+    } }
+    for (const sheet of document.styleSheets) walk(sheet.cssRules, sheet.href ? sheet.href.split('/').at(-1) : 'inline')
+    return found.slice(0, 12)
+  })
+  await page.screenshot({ path: join(out, `${project.name}-light-first-page.png`) })
+  await page.close()
+  return [`first page of ${project.name}: heading ${visible ? 'visible' : 'HIDDEN'}; errors ${errors.join(' | ') || 'none'}; failed requests ${failed.join(' ') || 'none'}`, ...(visible ? [] : [...chain, ...rules])].join('\n  ')
+}
+
 const report = [], alone = {}
 const projects = [make('no-pin', '', 4181), make('pin-173', '1.7.3', 4182)]
 try {
-  for (const { url } of projects) for (let tries = 0; ; tries++) {
+  for (const url of projects.flatMap(project => [project.url, project.home])) for (let tries = 0; ; tries++) {
     if (await fetch(url).then(answer => answer.ok, () => false)) break
     if (tries > 60) throw new Error('No preview at ' + url)
     await new Promise(done => setTimeout(done, 250))
   }
   for (const project of projects) {
     report.push(`== ${project.name}: installed ${project.copies.join(' and ')}; the project's own build: ${project.build}`)
+    report.push(await signInPage(project).catch(error => 'first page: ' + error.message.slice(0, 400)))
     for (const theme of ['light', 'dark']) for (const order of orders) {
       const { shots, errors, sheets, marks } = await draw(project, theme, order), parts = []
       for (const [name, picture] of Object.entries(shots)) {
@@ -97,7 +133,7 @@ try {
     }
   }
 } finally {
-  for (const { server } of projects) try { process.kill(-server.pid) } catch { /* It has ended. */ }
+  for (const server of projects.flatMap(({ servers }) => servers)) try { process.kill(-server.pid) } catch { /* It has ended. */ }
   await browser.close()
   writeFileSync(join(out, 'report.txt'), report.join('\n') + '\n')
   console.log(report.join('\n'))

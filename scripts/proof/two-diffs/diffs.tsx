@@ -16,8 +16,8 @@ const views: Record<string, () => Promise<ReactNode>> = {
     return <FileChanges path="src/total.ts" before={before} after={after}/>
   },
   async code() {
-    const { FileView, memorySource } = await import('@tangle-network/ui/files')
-    return <FileView source={memorySource('proof', { 'src/total.ts': after })} path="src/total.ts"/>
+    const { FileBrowser, memorySource } = await import('@tangle-network/ui/files')
+    return <FileBrowser source={memorySource('proof', { 'src/total.ts': after })} show="file" style={{ height: 440 }}/>
   },
   async sandbox() {
     const { DiffView } = await import('@tangle-network/sandbox-ui/workbench/diff')
