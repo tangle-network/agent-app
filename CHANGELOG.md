@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.241
+
+- fix: keep four assistant helpers inside their files (#1882)
+
 ## 4.0.240
 
 - Use brand's button violet for main buttons, and grey card edges (#1869)
