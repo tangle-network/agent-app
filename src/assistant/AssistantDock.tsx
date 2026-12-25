@@ -224,6 +224,7 @@ export function AssistantDock({
   // right pane. Typing in a field is left alone.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       if (e.key.toLowerCase() !== "e" || isEditableTarget(e.target)) return;
       e.preventDefault();

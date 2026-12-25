@@ -98,9 +98,15 @@ describe('ChatComposer', () => {
     expect(onRemoveFile).toHaveBeenCalledExactlyOnceWith('f1')
   })
 
-  it('focuses the input on Cmd/Ctrl+L', () => {
-    render(<ChatComposer onSend={vi.fn()} />)
+  it('focuses the input on Cmd/Ctrl+L, unless something else used the key', () => {
+    render(
+      <>
+        <div data-testid="remote-desktop" onKeyDown={(event) => event.preventDefault()} />
+        <ChatComposer onSend={vi.fn()} />
+      </>,
+    )
     const input = screen.getByLabelText('Message input')
+    fireEvent.keyDown(screen.getByTestId('remote-desktop'), { key: 'l', ctrlKey: true })
     expect(document.activeElement).not.toBe(input)
     fireEvent.keyDown(document, { key: 'l', metaKey: true })
     expect(document.activeElement).toBe(input)
