@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.229
+
+- Connect a plan with clicks: every vendor a tile, every connected plan a row (#1857)
+
 ## 4.0.228
 
 - Let a new chat project build again (#1860)
