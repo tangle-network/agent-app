@@ -300,10 +300,19 @@ export function PlanRows({ plans, data, apps, errand, adding }: {
     setEnding({ said: after })
     try {
       const said = await done(planId)
-      if (said) setEnding({ said })
+      // Unset, the page is leaving, and says so until it has.
+      if (said || adding) setEnding(said ? { said } : undefined)
     } catch (error) { setEnding({ said: error instanceof Error && error.message ? error.message : 'That didn’t work.', failed: true }) }
-    finally { ending_.current = false }
-  }, [done, after])
+    finally {
+      ending_.current = false
+      // The other list shows the plan from here on, so its row goes and focus stays with this one.
+      if (adding) {
+        const held = document.activeElement === document.body || root.current?.contains(document.activeElement)
+        flow.cancel()
+        if (held) root.current?.focus({ preventScroll: true })
+      }
+    }
+  }, [done, after, adding, flow])
   // A plan that was just connected ends the wait by itself, once the list confirms it.
   // The list from before may hold another account at the same vendor, so only the next one can name the new plan.
   const read = joined && joined.before !== data.plans ? data.plans : [], theirs = read.filter(plan => plan.provider === joined?.provider)
@@ -321,9 +330,9 @@ export function PlanRows({ plans, data, apps, errand, adding }: {
   const stepKey = active + step.at + (step.at === 'waiting' ? [step.blocked, step.back, step.field].join() : '') + (joinedId ?? '')
   useEffect(() => {
     if (!active || document.activeElement !== document.body) return
-    const row = root.current?.querySelector<HTMLElement>(joinedId ? `[data-connection="${CSS.escape(joinedId)}"]` : `[data-plan="${CSS.escape(active)}"]`)
+    const row = root.current?.querySelector<HTMLElement>(joinedId && !adding ? `[data-connection="${CSS.escape(joinedId)}"]` : `[data-plan="${CSS.escape(active)}"]`)
     ;(row?.querySelector<HTMLElement>('[data-plan-first]') ?? row)?.focus({ preventScroll: true })
-  }, [stepKey, active, joinedId])
+  }, [stepKey, active, joinedId, adding])
 
   const stepOf = (id: string) => active === id ? step : idleStep
   const works = (provider: ModelPlanProvider) => data.plans.some(plan => plan.provider === provider.id && !plan.unavailableReason)
@@ -350,7 +359,7 @@ export function PlanRows({ plans, data, apps, errand, adding }: {
   const used = adding ? [] : keys.filter(provider => data.plans.some(plan => plan.provider === provider.id)), unused = keys.filter(provider => !used.includes(provider))
   const again = (adding ? others : all).filter(provider => provider.kind !== 'api-key' && !provider.unavailable && (adding || provider.how === 'sign-in') && active !== provider.id && works(provider))
   const ul = 'grid min-w-0 gap-1'
-  return <TooltipProvider><div ref={root} className="@container/plans grid min-w-0 gap-3">
+  return <TooltipProvider><div ref={root} tabIndex={-1} className="@container/plans grid min-w-0 gap-3 outline-none">
     {(errand?.said || errand?.note) && <div role="note" className="mx-3 grid gap-0.5">
       {errand.said && <p className="text-base leading-6 text-foreground [overflow-wrap:anywhere]">{errand.said}</p>}
       {errand.note && <p className={TEXT + ' text-muted-foreground'}>{errand.note}</p>}

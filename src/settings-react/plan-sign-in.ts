@@ -77,7 +77,7 @@ export type PlanStep =
 
 export interface PlanFlowSnapshot { provider: string | null; step: PlanStep }
 
-export interface PlanFlowProvider { id: string; label: string; how?: 'sign-in' | 'key'; keyPage?: string }
+export interface PlanFlowProvider { id: string; label: string; kind?: 'subscription' | 'api-key'; how?: 'sign-in' | 'key'; keyPage?: string }
 
 /** With fields the window posts them, so the person skips a page whose only button does the same. */
 interface PlanConsent { href: string; fields?: Record<string, string> }
@@ -293,7 +293,8 @@ export class PlanSignInFlow {
 
   readonly connect = (provider: PlanFlowProvider) => {
     this.end()
-    const { account } = this.options, signsIn = provider.how === 'sign-in'
+    // The linked account holds plans. An API key is kept elsewhere, so it waits for no consent.
+    const account = provider.kind === 'api-key' ? undefined : this.options.account, signsIn = provider.how === 'sign-in'
     const run: Run = {
       provider, controller: new AbortController(), window: null, turn: 0, left: false,
       code: signsIn || account ? copyLater() : { copied: Promise.resolve(false), give() {}, none() {} },

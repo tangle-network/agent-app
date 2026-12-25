@@ -317,7 +317,16 @@ const cases = [
     await expect.poll(() => page.title(), { timeout: 10_000 }).toMatch(/^Added plan_/)
     assert.notEqual(await page.title(), 'Added plan_0001')
     await expect(page.getByText('Added.', { exact: true })).toBeVisible()
+    // Then the row goes back to where it was, ready for one more.
+    await expect(page.getByRole('list', { name: 'Plans', exact: true }).locator('[data-plan="codex"]')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Add another account' }).getByRole('button', { name: 'Connect ChatGPT' })).toBeVisible()
   }]),
+  ['a key needs no consent', { backend: { consent: true, keys: true } }, async ({ page, context, row, press }) => {
+    await press(page.getByRole('button', { name: 'Use an API key' }))
+    await press(row('key/openai').getByRole('button', { name: 'Connect OpenAI' }))
+    await expect(row('key/openai')).toContainText('Copy your OpenAI key.')
+    assert.equal(context.pages().length, 1, 'a window opened for an API key')
+  }],
   ['disconnect right after', {}, async ({ page, row, press, popup }) => {
     await approve(await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' }))))
     await connected(row('codex'), 'ChatGPT')
