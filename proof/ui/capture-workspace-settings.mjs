@@ -18,7 +18,7 @@ try {
       await page.evaluate(() => document.fonts.ready)
       await page.screenshot({ path: out + '/' + theme + '-' + width + '.png' })
       await trigger.click()
-      const panel = page.getByRole('dialog', { name: 'Who answers' })
+      const panel = page.getByRole('dialog', { name: 'Agent, model and thinking' })
       await panel.waitFor()
       await panel.evaluate(el => Promise.allSettled(el.getAnimations().map(animation => animation.finished)))
       const bounds = await panel.boundingBox()

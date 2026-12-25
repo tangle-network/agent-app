@@ -43,11 +43,9 @@ export const OVERLAY_SHADOW = 'shadow-[var(--shadow-overlay)]'
  *
  * Shrink-wrapping (`inline-flex`) is the default: these controls dock on a
  * composer row where an expanding pill shoves its neighbours around. A STACKED
- * panel wants the opposite — the compact `AgentSessionControls` gear popover
- * lays its controls out in a column, and a shrink-wrapped root there makes a
- * trigger's own `w-full` a no-op, since it fills a box the trigger itself
- * sized. That is what left the harness trigger short of the panel edge and
- * the effort picker narrower still.
+ * panel wants the opposite: it lays its controls out in a column, and a
+ * shrink-wrapped root there makes a trigger's own `w-full` a no-op, since it
+ * fills a box the trigger itself sized.
  *
  * The panel is portaled ({@link PopoverSurface}), so widening the root widens
  * the TRIGGER only. A menu that should follow it declares `matchTriggerWidth`.
