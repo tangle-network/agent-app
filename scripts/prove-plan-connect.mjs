@@ -336,12 +336,20 @@ const cases = [
     await connected(row('claude-subscription'), 'Claude')
   }],
   ...[1440, 390].map(width => ['only what can be added', { width, theme: width === 390 ? 'dark' : 'light', query: 'adding&bare',
-    backend: { connected: ['codex'], keys: true, says: { grok: { note: 'Uses the same limits as the vendor’s own app.' }, 'zai-coding-plan': { keyHint: 'The key under API keys' }, 'kimi-code': { first: { said: 'Your sign-in has ended.', label: 'Sign in again', href: 'https://example.com/' } } } } }, async ({ page, row, press, shot, popup }) => {
+    backend: { connected: ['codex'], keys: true, says: { 'claude-subscription': { runs: 'Runs your plays. Not chats yet.' }, grok: { note: 'Uses the same limits as the vendor’s own app.' }, 'zai-coding-plan': { keyHint: 'The key under API keys' }, 'kimi-code': { first: { said: 'Your sign-in has ended.', label: 'Sign in again', href: 'https://example.com/' } } } } }, async ({ page, row, press, shot, popup }) => {
     // Connected already, so it is not in the list. It is there as another account.
     await expect(row('codex')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Disconnect/ })).toHaveCount(0)
     await expect(row('kimi-code').getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', 'https://example.com/')
+    // What a plan can't do here is known before the press, to an eye and to a screen reader, and stays while it is connected.
+    const half = 'Runs your plays. Not chats yet.', claude = row('claude-subscription')
+    await expect(claude.getByText(half)).toBeVisible()
+    await expect(claude.getByRole('button', { name: 'Connect Claude. ' + half, exact: true })).toBeVisible()
     await shot('1-list')
+    await (await popup(() => press(claude.getByRole('button', { name: 'Connect Claude' })))).close()
+    await page.bringToFront()
+    await expect(claude.getByText(half)).toBeVisible()
+    await press(claude.getByRole('button', { name: 'Cancel' }))
     // A vendor's condition shows on pointing, stands in the row from the press, and is never in the way.
     await row('grok').getByRole('button', { name: 'Connect Grok' }).hover()
     await expect(page.getByRole('tooltip')).toContainText('Uses the same limits as the vendor’s own app.')

@@ -21,7 +21,7 @@ export interface PlansBackendOptions {
   consent?: string
   keys?: boolean
   /** What some vendors say before they are connected, or need first. */
-  says?: Record<string, Pick<ModelPlanProvider, 'note' | 'first' | 'keyHint' | 'keyPage'>>
+  says?: Record<string, Pick<ModelPlanProvider, 'note' | 'runs' | 'first' | 'keyHint' | 'keyPage'>>
   /** Milliseconds the server takes to start a vendor's command. */
   startMs?: number
 }

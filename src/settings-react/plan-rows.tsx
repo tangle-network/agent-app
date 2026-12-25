@@ -250,12 +250,13 @@ const INSET = ' @min-[34rem]/plans:pl-[54px]'
  *  long word would break in two. */
 function PlanTile({ provider, flow }: { provider: ModelPlanProvider; flow: PlanSignInFlow }) {
   const more = [provider.account, provider.note].filter(Boolean)
-  const tile = <Button type="button" variant="bare" data-plan-first aria-label={'Connect ' + provider.label}
+  const tile = <Button type="button" variant="bare" data-plan-first aria-label={'Connect ' + provider.label + (provider.runs ? '. ' + provider.runs : '')}
     className="flex min-h-16 w-full min-w-0 flex-col items-start gap-2 rounded-xl bg-[var(--state-hover)] p-3 text-left hover:bg-[var(--state-selected)] active:bg-[var(--state-pressed)] @min-[24rem]/plans:flex-row @min-[24rem]/plans:items-center @min-[24rem]/plans:gap-3"
     // A double click is one press. Its second half would land on whichever tile moved under the pointer.
     onClick={event => { if (event.detail < 2) flow.connect(provider) }}>
     <span aria-hidden className="grid size-[32px] shrink-0 place-items-center"><ProviderLogo provider={providerMark(provider.id)} size={32}/></span>
-    <span className="min-w-0 text-sm font-medium leading-5 text-foreground [overflow-wrap:anywhere]">{provider.label}</span>
+    <span className="min-w-0 text-sm font-medium leading-5 text-foreground [overflow-wrap:anywhere]">{provider.label}
+      {provider.runs && <span className="block font-normal text-muted-foreground">{provider.runs}</span>}</span>
   </Button>
   return <li data-plan={provider.id} className="flex min-w-0">{more.length
     ? <Tooltip><TooltipTrigger asChild {...hint}>{tile}</TooltipTrigger><TooltipContent>{more.map(line => <p key={line}>{line}</p>)}</TooltipContent></Tooltip> : tile}</li>
@@ -278,7 +279,7 @@ function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; ste
     <div className="min-w-0">
       <h3 className="text-base font-semibold leading-6 text-foreground [overflow-wrap:anywhere]">{provider.label}</h3>
       <StepLine step={step} provider={provider}/>
-      {step.at !== 'connected' && provider.note && <p className={TEXT + ' text-muted-foreground'}>{provider.note}</p>}
+      {step.at !== 'connected' && [provider.runs, provider.note].map(line => line && <p key={line} className={TEXT + ' text-muted-foreground'}>{line}</p>)}
     </div>
     <div className={'flex items-center justify-end gap-1.5' + (active ? BELOW : '')}>
       <RowActions step={step} provider={provider} flow={flow}/>

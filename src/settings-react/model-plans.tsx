@@ -43,6 +43,8 @@ export interface ModelPlanProvider {
   keyHint?: string
   /** One sentence to read before it is connected, such as the vendor's own condition. It never blocks. */
   note?: string
+  /** What it runs here, where that is not everything: "Runs your plays. Not chats yet." It stands on the tile, before the press. */
+  runs?: string
   /** What the person has to do before it can be connected. The link takes the place of the button. */
   first?: { said: string; label: string; href: string }
 }
