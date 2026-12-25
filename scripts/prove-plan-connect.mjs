@@ -358,13 +358,17 @@ const cases = [
     await connected(row('codex'), 'ChatGPT')
     assert.deepEqual(backend.requests.filter(line => !line.startsWith('GET')), ['POST /sign-ins', 'POST /sign-ins'])
   }],
-  // A read hangs, the person tries again, and then the old sign-in's answer arrives and says "connected". It connects nothing.
+  // A read hangs, the person tries again, and ending the old sign-in sets its answer free: "connected". It connects nothing, and
+  // the window, which still holds our own words and now belongs to the new one, stays open. Once it is at the vendor nothing here can close it.
   ['a late answer', { query: 'deaf', setup: (_, held) => { held.loses = 'GET' } }, async ({ page, row, press, popup, backend, held }) => {
     const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
     await press(opened.getByRole('button', { name: 'Try again' }))
-    await opened.waitForURL(vendorOrigin + '/**')
-    const old = backend.requests.map(line => /^DELETE \/sign-ins\/(\w+)$/.exec(line)?.[1]).find(Boolean), reads = backend.requests.length
+    let old
+    await expect.poll(() => old = backend.requests.map(line => /^DELETE \/sign-ins\/(\w+)$/.exec(line)?.[1]).find(Boolean)).toBeTruthy()
+    assert.equal(opened.url(), 'about:blank', 'the answer comes too late to do harm')
     await held.late(JSON.stringify({ id: old, provider: 'codex', state: 'connected', connection: { id: 'plan_late' } }))
+    await opened.waitForURL(vendorOrigin + '/**').catch(error => { throw opened.isClosed() ? new Error('the late answer closed the window of the new sign-in') : error })
+    const reads = backend.requests.length
     await expect.poll(() => backend.requests.length, { timeout: 10_000 }).toBeGreaterThan(reads + 1)
     await expect(row('codex')).toContainText('Paste it in the window.')
     await expect(page.getByRole('button', { name: 'Disconnect ChatGPT' })).toHaveCount(0)
