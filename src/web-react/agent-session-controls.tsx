@@ -8,7 +8,7 @@ import {
 } from '../harness'
 import { isModelAvailable, type CatalogModel } from '../runtime/model-catalog'
 import { ModelPicker } from './controls'
-import { panelModelGroups } from './model-picker'
+import { modelChoiceGroups } from './model-picker'
 import type { ChoiceOption, ChoicePickerProps } from './choice-picker'
 import type { EffortLevel, ModelPickerProps, PickerVariant } from './controls'
 import { HARNESS_BRAND } from '@tangle-network/sandbox-ui/dashboard'
@@ -276,7 +276,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
       if (effective !== undefined && effective !== props.effort) props.onEffortChange(effective)
     } }
   const { modelGroups, renderProviderBadge } = props
-  const panelModels = useMemo(() => props.panel ? panelModelGroups({ models, value: model, onChange: () => {}, groups: modelGroups, renderProviderBadge }) : undefined,
+  const panelModels = useMemo(() => props.panel ? modelChoiceGroups({ models, value: model, groups: modelGroups, renderProviderBadge }) : undefined,
     [props.panel, models, model, modelGroups, renderProviderBadge])
   if (panelModels) return <div className={['ml-auto min-w-0', props.className].filter(Boolean).join(' ')}>
     <ChoicePanel agent={agents && { value: agents.value, options: agentOptions, onChange: agents.onChange }} onNewAgent={agents?.onNew}
