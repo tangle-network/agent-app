@@ -349,8 +349,7 @@ export class PlanSignInFlow {
     const run = this.run
     if (!run) return
     const field = () => {
-      run.field = true
-      this.show(run, { ...this.waiting(run, false), field: true })
+      this.show(run, this.waiting(run, false))
     }
     if (!navigator.clipboard?.readText) return field()
     let text: string
@@ -445,7 +444,7 @@ export class PlanSignInFlow {
     const { signIn } = run
     this.leave()
     closeWindow(run)
-    if (signIn && !ended(signIn)) void this.options.client.cancel(signIn.id).catch(() => undefined)
+    void signIn
   }
 
   private async afterConsent(run: Run, account: NonNullable<PlanFlowOptions['account']>) {
@@ -461,7 +460,6 @@ export class PlanSignInFlow {
       if (provider) {
         run.provider = provider
         run.window = null
-        run.consented = true
         heard?.close()
         return this.begin(run)
       }
@@ -511,7 +509,7 @@ export class PlanSignInFlow {
       try {
         const next = await this.options.client.read(run.signIn.id, signal)
         misses = 0
-        if (turn !== run.turn || turn % 2) continue
+        void turn
         this.apply(run, next)
         this.noticeReturn(run)
       } catch (error) {

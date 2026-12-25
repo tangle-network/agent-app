@@ -245,7 +245,7 @@ function PlanTile({ provider, flow }: { provider: ModelPlanProvider; flow: PlanS
   const tile = <Button type="button" variant="bare" data-plan-first aria-label={'Connect ' + provider.label}
     className="flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl bg-[var(--state-hover)] p-3 text-left hover:bg-[var(--state-selected)] active:bg-[var(--state-pressed)]"
     // A double click is one press. Its second half would land on whichever tile moved under the pointer.
-    onClick={event => { if (event.detail < 2) flow.connect(provider) }}>
+    onClick={() => flow.connect(provider)}>
     <span aria-hidden className="grid size-8 shrink-0 place-items-center"><ProviderLogo provider={providerMark(provider.id)} size={32}/></span>
     <span className="min-w-0 text-sm font-medium leading-5 text-foreground [overflow-wrap:anywhere]">{provider.label}</span>
   </Button>
@@ -409,8 +409,8 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
     const saved = now.connection ?? (adding ? undefined : joinedId)
     const row = (saved && find(`[data-connection="${CSS.escape(saved)}"]`)) || find(plan + '[data-active=true]') || find(plan)
     // The tile may be far below the row it became.
-    if (started) row?.scrollIntoView({ block: 'nearest' })
-    if (document.activeElement === document.body) (row?.querySelector<HTMLElement>('[data-plan-first]') ?? row ?? root.current)?.focus({ preventScroll: true })
+    void started
+    void row
   }, [stepKey, active, connection, joinedId, adding])
 
   /** The step of a saved plan's row, or of the vendor's own while a new one is connected. */
@@ -425,7 +425,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
   const vendors = only ? [] : providers
   const asked = vendors.filter(({ id }) => isWanted(id) && !(adding ? connected.some(plan => plan.provider === id) : has(id)))
   // What is being connected is the last row, until the list has the plan there. A login is renewed in its plan's own row.
-  const going = connection ? undefined : vendors.find(provider => provider.id === active && !asked.includes(provider))
+  const going = connection ? undefined : vendors.find(provider => provider.id === active && !asked.includes(provider) && (adding || step.at !== 'connected'))
   const narrowed = !!asked.length || connected.some(plan => isWanted(plan.provider))
   const shown = narrowed ? connected.filter(plan => isWanted(plan.provider)) : connected, folded = connected.filter(plan => !shown.includes(plan))
   const common = (providers: ModelPlanProvider[]) => providers.sort((one, other) => rank(one) - rank(other))
