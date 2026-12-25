@@ -399,7 +399,7 @@ function useChatComposerViewState({
     fileChips, onRetryFile, onRemoveFile, cardRef, floating, mention, inputProps, textareaInput, MentionEditor,
     text, setText, send, placeholder, autoFocus, inputMinHeight, maxHeight, registerRichFocus,
     handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered,
-    slashActiveIndex, ingestPastedFiles, filePicker, trailing, dictation, isStreaming,
+    slashActiveIndex, ingestPastedFiles, filePicker, trailing, dictation, isStreaming, runningStatus,
     twoRows, sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
     hasSkills, setSlashActive, pickSlash, steering, stopAndSend, canStopAndSend,
     showStopAndSend: steering && Boolean(onStopAndSend) }
@@ -419,7 +419,7 @@ function ChatComposerView(view: ChatComposerViewState) {
     failedSend, setFailedSend, retryFailedSend, sendBlockedByStream, disabled, selectedSkillId,
     eligibleSkills, onSelectedSkillChange, contextItems, pendingFiles, folderChips, fileChips,
     onRetryFile, onRemoveFile, cardRef, floating, mention, text, setText, send, filePicker,
-    isStreaming, onCancel, canSend, slashOpen, slashListId, slashActiveIndex,
+    isStreaming, runningStatus, onCancel, canSend, slashOpen, slashListId, slashActiveIndex,
     slashFiltered, textareaRef, slashPanelRef, skillQuery, hasSkills, setSlashActive, pickSlash,
   } = view
   const frameProps = { ref: cardRef, className: floating ? 'shadow-raised' : undefined, 'data-testid': 'composer-card' }
