@@ -143,7 +143,7 @@ _164 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./turn-health`](api/turn-health.md) | 31 | `alerting`, `launch-invariants` |
 | [`./turn-stream`](api/turn-stream.md) | 79 | `chat-routes`, `crypto`, `stream` |
 | [`./turn-trace`](api/turn-trace.md) | 33 | `redact` |
-| [`./vault`](api/vault.md) | 23 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
+| [`./vault`](api/vault.md) | 22 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
 | [`./vault/collaboration`](api/vault-collaboration.md) | 13 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
 | [`./vault/lazy`](api/vault-lazy.md) | 3 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
 | [`./vault/server`](api/vault-server.md) | 8 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
@@ -1441,11 +1441,11 @@ Depends on: `redact`
 
 ## `./vault`
 
-Source: `src/vault/index.ts` · 23 exports
+Source: `src/vault/index.ts` · 22 exports
 
 Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react`
 
-`ConfirmDialog`, `ConfirmDialogProps`, `VAULT_TREE_CHILD_PAGE`, `VaultArtifactRenderProps`, `VaultContentMatch`, `VaultDataPort`, `VaultDockRenderProps`, `VaultDockToggle`, `VaultEditorMode`, `VaultFile`, `VaultMarkdownCodec`, `VaultOperation`, `VaultOperationFailure`, `VaultOperationPhase`, `VaultPane`, `VaultPaneHandle`, `VaultPaneProps`, `VaultRevision`, `VaultRichParts`, `VaultTree`, `VaultTreeNode`, `VaultTreeProps`, `VaultTreeRenderProps`
+`ConfirmDialog`, `ConfirmDialogProps`, `VaultArtifactRenderProps`, `VaultContentMatch`, `VaultDataPort`, `VaultDockRenderProps`, `VaultDockToggle`, `VaultEditorMode`, `VaultFile`, `VaultMarkdownCodec`, `VaultOperation`, `VaultOperationFailure`, `VaultOperationPhase`, `VaultPane`, `VaultPaneHandle`, `VaultPaneProps`, `VaultRevision`, `VaultRichParts`, `VaultTree`, `VaultTreeNode`, `VaultTreeProps`, `VaultTreeRenderProps`
 
 [Full API →](api/vault.md)
 

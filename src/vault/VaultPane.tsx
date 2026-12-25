@@ -8,7 +8,7 @@ import { retryVaultTreeRefresh, completeVaultPendingOpen, finishVaultPendingOpen
  * The shared 3-pane vault: tree | artifact viewer | optional agent dock. This is
  * shell mechanism — selection, the dirty-guard + pending-nav state machine,
  * rich/source editor modes, create/delete/refresh, skeletons, and an error
- * boundary — plus the vault's tree (sandbox-ui's `VaultTree`) in a contained surface. It
+ * boundary — plus the vault's tree (`VaultTree`) in a contained surface. It
  * renders no artifact viewer of its own: that arrives through the
  * `renderArtifact` / `renderDock` seams, and `renderTree` can replace the tree.
  *
@@ -19,7 +19,7 @@ import { retryVaultTreeRefresh, completeVaultPendingOpen, finishVaultPendingOpen
  */
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { VaultTree } from '@tangle-network/sandbox-ui/vault-tree'
+import { VaultTree } from './VaultTree'
 import { ConfirmDialog } from '../web-react/confirm-dialog'
 import { SourceEditor } from './SourceEditor'
 import { VaultHistoryPanel } from './VaultHistoryPanel'
@@ -366,7 +366,6 @@ function VaultPaneView({ treeLoaded, treeLoading, treeError, label, retryTree, n
                 <VaultTree
                   root={visibleRoot}
                   selectedPath={resolvedSelectedPath ?? undefined}
-                  activeFolder={activeFolder}
                   onSelect={handleTreeSelect}
                   onFolderToggle={handleFolderToggle}
                   storageKey={treeStateKey}

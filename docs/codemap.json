@@ -28444,12 +28444,6 @@
           "doc": null
         },
         {
-          "name": "VAULT_TREE_CHILD_PAGE",
-          "kind": "const",
-          "signature": "200",
-          "doc": "Children rendered per folder before a \"Show more\" row."
-        },
-        {
           "name": "VaultArtifactRenderProps",
           "kind": "interface",
           "signature": "interface VaultArtifactRenderProps",
@@ -28548,7 +28542,7 @@
         {
           "name": "VaultTree",
           "kind": "function",
-          "signature": "({ root, selectedPath, activeFolder, onSelect, onFolderToggle, onFolderSelect, storageKey, expandAll, label, status, cl…",
+          "signature": "({ storageKey, ...props }: VaultTreeProps) => Element",
           "doc": null
         },
         {
