@@ -525,7 +525,7 @@ export class PlanSignInFlow {
       if (signal.aborted) {
         // Cancelled while the server was starting it. A new try for the same plan is answered with this very one, so it stays.
         const now = this.run
-        if (now?.provider.id !== run.provider.id || now.connection !== run.connection) void this.options.client.cancel(signIn.id).catch(() => undefined)
+        if (now !== run) void this.options.client.cancel(signIn.id).catch(() => undefined)
         return
       }
       this.apply(run, signIn)
@@ -595,7 +595,6 @@ export class PlanSignInFlow {
   }
 
   private apply(run: Run, signIn: PlanSignIn) {
-    if (this.run !== run) return
     const before = run.signIn
     run.signIn = signIn
     const { state, open, problem } = signIn
