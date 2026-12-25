@@ -4,7 +4,8 @@ const withForeground = (name: string) => ({
   foreground: `hsl(var(--${name}-foreground))`,
 })
 // Full-color tiers need an explicit alpha placeholder for Tailwind v3 /50 users.
-const tier = (token: string) => `color-mix(in oklch, var(${token}) calc(<alpha-value> * 100%), transparent)`
+// Mixed in srgb: in oklch the browser drops a pale grey's hue, and borders came out pink.
+const tier = (token: string) => `color-mix(in srgb, var(${token}) calc(<alpha-value> * 100%), transparent)`
 
 // The dark scopes Brand and tokens.css recognise: the `.dark` class (also how
 // Brand spells its dark named themes, `.dark[data-theme="hospitality"]`) and
@@ -45,7 +46,7 @@ const agentAppPreset = {
       // A field's well and edge are separate Brand roles. Keep border-input
       // on --input while bg-input paints the full-color recessed well.
       backgroundColor: {
-        input: 'color-mix(in oklch, var(--bg-input) calc(<alpha-value> * 100%), transparent)',
+        input: tier('--bg-input'),
       },
       // Approval cards use a light tint; their label needs Brand's stronger
       // warning ink. The solid warning chip keeps its own foreground pairing.

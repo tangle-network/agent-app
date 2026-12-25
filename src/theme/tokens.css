@@ -68,7 +68,7 @@
     --border-soft: var(--border-subtle);
     /* GTM's card edge: a softened --border, so cards separate from the canvas
        without a hard rule. Dark keeps more of it (below). */
-    --card-edge: color-mix(in oklch, hsl(var(--border)) 60%, transparent);
+    --card-edge: color-mix(in srgb, hsl(var(--border)) 60%, transparent);
     /* The tertiary container is a neutral nested tier, as GTM renders it,
        not Brand's success tint. */
     --md3-tertiary-container: var(--md3-surface-container-high);
@@ -93,7 +93,7 @@
   .dark,
   [data-theme='dark'] {
     --studio-notice-bg: color-mix(in srgb, hsl(var(--primary)) 15%, hsl(var(--card)));
-    --card-edge: color-mix(in oklch, hsl(var(--border)) 80%, transparent);
+    --card-edge: color-mix(in srgb, hsl(var(--border)) 80%, transparent);
   }
 }
 

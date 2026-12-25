@@ -105,13 +105,26 @@ try {
               </section>
             </section>
             <span class="agent-shimmer">Working</span>
+            ${['light', 'dark'].map((mode) => `<div class="${mode}" data-borders="${mode}">
+              <i style="color:hsl(var(--border))"></i>
+              <i style="color:${exported.preset.theme.extend.borderColor.border.replace('<alpha-value>', '1')}"></i>
+              <i style="color:var(--card-edge)"></i>
+            </div>`).join('')}
           </section>
         </main>`
       await page.setContent(html)
       const state = await page.evaluate(() => {
         const style = (id) => getComputedStyle(document.getElementById(id))
         const defaultStyle = style('default')
+        const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')
+        const painted = (element) => {
+          pen.clearRect(0, 0, 1, 1)
+          pen.fillStyle = getComputedStyle(element).color
+          pen.fillRect(0, 0, 1, 1)
+          return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3)
+        }
         return {
+          borders: Object.fromEntries([...document.querySelectorAll('[data-borders]')].map((node) => [node.dataset.borders, [...node.children].map(painted)])),
           defaultBackground: defaultStyle.backgroundColor,
           darkBackground: style('dark').backgroundColor,
           nestedBackground: style('nested').backgroundColor,
@@ -166,6 +179,9 @@ try {
       assert.ok(contrast(state.darkPrimaryForeground, state.darkPrimary) >= 4.5)
       assert.equal(state.proseLink, state.ink, "a link in prose is Brand's accent ink")
       assert.equal(state.ownPrimary, 'rgb(145, 54, 8)', 'an app that sets its own accent keeps it')
+      for (const [mode, [border, ...edges]] of Object.entries(state.borders))
+        for (const edge of edges)
+          assert.ok(edge.every((value, index) => Math.abs(value - border[index]) <= 2), `${mode}: an edge painted ${edge} instead of Brand's border ${border}`)
       assert.ok(contrast(state.warningText, state.warningBackground) >= 4.5, `warning ${state.warningText} on ${state.warningBackground}`)
       assert.ok(contrast(state.darkWarningText, state.darkWarningBackground) >= 4.5)
       assert.equal(state.scrollWidth, state.viewportWidth)
