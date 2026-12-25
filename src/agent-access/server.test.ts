@@ -52,7 +52,7 @@ async function call(path: string, init: { method?: string; body?: unknown; heade
 async function start(role = 'contributor', address?: string) {
   const res = await call('/api/connect/start', { body: { name: 'Claude Code', role }, headers: address ? ip(address) : {} })
   expect(res.status).toBe(200)
-  return res.body as { api_key: string; user_code: string; interval: number }
+  return res.body as { api_key: string; user_code: string; verification_uri_complete: string; interval: number }
 }
 const poll = (key: string) => call('/api/connect/poll', { headers: { authorization: `Bearer ${key}` } })
 
@@ -61,8 +61,12 @@ describe('pairing', () => {
     const started = await start('operator')
     expect(started.user_code).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/)
     expect((await poll(started.api_key)).body).toEqual({ error: 'authorization_pending', interval: 5 })
-    const found = await call('/api/connect/lookup', { body: { code: started.user_code.toLowerCase().replace('-', ' ') } })
+    const link = new URL(started.verification_uri_complete)
+    expect(link.origin + link.pathname + link.search).toBe(`${ORIGIN}/connect`)
+    const found = await call('/api/connect/lookup', { body: { code: link.hash.slice(1).toLowerCase().replace('-', ' ') } })
     expect(found.status).toBe(200)
+    // Reading the code from the link approves nothing.
+    expect((await poll(started.api_key)).body.error).toBe('slow_down')
     expect(found.body).toMatchObject({ name: 'Claude Code', role: 'operator', sameNetwork: true })
     expect(found.body.id).toMatch(/^[0-9a-f]{32}$/)
     const approved = await call('/api/connect/approve', { body: { id: found.body.id, role: 'contributor' } })
