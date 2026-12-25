@@ -10,6 +10,8 @@ The workflow separates three existing command boundaries:
 | `release-command` | Credentialed startup qualification, additive migrations, native deployment, exact served identity, bounded smoke/canary and compatible artifact recovery. It consumes the already built artifact. |
 | `suites-command` | Its own frozen install and the app's complete post-release test population, plus any post-release check of the served app through its release host (`RELEASE_SSH_KEY` is its only credential there), and `SUITES_SOURCE_SSH_KEY`, a read-only deploy key for fetching a pinned private source. This job runs on the same source commit after the release job. |
 
+`suites-command` is optional. With none, the run has no suites job and ends with its release.
+
 These are command inputs to the existing native surfaces, not additional CLIs. Release-only and suite-only modes must leave the normal full merge gate unchanged. A named suite with excluded cases is not proof of full coverage: account for every moved case before adopting the split.
 
 GTM's [release phase split](https://github.com/tangle-network/gtm-agent/pull/1896) supplies the existing `SHIP_RELEASE_GATE` and `SHIP_VERIFY_SUITES` modes of `bash scripts/ship.sh verify`; `bash scripts/ship.sh release` retains its canary and recovery. Creative's [post-release suite](https://github.com/tangle-network/creative-agent/pull/730) supplies the sequencing reference. Neither reference alone qualifies another app's adapter.
@@ -44,7 +46,7 @@ Keep caller triggers and runtime path filters in the thin caller. This workflow 
 
 ## Source, artifact and writer invariants
 
-The checkout is the immutable `RELEASE_SOURCE_SHA` (`github.sha` unless the caller passed `source-sha`), with full history and no persisted credentials. The source guard uses the tracking ref populated by checkout; it does not issue an unauthenticated second fetch in private repositories. The native release retains its supported authenticated fresh-source and served-ancestry barrier. Only a successfully validated source may reach the later suites or failure-reporting job; rejecting an event, branch or ancestry must not execute its test code on a self-hosted runner.
+The checkout is the immutable `RELEASE_SOURCE_SHA` (`github.sha` unless the caller passed `source-sha`), with full history and no persisted credentials. `checkout-filter: blob:none` keeps that history and leaves out old file contents, which matters once a repository is large: a runner deletes its checkout after every job, so each release downloads it again (disco-agent, 25 December 2026: 75 seconds for 1.9 GB, twice a release, against 8 seconds for 11 MB). A native command that reads a file at an older commit then needs credentials for that fetch. The source guard uses the tracking ref populated by checkout; it does not issue an unauthenticated second fetch in private repositories. The native release retains its supported authenticated fresh-source and served-ancestry barrier. Only a successfully validated source may reach the later suites or failure-reporting job; rejecting an event, branch or ancestry must not execute its test code on a self-hosted runner.
 
 Do not require the candidate to equal a mutable default-branch tip after verification. A later docs merge must not strand a verified forward release. Refuse actual source rewinds against the served release through the native owner's existing barrier.
 
