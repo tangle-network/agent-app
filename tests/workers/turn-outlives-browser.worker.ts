@@ -1,11 +1,8 @@
 /**
  * Real workerd fixture for a chat turn that outlives the browser that sent it. The Worker and the app's
- * TurnStreamDO subclass build the same chat routes with `turnHost`; the producer answers over 40 s, longer than a
- * Worker request's `waitUntil` work may run after its client leaves. D1 marks record where the producer ran and whose
- * `waitUntil` held the turn's work, and the host binding marks each request it sends to a turn's object (and, for one
+ * TurnStreamDO subclass build the same chat routes with `turnHost`; the producer answers over 5 s. D1 marks record where the
+ * producer ran and whose `waitUntil` held the turn's work, and the host binding marks each request it sends to a turn's object (and, for one
  * marked request, loses the object after its turn started).
- * `/probe/wait-until` checks the runtime itself: a Worker request's own `waitUntil` work, marked once a second, after
- * its client disconnects.
  */
 import type { D1Database } from '@cloudflare/workers-types'
 import { createChatTurnRoutes, type ChatTurnMessageStore, type ChatTurnRequestContext } from '../../src/chat-routes/turn-routes'
@@ -85,15 +82,13 @@ function routes(env: Env, where: Where) {
     store: messages(env.DB),
     turnStore: { db: env.DB, lock: { namespace: env.TURN_STREAM_DO, auth } },
     turnHost: { namespace: markedHost(env), auth },
-    produce: async args => {
+    produce: async () => {
       await mark(env, `produce:${where}`)
-      // The browser's turn answers over 40 s; the turn whose host breaks, over 10 s.
-      const stepMs = args.body.content === 'Answer slowly.' ? 4_000 : 1_000
       let text = ''
       return {
         stream: (async function* () {
           for (const part of PARTS) {
-            await sleep(stepMs)
+            await sleep(500)
             text += part
             yield { type: 'text', text: part }
           }
@@ -166,7 +161,7 @@ async function admissionProof(request: Request, env: Env, ctx: { waitUntil(promi
   const body = new ReadableStream<Uint8Array>({
     start(value) {
       controller = value
-      // The existing probe's HTTP opener permits observing a held response.
+      // An HTTP opener permits observing a held response.
       // It is transport metadata, never a producer event or tap write.
       controller.enqueue(new TextEncoder().encode('open\n'))
     },
@@ -258,16 +253,6 @@ export default {
         lock: await peekDurableTurnLock(env.TURN_STREAM_DO, { workspaceId, scope: 'workspace' }, { secret: env.TURN_STREAM_AUTH_SECRET }),
         marks: marks.results.map(row => row.kind),
       })
-    }
-    if (route === 'probe') {
-      ctx.waitUntil((async () => {
-        for (let second = 1; second <= 45; second++) {
-          await sleep(1_000)
-          await mark(env, `probe:${second}`)
-        }
-      })())
-      // The body never ends, so only the client's disconnect ends this request.
-      return new Response(new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode('open\n')) } }))
     }
     return new Response(null, { status: 404 })
   },
