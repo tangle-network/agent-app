@@ -4,7 +4,7 @@
 
 Source: `src/settings-react/index.ts`
 
-50 exports.
+54 exports.
 
 ### `AgentAccessConnection`
 
@@ -12,6 +12,14 @@ Source: `src/settings-react/index.ts`
 
 ```ts
 interface AgentAccessConnection
+```
+
+### `AgentAccessFields`
+
+`interface`
+
+```ts
+interface AgentAccessFields
 ```
 
 ### `AgentAccessPanel`
@@ -28,6 +36,30 @@ interface AgentAccessConnection
 
 ```ts
 interface AgentAccessPanelProps
+```
+
+### `AgentAccessPanelRole`
+
+`interface` — A role as the panel shows it: `card` may be more than a sentence, such as what the role can reach.
+
+```ts
+interface AgentAccessPanelRole
+```
+
+### `AgentAccessRefusal`
+
+`interface` — A server's refusal of an answer: `field` names what to answer again.
+
+```ts
+interface AgentAccessRefusal
+```
+
+### `AgentAccessRequest`
+
+`interface` — An agent waiting for its owner, with any field the product's server adds to the lookup.
+
+```ts
+interface AgentAccessRequest
 ```
 
 ### `ConfirmAction`

@@ -175,16 +175,18 @@ function initials(name: string): string {
   return ((words[0]?.[0] ?? '') + (words[1]?.[0] ?? '')).toUpperCase() || '?'
 }
 
-/** A team as chips, each with a role avatar. */
-export function TeamChips({ members }: { members: Array<{ name: string; role?: string }> }) {
+/** A team as chips, each with its `avatar`, a mark up to 20px, or else its initials. */
+export function TeamChips({ members }: { members: Array<{ name: string; role?: string; avatar?: ReactNode }> }) {
   return (
     <ul className="flex flex-wrap gap-1.5">
       {members.map((member, i) => (
         <li key={i} title={member.role ? `${m(member.name)} · ${member.role}` : m(member.name)}
           className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-background py-0.5 pl-0.5 pr-2.5 text-xs text-foreground">
-          <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft,var(--accent-surface-strong))] text-[9px] font-semibold text-[var(--accent-text)]">
-            {initials(member.role ?? member.name)}
-          </span>
+          {member.avatar
+            ? <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center">{member.avatar}</span>
+            : <span aria-hidden className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft,var(--accent-surface-strong))] text-[9px] font-semibold text-[var(--accent-text)]">
+                {initials(member.role ?? member.name)}
+              </span>}
           <span className="truncate">{m(member.name)}</span>
         </li>
       ))}
