@@ -37,9 +37,9 @@ const approval = {
   onReject: (proposalId: string, toolCallId: string) => console.log('reject', proposalId, toolCallId),
 }
 
-/** Keep the one-row threads at a realistic chat-column width, and inside a phone. */
+/** Keep the one-row threads at a realistic chat-column width, and inside a phone: the canvas and the frame below pad 1rem a side each. */
 const cardWidth = (Story: React.ComponentType) => (
-  <div className="w-[560px] max-w-[calc(100vw-2rem)]">
+  <div className="w-[560px] max-w-[calc(100vw-4rem)]">
     <Story />
   </div>
 )
