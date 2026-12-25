@@ -470,7 +470,7 @@ export class PlanSignInFlow {
   private async start(run: Run) {
     const { signal } = run.controller
     try {
-      const signIn = await this.options.client.start(run.provider.id, signal, run.connection)
+      const signIn = await this.options.client.start(run.provider.id, signal)
       // Cancelled while the server was starting it.
       if (signal.aborted) return void this.options.client.cancel(signIn.id).catch(() => undefined)
       this.apply(run, signIn)
