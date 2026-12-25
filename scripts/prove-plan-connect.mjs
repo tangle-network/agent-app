@@ -181,10 +181,15 @@ const claude = async ({ page, row, press, shot, popup, backend }) => {
   await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()
   await opened.close()
   await page.bringToFront()
+  await page.evaluate(() => {
+    window.gone = 0
+    new MutationObserver(() => { if (!document.querySelector('[data-plan="claude-subscription"]:is([data-step], [data-connection])')) window.gone++ }).observe(document.body, { subtree: true, childList: true })
+  })
   await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
   await expect(row('claude-subscription')).toContainText('Checking your plan…')
   const at = (await row('claude-subscription').boundingBox()).y
   await connected(row('claude-subscription'), 'Claude')
+  assert.equal(await page.evaluate(() => window.gone), 0, 'the row went away on its way to connected')
   assert.ok(Math.abs((await row('claude-subscription').boundingBox()).y - at) < 2, 'the row moved when its plan was connected')
   await expect(tiles(page)).toHaveCount(15)
   await expect(row('claude-subscription')).toContainText('Runs Opus, Sonnet, and Haiku')

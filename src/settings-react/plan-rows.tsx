@@ -365,9 +365,14 @@ export function PlanRows({ plans, data, apps, errand, adding }: {
   useEffect(() => {
     if (!joinedId || !done || !fits) return
     // Long enough to see the plan connected before the page moves on.
-    const timer = setTimeout(() => { setJoined(undefined); void end(joinedId) }, 900)
+    const timer = setTimeout(() => {
+      setJoined(undefined)
+      // The list has the plan, so its sign-in is over. Where another list has it, `end` says when.
+      if (!adding) flow.cancel()
+      void end(joinedId)
+    }, 900)
     return () => clearTimeout(timer)
-  }, [joinedId, done, fits, end])
+  }, [joinedId, done, fits, end, adding, flow])
   // A step can take away the button that had focus. Hand it to the row's next one, or back to the tile once it is over.
   const stepKey = active + step.at + (step.at === 'waiting' ? [step.blocked, step.back, step.field].join() : '') + (joinedId ?? '')
   const last = useRef('')
@@ -391,7 +396,7 @@ export function PlanRows({ plans, data, apps, errand, adding }: {
   const asked = data.providers.filter(({ id }) => isWanted(id) && (adding || !has(id)))
   // What is being connected is the last row, until the list has the plan there. One to connect again does it in its own row.
   const going = step.at === 'idle' ? undefined : data.providers.find(provider => provider.id === active && !asked.includes(provider)
-    && (adding || (!connected.some(plan => plan.provider === active && plan.unavailableReason) && (step.at !== 'connected' || (!!joined && !joinedPlan)))))
+    && (adding || (!connected.some(plan => plan.provider === active && plan.unavailableReason) && (step.at !== 'connected' || !joinedPlan))))
   const narrowed = !!asked.length || connected.some(plan => isWanted(plan.provider))
   const shown = narrowed ? connected.filter(plan => isWanted(plan.provider)) : connected, folded = connected.filter(plan => !shown.includes(plan))
   const common = (providers: ModelPlanProvider[]) => providers.sort((one, other) => rank(one) - rank(other))
