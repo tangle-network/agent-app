@@ -36,17 +36,20 @@ function ScopedTree({ root, selectedPath, onSelect, onFolderToggle, storageKey, 
   const entries = useMemo(() => entriesOf(root.children), [root])
   const [expanded] = useState(() => readExpanded(storageKey))
   return (
-    <div data-vault-tree-rows className={`min-h-40 flex-1 ${className ?? ''}`}>
-      <FileBrowserTree
-        entries={entries}
-        active={selectedPath}
-        expanded={expanded}
-        onExpanded={(paths) => writeExpanded(storageKey, paths)}
-        unfolded={expandAll}
-        onFolder={onFolderToggle}
-        onOpen={onSelect}
-        label={label}
-      />
+    // The shared tree draws only the rows that fit its height, so it gets one in any container: all of it, or 10rem at least.
+    <div data-vault-tree-rows className={`relative h-full min-h-40 flex-1 ${className ?? ''}`}>
+      <div className="absolute inset-0">
+        <FileBrowserTree
+          entries={entries}
+          active={selectedPath}
+          expanded={expanded}
+          onExpanded={(paths) => writeExpanded(storageKey, paths)}
+          unfolded={expandAll}
+          onFolder={onFolderToggle}
+          onOpen={onSelect}
+          label={label}
+        />
+      </div>
     </div>
   )
 }
