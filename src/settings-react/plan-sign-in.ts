@@ -86,14 +86,19 @@ export interface PlanFlowOptions {
   client: PlanSignInClient
   /** Saves a key the person copied from the vendor. Resolves with the refusal's sentence, or null once it is saved. */
   saveKey: (provider: string, key: string) => Promise<string | null>
-  /** The app's own consent, when it has to come first: its page, the fields to post there, and whether it is done. */
-  account?: PlanConsent & { ready: (signal: AbortSignal) => Promise<boolean> }
+  /**
+   * The app's own consent, when it has to come first. `ready` answers null until it is done, then the plan as the server
+   * lists it for this account: how it connects can depend on who asks.
+   */
+  account?: PlanConsent & { ready: (provider: PlanFlowProvider, signal: AbortSignal) => Promise<PlanFlowProvider | null> }
   onConnected: (provider: string, planId?: string) => void
 }
 
 const WINDOW = { width: 520, height: 740 }
 const CHANNEL = 'tangle-plan-window'
 const POLL_MS = 1_500
+/** The consent's last page says when it is there. This is for a browser that cannot hear it. */
+const CONSENT_MS = 4_000
 /** Long enough to read one line and a code before the vendor's page takes its place. */
 const READ_MS = 1_400
 /** A vendor's page can close some seconds before its command line has the login. */
@@ -124,6 +129,8 @@ interface Run {
   told?: string
   left: boolean
   returnedAt?: number
+  /** The app's consent was in the window, which cut our handle to it. Its last page listens for where to go. */
+  consented?: boolean
 }
 
 const ended = (signIn: PlanSignIn) => ['connected', 'failed', 'expired'].includes(signIn.state)
@@ -179,6 +186,13 @@ function hold(target: Window | null, words: string, code?: string) {
   } catch { /* the vendor's page is already there */ }
 }
 
+/** The consent as a link, for a browser that refused the window. */
+function consentLink({ href, fields }: PlanConsent) {
+  const url = new URL(href)
+  for (const [name, value] of Object.entries(fields ?? {})) url.searchParams.set(name, value)
+  return url.href
+}
+
 /** Sends a window that still holds our own line to the app's consent. */
 function askConsent(target: Window, { href, fields }: PlanConsent) {
   if (!fields) return target.location.replace(href)
@@ -230,6 +244,11 @@ async function copyFrom(target: Window | null, code: string): Promise<boolean> {
   } catch { return false }
 }
 
+const codeLine = (copied: boolean) => copied ? 'Code copied. Paste it on the next page.' : 'Type this code on the next page.'
+
+/** What the page behind tells a window it cannot reach: where to go and the code to copy, or that it is not needed. */
+interface WindowNews { go?: string; code?: string; over?: true }
+
 const refusal = (error: unknown) => error instanceof PlanSignInError && error.message ? error.message : UNREACHED
 
 /**
@@ -272,28 +291,30 @@ export class PlanSignInFlow {
 
   readonly connect = (provider: PlanFlowProvider) => {
     this.end()
-    const { account } = this.options
+    const { account } = this.options, signsIn = provider.how === 'sign-in'
     const run: Run = {
       provider, controller: new AbortController(), window: null, turn: 0, left: false,
-      code: provider.how === 'sign-in' ? copyLater() : { copied: Promise.resolve(false), give() {}, none() {} },
+      code: signsIn || account ? copyLater() : { copied: Promise.resolve(false), give() {}, none() {} },
     }
     this.run = run
-    if (provider.how !== 'sign-in') {
-      const page = planPage(provider.keyPage)
-      run.window = page ? openWindow(`Opening ${provider.label}…`) : null
-      if (page && run.window) run.window.location.replace(page)
-      this.show(run, { at: 'waiting', wantsAnswer: true, opens: !!page, ...(page && !run.window && { blocked: page }) })
-      return
-    }
-    run.window = openWindow(account ? 'One moment…' : `Opening ${provider.label}…`)
-    if (account) {
-      if (run.window) askConsent(run.window, account)
-      this.show(run, { at: 'account', ...(!run.window && { blocked: account.href }) })
-      void this.afterConsent(run, account)
-    } else {
+    if (signsIn || account || planPage(provider.keyPage)) run.window = openWindow(account ? 'One moment…' : `Opening ${provider.label}…`)
+    if (!account) return this.begin(run)
+    if (run.window) askConsent(run.window, account)
+    this.show(run, { at: 'account', ...(!run.window && { blocked: consentLink(account) }) })
+    void this.afterConsent(run, account)
+  }
+
+  /** The vendor's sign-in, or its page for a key. */
+  private begin(run: Run) {
+    if (run.provider.how === 'sign-in') {
       this.show(run, { at: 'opening' })
-      void this.start(run)
+      return void this.start(run)
     }
+    run.code.none()
+    const page = planPage(run.provider.keyPage)
+    if (page && run.window) run.window.location.replace(page)
+    else this.tellWindow(run, page ? { go: page } : { over: true })
+    this.show(run, { at: 'waiting', wantsAnswer: true, opens: !!page, ...(page && !run.window && !run.consented && { blocked: page }) })
   }
 
   /** The vendor's page again, with its code copied again. */
@@ -411,17 +432,23 @@ export class PlanSignInFlow {
 
   private async afterConsent(run: Run, account: NonNullable<PlanFlowOptions['account']>) {
     const { signal } = run.controller
+    const heard = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL)
+    if (heard) heard.onmessage = () => this.wake?.()
+    signal.addEventListener('abort', () => heard?.close(), { once: true })
     while (!signal.aborted) {
-      await this.tick(run)
+      await this.tick(run, CONSENT_MS)
       if (signal.aborted) return
-      if (await account.ready(signal).catch(() => false)) break
+      const provider = await account.ready(run.provider, signal).catch(() => null)
+      if (signal.aborted) return
+      if (provider) {
+        run.provider = provider
+        run.window = null
+        run.consented = true
+        heard?.close()
+        return this.begin(run)
+      }
       this.noticeReturn(run)
     }
-    if (signal.aborted) return
-    this.show(run, { at: 'opening' })
-    // The consent page cut our handle, so its last page asks for the vendor's address itself.
-    run.window = null
-    await this.start(run)
   }
 
   private async start(run: Run) {
@@ -435,15 +462,16 @@ export class PlanSignInFlow {
     } catch (error) {
       if (signal.aborted) return
       closeWindow(run)
+      this.tellWindow(run, { over: true })
       this.show(run, { at: 'stopped', said: refusal(error), fix: 'again' })
     }
   }
 
   /** Waits for the next look, or for the person to come back. */
-  private async tick(run: Run) {
+  private async tick(run: Run, ms = POLL_MS) {
     const waking = new AbortController(), wake = () => waking.abort()
     this.wake = wake
-    await pause(POLL_MS, AbortSignal.any([run.controller.signal, waking.signal]))
+    await pause(ms,AbortSignal.any([run.controller.signal, waking.signal]))
     // A run that ended must not take the next one's.
     if (this.wake === wake) this.wake = null
   }
@@ -527,22 +555,26 @@ export class PlanSignInFlow {
       run.code.give(open.code)
       copied = await Promise.race([run.code.copied, pause(500, signal).then(() => false)]) || await copyFrom(run.window, open.code)
       if (signal.aborted) return
-      hold(run.window, copied ? 'Code copied. Paste it on the next page.' : 'Type this code on the next page.', open.code)
+      hold(run.window, codeLine(copied), open.code)
     } else run.code.none()
     run.sending = false
-    this.show(run, { ...this.waiting(run, copied), ...(!run.window && !this.options.account && { blocked: page }) })
+    this.show(run, { ...this.waiting(run, copied), ...(!run.window && !run.consented && { blocked: page }) })
+    this.tellWindow(run, { go: page, code: open.code })
     if (open.code) await pause(READ_MS, signal)
     if (signal.aborted) return
     try { run.window?.location.replace(page) } catch { /* cut by the page that was there; the row's button opens it */ }
-    this.tellWindow(run, page)
   }
 
-  /** The app's own consent page ends in the same window, out of our reach. It asks for the address here. */
-  private tellWindow(run: Run, page: string) {
-    if (run.window || typeof BroadcastChannel === 'undefined') return
+  /** Reaches the window the app's consent ended in, through `continuePlanWindow` on its last page. */
+  private tellWindow(run: Run, news: WindowNews) {
+    if (!run.consented || typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(CHANNEL)
-    const tell = () => channel.postMessage({ go: page })
-    channel.onmessage = event => { if ((event.data as { ready?: unknown } | null)?.ready === true) tell() }
+    const tell = () => channel.postMessage(news)
+    channel.onmessage = event => {
+      const said = event.data as { ready?: unknown; copied?: unknown } | null
+      if (said?.ready === true) tell()
+      else if (news.code && said?.copied === news.code) this.patch(run, { copied: true })
+    }
     run.controller.signal.addEventListener('abort', () => channel.close(), { once: true })
     tell()
   }
@@ -564,20 +596,32 @@ function closeWindow(run: Run) {
 
 /**
  * For the page an app's own consent returns to, inside the small window: waits
- * for the vendor's address from the page behind it and goes there. `stuck` runs
- * when no page answers, such as after the person closed it. Returns the stop.
+ * for the vendor's address from the page behind it, copies the vendor's code
+ * when there is one, and goes there. `show` draws the one line, and the code
+ * beside it. Returns the stop.
  */
-export function continuePlanWindow(stuck: () => void): () => void {
-  if (typeof BroadcastChannel === 'undefined') { stuck(); return () => undefined }
-  const channel = new BroadcastChannel(CHANNEL)
-  const timer = setTimeout(stuck, 30_000)
-  const stop = () => { clearTimeout(timer); channel.close() }
-  channel.onmessage = event => {
-    const page = planPage((event.data as { go?: string } | null)?.go)
-    if (!page) return
-    stop()
-    window.location.replace(page)
+export function continuePlanWindow(show: (words: string, code?: string) => void): () => void {
+  const over = () => show('You can close this window.')
+  if (typeof BroadcastChannel === 'undefined') { over(); return () => undefined }
+  const channel = new BroadcastChannel(CHANNEL), leaving = new AbortController()
+  // The page behind may be closed. A server can take a minute to start a vendor's command, so this waits longer.
+  const timer = setTimeout(over, 90_000)
+  let going = false
+  channel.onmessage = async event => {
+    const news = event.data as WindowNews | null, page = planPage(news?.go)
+    if (going || (!page && !news?.over)) return
+    clearTimeout(timer)
+    if (!page) { over(); return window.close() }
+    going = true
+    if (news?.code) {
+      const copied = await copyFrom(window, news.code)
+      if (leaving.signal.aborted) return
+      if (copied) channel.postMessage({ copied: news.code })
+      show(codeLine(copied), news.code)
+      await pause(READ_MS, leaving.signal)
+    }
+    if (!leaving.signal.aborted) window.location.replace(page)
   }
   channel.postMessage({ ready: true })
-  return stop
+  return () => { clearTimeout(timer); leaving.abort(); channel.close() }
 }

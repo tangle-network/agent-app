@@ -14,7 +14,7 @@ import { useAsyncResource } from '../web-react/async/use-async-resource'
 import type { MutationOutcome } from '../web-react/async'
 import { ConfirmAction } from './confirm-action'
 import { providerMark } from './connection-editor'
-import { PlanSignInFlow, type PlanStep } from './plan-sign-in'
+import { PlanSignInFlow, type PlanFlowProvider, type PlanStep } from './plan-sign-in'
 import type { ModelPlan, ModelPlanProvider, ModelPlansDocument, useModelPlans } from './model-plans'
 
 type Plans = ReturnType<typeof useModelPlans>
@@ -256,7 +256,10 @@ function usePlanFlow(plans: Plans, data: ModelPlansDocument, onConnected: (provi
     },
     ...(consent?.origin === (typeof window === 'undefined' ? '' : window.location.origin) && { account: {
       href: consent!.href, fields: personalSandbox?.connectFields,
-      ready: async (signal: AbortSignal) => (await plans.read(signal)).personalSandbox?.connected !== false,
+      async ready(provider: PlanFlowProvider, signal: AbortSignal) {
+        const now = await plans.read(signal)
+        return now.personalSandbox?.connected === false ? null : now.providers.find(item => item.id === provider.id) ?? provider
+      },
     } }),
     onConnected(provider: string, planId?: string) { plans.state.retry(); onConnected(provider, planId) },
   }

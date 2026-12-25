@@ -47,7 +47,7 @@ function App() {
   return <main className="mx-auto max-w-3xl p-3 sm:p-8">{params.has('bare') ? <ConnectPlans plans={plans} errand={errand}/>
     : <ModelPlansSection plans={plans} errand={errand} choose={!params.has('apps')} apps={params.has('apps') ? apps : undefined}/>}</main>
 }
-if (location.pathname === '/window') continuePlanWindow(() => { document.body.textContent = 'You can close this window.' })
+if (location.pathname === '/window') continuePlanWindow((words, code = '') => { document.body.textContent = words + ' ' + code })
 else createRoot(document.getElementById('root')).render(<App/>)`
 
 const built = {
@@ -206,6 +206,13 @@ const problem = (id, name, cases, said, button, prepare) => ['problem ' + cases[
 }]
 const approve = async opened => { await opened.waitForURL(vendorOrigin + '/**'); await opened.getByLabel('Code').focus().catch(() => undefined); await opened.keyboard.press('ControlOrMeta+v'); await opened.getByRole('button', { name: 'Approve' }).click() }
 
+/** The app's consent, on its own server and then on another origin. The window posts at once: no page of the app's own asks the person to go on. */
+const consent = (context, held, key) => context.route(`${origin}/${key}-consent`, route => {
+  if (route.request().method() !== 'POST' || route.request().postData() !== 'returnTo=plan') return route.fulfill({ status: 400, body: 'The consent was not posted.' })
+  held.backend.consent()
+  return route.fulfill({ status: 302, headers: { location: `${vendorOrigin}/${key}/consent` } })
+})
+
 const cases = [
   ...[1440, 390].flatMap(width => ['light', 'dark'].map(theme => ['claude', { width, theme, film: true }, claude])),
   ...[1440, 390].flatMap(width => ['light', 'dark'].map(theme => ['codex', { width, theme, film: theme === 'light' }, codex])),
@@ -304,12 +311,7 @@ const cases = [
     assert.equal(second.url(), first.url(), 'a second press started a second sign-in')
     assert.ok(!backend.requests.some(line => line.startsWith('DELETE')))
   }],
-  ['consent first', { backend: { consent: true }, film: true, setup: (context, held, key) => context.route(`${origin}/${key}-consent`, route => {
-    // The window posts at once: no page of the app's own asks the person to go on.
-    if (route.request().method() !== 'POST' || route.request().postData() !== 'returnTo=plan') return route.fulfill({ status: 400, body: 'The consent was not posted.' })
-    held.backend.consent()
-    return route.fulfill({ status: 302, headers: { location: `${vendorOrigin}/${key}/consent` } })
-  }) }, async ({ row, press, popup }) => {
+  ['consent first', { backend: { consent: true }, film: true, setup: consent }, async ({ row, press, popup }) => {
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
     await press(opened.getByRole('link', { name: 'Allow' }))
     // The same window goes on to the vendor, though its handle was cut.
@@ -318,6 +320,25 @@ const cases = [
     await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()
     await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
     await connected(row('claude-subscription'), 'Claude')
+  }],
+  ['consent first, a code', { width: 390, backend: { consent: true }, setup: consent }, async ({ row, press, popup }) => {
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await press(opened.getByRole('link', { name: 'Allow' }))
+    await opened.waitForURL(vendorOrigin + '/**provider=codex', { timeout: 15_000 })
+    await expect(row('codex')).toContainText('Code copied. Paste it in the window.')
+    await opened.getByLabel('Code').focus()
+    await opened.keyboard.press('ControlOrMeta+v')
+    await press(opened.getByRole('button', { name: 'Approve' }))
+    await connected(row('codex'), 'ChatGPT')
+  }],
+  ['consent first, a key', { backend: { consent: true }, setup: consent }, async ({ page, row, press, popup }) => {
+    const opened = await popup(() => press(row('zai-coding-plan').getByRole('button', { name: 'Connect GLM Coding Plan' })))
+    await press(opened.getByRole('link', { name: 'Allow' }))
+    await expect(row('zai-coding-plan')).toContainText('Copy your GLM Coding Plan key.', { timeout: 15_000 })
+    await page.bringToFront()
+    await page.evaluate(() => navigator.clipboard.writeText('recorded-key-for-proof'))
+    await press(row('zai-coding-plan').getByRole('button', { name: 'Paste and finish' }))
+    await connected(row('zai-coding-plan'), 'GLM Coding Plan')
   }],
   ['keys', { width: 390, backend: { keys: true } }, async ({ page, row, press, shot }) => {
     await press(page.getByRole('button', { name: 'Use an API key' }))

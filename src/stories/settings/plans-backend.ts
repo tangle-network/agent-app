@@ -88,7 +88,8 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
   }
 
   const page = (): ModelPlansDocument => ({
-    plans, providers: options.keys ? [...providers, ...apiKeys] : providers, selectedPlanId: selected,
+    // Who may sign in to a vendor is known only once the account is linked. Until then the server lists a key.
+    plans, providers: [...providers.map(item => consented ? item : { ...item, how: 'key' as const }), ...options.keys ? apiKeys : []], selectedPlanId: selected,
     ...(options.consent && { personalSandbox: { connected: consented, connectHref: options.consent, connectFields: { returnTo: 'plan' } } }),
   })
 
@@ -125,6 +126,7 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
       return json(item.signIn)
     }
     if (path === '' && method === 'POST') {
+      if (!consented) return json({ error: 'Link your Tangle account first.' }, 403)
       if (String(body.key).length < 12) return json({ error: 'That isn’t a key. Copy it again.' }, 400)
       plans = [...plans, plan(String(body.provider))]
       return json({ connected: true }, 201)
