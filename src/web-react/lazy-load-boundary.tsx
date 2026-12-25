@@ -44,7 +44,8 @@ function isChunkLoadFailure(error: unknown): boolean {
 async function loadFreshDocument(allows?: () => boolean): Promise<void> {
   const url = new URL(window.location.href)
   url.searchParams.set(ROUTE_RELOAD_PARAM, Date.now().toString(36))
-  const answer = await fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => null)
+  // A stalled connection counts as none after five seconds, so the Reload button never waits for longer than that.
+  const answer = await fetch(url, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5_000) }).catch(() => null)
   // With no connection the browser's own error would take the place of a page that works.
   if (allows && !(answer && allows())) return
   window.history.replaceState(window.history.state, '', answer?.redirected ? answer.url : url)
