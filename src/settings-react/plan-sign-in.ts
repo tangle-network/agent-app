@@ -49,7 +49,7 @@ export interface PlanSignInClient {
 }
 
 /** `check` asks the server again after the connection to it was lost. */
-export type PlanFix = PlanSignInNext | 'check'
+type PlanFix =PlanSignInNext | 'check'
 
 export type PlanStep =
   | { at: 'idle' }
@@ -77,7 +77,7 @@ export type PlanStep =
   | { at: 'stopped'; said: string; fix: PlanFix; url?: string }
 
 /** `connection` is the saved plan whose login is being renewed. `how` is the way taken, where the vendor has two. */
-export interface PlanFlowSnapshot { provider: string | null; connection?: string; how?: PlanFlowProvider['how']; step: PlanStep }
+interface PlanFlowSnapshot { provider: string | null; connection?: string; how?: PlanFlowProvider['how']; step: PlanStep }
 
 export interface PlanFlowProvider { id: string; label: string; kind?: 'subscription' | 'api-key'; how?: 'sign-in' | 'key'; keyPage?: string }
 
@@ -142,7 +142,7 @@ const ended = (signIn: PlanSignIn) => ['connected', 'failed', 'expired'].include
 const gone = (error: unknown) => error instanceof PlanSignInError && (error.status === 404 || error.status === 410)
 
 /** The address of a vendor's page, or null for anything a window must not be sent to. */
-export function planPage(address: string | undefined): string | null {
+function planPage(address: string | undefined): string | null {
   if (!address || !URL.canParse(address)) return null
   const url = new URL(address)
   const loopback = url.hostname === '127.0.0.1' || url.hostname === 'localhost'
