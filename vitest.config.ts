@@ -25,8 +25,7 @@ export default defineConfig({
     // EXCLUDE `create-agent-app/template*/**`: those are scaffolder templates
     // whose tests run inside a GENERATED project, not here (they import the
     // published `@tangle-network/agent-app`, absent in this repo's module
-    // graph). The scaffolders themselves are exercised by
-    // `tests/create-agent-app.test.ts` / `tests/create-agent-app-chat.test.ts`.
+    // graph). `pnpm test:generated` makes, builds and tests those projects.
     projects: [
       { extends: true, test: {
         name: 'main', include: ['tests/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
