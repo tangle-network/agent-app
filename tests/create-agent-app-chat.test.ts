@@ -22,7 +22,6 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, mkdtempSync, existsSync, mkdirSync, symlinkSync, readFileSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { minimumVersionGte } from './test-utils/version-ranges'
 
 const REPO = resolve(__dirname, '..')
 const CLI = join(REPO, 'create-agent-app', 'index.mjs')
@@ -162,37 +161,9 @@ describe('create-agent-app --chat scaffolder', () => {
     expect(wrangler).toContain('run_worker_first = ["/", "/api/*", "/v1/*"]')
   })
 
-  it('template engine pins satisfy agent-app peerDependencies (drift gate)', () => {
-    const appPkg = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')) as {
-      peerDependencies: Record<string, string>
-      peerDependenciesMeta?: Record<string, { optional?: boolean }>
-    }
-    const gen = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf8')) as {
-      dependencies: Record<string, string>
-      devDependencies: Record<string, string>
-      peerDependencies?: Record<string, string>
-    }
-    const declaredEngines: Record<string, string> = {
-      ...gen.peerDependencies,
-      ...gen.dependencies,
-    }
-    // agent-gateway is the sibling gateway; brand is sandbox-ui's required
-    // peer. Neither is an agent-app engine peer. The packed gate checks the
-    // complete installed peer graph, including sandbox-ui's brand contract.
-    const directShellDependencies = new Set(['@tangle-network/agent-gateway', '@tangle-network/brand'])
-    for (const [name, range] of Object.entries(declaredEngines)) {
-      if (
-        !name.startsWith('@tangle-network/')
-        || name === '@tangle-network/agent-app'
-        || directShellDependencies.has(name)
-      ) continue
-      const floor = appPkg.peerDependencies[name]
-      expect(floor, `template declares ${name} but it is not an agent-app peer`).toBeTruthy()
-      expect(
-        minimumVersionGte(range, floor as string),
-        `template pins ${name}@${range}, below agent-app's peer floor ${floor}`,
-      ).toBe(true)
-    }
+  // Whether the versions suit agent-app is checked before a release: .github/scripts/check-starter-versions.mjs.
+  it('installs the engines the chat imports as real dependencies', () => {
+    const gen = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
     // The engines the chat vertical imports at module top must ride as REAL
     // dependencies — a generated app is an application, not a library.
     for (const name of [
@@ -209,16 +180,6 @@ describe('create-agent-app --chat scaffolder', () => {
       'react-dom',
     ]) {
       expect(gen.dependencies[name], `missing runtime dependency ${name}`).toBeTruthy()
-    }
-    // agent-app's REQUIRED (non-optional) engine peers must all be declared
-    // somewhere installable, or `pnpm install` warns out of the box.
-    for (const [name] of Object.entries(appPkg.peerDependencies)) {
-      if (!name.startsWith('@tangle-network/')) continue
-      if (appPkg.peerDependenciesMeta?.[name]?.optional) continue
-      expect(
-        gen.dependencies[name] ?? gen.devDependencies[name],
-        `agent-app requires peer ${name}; the template installs nothing for it`,
-      ).toBeTruthy()
     }
   })
 
