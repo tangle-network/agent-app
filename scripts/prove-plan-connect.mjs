@@ -4,9 +4,10 @@
  * vendor's page is on another origin and sends the header Claude's does
  * (`Cross-Origin-Opener-Policy: same-origin`), which cuts the window's handle.
  *
- *   node scripts/prove-plan-connect.mjs --output ~/reviews/plan-connect [--only name] [--source]
+ *   node scripts/prove-plan-connect.mjs --output ~/reviews/plan-connect [--only name] [--source] [--no-film]
  *
- * It runs the built package. `--source` bundles `src/` instead, to look at a change before a build.
+ * It runs the built package. `--source` bundles `src/` instead, to look at a change before a build. Films need Playwright's
+ * ffmpeg (`playwright install ffmpeg`); `--no-film` keeps the pictures alone.
  */
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -23,7 +24,7 @@ import tailwind from '@tailwindcss/postcss'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const option = name => { const at = process.argv.indexOf(name); return at < 0 ? undefined : process.argv[at + 1] }
 const output = path.resolve(option('--output') ?? path.join(os.homedir(), 'reviews', 'plan-connect'))
-const only = option('--only'), source = process.argv.includes('--source')
+const only = option('--only'), source = process.argv.includes('--source'), films = !process.argv.includes('--no-film')
 await mkdir(output, { recursive: true })
 const temp = await mkdtemp(path.join(os.tmpdir(), 'plan-connect-'))
 
@@ -42,9 +43,10 @@ const apps = {
 const errand = params.has('errand') ? { said: '“Tiny sailing” is waiting for a Claude plan.', note: 'Machinist’s plays can use this plan too.',
   providers: ['claude-subscription'], after: 'Taking you back to your play…', use: 'Use this plan',
   done: async id => { await new Promise(r => setTimeout(r, 600)); location.assign('/play?plan=' + id) } } : undefined
+const adding = params.has('adding') ? { after: 'Adding it…', done: async id => { document.title = 'Added ' + id; return 'Added.' } } : undefined
 function App() {
   const plans = useModelPlans({ endpoint })
-  return <main className="mx-auto max-w-3xl p-3 sm:p-8">{params.has('bare') ? <ConnectPlans plans={plans} errand={errand}/>
+  return <main className="mx-auto max-w-3xl p-3 sm:p-8">{params.has('bare') ? <ConnectPlans plans={plans} errand={errand ?? adding} adding={!!adding}/>
     : <ModelPlansSection plans={plans} errand={errand} choose={!params.has('apps')} apps={params.has('apps') ? apps : undefined}/>}</main>
 }
 if (location.pathname === '/window') continuePlanWindow((words, code = '') => { document.body.textContent = words + ' ' + code })
@@ -136,7 +138,7 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
   backends.set(key, held)
   const size = { width, height: phone ? 844 : 900 }
   const context = await browser.newContext({ viewport: size, colorScheme: theme, reducedMotion: 'reduce', ...(phone && { isMobile: true, hasTouch: true }),
-    ...(film && { recordVideo: { dir: path.join(temp, 'film'), size } }) })
+    ...(film && films && { recordVideo: { dir: path.join(temp, 'film'), size } }) })
   if (clipboard) await Promise.all([origin, vendorOrigin].map(site => context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: site })))
   if (setup) await setup(context, held, key)
   const page = await context.newPage(), started = Date.now()
@@ -265,11 +267,64 @@ const cases = [
     await field.fill('not-the-code')
     await press(row('claude-subscription').getByRole('button', { name: 'Finish' }))
     await expect(row('claude-subscription').getByRole('alert')).toHaveText('That isn’t the code. Copy it again.')
-    await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
+    // The field stays, empty and ready. Part of the code is refused in it too.
+    await expect(field).toBeFocused()
+    assert.equal(await field.inputValue(), '')
     const id = backend.requests.map(line => /sign-ins\/([\w]+)/.exec(line)?.[1]).find(Boolean)
+    await field.fill(backend.answerOf(id).slice(0, 6))
+    await page.keyboard.press('Enter')
+    await expect(row('claude-subscription').getByRole('alert')).toHaveText('That’s only part of the code. Copy all of it.')
+    await shot('part of it')
+    await expect(field).toBeFocused()
     await field.fill(backend.answerOf(id))
     await page.keyboard.press('Enter')
     await connected(row('claude-subscription'), 'Claude')
+  }],
+  ['part of the code', {}, async ({ page, row, press, popup, backend }) => {
+    const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
+    await opened.waitForURL(vendorOrigin + '/**')
+    await opened.close()
+    await page.bringToFront()
+    const id = backend.requests.map(line => /sign-ins\/([\w]+)/.exec(line)?.[1]).find(Boolean), bring = text => page.evaluate(value => navigator.clipboard.writeText(value), text)
+    await bring(backend.answerOf(id).slice(0, 6))
+    await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
+    const said = row('claude-subscription').getByRole('alert')
+    await expect(said).toHaveText('That’s only part of the code. Copy all of it.')
+    // The server still says "waiting" at every read. The sentence stays until the person brings the rest.
+    const reads = backend.requests.length
+    await expect.poll(() => backend.requests.length, { timeout: 10_000 }).toBeGreaterThan(reads + 2)
+    await expect(said).toHaveText('That’s only part of the code. Copy all of it.')
+    await bring(backend.answerOf(id))
+    await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
+    await connected(row('claude-subscription'), 'Claude')
+  }],
+  ...[1440, 390].map(width => ['only what can be added', { width, theme: width === 390 ? 'dark' : 'light', query: 'adding&bare',
+    backend: { connected: ['codex'], keys: true, closed: { grok: { said: 'Not open to your account yet.' }, 'kimi-code': { said: 'Your sign-in has ended.', label: 'Sign in again', href: 'https://example.com/' } } } }, async ({ page, row, press, shot, popup }) => {
+    // Connected already, so it is not in the list. It is there as another account.
+    await expect(row('codex')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Disconnect/ })).toHaveCount(0)
+    await expect(row('grok')).toContainText('Not open to your account yet.')
+    await expect(row('grok').getByRole('button')).toHaveCount(0)
+    await expect(row('kimi-code').getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', 'https://example.com/')
+    await shot('1-list')
+    await press(page.getByRole('button', { name: 'Add another account' }))
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await approve(opened)
+    await expect(row('codex')).toContainText('Connected', { timeout: 15_000 })
+    await expect(row('codex').getByRole('button')).toHaveCount(0)
+    await shot('2-added')
+    // What ends the errand is the new account, not the one that was there.
+    await expect.poll(() => page.title(), { timeout: 10_000 }).toMatch(/^Added plan_/)
+    assert.notEqual(await page.title(), 'Added plan_0001')
+    await expect(page.getByText('Added.', { exact: true })).toBeVisible()
+  }]),
+  ['disconnect right after', {}, async ({ page, row, press, popup }) => {
+    await approve(await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' }))))
+    await connected(row('codex'), 'ChatGPT')
+    await press(row('codex').getByRole('button', { name: 'Disconnect ChatGPT' }))
+    await press(page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Disconnect' }))
+    await expect(row('codex').getByRole('button', { name: 'Connect ChatGPT' })).toBeVisible()
+    await expect(row('codex')).not.toContainText('Connected')
   }],
   ['a late reply', { slowReads: 1_800 }, async ({ page, row, press, popup, backend }) => {
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))

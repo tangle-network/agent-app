@@ -36,6 +36,8 @@ export interface ModelPlanProvider {
   account?: string
   /** The vendor's page where the person makes the key. */
   keyPage?: string
+  /** Why this account can't connect it now, in place of the button. `href` is the way out, when there is one. */
+  unavailable?: { said: string; label?: string; href?: string }
 }
 export interface ModelPlansDocument {
   plans: ModelPlan[]
@@ -163,10 +165,11 @@ export function ModelPlanPicker({ plans, manageHref, computeNotice }: { plans: P
   </div>
 }
 
-/** The plans as rows, without a card around them: for a dialog, or a page that draws its own. */
-export function ConnectPlans({ plans, apps, errand }: { plans: Plans; apps?: PlanApps; errand?: PlanErrand }) {
+/** The plans as rows, without a card around them: for a dialog, or a page that draws its own. `adding` leaves out the ones
+ *  already connected, where another list on the page shows those. */
+export function ConnectPlans({ plans, apps, errand, adding }: { plans: Plans; apps?: PlanApps; errand?: PlanErrand; adding?: boolean }) {
   const { state, data } = plans
-  if (data) return <PlanRows plans={plans} data={data} apps={apps} errand={errand}/>
+  if (data) return <PlanRows plans={plans} data={data} apps={apps} errand={errand} adding={adding}/>
   if (state.status !== 'error') return <PlanRowsLoading/>
   return <div role="alert" className="flex flex-wrap items-center gap-2 p-3 text-sm">{state.message}
     <Button type="button" variant="outline" size="sm" onClick={state.retry}>Try again</Button></div>

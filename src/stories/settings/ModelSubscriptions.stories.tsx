@@ -7,7 +7,7 @@ import { InferenceConnectionPicker, type InferenceSelection } from '../../settin
 import { createPlansBackend, type PlansBackendOptions } from './plans-backend'
 
 /** Press Connect: the window opens a stand-in page, and the vendor approves by itself some seconds later. */
-function Plans({ apps, errand, bare, ended, ...options }: PlansBackendOptions & { apps?: boolean; errand?: PlanErrand; bare?: boolean; ended?: string }) {
+function Plans({ apps, errand, bare, adding, ended, ...options }: PlansBackendOptions & { apps?: boolean; errand?: PlanErrand; bare?: boolean; adding?: boolean; ended?: string }) {
   const [backend] = useState(() => {
     const made = createPlansBackend(options)
     if (ended) made.end(ended, 'You were signed out there.')
@@ -15,7 +15,7 @@ function Plans({ apps, errand, bare, ended, ...options }: PlansBackendOptions & 
   })
   const plans = useModelPlans({ request: backend.request })
   return <div className="mx-auto max-w-3xl p-2 sm:p-6">
-    {bare ? <ConnectPlans plans={plans} errand={errand}/>
+    {bare || adding ? <ConnectPlans plans={plans} errand={errand} adding={adding}/>
       : <ModelPlansSection plans={plans} choose={!apps} apps={apps ? backend.apps : undefined} errand={errand}/>}
   </div>
 }
@@ -32,6 +32,8 @@ export const SignedOutAtTheVendor: Story = { args: { connected: ['claude-subscri
 export const WithApiKeys: Story = { args: { connected: ['codex'], keys: true } }
 /** ChatGPT has no paid plan, Kimi's code runs out, Grok is not open to this account, Copilot was signed out. */
 export const EachProblem: Story = { args: { cases: { codex: 'no-plan', 'kimi-code': 'expires', grok: 'refused', 'github-copilot': 'signed-out' } } }
+/** For a dialog over a list of what is connected: ChatGPT is, so it is only another account here. Claude says why it can't be added. */
+export const OnlyWhatCanBeAdded: Story = { args: { adding: true, connected: ['codex'], keys: true, closed: { 'claude-subscription': { said: 'Not open to your account yet.' } } } }
 /** A play waits for a plan: it comes first, and the page goes back by itself. */
 export const APlayIsWaiting: Story = { args: { bare: true, errand: {
   said: '“Tiny sailing” is waiting for a Claude plan.', note: 'Machinist’s plays can use this plan too.', providers: ['claude-subscription'],

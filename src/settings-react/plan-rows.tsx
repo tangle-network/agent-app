@@ -21,8 +21,8 @@ type Plans = ReturnType<typeof useModelPlans>
 
 /** Why the person came here, when something is waiting for a plan. */
 export interface PlanErrand {
-  /** One sentence: "“Tiny sailing” is waiting for a Claude plan." */
-  said: string
+  /** One sentence: "“Tiny sailing” is waiting for a Claude plan." Unset where a title around the rows says it. */
+  said?: string
   /** What else the press turns on, said before it: "Machinist’s plays can use this plan too." */
   note?: string
   /** The plans that end the wait. They come first, and the others fold away. */
@@ -78,7 +78,7 @@ function IconAction({ name, icon, onPress }: { name: string; icon: ReactNode; on
 /** What the row says at each step. One short line. */
 function lineOf(step: PlanStep, provider: ModelPlanProvider): string {
   switch (step.at) {
-    case 'idle': return provider.account ?? ''
+    case 'idle': return provider.unavailable?.said ?? provider.account ?? ''
     case 'account': return step.blocked ? 'Your browser blocked the window.' : step.back ? 'Not finished yet.' : 'Allow it in the window that opened.'
     case 'opening': return 'Opening the sign-in…'
     case 'checking': return 'Checking your plan…'
@@ -122,6 +122,11 @@ function PasteField({ provider, onAnswer }: { provider: ModelPlanProvider; onAns
 
 /** The buttons of a row that is not connected. The first stays the same element through every step, so focus stays too. */
 function RowActions({ step, provider, flow, plan }: { step: PlanStep; provider: ModelPlanProvider; flow: PlanSignInFlow; plan?: ModelPlan }) {
+  const { unavailable } = provider
+  if (step.at === 'idle' && unavailable) return unavailable.href ? <Button asChild variant="outline" className={TOUCH}>
+    <a data-plan-first href={unavailable.href} target="_blank" rel="noreferrer">{unavailable.label}<ArrowUpRight aria-hidden/></a></Button> : null
+  // The mark says it. The list's next read puts the connected plan here.
+  if (step.at === 'connected' && !plan) return null
   const blocked = step.at === 'waiting' || step.at === 'account' ? step.blocked : undefined
   const away = blocked ?? (step.at === 'stopped' && step.fix === 'plan' ? step.url : undefined)
   const first: { label: string; quiet?: boolean; press?: () => void } =
@@ -197,8 +202,8 @@ function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; ste
   const active = step.at !== 'idle' && step.at !== 'connected'
   const line = lineOf(step, provider), code = step.at === 'waiting' ? step.code : undefined
   const stopped = step.at === 'stopped' || (step.at === 'waiting' && !!step.note)
-  return <li data-plan={provider.id} data-active={active} data-step={step.at} className={ROW}>
-    <Mark provider={provider}/>
+  return <li data-plan={provider.id} data-active={active} data-step={step.at} tabIndex={-1} className={ROW}>
+    <Mark provider={provider} connected={step.at === 'connected'}/>
     <div className="min-w-0">
       <h3 className="text-base font-semibold leading-6 text-foreground [overflow-wrap:anywhere]">{provider.label}</h3>
       {/* One region for the whole wait: a reader hears each line as it changes. */}
@@ -237,7 +242,11 @@ function ConnectedRow({ provider, plan, plans, step, flow, apps, errand, onUse }
         : errand?.use && <Button type="button" data-plan-first className={TOUCH} onClick={() => onUse(plan.id)}>{errand.use}</Button>}
       {!active && plan.canRevoke && <ConfirmAction title={`Disconnect ${name}?`} consequence="Whatever uses it stops at its next step. You can connect it again."
         confirmLabel="Disconnect" trigger={<Button type="button" variant="ghost" className={TOUCH + ' text-muted-foreground'} aria-label={'Disconnect ' + name}>Disconnect</Button>}
-        onConfirm={() => plans.revoke(plan.id)}/>}
+        onConfirm={() => {
+          // A sign-in that ended here still says Connected. Its row must not, once this is gone.
+          if (step.at === 'connected') flow.cancel()
+          return plans.revoke(plan.id)
+        }}/>}
     </div>
     {apps && !key && <div className="col-span-full min-w-0 pl-13.5"><Apps plan={plan} apps={apps}/></div>}
   </li>
@@ -272,13 +281,18 @@ function usePlanFlow(plans: Plans, data: ModelPlansDocument, onConnected: (provi
   return { flow, active: provider, step }
 }
 
-export function PlanRows({ plans, data, apps, errand }: { plans: Plans; data: ModelPlansDocument; apps?: PlanApps; errand?: PlanErrand }) {
+export function PlanRows({ plans, data, apps, errand, adding }: {
+  plans: Plans; data: ModelPlansDocument; apps?: PlanApps; errand?: PlanErrand
+  /** Shows only what can be added. Whatever is added ends the errand. */
+  adding?: boolean
+}) {
   const root = useRef<HTMLDivElement>(null)
   /** What is said while the errand ends and after it, or why it did not. */
   const [ending, setEnding] = useState<{ said: string; failed?: boolean }>()
-  const [joined, setJoined] = useState<{ provider: string; planId?: string }>()
+  /** What was just connected, and the plans there were before it. */
+  const [joined, setJoined] = useState<{ provider: string; planId?: string; before: ModelPlan[] }>()
   const ending_ = useRef(false)
-  const { flow, active, step } = usePlanFlow(plans, data, (provider, planId) => setJoined({ provider, planId }))
+  const { flow, active, step } = usePlanFlow(plans, data, (provider, planId) => setJoined({ provider, planId, before: data.plans }))
   const done = errand?.done, after = errand?.after ?? ''
   const end = useCallback(async (planId: string) => {
     if (!done || ending_.current) return
@@ -291,8 +305,11 @@ export function PlanRows({ plans, data, apps, errand }: { plans: Plans; data: Mo
     finally { ending_.current = false }
   }, [done, after])
   // A plan that was just connected ends the wait by itself, once the list confirms it.
-  const joinedPlan = joined && data.plans.find(plan => joined.planId ? plan.id === joined.planId : plan.provider === joined.provider)
-  const fits = !errand?.providers || (!!joined && errand.providers.includes(joined.provider))
+  // The list from before may hold another account at the same vendor, so only the next one can name the new plan.
+  const read = joined && joined.before !== data.plans ? data.plans : [], theirs = read.filter(plan => plan.provider === joined?.provider)
+  const joinedPlan = joined?.planId ? read.find(plan => plan.id === joined.planId)
+    : theirs.find(plan => !joined?.before.some(({ id }) => id === plan.id)) ?? theirs[0]
+  const fits = adding || !errand?.providers || (!!joined && errand.providers.includes(joined.provider))
   const joinedId = joinedPlan?.id
   useEffect(() => {
     if (!joinedId || !done || !fits) return
@@ -309,29 +326,33 @@ export function PlanRows({ plans, data, apps, errand }: { plans: Plans; data: Mo
   }, [stepKey, active, joinedId])
 
   const stepOf = (id: string) => active === id ? step : idleStep
+  const works = (provider: ModelPlanProvider) => data.plans.some(plan => plan.provider === provider.id && !plan.unavailableReason)
   const rows = (provider: ModelPlanProvider) => {
+    if (adding) return [<ConnectRow key={provider.id} provider={provider} step={stepOf(provider.id)} flow={flow}/>]
     const connected = data.plans.filter(plan => plan.provider === provider.id)
-    const adding = active === provider.id && step.at !== 'idle' && step.at !== 'connected' && !connected.some(plan => plan.unavailableReason)
+    const another = active === provider.id && step.at !== 'idle' && step.at !== 'connected' && !connected.some(plan => plan.unavailableReason)
     return [
       ...connected.map(plan => <ConnectedRow key={plan.id} provider={provider} plan={plan} plans={plans} step={stepOf(provider.id)} flow={flow} apps={apps}
         errand={errand && (!errand.providers || errand.providers.includes(provider.id)) ? errand : undefined} onUse={id => void end(id)}/>),
-      (!connected.length || adding) && <ConnectRow key={provider.id} provider={provider} step={stepOf(provider.id)} flow={flow}/>,
+      (!connected.length || another) && <ConnectRow key={provider.id} provider={provider} step={stepOf(provider.id)} flow={flow}/>,
     ]
   }
   // A plan whose vendor left the list is still the person's to see and disconnect.
   const known = new Set(data.providers.map(provider => provider.id))
-  const orphans = [...new Set(data.plans.filter(plan => !known.has(plan.provider)).map(plan => plan.provider))]
+  const orphans = adding ? [] : [...new Set(data.plans.filter(plan => !known.has(plan.provider)).map(plan => plan.provider))]
     .map((id): ModelPlanProvider => ({ id, label: data.plans.find(plan => plan.provider === id)!.displayName, kind: data.plans.find(plan => plan.provider === id)!.kind }))
   const all = [...data.providers, ...orphans]
-  const subscriptions = all.filter(provider => provider.kind !== 'api-key'), keys = all.filter(provider => provider.kind === 'api-key')
-  const wanted = errand?.providers ? subscriptions.filter(provider => errand.providers!.includes(provider.id)) : []
-  const first = wanted.length ? wanted : subscriptions, rest = wanted.length ? subscriptions.filter(provider => !wanted.includes(provider)) : []
-  const used = keys.filter(provider => data.plans.some(plan => plan.provider === provider.id)), unused = keys.filter(provider => !used.includes(provider))
-  const again = first.concat(rest).filter(provider => provider.how === 'sign-in' && active !== provider.id && data.plans.some(plan => plan.provider === provider.id && !plan.unavailableReason))
+  const wanted = errand?.providers ? all.filter(provider => errand.providers!.includes(provider.id)) : []
+  const others = all.filter(provider => !wanted.includes(provider)), keys = others.filter(provider => provider.kind === 'api-key')
+  // Another list shows a plan that works, so here it is only another account.
+  const subscriptions = others.filter(provider => provider.kind !== 'api-key' && !(adding && active !== provider.id && works(provider)))
+  const first = wanted.length ? wanted : subscriptions, rest = wanted.length ? subscriptions : []
+  const used = adding ? [] : keys.filter(provider => data.plans.some(plan => plan.provider === provider.id)), unused = keys.filter(provider => !used.includes(provider))
+  const again = (adding ? others : all).filter(provider => provider.kind !== 'api-key' && !provider.unavailable && (adding || provider.how === 'sign-in') && active !== provider.id && works(provider))
   const ul = 'grid min-w-0 gap-1'
   return <TooltipProvider><div ref={root} className="@container/plans grid min-w-0 gap-3">
-    {errand && <div role="note" className="mx-3 grid gap-0.5">
-      <p className="text-base leading-6 text-foreground [overflow-wrap:anywhere]">{errand.said}</p>
+    {(errand?.said || errand?.note) && <div role="note" className="mx-3 grid gap-0.5">
+      {errand.said && <p className="text-base leading-6 text-foreground [overflow-wrap:anywhere]">{errand.said}</p>}
       {errand.note && <p className={TEXT + ' text-muted-foreground'}>{errand.note}</p>}
     </div>}
     <p role="status" className={ending && !ending.failed ? 'mx-3 text-sm text-foreground' : 'sr-only'}>

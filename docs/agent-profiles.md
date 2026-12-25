@@ -131,14 +131,16 @@ When sign-in can change in another tab, supply a stable `request` function to `u
 |---|---|
 | `POST /sign-ins {provider}` | The sign-in. `201` when new, `200` when this person already has one open for that provider. |
 | `GET /sign-ins/:id` | The sign-in as it stands. |
-| `POST /sign-ins/:id/answer {text}` | The sign-in, after the vendor's code was handed over. |
+| `POST /sign-ins/:id/answer {text}` | The sign-in, after the vendor's code was handed over. `400` with `error`, one sentence for the person, when the text cannot be the whole code. The sign-in still waits and the row asks for it again. |
 | `DELETE /sign-ins/:id` | Ends it. |
 
 A sign-in is `{ id, provider, state, open?, connection?, problem?, expiresAt }`. Its `state` is `opening`, `waiting`, `checking`, `connected`, `failed` or `expired`. `open` holds the vendor's page, a `code` to type there, and `wantsAnswer` when the vendor hands a code back. `problem` holds one sentence for the person and `next`, which picks the one button that fixes it.
 
 The press opens the vendor's window, because a browser blocks a window opened later. Several vendors isolate their page from the one that opened it, so the browser reports that window as closed while it is still open. The row therefore never says the window was closed. When your server holds plans under an account the person must link first, answer `personalSandbox: { connected: false, connectHref, connectFields }`. The press then posts `connectFields` to `connectHref` in the same window, and links there when the browser refused the window. The page your consent returns to calls `continuePlanWindow(show)`, which copies the vendor's code and goes on to the vendor.
 
-Pass `apps` to show a switch for each app that may use a plan, by the app's own name. Pass `errand` when a person arrives from something that waits for a plan: the page says what is waiting, grants that app in the same step and sends them back. A provider with `how: 'key'` keeps a key field, under "Use an API key".
+Pass `apps` to show a switch for each app that may use a plan, by the app's own name. Pass `errand` when a person arrives from something that waits for a plan: the page says what is waiting, grants that app in the same step and sends them back. A provider with `how: 'key'` opens its `keyPage`, where it names one, and "Paste and finish" takes the key from the clipboard. A field appears only when the browser refuses the clipboard. A provider this account can't connect carries `unavailable: { said, label?, href? }`: the row says why, with a link in place of the button when there is a way out.
+
+In a dialog over a page that already lists what is connected, pass `adding` to `ConnectPlans`. It shows only what can be added, offers a connected plan as another account, and runs `errand.done` for whatever was added.
 
 The [plans stories](../src/stories/settings/ModelSubscriptions.stories.tsx) show each state against recorded replies. `node scripts/prove-plan-connect.mjs --output <dir>` drives the same component in a browser against a vendor page on another origin, and writes pictures, films, and the clicks and seconds each plan took.
 

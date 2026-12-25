@@ -127,6 +127,8 @@ interface Run {
   following?: boolean
   /** The problem already on the row, so a later reply repeating it does not undo what the person did next. */
   told?: string
+  /** This browser refused the clipboard once, so the person pastes into the field each time. */
+  field?: boolean
   left: boolean
   returnedAt?: number
   /** The app's consent was in the window, which cut our handle to it. Its last page listens for where to go. */
@@ -342,7 +344,10 @@ export class PlanSignInFlow {
   readonly paste = async () => {
     const run = this.run
     if (!run) return
-    const field = () => { this.show(run, { ...this.waiting(run, false), field: true }) }
+    const field = () => {
+      run.field = true
+      this.show(run, { ...this.waiting(run, false), field: true })
+    }
     if (!navigator.clipboard?.readText) return field()
     let text: string
     try { text = (await navigator.clipboard.readText()).trim() } catch { return field() }
@@ -363,19 +368,25 @@ export class PlanSignInFlow {
         const refused = await this.options.saveKey(run.provider.id, text.trim())
         if (this.run !== run) return
         if (refused === null) this.finish(run)
-        else this.show(run, { at: 'stopped', said: refused, fix: 'answer' })
+        else this.askAgain(run, refused)
         return
       }
       if (!run.signIn) return
       const next = await this.options.client.answer(run.signIn.id, text.trim())
       if (this.run === run) this.apply(run, next)
     } catch (error) {
-      this.show(run, gone(error) ? { at: 'stopped', said: TIMED_OUT, fix: 'again' } : { at: 'stopped', said: refusal(error), fix: 'answer' })
+      if (gone(error)) this.show(run, { at: 'stopped', said: TIMED_OUT, fix: 'again' })
+      else this.askAgain(run, refusal(error))
     } finally {
       run.turn++
       // An answer the vendor refused can have ended the watch. A second one starts it again.
       void this.follow(run)
     }
+  }
+
+  /** What the person brought was not it, such as part of the code. The sign-in still waits for the right one. */
+  private askAgain(run: Run, said: string) {
+    this.show(run, run.field ? { ...this.waiting(run, false), field: true, note: said } : { at: 'stopped', said, fix: 'answer' })
   }
 
   /** The person gave up. The server stops the vendor's command too. */
@@ -528,6 +539,7 @@ export class PlanSignInFlow {
     // The vendor refused something and still waits, such as for the right code. Said once: the person may be past it.
     if (problem && run.told !== problem.said) {
       run.told = problem.said
+      if (problem.next === 'answer') return this.askAgain(run, problem.said)
       return this.show(run, { at: 'stopped', said: problem.said, fix: problem.next ?? 'open', url: planPage(problem.url) ?? undefined })
     }
     if (problem || run.sending) return
@@ -541,6 +553,8 @@ export class PlanSignInFlow {
     }
     if (run.sentTo !== page) return void this.send(run, page, open)
     const { step } = this.snapshot
+    // The server says "waiting" while the person fetches the right code. The row keeps why it was refused.
+    if (step.at === 'stopped' && step.fix === 'answer') return
     // Keep what the row already says: a copied code, the paste field, a note.
     if (step.at !== 'waiting' || before?.open?.code !== open.code) this.show(run, this.waiting(run, false))
   }

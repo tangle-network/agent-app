@@ -20,6 +20,8 @@ export interface PlansBackendOptions {
   /** The app's own consent has to come first. */
   consent?: string
   keys?: boolean
+  /** Plans this account can't connect, and why. */
+  closed?: Record<string, NonNullable<ModelPlanProvider['unavailable']>>
   /** Milliseconds the server takes to start a vendor's command. */
   startMs?: number
 }
@@ -89,7 +91,7 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
 
   const page = (): ModelPlansDocument => ({
     // Who may sign in to a vendor is known only once the account is linked. Until then the server lists a key.
-    plans, providers: [...providers.map(item => consented ? item : { ...item, how: 'key' as const }), ...options.keys ? apiKeys : []], selectedPlanId: selected,
+    plans, providers: [...providers.map(item => ({ ...item, ...(!consented && { how: 'key' as const }), unavailable: options.closed?.[item.id] })), ...options.keys ? apiKeys : []], selectedPlanId: selected,
     ...(options.consent && { personalSandbox: { connected: consented, connectHref: options.consent, connectFields: { returnTo: 'plan' } } }),
   })
 
@@ -116,6 +118,9 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
       if (method === 'DELETE') { open.delete(id); return json({ cancelled: true }) }
       if (cases[item.signIn.provider] === 'lost' && settle(item).state === 'waiting') return json({ error: 'Unavailable' }, 503)
       if (!answering) return json(settle(item))
+      // Part of the code is refused, and the sign-in goes on waiting for all of it.
+      if (options.vendorPage && String(body.text) !== item.answer && item.answer.startsWith(String(body.text)))
+        return json({ error: 'That’s only part of the code. Copy all of it.' }, 400)
       if (String(body.text) !== item.answer && options.vendorPage) {
         item.signIn.problem = { said: 'That isn’t the code. Copy it again.', next: 'answer' }
         return json(item.signIn)
