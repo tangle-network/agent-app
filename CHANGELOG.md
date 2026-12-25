@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.236
+
+- Load the assistant's panel when somebody wants it, with a message box at once (#1871)
+- Line the assistant's cards up with its text (#1874)
+
 ## 4.0.235
 
 - Let a turn claim its box, and send its prompt, sooner (#1870)
