@@ -119,6 +119,7 @@ export type {
   ProfileComposeOptions,
   SandboxRuntimeConfig,
   EnsureWorkspaceSandboxOptions,
+  WorkspaceSandboxPreview,
   SandboxProvisionedObservation,
   SandboxSpendHooks,
 } from './configuration'
