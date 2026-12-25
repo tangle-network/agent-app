@@ -49,8 +49,8 @@ const agentAppPreset = {
       },
       // Approval cards use a light tint; their label needs Brand's stronger
       // warning ink. The solid warning chip keeps its own foreground pairing.
-      // Primary text follows Brand accent ink. Solid controls use the same
-      // generated ink channels with their AA foreground pairing.
+      // Primary text follows Brand accent ink. Solid controls use the generated
+      // accent channels: Brand's button violet on light, the pale ink on dark.
       textColor: {
         primary: {
           DEFAULT: tier('--accent-text'),
