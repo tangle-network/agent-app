@@ -2,7 +2,12 @@ import type { Meta, StoryObj } from '@storybook/react'
 import type { ReactNode } from 'react'
 import { ProposalCard } from '../../assistant'
 import type { PendingProposal } from '../../assistant/types'
-import { apiKeyProposal, workflowProposal, workflowYaml } from './fixtures'
+import {
+  apiKeyProposal,
+  describedProposals,
+  workflowProposal,
+  workflowYaml,
+} from './fixtures'
 
 /** The card's in-transcript width (the panel's transcript padding around it). */
 function Frame({ children }: { children: ReactNode }) {
@@ -160,7 +165,7 @@ function CardCell({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
       <span className="text-muted-foreground text-xs">{label}</span>
-      <div className="w-[340px]">{children}</div>
+      <div className="w-full max-w-[340px]">{children}</div>
     </div>
   )
 }
@@ -170,7 +175,7 @@ export const AllCards: Story = {
   name: 'All Cards',
   parameters: { layout: 'padded' },
   render: () => (
-    <div className="grid grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <CardCell label="Workflow — YAML">
         <ProposalCard proposal={workflowProposal} confirming={false} {...log} />
       </CardCell>
@@ -206,6 +211,11 @@ export const AllCards: Story = {
       <CardCell label="API key">
         <ProposalCard proposal={apiKeyProposal} confirming={false} {...log} />
       </CardCell>
+      {describedProposals.map((proposal) => (
+        <CardCell key={proposal.callId} label="Server's own words">
+          <ProposalCard proposal={proposal} confirming={false} {...log} />
+        </CardCell>
+      ))}
     </div>
   ),
 }

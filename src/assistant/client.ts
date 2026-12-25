@@ -19,6 +19,7 @@ import type {
   ConnectionRequirement,
   ConnectionRequirementRef,
   PendingProposal,
+  ProposalDisplay,
 } from "./types";
 
 /** Host-supplied transport configuration for {@link createAssistantClient}. */
@@ -221,6 +222,41 @@ function parseRequirements(v: unknown): ConnectionRequirement[] | undefined {
   return out;
 }
 
+/** Parse the card text a server sends with a proposal. Undefined when it is
+ *  absent or has no title or button, so the card describes the call itself; a
+ *  malformed row is dropped. */
+function parseDisplay(v: unknown): ProposalDisplay | undefined {
+  const obj = asObject(v);
+  const title = reqStr(obj?.title);
+  const confirmLabel = reqStr(obj?.confirmLabel);
+  if (!obj || !title || !confirmLabel) return undefined;
+  const code = reqStr(obj.code);
+  const done = reqStr(obj.done);
+  const rows: NonNullable<ProposalDisplay["rows"]> = [];
+  for (const row of Array.isArray(obj.rows) ? obj.rows : []) {
+    const cells = asObject(row);
+    const label = reqStr(cells?.label);
+    const value = reqStr(cells?.value);
+    // A card missing a change is not one to approve: show the arguments instead.
+    if (!label || !value) return undefined;
+    const before = reqStr(cells?.before);
+    rows.push({ label, value, ...(before ? { before } : {}) });
+  }
+  return {
+    title,
+    confirmLabel,
+    rows,
+    ...(code ? { code } : {}),
+    ...(done ? { done } : {}),
+    ...(obj.destructive === true ? { destructive: true } : {}),
+  };
+}
+
+/** The browser's time zone, or undefined where it will not say. */
+function browserTimeZone(): string | undefined {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+}
+
 /**
  * Map a parsed SSE event (name + already-parsed data) to a typed stream event.
  * Unknown event names (e.g. the `ping` keepalive) and malformed payloads yield
@@ -288,6 +324,7 @@ function toStreamEvent(
           callId,
           name,
           args: obj.args,
+          display: parseDisplay(obj.display),
           requirements: parseRequirements(obj.requirements),
         },
       };
@@ -378,11 +415,13 @@ function parseRestoredProposal(raw: unknown): PendingProposal | null {
         .map(parseRequirement)
         .filter((x): x is ConnectionRequirement => x !== null)
     : undefined;
+  const display = parseDisplay(r.display);
   return {
     proposalId: r.proposalId,
     callId: r.callId,
     name: r.name,
     args: r.args,
+    ...(display ? { display } : {}),
     ...(requirements ? { requirements } : {}),
   };
 }
@@ -573,6 +612,7 @@ export function createAssistantClient(
 
     async streamChat(req, onEvent, signal) {
       const body: ChatRequest = {
+        timeZone: browserTimeZone(),
         ...req,
         deliveryMode: resolveDeliveryMode(req.deliveryMode),
       };

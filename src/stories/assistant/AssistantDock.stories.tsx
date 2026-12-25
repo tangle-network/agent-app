@@ -103,6 +103,34 @@ export const DockExpanded: Story = {
   ),
 }
 
+/** A host that names the toggle, fits the offers to its page and keeps the
+ *  balance on its billing page. Close the panel to see the labelled toggle. */
+export const DockForOnePage: Story = {
+  name: 'Expanded, fitted to a page',
+  render: () => (
+    <>
+      <FakePage />
+      <OpenOnMount>
+        <AssistantDock
+          userId={STORY_USER_ID}
+          navigate={(path) => console.log('[story] navigate', path)}
+          balanceUsd={12.4}
+          showBalance={false}
+          toggleLabel="Ask"
+          intro={{
+            title: 'What do you need?',
+            text: 'It can start, stop and change your sandboxes. You approve every change.',
+            starters: [
+              { label: 'Why did a sandbox stop?', seed: 'Why did my last sandbox stop?' },
+              { label: 'Start one from a repository', seed: 'Make me a sandbox with the repository ' },
+            ],
+          }}
+        />
+      </OpenOnMount>
+    </>
+  ),
+}
+
 /** The launcher seed path: a page-level "Create with assistant" action opens
  *  the panel with the composer prefilled (consume-once). */
 export const DockWithSeed: Story = {
