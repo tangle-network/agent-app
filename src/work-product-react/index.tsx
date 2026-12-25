@@ -143,9 +143,9 @@ export function WorkProductPane({
 
   return (
     <div className={`flex min-h-0 flex-col gap-3 ${className ?? ''}`}>
-      {/* Stack on the pane's own width: embedded panes are narrow on wide screens too. */}
-      <div className="@container/work-product flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1 basis-full @[640px]/work-product:basis-0">
+      {/* The run details take their own line when the name would have less than 20rem. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1 basis-80">
           <div className="flex min-w-0 items-center gap-2">
             <p className="min-w-0 truncate text-sm font-semibold text-foreground">
               {artifact?.title ?? workProduct.scopeKey}
