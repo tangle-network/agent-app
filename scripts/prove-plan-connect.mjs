@@ -119,7 +119,7 @@ const vendor = createServer(async (request, response) => {
   }
   response.writeHead(200, { 'content-type': 'text/html', 'cross-origin-opener-policy': 'same-origin' })
   if (id === 'consent') return response.end(html(`<h1>Allow the app?</h1><a href="${origin}/window">Allow</a>`))
-  const answer = url.searchParams.get('provider') === 'claude-subscription' && held.backend.answerOf(id)
+  const answer = ['claude-subscription', 'openrouter'].includes(url.searchParams.get('provider')) && held.backend.answerOf(id)
   response.end(html(answer ? `<h1>Vendor</h1><button onclick="navigator.clipboard.writeText('${answer}').then(()=>this.textContent='Copied')">Approve and copy code</button>`
     : `<h1>Vendor</h1><form method="post">${held.backend.codeOf(id) ? '<input name="code" aria-label="Code" autofocus>' : ''}<button>Approve</button></form>`))
 })
@@ -510,7 +510,7 @@ const cases = [
   }],
   ...[1440, 390].map(width => ['a key instead', { width }, async ({ page, row, press, shot, popup, backend }) => {
     await popup(() => press(row('openrouter').getByRole('button', { name: 'Connect OpenRouter' })))
-    await expect(row('openrouter')).toContainText('Approve it in the window.')
+    await expect(row('openrouter')).toContainText('Approve it in the window, then copy the code it shows.')
     await shot('1-sign-in')
     const keys = await popup(() => press(row('openrouter').getByRole('button', { name: 'Use a key instead' })))
     await keys.waitForURL(vendorOrigin + '/keys?for=proof#new')

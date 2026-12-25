@@ -57,7 +57,7 @@ const runs: Record<string, Pick<ModelPlan, 'models' | 'plan' | 'limits'>> = {
   'github-copilot': { models: ['gpt-5.6', 'sonnet'] },
   'zai-coding-plan': { plan: 'Pro', models: ['glm-5.4', 'glm-5.3'] },
 }
-const NEEDS_CODE = new Set(['codex', 'gemini', 'kimi-code', 'github-copilot'])
+const NEEDS_CODE = new Set(['codex', 'gemini', 'kimi-code', 'github-copilot']), HANDS_CODE = new Set(['claude-subscription', 'openrouter'])
 const apiKeys: ModelPlanProvider[] = ['OpenAI', 'Anthropic', 'DeepSeek'].map(label => ({ id: 'key/' + label.toLowerCase(), label, kind: 'api-key', how: 'key' }))
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
@@ -102,7 +102,7 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
     if (signIn.state === 'opening' && now - item.at >= startMs) {
       signIn.state = 'waiting'
       const code = NEEDS_CODE.has(provider) ? 'WDJB-' + String(1000 + open.size) : undefined
-      signIn.open = { url: options.vendorPage?.(signIn.id, provider) ?? 'https://example.com/', ...(code && { code }), ...(provider === 'claude-subscription' && { wantsAnswer: true }) }
+      signIn.open = { url: options.vendorPage?.(signIn.id, provider) ?? 'https://example.com/', ...(code && { code }), ...(HANDS_CODE.has(provider) && { wantsAnswer: true }) }
     }
     if (signIn.state === 'waiting' && how === 'expires' && now - item.at >= startMs + 3_000)
       Object.assign(signIn, { state: 'expired', problem: { said: 'The code ran out before it was used.', next: 'again' } })
