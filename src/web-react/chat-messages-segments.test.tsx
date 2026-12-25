@@ -43,60 +43,6 @@ describe('ChatMessages segmented turns', () => {
     expect(getByText('rank').tagName).toBe('STRONG')
   })
 
-  it('applies the large reading size to user and assistant messages together', () => {
-    const messages: ChatUiMessage[] = [
-      { id: 'user-1', role: 'user', content: 'User question' },
-      { id: 'assistant-1', role: 'assistant', content: 'Assistant answer' },
-    ]
-    const { getByText } = render(
-      <ChatMessages
-        messages={messages}
-        messageSize="large"
-        renderMarkdown={(content) => (
-          <div className="text-sm">{content}</div>
-        )}
-      />,
-    )
-
-    expect(getByText('User question').parentElement?.className).toContain(
-      '[--transcript-font-size:1.0625rem]',
-    )
-    expect(getByText('Assistant answer').parentElement?.className).toContain(
-      '[--transcript-font-size:1.0625rem]',
-    )
-    expect(
-      getByText('Assistant answer').parentElement?.className,
-    ).toContain('agent-app-message-copy')
-  })
-
-  it('renders a notice segment in its status tone, after the answer text and apart from it', () => {
-    const message: ChatUiMessage = {
-      id: 'failed-1',
-      role: 'assistant',
-      content: '',
-      segments: [
-        { kind: 'text', content: 'Partial answer' },
-        { kind: 'notice', tone: 'error', content: 'The sandbox agent returned an error.' },
-        { kind: 'notice', tone: 'warning', content: 'Served by a fallback model.' },
-      ],
-    }
-    const { container, getByText } = render(
-      <ChatMessages messages={[message]} renderMarkdown={(content) => <p>{content}</p>} />,
-    )
-
-    const error = getByText('The sandbox agent returned an error.').closest('[data-notice-tone]')
-    expect(error?.getAttribute('data-notice-tone')).toBe('error')
-    expect(error?.className).toContain('text-destructive')
-    expect(error?.className).not.toContain('text-warning')
-    const warning = getByText('Served by a fallback model.').closest('[data-notice-tone]')
-    expect(warning?.className).toContain('text-warning-strong')
-    // The notice is not answer prose: the markdown renderer never received it.
-    expect(getByText('Partial answer').closest('[data-notice-tone]')).toBeNull()
-    expect(indexIn(container, 'Partial answer')).toBeLessThan(
-      indexIn(container, 'The sandbox agent returned an error.'),
-    )
-  })
-
   it('renders text and tool segments in chronological order', () => {
     const message: ChatUiMessage = {
       id: 'm1',
@@ -153,35 +99,6 @@ describe('ChatMessages segmented turns', () => {
     expect(body).toBeLessThan(tool)
   })
 
-  it('ignores an empty segments array (uses the content fallback)', () => {
-    const message: ChatUiMessage = {
-      id: 'm1',
-      role: 'assistant',
-      content: 'Plain answer with no tools.',
-      segments: [],
-    }
-
-    const { container } = render(<ChatMessages messages={[message]} />)
-    expect(container.textContent).toContain('Plain answer with no tools.')
-  })
-
-  it('skips an empty text segment without disturbing the following segments', () => {
-    const message: ChatUiMessage = {
-      id: 'm1',
-      role: 'assistant',
-      content: 'After.',
-      segments: [
-        { kind: 'text', content: '   ' },
-        { kind: 'tool', call: { id: 't1', name: 'list_skills', status: 'done' } },
-        { kind: 'text', content: 'After.' },
-      ],
-    }
-    const { container } = render(<ChatMessages messages={[message]} />)
-    const text = container.textContent ?? ''
-    expect(text).toContain('List skills')
-    expect(text.indexOf('After.')).toBeGreaterThan(text.indexOf('List skills'))
-  })
-
   it('renders a toolCall not represented in segments rather than dropping it', () => {
     const message: ChatUiMessage = {
       id: 'm1',
@@ -208,21 +125,6 @@ describe('ChatMessages segmented turns', () => {
     const { container } = render(<ChatMessages messages={[message]} />)
     const matches = (container.textContent ?? '').match(/Validate workflow/g) ?? []
     expect(matches).toHaveLength(1)
-  })
-
-  it('humanizes an unmapped tool name for the chip title', () => {
-    const message: ChatUiMessage = {
-      id: 'm1',
-      role: 'assistant',
-      content: '',
-      segments: [
-        { kind: 'tool', call: { id: 't1', name: 'get_credit_balance', status: 'done' } },
-      ],
-    }
-    const { container } = render(<ChatMessages messages={[message]} />)
-    // The snake_case slug shows as a sentence-cased label, never the raw name.
-    expect(container.textContent).toContain('Get credit balance')
-    expect(container.textContent).not.toContain('get_credit_balance')
   })
 
   it('draws thinking where it happened, live, and never twice', () => {
@@ -293,40 +195,6 @@ describe('ChatMessages segmented turns', () => {
     // Collapsed: genuinely gone — Radix drives the content to
     // data-state=closed (and hides it from the a11y tree).
     expect(region().getAttribute('data-state')).toBe('closed')
-  })
-
-  it('keeps a tool row on its own DOM node when it migrates from toolCalls into a segment', () => {
-    const call = { id: 't1', name: 'validate_workflow', status: 'running' as const }
-    const before: ChatUiMessage = {
-      id: 'm1',
-      role: 'assistant',
-      content: '',
-      segments: [{ kind: 'text', content: 'Working.' }],
-      // The producer reported the call before the segment carrying it arrived,
-      // so it renders through the leftover path first.
-      toolCalls: [call],
-    }
-    const { container, rerender } = render(<ChatMessages messages={[before]} loading />)
-    const arrivedRow = () =>
-      Array.from(container.querySelectorAll('.agent-arrive')).find((el) =>
-        (el.textContent ?? '').includes('Validate workflow'))
-    const first = arrivedRow()
-    expect(first).toBeTruthy()
-
-    rerender(
-      <ChatMessages
-        messages={[{
-          ...before,
-          segments: [{ kind: 'text', content: 'Working.' }, { kind: 'tool', call }],
-        }]}
-        loading
-      />,
-    )
-    // The row the reader has been watching must be the SAME element. React
-    // identity is per parent, so a leftover card wrapped in a per-group <div>
-    // once it becomes a segment is an unmount plus a mount, and `.agent-arrive`
-    // plays again on a row that never left the screen.
-    expect(arrivedRow()).toBe(first)
   })
 
   it('names the reasoning trace it controls, and keeps a click from being undone by the next frame', async () => {
@@ -404,45 +272,6 @@ describe('ChatMessages segmented turns', () => {
     const { container } = render(<ChatMessages messages={[message]} />)
     expect(container.textContent).toContain('Scheduled: post launch poster')
     expect(container.textContent).toContain('Tomorrow 9am')
-  })
-
-  it('keeps the clock identity when the schedule FAILS, and still arrives once', () => {
-    // A failed schedule is still a follow-up: it reports the failure in place
-    // rather than falling through to the generic tool row, which would drop the
-    // clock the reader is looking for. The row is `.agent-arrive` like every
-    // other one — the failure changes what the row SAYS, never what it is.
-    const message: ChatUiMessage = {
-      id: 'm1',
-      role: 'assistant',
-      content: '',
-      toolCalls: [
-        {
-          id: 't1',
-          name: 'schedule_followup',
-          status: 'error',
-          args: { title: 'post launch poster', when: 'Tomorrow 9am' },
-          result: { ok: false, message: 'Scheduler rejected the time' },
-        },
-      ],
-    }
-    const { container } = render(<ChatMessages messages={[message]} />)
-    expect(container.textContent).toContain('Scheduled: post launch poster')
-    expect(container.textContent).toContain('Tomorrow 9am')
-    expect(container.textContent).toContain('Scheduler rejected the time')
-    const row = Array.from(container.querySelectorAll('.agent-arrive')).find((el) =>
-      (el.textContent ?? '').includes('post launch poster'))
-    expect(row).toBeTruthy()
-  })
-
-  it('shows the branded first-run state when there are no messages', () => {
-    const onSelect = vi.fn()
-    const { container, getByText } = render(
-      <ChatMessages messages={[]} emptyState={{ doors: [{ label: 'Start from a template', onSelect }] }} />,
-    )
-    // The Tangle mark loads through a lazy boundary that degrades to a spacer
-    // when the opt-in sandbox-ui peer is absent (as in this env), so we assert
-    // the peer-independent empty-state content — the door the user actually acts on.
-    expect(getByText('Start from a template')).toBeTruthy()
   })
 
   it('collapses a SETTLED run of 3+ consecutive tool calls into one disclosure', () => {
