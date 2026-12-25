@@ -9713,7 +9713,7 @@
         {
           "name": "HubApprovalPhasePill",
           "kind": "function",
-          "signature": "({ phase, label }: { phase: HubApprovalPhase; label?: string | undefined; }) => Element",
+          "signature": "({ phase, label, wait }: { phase: HubApprovalPhase; label?: string | undefined; wait?: HubApprovalWait | null | undefin…",
           "doc": "A phase as a toned pill: glyph, colour and label."
         },
         {
