@@ -722,10 +722,10 @@ function RecordGridRows({ visibleRows, columns, pendingRows, rowErrors, reviewin
                               <span
                                 className={
                                   removedRow
-                                    ? 'truncate text-destructive line-through decoration-destructive/60'
+                                    ? 'min-w-0 break-words text-destructive line-through decoration-destructive/60'
                                     : display === ''
                                       ? 'text-muted-foreground'
-                                      : 'truncate text-foreground'
+                                      : 'min-w-0 break-words text-foreground'
                                 }
                               >
                                 {display === '' ? (applicable ? '—' : 'n/a') : display}
@@ -827,7 +827,7 @@ function RecordGridRows({ visibleRows, columns, pendingRows, rowErrors, reviewin
                               </span>
                             )}
                             <span
-                              className={`tabular-nums ${display === '' ? 'text-muted-foreground' : 'truncate text-foreground'}`}
+                              className={`tabular-nums ${display === '' ? 'text-muted-foreground' : 'min-w-0 break-words text-foreground'}`}
                             >
                               {display === '' ? (applicable ? '—' : 'n/a') : display}
                             </span>
