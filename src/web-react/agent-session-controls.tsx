@@ -91,6 +91,7 @@ export interface AgentSessionControlsProps {
   effortLevels?: readonly EffortLevel[]
   /** A saved preference is separate from the effective value sent to the session. */
   thinking?: Omit<ComposerThinking, 'stops'>
+  /** Who answers. One agent without `onNew` is named and shown, with no list to choose from. */
   agents?: { options: readonly ComposerChoice[]; value: string; onChange(value: string): void; onNew?(): void }
   /** @deprecated All layouts use one settings control. */
   layout?: 'inline' | 'compact' | 'grouped'
@@ -264,7 +265,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
   return <div className={['ml-auto min-w-0', props.className].filter(Boolean).join(' ')}>
     <ComposerControls agent={agentOptions?.find(option => option.value === agents?.value)}
       settingsSummary={props.settingsSummary} modelLabel={selected?.name ?? model} modelProvider={maker} modelIcon={maker && props.renderProviderBadge?.(maker)}
-      agentPicker={agents ? <ComposerAgentTiles agents={agentOptions!.filter(option => !option.disabled)}
+      agentPicker={agents ? (agents.options.length > 1 || agents.onNew) && <ComposerAgentTiles agents={agentOptions!.filter(option => !option.disabled)}
         value={agents.value} onChange={agents.onChange} onNew={agents.onNew} /> : props.profileControl}
       modelPicker={<ModelPicker models={models} value={model} onChange={onModel} groups={props.modelGroups} footer={props.modelFooter}
         noMatches={props.modelNoMatches} note={props.modelNote} loading={props.modelsLoading} error={props.modelsError} onRetry={props.onModelsRetry}
