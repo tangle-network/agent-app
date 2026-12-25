@@ -280,6 +280,26 @@ after any wait to avoid redirecting a new account.
 />
 ```
 
+**Agent access.** `AgentAccessPanel` connects an agent a person runs elsewhere
+and creates keys; `createAgentAccess` serves its routes. An agent's start reply
+holds a link, `verification_uri_complete`, with the code after `#`. Your connect
+page reads the code there, keeps it through sign-in, removes it from the address
+and passes it as `initialCode`. That opens the review and approves nothing: only
+the person's **Connect** does. To make the panel your product's own:
+
+- a role's `card` says what the role allows, in a sentence or any node;
+- `title` and `guide` replace how the section explains itself;
+- `approvalHeader` draws above the review's title, such as which account it is for;
+- `requestFields` asks what your product also needs, such as a public name.
+  Connect waits for `onChange`, and the answers go to your route with the
+  approval or key. To refuse one, answer with its `field` and an
+  `error_description`; check every answer on the server;
+- `showConnections={false}` leaves the list to you, and `onConnectionsChange`
+  says when to read it again.
+
+[Example](../src/stories/settings/AgentAccess.stories.tsx) and
+[browser proof](../scripts/prove-agent-access.mjs).
+
 `ExportSection` runs the workspace export as rows. `DeleteWorkspaceSection`
 counts what goes and asks for the name. `TimezonePicker` searches zones by city
 or UTC offset. Product rows go in the same cards from the same atoms.
