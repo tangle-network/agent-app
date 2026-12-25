@@ -471,7 +471,7 @@ export class PlanSignInFlow {
   private async tick(run: Run, ms = POLL_MS) {
     const waking = new AbortController(), wake = () => waking.abort()
     this.wake = wake
-    await pause(ms,AbortSignal.any([run.controller.signal, waking.signal]))
+    await pause(ms, AbortSignal.any([run.controller.signal, waking.signal]))
     // A run that ended must not take the next one's.
     if (this.wake === wake) this.wake = null
   }
