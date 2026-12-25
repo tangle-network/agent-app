@@ -263,6 +263,17 @@ try {
       await expect(sheet).toContainText('Posts go live without your review.')
       await expect(button('Connect')).toBeDisabled()
     })
+    await check(`${tag}: what the access allows stands above the question and stays in view in a short window`, async () => {
+      const size = page.viewportSize(), notice = sheet.getByText('Posts go live without your review.')
+      await page.setViewportSize({ width: phone ? 390 : 1280, height: 420 })
+      const [above, asked] = await Promise.all([notice, page.getByLabel('Public name')].map(item => item.boundingBox()))
+      assert.ok(above.y < asked.y, 'the question comes first')
+      await sheet.evaluate(node => node.scrollTo(0, node.scrollHeight))
+      assert.ok(await sheet.evaluate(node => node.scrollTop > 0), 'nothing scrolled')
+      assert.ok(await notice.evaluate(node => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)) }), 'the notice is out of view or covered')
+      await shot('custom-short')
+      await page.setViewportSize(size)
+    })
     await page.getByLabel('Public name').fill('atlas')
     await button('Connect').click()
     await check(`${tag}: a refused answer says why, waits for another and stays unapproved`, async () => {
