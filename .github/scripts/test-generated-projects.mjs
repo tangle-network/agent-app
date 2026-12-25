@@ -437,7 +437,11 @@ function installAndRunScaffolder({
   run('pnpm', ['install', '--strict-peer-dependencies', '--store-dir', storeDir], { cwd: project, env })
   assertGeneratedPeerFloors(project, env)
   run('pnpm', ['typecheck'], { cwd: project, env })
-  if (variant === 'chat') run('pnpm', ['build'], { cwd: project, env })
+  if (variant === 'chat') {
+    run('pnpm', ['build'], { cwd: project, env })
+    // A colour token nothing defines makes a surface invisible without failing the build.
+    run('pnpm', ['exec', 'agent-app-theme-check', '--src', 'src', '--src', 'web'], { cwd: project, env })
+  }
   run('pnpm', ['test'], { cwd: project, env })
   run(
     'pnpm',
