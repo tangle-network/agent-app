@@ -334,8 +334,17 @@ const cases = [
     await grok.close()
     await page.bringToFront()
     await press(row('grok').getByRole('button', { name: 'Cancel' }))
-    // Given up, it is a tile again, and focus is on it.
+    // Given up, it is a tile again, and focus is on it. Nobody asked for its hint, so none covers the tiles beside it.
     await expect(row('grok').getByRole('button', { name: 'Connect Grok' })).toBeFocused()
+    await page.mouse.move(1, 1)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    // Somebody who gets there with the keyboard has it, and Escape puts it away.
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Tab')
+    await expect(row('grok').getByRole('button', { name: 'Connect Grok' })).toBeFocused()
+    await expect(page.getByRole('tooltip')).toContainText('Uses the same limits as the vendor’s own app.')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
     await press(row('zai-coding-plan').getByRole('button', { name: 'Connect GLM Coding Plan' }))
     await expect(row('zai-coding-plan')).toContainText('The key under API keys. Copy it.')
     await press(page.getByRole('button', { name: 'Add another account' }))
