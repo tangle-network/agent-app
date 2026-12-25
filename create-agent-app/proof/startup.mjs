@@ -26,7 +26,33 @@ export async function proveStartup(page, origin, evidence) {
     assert.deepEqual(documents, [path, path])
     await page.unroute(entry, outage)
     await retry.click()
-    await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor()
+    const look = async when => console.error('@@LOOK ' + when + ' ' + JSON.stringify({ browser: page.context().browser().version(), documents, ...await page.evaluate(() => {
+      const chain = []
+      for (let at = document.querySelector('h1'); at; at = at.parentElement) {
+        const style = getComputedStyle(at), { width, height, top } = at.getBoundingClientRect()
+        chain.push(`${at.tagName.toLowerCase()}${at.id ? '#' + at.id : ''}.${at.className} display ${style.display} visibility ${style.visibility} position ${style.position} size ${Math.round(width)}x${Math.round(height)} top ${Math.round(top)} inline ${at.getAttribute('style')}`)
+      }
+      return { chain, ready: document.readyState, seen: document.visibilityState, view: [innerWidth, innerHeight], head: document.head.innerHTML.slice(0, 1500), html: [...document.documentElement.attributes].map(a => a.name + '=' + a.value),
+        body: document.body.innerHTML.slice(0, 900),
+        sheets: [...document.styleSheets].map(sheet => { try { return [sheet.href, sheet.cssRules.length, sheet.disabled, sheet.media.mediaText] } catch (error) { return [sheet.href, String(error)] } }),
+        loaded: performance.getEntriesByType('resource').map(item => [item.name.replace(location.origin, ''), item.responseStatus, Math.round(item.startTime), Math.round(item.responseEnd), item.renderBlockingStatus]) }
+    }).catch(error => ({ error: String(error).slice(0, 400) })) }))
+    try {
+      await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor({ timeout: 10_000 })
+      await look('visible')
+    } catch {
+      await look('hidden after ten seconds')
+      await page.screenshot({ path: join(evidence, 'look-1.png'), timeout: 5_000 }).then(() => console.error('@@LOOK picture taken'), error => console.error('@@LOOK no picture: ' + String(error).slice(0, 300)))
+      await look('after a picture')
+      await page.reload({ waitUntil: 'load', timeout: 10_000 }).catch(error => console.error('@@LOOK reload: ' + String(error).slice(0, 200)))
+      await page.waitForTimeout(1_500)
+      await look('after a reload')
+      const other = await page.context().newPage()
+      await other.goto(origin, { timeout: 10_000 }).catch(error => console.error('@@LOOK other: ' + String(error).slice(0, 200)))
+      await other.waitForTimeout(1_500)
+      console.error('@@LOOK in a page of its own: ' + await other.locator('h1').isVisible())
+      throw new Error('The heading stayed hidden')
+    }
     assert.deepEqual(documents, [path, path, path])
     assert.equal(await page.locator('#agent-app-opening').count(), 0, 'Leave control with the mounted workspace')
     return { droppedEntryRequests: drops, automaticRetries: 1, manualRetries: 1 }
