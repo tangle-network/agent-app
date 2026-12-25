@@ -40,11 +40,15 @@ The caller must allow `contents: read`, `actions: read` and `issues: write`. The
 
 `source-sha` (default empty) releases a commit other than the event's own, such as the newest commit whose merges the caller found proven. It must be `github.sha` or one of its ancestors on the default branch; the source guard refuses anything else. The workflow resolves it once as `RELEASE_SOURCE_SHA` (`source-sha`, else `github.sha`), and every job checks out, validates, qualifies and reports that commit. The preflight, release and suites commands read it from their environment. A command that names the released commit reads `RELEASE_SOURCE_SHA`; `GITHUB_SHA` stays the event's commit. With the input empty, every value equals `github.sha` as before.
 
+`default-branch-only` (default false) fetches the default branch's full history and no other branch or tag, then takes the released commit from it. Set it when no release command reads another branch or a tag: in a repository with thousands of branches, fetching them all took more than a minute of each release.
+
+An empty `suites-command` runs no suites job. Use it when the release command already makes every check the app needs after it is served.
+
 Keep caller triggers and runtime path filters in the thin caller. This workflow accepts only default-branch production pushes/manual requests and explicit `v*` tags whose source is merged into the default branch. It does not implement a preview or generic dry-run surface. Preserve an existing native dry-run contract explicitly before replacing a caller that has one; a command that ignores a dry-run flag cannot be made safe by setting that flag here.
 
 ## Source, artifact and writer invariants
 
-The checkout is the immutable `RELEASE_SOURCE_SHA` (`github.sha` unless the caller passed `source-sha`), with full history and no persisted credentials. The source guard uses the tracking ref populated by checkout; it does not issue an unauthenticated second fetch in private repositories. The native release retains its supported authenticated fresh-source and served-ancestry barrier. Only a successfully validated source may reach the later suites or failure-reporting job; rejecting an event, branch or ancestry must not execute its test code on a self-hosted runner.
+The checkout is the immutable `RELEASE_SOURCE_SHA` (`github.sha` unless the caller passed `source-sha`), with the default branch's full history and no persisted credentials. The source guard uses the tracking ref populated by checkout; it does not issue an unauthenticated second fetch in private repositories. The native release retains its supported authenticated fresh-source and served-ancestry barrier. Only a successfully validated source may reach the later suites or failure-reporting job; rejecting an event, branch or ancestry must not execute its test code on a self-hosted runner.
 
 Do not require the candidate to equal a mutable default-branch tip after verification. A later docs merge must not strand a verified forward release. Refuse actual source rewinds against the served release through the native owner's existing barrier.
 
