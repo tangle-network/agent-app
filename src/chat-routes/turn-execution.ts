@@ -90,12 +90,16 @@ async function runAdmittedTurn<TContext, TResource>({
   const { payload, content, fileParts, mentions, turnId } = parsed
   const { tenantId, userId, context } = auth
 
+  // Registered secret values never reach the stream, the buffer, the draft or the stored row (redact-values.ts). Read
+  // beside the preparation, which needs nothing from them; a turn refused there never awaits this read.
+  const secrets = (async () => options.redactValues?.({ tenantId, userId, threadId: payload.threadId }))()
+  secrets.catch(() => {})
   const preparedBatch = await prepareAdmittedTurn(options, trace, log, tenantId, userId, payload, context, request, progress, content, turnId, draftTuning, ctx?.waitUntil)
   if (preparedBatch instanceof Response) return preparedBatch
   hostStop?.throwIfAborted()
   const { turnStreamId, identity, executionId, chatTurn, readHistory, historyBeforeLock } = preparedBatch
-  // Registered secret values never reach the stream, the buffer, the draft or the stored row (redact-values.ts).
-  const redact = options.redactValues ? valueRedactor(await options.redactValues({ tenantId, userId, threadId: payload.threadId })) : undefined
+  const secretValues = await secrets
+  const redact = secretValues ? valueRedactor(secretValues) : undefined
   hostStop?.throwIfAborted()
 
   const prompt: string | ChatTurnPartInput[] =

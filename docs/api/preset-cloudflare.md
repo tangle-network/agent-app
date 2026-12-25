@@ -4,7 +4,7 @@
 
 Source: `src/preset-cloudflare/index.ts`
 
-50 exports.
+51 exports.
 
 ### `CloudflareHeadersRule`
 
@@ -268,6 +268,14 @@ interface NativeCompletionOwnerOptions
 
 ```ts
 interface NativeCompletionPayload
+```
+
+### `NativeCompletionRegistration`
+
+`interface` — The registered owner, as the request that registered it uses it.
+
+```ts
+interface NativeCompletionRegistration
 ```
 
 ### `nativeCompletionTerminalTrace`

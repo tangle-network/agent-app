@@ -106,25 +106,20 @@ export function createD1NativeCompletionStore<TPayload extends NativeCompletionP
       await db.prepare(`UPDATE ${table} SET owner_lease_until = ?
         WHERE execution_id = ? AND state = 'open'`).bind(Date.now(), executionId).run()
     },
+    /** One statement, because the prompt waits on it. Model failover stays under the original logical turn and lock: only
+     *  its live owner can move the exact native observation to a new attempt, and only while the admission is open. */
     async register(payload: TPayload, checkpoint: NativeCompletionCheckpoint) {
-      await db.prepare(`INSERT INTO ${table}
+      const now = Date.now()
+      const same = ['workspaceId', 'threadId', 'userId', 'turnStreamId', 'lock.lockId']
+        .map(field => `json_extract(${table}.payload, '$.${field}') IS json_extract(excluded.payload, '$.${field}')`).join(' AND ')
+      const written = await db.prepare(`INSERT INTO ${table}
         (execution_id, payload, checkpoint, owner_lease_until, updated_at) VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(execution_id) DO NOTHING`).bind(payload.executionId, JSON.stringify(payload),
-          JSON.stringify(checkpoint), payload.registeredAt + NATIVE_COMPLETION_PROJECTION_LEASE_MS, payload.registeredAt).run()
-      const retained = await read(payload.executionId)
-      if (!retained || retained.payload.workspaceId !== payload.workspaceId
-        || retained.payload.threadId !== payload.threadId || retained.payload.userId !== payload.userId
-        || retained.payload.turnStreamId !== payload.turnStreamId || retained.payload.lock.lockId !== payload.lock.lockId
-        || retained.state !== 'open') {
-        throw new Error('Native completion identity is already owned by another admission')
-      }
-      // Model failover stays under the original logical turn and lock. Only
-      // its live owner can move the exact native observation to a new attempt.
-      const updated = await db.prepare(`UPDATE ${table} SET payload = ?, checkpoint = ?,
-        owner_lease_until = ?, updated_at = ? WHERE execution_id = ? AND state = 'open'`)
-        .bind(JSON.stringify(payload), JSON.stringify(checkpoint), Date.now() + NATIVE_COMPLETION_PROJECTION_LEASE_MS,
-          Date.now(), payload.executionId).run()
-      if (!changed(updated)) throw new Error('Native completion admission closed before dispatch')
+        ON CONFLICT(execution_id) DO UPDATE SET payload = excluded.payload, checkpoint = excluded.checkpoint,
+          owner_lease_until = excluded.owner_lease_until, updated_at = excluded.updated_at
+        WHERE ${table}.state = 'open' AND ${same}`)
+        .bind(payload.executionId, JSON.stringify(payload), JSON.stringify(checkpoint),
+          now + NATIVE_COMPLETION_PROJECTION_LEASE_MS, now).run()
+      if (!changed(written)) throw new Error('Native completion identity is already owned by another admission')
     },
     async checkpoint(executionId: string, value: NativeCompletionCheckpoint) {
       // Only two event transitions write after registration: first visible and

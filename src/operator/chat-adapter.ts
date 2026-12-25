@@ -384,21 +384,23 @@ export function createChatOperatorAdapter<Identity>(options: ChatOperatorAdapter
     }
   }
 
-  async function ensureThread(ctx: OperatorContext<Identity>, workspaceId: string, input: StartTurnInput): Promise<string> {
+  /** The conversation of a start that names none. `created` means it holds no turn yet. */
+  async function ensureThread(ctx: OperatorContext<Identity>, workspaceId: string, input: StartTurnInput): Promise<{ id: string; created: boolean }> {
     const id = (await sha256Hex(`operator-thread\0${ctx.key.keyId}\0${workspaceId}\0${input.turnId}`)).slice(0, 32)
     const existing = await options.threads.get(id, ctx)
     if (existing) {
       if (existing.workspaceId !== workspaceId) throw new OperatorError('operator.turn_identity_conflict', 409, 'This turn id belongs to another conversation')
-      return id
+      return { id, created: false }
     }
     const title = (input.title ?? input.content.split('\n').find((line) => line.trim()) ?? 'New conversation').trim().slice(0, 80)
     try {
       await options.threads.create(ctx, { id, workspaceId, title })
+      return { id, created: true }
     } catch (error) {
       // A concurrent retry may have inserted the same id first.
       if (!(await threadIn(ctx, workspaceId, id))) throw error
+      return { id, created: false }
     }
-    return id
   }
 
   const adapter: OperatorAdapter<Identity> = {
@@ -412,19 +414,33 @@ export function createChatOperatorAdapter<Identity>(options: ChatOperatorAdapter
       return (await options.workspaces.list(ctx)).map(workspaceView)
     },
     async startTurn(ctx, workspace, input) {
-      const priorAdmission = await options.admissions?.get(ctx, workspace.id, input.turnId)
+      // Three reads that start a turn, none of which needs another's answer; they are judged in the order below.
+      const named = input.threadId
+      const [admitted, owned, recorded] = await Promise.allSettled([
+        options.admissions?.get(ctx, workspace.id, input.turnId),
+        named === undefined ? undefined : threadIn(ctx, workspace.id, named),
+        named === undefined ? undefined : turnOf(ctx, workspace.id, named, input.turnId),
+      ])
+      if (admitted.status === 'rejected') throw admitted.reason
+      const priorAdmission = admitted.value
       if (priorAdmission) {
-        if (input.threadId && input.threadId !== priorAdmission.threadId) throw new OperatorError('operator.turn_identity_conflict', 409)
+        if (named && named !== priorAdmission.threadId) throw new OperatorError('operator.turn_identity_conflict', 409)
         return admittedTurn(ctx, workspace.id, input.turnId, priorAdmission)
       }
-      let threadId = input.threadId
-      if (threadId === undefined) {
-        threadId = await ensureThread(ctx, workspace.id, input)
-      } else if (!(await threadIn(ctx, workspace.id, threadId))) {
-        throw new OperatorError('operator.thread_not_found', 404, 'Thread not found')
-      }
+      let threadId: string
       // A retried start whose turn is already recorded reads it instead of running again.
-      const existing = await turnOf(ctx, workspace.id, threadId, input.turnId)
+      let existing: OperatorTurn | null | undefined
+      if (named === undefined) {
+        const opened = await ensureThread(ctx, workspace.id, input)
+        threadId = opened.id
+        existing = opened.created ? null : await turnOf(ctx, workspace.id, threadId, input.turnId)
+      } else {
+        threadId = named
+        if (owned.status === 'rejected') throw owned.reason
+        if (!owned.value) throw new OperatorError('operator.thread_not_found', 404, 'Thread not found')
+        if (recorded.status === 'rejected') throw recorded.reason
+        existing = recorded.value
+      }
       if (existing) return existing
       const target = { workspaceId: workspace.id, threadId, turnId: input.turnId }
       if (options.admissions && !(await options.admissions.claim(ctx, target))) {

@@ -112,6 +112,29 @@ export interface NativeCompletionOwnerOptions<TPayload extends NativeCompletionP
   completedReply?(payload: TPayload): CompletedReply | undefined
 }
 
+interface RegisterInput<TPayload, TSource> {
+  payload: TPayload
+  trace: TurnTrace
+  timing: NativeCompletionTimingSource
+  turnStartedAt: number
+  source: TSource
+  handoffCompletion(options?: NativeCompletionHandoffOptions): Promise<void>
+}
+
+/** The registered owner, as the request that registered it uses it. */
+export interface NativeCompletionRegistration {
+  /** This request still forwards the turn's events. The route calls it when `handoffCompletion` forwards its options;
+   *  a product that projects the turn itself calls it on each event and at least every 5 s. */
+  renew(): Promise<void>
+  projectionEnded(answered?: boolean): Promise<void>
+  /** The dispatch created no execution: nothing reached the box, or the Sandbox refused the run with a 4xx
+   *  (`isSandboxRunDispatchRefusal`). Records the refusal on the admission, so the Workflow's next observation
+   *  settles it, then writes the failed turn's row and terminal buffer and releases the lock here, so the
+   *  workspace's next message is admitted at once rather than after the absent-dispatch deadline. */
+  refused(error: unknown): Promise<void>
+  capture(eventType?: string): Promise<void>
+}
+
 export function createNativeCompletionOwner<TPayload extends NativeCompletionPayload, TSource extends NativeCompletionSessionSource>(
   options: NativeCompletionOwnerOptions<TPayload, TSource>,
 ) {
@@ -151,6 +174,109 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
   const readonlyAdmission: NativeCompletionAdmissionStore = { ...store.admissionStore, renew: id => store.admissionStore.read(id) }
   const observe = (payload: TPayload, source: TSource | null, readonly = false) =>
     observeWith(readonly ? readonlyAdmission : store.admissionStore, payload, source)
+  async function own(input: RegisterInput<TPayload, TSource>, retained: NativeCompletionCheckpoint,
+    step: <T>(name: string, work: () => Promise<T>) => Promise<T>): Promise<NativeCompletionRegistration> {
+    const { executionId } = input.payload
+    const snapshot = () => nativeCompletionCheckpoint(input.trace, input.timing, input.turnStartedAt)
+    // The projection lease (`NATIVE_COMPLETION_PROJECTION_LEASE_MS`), held while this request forwards the turn. While
+    // it holds, the Workflow leaves a finished turn to this request's early release (`projectionEnded(true)`). At most
+    // one write per `PROJECTION_RENEW_EVERY_MS`, none after the request lets it go, and none landing after that.
+    let projecting = true, renewing: Promise<void> | undefined, renewedAt = Date.now()
+    const renew = (): Promise<void> => {
+      if (!projecting || renewing || Date.now() - renewedAt < PROJECTION_RENEW_EVERY_MS) return renewing ?? Promise.resolve()
+      renewedAt = Date.now()
+      renewing = store.renewProjection(executionId).finally(() => { renewing = undefined })
+      return renewing
+    }
+    const stopProjecting = async () => {
+      projecting = false
+      await renewing?.catch(() => {})
+    }
+    await step('handoff', () => input.handoffCompletion({ projection: { renew,
+      async end() {
+        await stopProjecting()
+        await store.projectionEnded(executionId)
+      } } }))
+    return {
+      renew,
+      async projectionEnded(answered?: boolean) {
+        await stopProjecting()
+        await store.checkpoint(executionId, snapshot())
+        await store.projectionEnded(executionId)
+        if (!answered) return
+        // Read-only exact ledger observation cannot reclaim the request's relinquished lease. The request writes the
+        // answer only when it closed the admission itself: once the Workflow closed it, the Workflow writes it, and a
+        // late request write could replace the transcript the Workflow prepared or settled.
+        try {
+          const row = await store.read(executionId)
+          if (!row) return
+          let claimed = false
+          const observation = await observeWith({ ...readonlyAdmission, async closeExpired(id, now) {
+            claimed = await store.closeExpired(id, now)
+            return store.admissionStore.read(id)
+          } }, row.payload, input.source)
+          if (!claimed || observation.state !== 'completed' || !await options.reconcile(row.payload, input.source)) return
+          await store.vaultReconciled(executionId)
+          await persistTranscript(row.payload, observation.receipt)
+          await finalizeBuffer(row.payload, observation.receipt)
+          await releaseLock(row.payload)
+        } catch (error) {
+          // The durable owner still writes the row and releases the lock.
+          console.warn('native completion early release skipped', error instanceof Error ? error.message : String(error))
+        }
+      },
+      async refused(error: unknown) {
+        await stopProjecting()
+        const { nativeExecutionId } = input.payload
+        const reason = (error instanceof Error ? error.message : String(error)).slice(0, 2_000)
+        if (!await store.refuse(executionId, nativeExecutionId, reason)) return
+        try {
+          const row = await store.read(executionId)
+          if (!row) return
+          const observation = await observe(row.payload, input.source, true)
+          if (observation.state !== 'failed') return
+          await persistTranscript(row.payload, observation.receipt)
+          await finalizeBuffer(row.payload, observation.receipt)
+          await releaseLock(row.payload)
+        } catch (failure) {
+          // The durable owner still settles the recorded refusal.
+          console.warn('native completion refusal release skipped', failure instanceof Error ? failure.message : String(failure))
+        }
+      },
+      async capture(eventType?: string) {
+        if (retained.firstVisibleAt !== undefined && retained.firstTextAt !== undefined) return
+        if (retained.firstVisibleAt !== undefined && eventType && eventType !== 'text' && eventType !== 'message.part.updated') return
+        const summary = input.trace.summary()
+        const visibleAt = summary.firstVisibleMs === undefined ? undefined : input.trace.startedAt + summary.firstVisibleMs
+        const textAt = summary.firstTextMs === undefined ? undefined : input.trace.startedAt + summary.firstTextMs
+        if (visibleAt === retained.firstVisibleAt && textAt === retained.firstTextAt) return
+        const next = snapshot()
+        await store.checkpoint(input.payload.executionId, next)
+        retained = next
+      },
+    }
+  }
+
+  const begin = (input: RegisterInput<TPayload, TSource>): { admitted: Promise<void>; owned: Promise<NativeCompletionRegistration> } => {
+    let retained: NativeCompletionCheckpoint
+    const step = <T>(name: string, work: () => Promise<T>) => input.trace.measure(`completion.${name}`, 'admission', work)
+    const admitted = step('admit', async () => {
+      retained = nativeCompletionCheckpoint(input.trace, input.timing, input.turnStartedAt)
+      // The running row precedes the workflow, so no terminal status can precede it.
+      await Promise.all([store.register(input.payload, retained), holdRunning(input.payload)])
+    })
+    const owned = admitted.then(async () => {
+      await step('workflow', async () => ensureCloudflareWorkflowInstance(options.workflow.binding, {
+        id: await nativeCompletionWorkflowId(input.payload.executionId, options.workflow.prefix), params: input.payload,
+      }))
+      return own(input, retained, step)
+    })
+    // A product that awaits only one of the two still sees its rejection there.
+    admitted.catch(() => {})
+    owned.catch(() => {})
+    return { admitted, owned }
+  }
+
   return {
     store, persistTranscript, finalizeBuffer, releaseLock, observe, reconcile: options.reconcile,
     /** Bind the maintained workflow algorithm; domain effects remain product callbacks. */
@@ -231,100 +357,14 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
     },
     /** `handoffCompletion` receives the projection lease (`NativeCompletionHandoffOptions.projection`): forward it to
      *  the route's `args.handoffCompletion(options)`, which renews it while it forwards the turn's events. */
-    async register(input: { payload: TPayload; trace: TurnTrace; timing: NativeCompletionTimingSource;
-      turnStartedAt: number; source: TSource; handoffCompletion(options?: NativeCompletionHandoffOptions): Promise<void> }) {
-      const { executionId } = input.payload
-      const snapshot = () => nativeCompletionCheckpoint(input.trace, input.timing, input.turnStartedAt)
-      let retained = snapshot()
-      await store.register(input.payload, retained)
-      // Before the workflow exists, so no terminal status can precede it.
-      await holdRunning(input.payload)
-      await ensureCloudflareWorkflowInstance(options.workflow.binding, {
-        id: await nativeCompletionWorkflowId(executionId, options.workflow.prefix), params: input.payload,
-      })
-      // The projection lease (`NATIVE_COMPLETION_PROJECTION_LEASE_MS`), held while this request forwards the turn. While
-      // it holds, the Workflow leaves a finished turn to this request's early release (`projectionEnded(true)`). At most
-      // one write per `PROJECTION_RENEW_EVERY_MS`, none after the request lets it go, and none landing after that.
-      let projecting = true, renewing: Promise<void> | undefined, renewedAt = Date.now()
-      const renew = (): Promise<void> => {
-        if (!projecting || renewing || Date.now() - renewedAt < PROJECTION_RENEW_EVERY_MS) return renewing ?? Promise.resolve()
-        renewedAt = Date.now()
-        renewing = store.renewProjection(executionId).finally(() => { renewing = undefined })
-        return renewing
-      }
-      const stopProjecting = async () => {
-        projecting = false
-        await renewing?.catch(() => {})
-      }
-      await input.handoffCompletion({ projection: { renew,
-        async end() {
-          await stopProjecting()
-          await store.projectionEnded(executionId)
-        } } })
-      return {
-        /** This request still forwards the turn's events. The route calls it when `handoffCompletion` forwards its options;
-         *  a product that projects the turn itself calls it on each event and at least every 5 s. */
-        renew,
-        async projectionEnded(answered?: boolean) {
-          await stopProjecting()
-          await store.checkpoint(executionId, snapshot())
-          await store.projectionEnded(executionId)
-          if (!answered) return
-          // Read-only exact ledger observation cannot reclaim the request's relinquished lease. The request writes the
-          // answer only when it closed the admission itself: once the Workflow closed it, the Workflow writes it, and a
-          // late request write could replace the transcript the Workflow prepared or settled.
-          try {
-            const row = await store.read(executionId)
-            if (!row) return
-            let claimed = false
-            const observation = await observeWith({ ...readonlyAdmission, async closeExpired(id, now) {
-              claimed = await store.closeExpired(id, now)
-              return store.admissionStore.read(id)
-            } }, row.payload, input.source)
-            if (!claimed || observation.state !== 'completed' || !await options.reconcile(row.payload, input.source)) return
-            await store.vaultReconciled(executionId)
-            await persistTranscript(row.payload, observation.receipt)
-            await finalizeBuffer(row.payload, observation.receipt)
-            await releaseLock(row.payload)
-          } catch (error) {
-            // The durable owner still writes the row and releases the lock.
-            console.warn('native completion early release skipped', error instanceof Error ? error.message : String(error))
-          }
-        },
-        /** The dispatch created no execution: nothing reached the box, or the Sandbox refused the run with a 4xx
-         *  (`isSandboxRunDispatchRefusal`). Records the refusal on the admission, so the Workflow's next observation
-         *  settles it, then writes the failed turn's row and terminal buffer and releases the lock here, so the
-         *  workspace's next message is admitted at once rather than after the absent-dispatch deadline. */
-        async refused(error: unknown) {
-          await stopProjecting()
-          const { nativeExecutionId } = input.payload
-          const reason = (error instanceof Error ? error.message : String(error)).slice(0, 2_000)
-          if (!await store.refuse(executionId, nativeExecutionId, reason)) return
-          try {
-            const row = await store.read(executionId)
-            if (!row) return
-            const observation = await observe(row.payload, input.source, true)
-            if (observation.state !== 'failed') return
-            await persistTranscript(row.payload, observation.receipt)
-            await finalizeBuffer(row.payload, observation.receipt)
-            await releaseLock(row.payload)
-          } catch (failure) {
-            // The durable owner still settles the recorded refusal.
-            console.warn('native completion refusal release skipped', failure instanceof Error ? failure.message : String(failure))
-          }
-        },
-        async capture(eventType?: string) {
-          if (retained.firstVisibleAt !== undefined && retained.firstTextAt !== undefined) return
-          if (retained.firstVisibleAt !== undefined && eventType && eventType !== 'text' && eventType !== 'message.part.updated') return
-          const summary = input.trace.summary()
-          const visibleAt = summary.firstVisibleMs === undefined ? undefined : input.trace.startedAt + summary.firstVisibleMs
-          const textAt = summary.firstTextMs === undefined ? undefined : input.trace.startedAt + summary.firstTextMs
-          if (visibleAt === retained.firstVisibleAt && textAt === retained.firstTextAt) return
-          const next = snapshot()
-          await store.checkpoint(input.payload.executionId, next)
-          retained = next
-        },
-      }
-    },
+    register: (input: RegisterInput<TPayload, TSource>): Promise<NativeCompletionRegistration> => begin(input).owned,
+    /**
+     * `register` in its two steps, for a product that sends its prompt between them. `admitted` settles once the
+     * admission row is durable: from then the prompt may be sent. `owned` settles once the Workflow exists and the route
+     * has handed its terminal authority over; creating the Workflow is most of a registration's time, and the Workflow
+     * only watches for a dispatch, so neither needs the other first. Await `owned` before the first event is forwarded,
+     * and before a failed dispatch is reported to `refused`. Both reject when the registration did.
+     */
+    begin,
   }
 }
