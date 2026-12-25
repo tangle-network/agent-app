@@ -2,4 +2,4 @@
 "@tangle-network/agent-app": patch
 ---
 
-Reads Brand's corner sizes in rem as well as px, so corners grow with an app's page size. `rounded-control` uses the control corner.
+Corners follow Brand's one scale: 4 for a mark, 8 for a control, 12 for a card and 16 for a dialog. `rounded-control` uses the control corner.
