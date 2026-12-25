@@ -107,6 +107,11 @@ function alignmentClass(column: RecordGridColumn): string {
   const align = column.align ?? (column.kind === 'number' || column.kind === 'currency' ? 'right' : 'left')
   return align === 'right' ? 'text-right' : 'text-left'
 }
+/** Words wrap, with room for a few on each line; a date, an amount or a choice stays on one line. */
+function wrapClass(column: RecordGridColumn, display: string): string {
+  if (column.kind !== 'text') return 'whitespace-nowrap'
+  return display.length > 16 ? 'min-w-32 break-words' : 'min-w-0 break-words'
+}
 function useRecordGridViewState({
   columns,
   caption,
@@ -722,10 +727,10 @@ function RecordGridRows({ visibleRows, columns, pendingRows, rowErrors, reviewin
                               <span
                                 className={
                                   removedRow
-                                    ? 'min-w-0 break-words text-destructive line-through decoration-destructive/60'
+                                    ? `${wrapClass(column, display)} text-destructive line-through decoration-destructive/60`
                                     : display === ''
                                       ? 'text-muted-foreground'
-                                      : 'min-w-0 break-words text-foreground'
+                                      : `${wrapClass(column, display)} text-foreground`
                                 }
                               >
                                 {display === '' ? (applicable ? '—' : 'n/a') : display}
@@ -827,7 +832,7 @@ function RecordGridRows({ visibleRows, columns, pendingRows, rowErrors, reviewin
                               </span>
                             )}
                             <span
-                              className={`tabular-nums ${display === '' ? 'text-muted-foreground' : 'min-w-0 break-words text-foreground'}`}
+                              className={`tabular-nums ${display === '' ? 'text-muted-foreground' : `${wrapClass(column, display)} text-foreground`}`}
                             >
                               {display === '' ? (applicable ? '—' : 'n/a') : display}
                             </span>
