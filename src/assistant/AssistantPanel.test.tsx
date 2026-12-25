@@ -721,7 +721,7 @@ describe("AssistantPanel composer attachments", () => {
     );
 
     // The attach button and the host-driven staged chip render.
-    expect(screen.getByLabelText("Add to chat")).toBeTruthy();
+    expect(screen.getByLabelText("Attach files")).toBeTruthy();
     expect(screen.getByText("notes.md")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Remove notes.md"));
     expect(onRemoveFile).toHaveBeenCalledExactlyOnceWith("f1");
@@ -737,6 +737,6 @@ describe("AssistantPanel composer attachments", () => {
 
   it("keeps the composer text-only when composerAttachments is omitted", () => {
     renderPanel(makeChat());
-    expect(screen.queryByLabelText("Add to chat")).toBeNull();
+    expect(screen.queryByLabelText("Attach files")).toBeNull();
   });
 });

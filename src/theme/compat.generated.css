@@ -1,5 +1,5 @@
 /* GENERATED from @tangle-network/brand/styles/legacy-light.css
- * SHA-256: 99203c3b104ca0746d4748a12e1cf830ed872d4a874dcc1ee87ba25432fc75e5
+ * SHA-256: 70a72c67c714e490c16308dd6a2fb11d839b5a9328ee01ffa913ae5b27aac8ec
  * Run node src/theme/build.mjs --write; do not edit colors or ratios here. */
 :where(:root),
 [data-sandbox-ui],
@@ -90,7 +90,7 @@
     --agent-app-tone-cyan-foreground-hsl: 0 0% 100%;
     --agent-app-tone-lime-hsl: 83.8235 59.6491% 22.3529%;
     --agent-app-tone-lime-foreground-hsl: 0 0% 100%;
-    --agent-app-accent-hsl: 246.2264 92.1739% 54.902%;
+    --agent-app-accent-hsl: 245.9091 54.5455% 52.549%;
     --agent-app-accent-foreground-hsl: 0 0% 100%;
     --agent-app-success-hsl: 159.3548 75.6098% 24.1176%;
     --agent-app-success-foreground-hsl: 0 0% 100%;
@@ -162,7 +162,7 @@
 }
 [data-theme="lamp-light"],
 [data-theme="super-light"] {
-    --agent-app-accent-hsl: 246.2264 92.1739% 54.902%;
+    --agent-app-accent-hsl: 245.9091 54.5455% 52.549%;
     --agent-app-accent-foreground-hsl: 0 0% 100%;
     --agent-app-success-hsl: 155.0562 70.0787% 24.902%;
     --agent-app-success-foreground-hsl: 0 0% 100%;
@@ -172,7 +172,7 @@
     --agent-app-warning-foreground-hsl: 0 0% 100%
 }
 [data-theme="tangle-light"] {
-    --agent-app-accent-hsl: 246.2264 92.1739% 54.902%;
+    --agent-app-accent-hsl: 245.9091 54.5455% 52.549%;
     --agent-app-accent-foreground-hsl: 0 0% 100%
 }
 [data-theme="hospitality"]:where(:not(.dark)) {
