@@ -171,7 +171,7 @@ function LaneRow({ run, staggerIndex }: { run: StepAgentActivity; staggerIndex: 
       <ToneMark tone={tone} />
       <RunLabel tool={run.tool} detail={run.detail} live={tone === 'live'} />
       {tone === 'live' && (run.iteration !== undefined || run.phase !== undefined) && (
-        <span className="shrink-0 rounded-full bg-warning/10 px-1.5 py-0.5 font-mono text-xs text-warning">
+        <span className="shrink-0 rounded-full bg-[var(--surface-info-bg)] px-1.5 py-0.5 font-mono text-xs text-[var(--surface-info-text)]">
           {[run.iteration !== undefined ? `iter ${run.iteration}` : null, run.phase ?? null]
             .filter(Boolean)
             .join(' · ')}
@@ -265,7 +265,7 @@ function ActivityRow({
         <ToneMark tone={tone} />
         <RunLabel tool={record.tool} detail={record.detail} live={tone === 'live'} />
         {tone === 'live' && (record.iteration !== undefined || record.phase !== undefined) && (
-          <span className="shrink-0 rounded-full bg-warning/10 px-2 py-0.5 font-mono text-xs text-warning">
+          <span className="shrink-0 rounded-full bg-[var(--surface-info-bg)] px-2 py-0.5 font-mono text-xs text-[var(--surface-info-text)]">
             {[record.iteration !== undefined ? `iter ${record.iteration}` : null, record.phase ?? null]
               .filter(Boolean)
               .join(' · ')}

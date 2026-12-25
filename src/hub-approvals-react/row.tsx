@@ -57,7 +57,7 @@ export function HubApprovalRow({ item, expanded: controlled, onExpandedChange, o
         >
           <HubProviderMark providerId={presentation.provider.id} name={presentation.provider.name} size={24} />
           <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{title}</span>
-          <HubApprovalPhasePill phase={item.phase} label={openPhaseLabel(item)} />
+          <HubApprovalPhasePill phase={item.phase} label={openPhaseLabel(item)} wait={item.wait} />
           <ChevronDown aria-hidden className={`size-4 shrink-0 text-muted-foreground transition-transform ${expanded ? 'rotate-180' : ''}`} />
         </Button>
         {item.phase === 'waiting' && onReview && (

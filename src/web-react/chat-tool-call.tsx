@@ -1,6 +1,6 @@
 /** Tool result adaptation, approval cards, and expanded run-row details. */
 import { useState, type ReactNode } from 'react'
-import { TerminalDisplay, TerminalLine } from '@tangle-network/ui/primitives'
+import { NeedsYou, TerminalDisplay, TerminalLine } from '@tangle-network/ui/primitives'
 import { InlineToolItem } from '@tangle-network/ui/run'
 import type { ToolPart } from '@tangle-network/ui/types'
 import { ChevronDown, usePending } from './controls'
@@ -299,16 +299,14 @@ function ProposalCard({
   const { pending: deciding, run: decide } = usePending()
 
   return (
-    <div className="w-full max-w-full rounded-xl border border-warning/50 bg-warning/[0.06] text-sm shadow-sm ring-1 ring-warning/10">
+    <div className="w-full max-w-full rounded-xl border border-border bg-card text-sm shadow-sm">
       <div className="flex items-start gap-2.5 px-4 pt-3.5">
-        <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-warning/15 text-warning">
-          <ToolGlyph name={call.name} className="h-3.5 w-3.5" />
-        </span>
+        <NeedsYou size={24} className="mt-0.5" />
         <div className="min-w-0 flex-1">
           {/* Without handlers the card is read-only: the eyebrow reports the
               state ("Awaiting approval") instead of demanding an action the
               viewer cannot take, and the footer adds no second note. */}
-          <p className="text-xs font-semibold text-warning-strong">
+          <p className="text-xs font-medium text-muted-foreground">
             {approval ? 'Needs your approval' : 'Awaiting approval'}
           </p>
           <p className="mt-0.5 text-[15px] font-semibold leading-snug text-foreground">{friendlyToolTitle(call)}</p>
@@ -357,7 +355,7 @@ function ProposalCard({
         </button>
       </div>
       {expanded && (
-        <div className="border-t border-warning/20 px-4 py-3 text-xs">
+        <div className="border-t border-border px-4 py-3 text-xs">
           {custom ?? <DefaultToolDetail call={call} />}
         </div>
       )}
