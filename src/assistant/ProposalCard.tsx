@@ -77,7 +77,7 @@ export function ProposalCard({
 
   return (
     <div className="rounded-lg border border-primary/40 bg-card p-3 text-sm">
-      <p className="font-semibold text-[15px] text-foreground">{view.title}</p>
+      <p className="font-semibold text-base text-foreground">{view.title}</p>
 
       {view.fields.length > 0 && (
         // Values wrap: what is being approved is never cut short.
