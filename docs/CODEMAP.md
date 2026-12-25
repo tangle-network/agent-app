@@ -22,7 +22,7 @@ _164 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./app-oauth/drizzle`](api/app-oauth-drizzle.md) | 2 | — |
 | [`./app-oauth/issuer`](api/app-oauth-issuer.md) | 10 | — |
 | [`./assets`](api/assets.md) | 40 | — |
-| [`./assistant`](api/assistant.md) | 72 | `runtime`, `web-react` |
+| [`./assistant`](api/assistant.md) | 73 | `runtime`, `web-react` |
 | [`./billing`](api/billing.md) | 37 | — |
 | [`./brand`](api/brand.md) | 5 | — |
 | [`./brand-extraction`](api/brand-extraction.md) | 18 | — |
@@ -143,7 +143,7 @@ _164 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./turn-health`](api/turn-health.md) | 31 | `alerting`, `launch-invariants` |
 | [`./turn-stream`](api/turn-stream.md) | 79 | `chat-routes`, `crypto`, `stream` |
 | [`./turn-trace`](api/turn-trace.md) | 33 | `redact` |
-| [`./vault`](api/vault.md) | 23 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
+| [`./vault`](api/vault.md) | 22 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
 | [`./vault/collaboration`](api/vault-collaboration.md) | 13 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
 | [`./vault/lazy`](api/vault-lazy.md) | 3 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
 | [`./vault/server`](api/vault-server.md) | 8 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
@@ -317,11 +317,11 @@ Source: `src/assets/index.ts` · 40 exports
 
 ## `./assistant`
 
-Source: `src/assistant/index.ts` · 72 exports
+Source: `src/assistant/index.ts` · 73 exports
 
 Depends on: `runtime`, `web-react`
 
-`ASSISTANT_PANEL_ID`, `AssistantChat`, `AssistantClient`, `AssistantClientConfig`, `AssistantClientInputError`, `AssistantClientProvider`, `AssistantDeliveryMode`, `AssistantDock`, `AssistantDockProps`, `AssistantIntro`, `assistantIsThinking`, `AssistantLauncher`, `AssistantLauncherProvider`, `AssistantModelOption`, `AssistantModels`, `AssistantModelsResult`, `AssistantPageContext`, `AssistantPanel`, `AssistantPanelLayout`, `AssistantPanelProps`, `AssistantPanelToggle`, `AssistantPanelToggleProps`, `AssistantSendOptions`, `assistantShortcutLabel`, `AssistantStreamEvent`, `AssistantThreads`, `AssistantThreadSummary`, `AssistantTimelineOptions`, `AssistantTranscript`, `AssistantTranscriptProps`, `AssistantTranscriptView`, `buildAssistantTimeline`, `ChatMessage`, `ChatRequest`, `ChatRole`, `confirmedKeyCard`, `ConfirmedResult`, `ConfirmResult`, `ConnectionRequirement`, `ConnectionRequirementKind`, `ConnectionRequirementRef`, `ConnectRequirementResult`, `createAssistantClient`, `DeltaEventData`, `DocumentPageContextOptions`, `DoneEventData`, `ErrorEventData`, `MIN_PAGE_WIDTH`, `MIN_PANEL_WIDTH`, `pageLabelFromTitle`, `PendingProposal`, `ProposalCard`, `ProposalCardProps`, `ProposalDisplay`, `ReasoningEventData`, `ThreadEventData`, `ThreadHistoryResult`, `ToolActivityStatus`, `ToolCallEventData`, `ToolOutcome`, `ToolProposalEventData`, `ToolResultEventData`, `UsageEventData`, `UsageInfo`, `useAssistantChat`, `UseAssistantChatOptions`, `useAssistantClient`, `useAssistantLauncher`, `useAssistantModels`, `useAssistantPageLabel`, `useAssistantThreads`, `useDocumentPageContext`
+`ASSISTANT_PANEL_ID`, `AssistantChat`, `AssistantClient`, `AssistantClientConfig`, `AssistantClientInputError`, `AssistantClientProvider`, `AssistantDeliveryMode`, `AssistantDock`, `AssistantDockProps`, `AssistantIntro`, `assistantIsThinking`, `AssistantLauncher`, `AssistantLauncherProvider`, `AssistantModelOption`, `AssistantModels`, `AssistantModelsResult`, `AssistantPageContext`, `AssistantPanel`, `AssistantPanelLayout`, `AssistantPanelProps`, `AssistantPanelToggle`, `AssistantPanelToggleProps`, `AssistantSendOptions`, `assistantShortcutLabel`, `AssistantStreamEvent`, `AssistantThreads`, `AssistantThreadSummary`, `AssistantTimelineOptions`, `AssistantTranscript`, `AssistantTranscriptProps`, `AssistantTranscriptView`, `buildAssistantTimeline`, `CancelResult`, `ChatMessage`, `ChatRequest`, `ChatRole`, `confirmedKeyCard`, `ConfirmedResult`, `ConfirmResult`, `ConnectionRequirement`, `ConnectionRequirementKind`, `ConnectionRequirementRef`, `ConnectRequirementResult`, `createAssistantClient`, `DeltaEventData`, `DocumentPageContextOptions`, `DoneEventData`, `ErrorEventData`, `MIN_PAGE_WIDTH`, `MIN_PANEL_WIDTH`, `pageLabelFromTitle`, `PendingProposal`, `ProposalCard`, `ProposalCardProps`, `ProposalDisplay`, `ReasoningEventData`, `ThreadEventData`, `ThreadHistoryResult`, `ToolActivityStatus`, `ToolCallEventData`, `ToolOutcome`, `ToolProposalEventData`, `ToolResultEventData`, `UsageEventData`, `UsageInfo`, `useAssistantChat`, `UseAssistantChatOptions`, `useAssistantClient`, `useAssistantLauncher`, `useAssistantModels`, `useAssistantPageLabel`, `useAssistantThreads`, `useDocumentPageContext`
 
 [Full API →](api/assistant.md)
 
@@ -1441,11 +1441,11 @@ Depends on: `redact`
 
 ## `./vault`
 
-Source: `src/vault/index.ts` · 23 exports
+Source: `src/vault/index.ts` · 22 exports
 
 Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react`
 
-`ConfirmDialog`, `ConfirmDialogProps`, `VAULT_TREE_CHILD_PAGE`, `VaultArtifactRenderProps`, `VaultContentMatch`, `VaultDataPort`, `VaultDockRenderProps`, `VaultDockToggle`, `VaultEditorMode`, `VaultFile`, `VaultMarkdownCodec`, `VaultOperation`, `VaultOperationFailure`, `VaultOperationPhase`, `VaultPane`, `VaultPaneHandle`, `VaultPaneProps`, `VaultRevision`, `VaultRichParts`, `VaultTree`, `VaultTreeNode`, `VaultTreeProps`, `VaultTreeRenderProps`
+`ConfirmDialog`, `ConfirmDialogProps`, `VaultArtifactRenderProps`, `VaultContentMatch`, `VaultDataPort`, `VaultDockRenderProps`, `VaultDockToggle`, `VaultEditorMode`, `VaultFile`, `VaultMarkdownCodec`, `VaultOperation`, `VaultOperationFailure`, `VaultOperationPhase`, `VaultPane`, `VaultPaneHandle`, `VaultPaneProps`, `VaultRevision`, `VaultRichParts`, `VaultTree`, `VaultTreeNode`, `VaultTreeProps`, `VaultTreeRenderProps`
 
 [Full API →](api/vault.md)
 

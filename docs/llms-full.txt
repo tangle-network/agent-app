@@ -2193,6 +2193,14 @@ interface AssistantTranscriptView
 (view: AssistantTranscriptView, options?: AssistantTimelineOptions) => AgentTimelineItem[]
 ```
 
+### `CancelResult`
+
+`type` — Whether the server took a cancel.
+
+```ts
+type CancelResult
+```
+
 ### `ChatMessage`
 
 `interface` — Define the structure and properties of a chat message including optional tool activity details
@@ -36637,14 +36645,6 @@ Source: `src/vault/index.ts` · depends on `crypto`, `sandbox`, `store`, `teams`
 interface ConfirmDialogProps
 ```
 
-### `VAULT_TREE_CHILD_PAGE`
-
-`const` — Children rendered per folder before a "Show more" row.
-
-```ts
-200
-```
-
 ### `VaultArtifactRenderProps`
 
 `interface` — Props the pane passes to the product's artifact renderer (e.g.
@@ -36778,7 +36778,7 @@ type VaultRichParts
 `function`
 
 ```ts
-({ root, selectedPath, activeFolder, onSelect, onFolderToggle, onFolderSelect, storageKey, expandAll, label, status, cl…
+({ storageKey, ...props }: VaultTreeProps) => Element
 ```
 
 ### `VaultTreeNode`
