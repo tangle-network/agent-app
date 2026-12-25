@@ -49,17 +49,8 @@ export default {
       timeoutMs: 20 * 60_000,
     },
     {
-      // The suite reads `dist/`: `tests/create-agent-app.test.ts` and
-      // `tests/create-agent-app-chat.test.ts` both `cpSync` the whole tree into
-      // a generated project, and both assert a specific `.d.ts` exists first.
-      // `tsup` is configured `clean: true`, so an unsequenced build DELETES that
-      // tree while the suite is copying it — a race whose loud form is
-      // "dist/ not built — run `pnpm build`" and whose quiet form is a
-      // half-copied package. CI never sees it because CI is serial.
-      //
-      // The edge costs the overlap between the two longest steps and is not
-      // optional: an omitted dependency here is a correctness bug, not a tuning
-      // knob.
+      // `tests/rollout-ruler.integration.test.ts` runs the built CLI, and a build
+      // deletes `dist/` before it writes it again.
       name: 'unit tests',
       run: 'pnpm run test',
       needs: ['build'],
