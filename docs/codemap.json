@@ -22411,6 +22411,12 @@
           "doc": "Display title for a session row — trims, and falls back rather than rendering an empty row the user cannot aim at."
         },
         {
+          "name": "SessionLocalTime",
+          "kind": "type",
+          "signature": "type SessionLocalTime",
+          "doc": "Writes a moment on the reader's clock: `useLocalTime()` from `@tangle-network/ui/hooks`."
+        },
+        {
           "name": "SessionPage",
           "kind": "interface",
           "signature": "interface SessionPage",
@@ -22449,7 +22455,7 @@
         {
           "name": "sessionRowDetails",
           "kind": "function",
-          "signature": "(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>",
+          "signature": "(sessions: readonly SessionSummary[], untitled?: string, localTime?: SessionLocalTime | undefined) => Map<string, strin…",
           "doc": "Distinguish sessions whose titles look alike in a narrow list."
         },
         {
