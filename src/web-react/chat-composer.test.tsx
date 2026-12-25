@@ -1245,6 +1245,14 @@ describe('ChatComposer messages to a running turn', () => {
     expect(onCancel).not.toHaveBeenCalled()
   })
 
+  it('says what the running turn does, in the words of the host', () => {
+    const { rerender } = render(<ChatComposer onSend={vi.fn()} onCancel={vi.fn()} isStreaming />)
+    expect(screen.getByText('Responding')).toBeTruthy()
+    rerender(<ChatComposer onSend={vi.fn()} onCancel={vi.fn()} isStreaming runningStatus="Waiting for your answer" />)
+    expect(screen.getByText('Waiting for your answer')).toBeTruthy()
+    expect(screen.queryByText('Responding')).toBeNull()
+  })
+
   it('offers Stop and send for a draft, and restores the draft when it is refused', async () => {
     const onStopAndSend = vi.fn().mockResolvedValueOnce({ ok: false, error: 'The turn already ended.' })
     render(<ChatComposer onSend={vi.fn()} onCancel={vi.fn()} isStreaming sendWhileStreaming onStopAndSend={onStopAndSend} />)

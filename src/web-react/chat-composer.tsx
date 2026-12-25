@@ -116,6 +116,7 @@ function useChatComposerViewState({
   attachmentsNotReadyMessage,
   canSubmitWhileBusy = false,
   sendWhileStreaming = false,
+  runningStatus = 'Responding',
   onStopAndSend,
   autoFocus,
   minRows = 1,
@@ -537,7 +538,7 @@ function ChatComposerView(view: ChatComposerViewState) {
         rootProps={frameProps}
         placeholder={view.placeholder} inputProps={view.inputProps}
         editor={mention && <ComposerEditor {...view} />}
-        running={isStreaming ? { status: 'Responding', onStop: () => onCancel?.() } : undefined}
+        running={isStreaming ? { status: runningStatus, onStop: () => onCancel?.() } : undefined}
         attachMenu={filePicker}
         attachments={(selectedSkillId || pendingFiles.length > 0) ? <>
           {selectedSkillId && (
