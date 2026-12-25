@@ -23,11 +23,8 @@ import type {
   PendingProposal,
 } from "./types";
 
-/** Section labels ("New skills", "Workflow definition", "Integrations") share one
- *  eyebrow recipe — small, capped, tracked, muted — so the card's sections read
- *  as one system instead of three ad-hoc sizes. */
-const EYEBROW_CLASS =
-  "text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground";
+/** One look for the card's section labels ("New skills", "Workflow definition", "Integrations"). */
+const SECTION_LABEL = "text-xs font-semibold text-muted-foreground";
 
 export interface ProposalCardProps {
   proposal: PendingProposal;
@@ -114,7 +111,7 @@ export function ProposalCard({
 
       {view.skills && view.skills.length > 0 && (
         <div className="mt-2">
-          <p className={EYEBROW_CLASS}>New skills</p>
+          <p className={SECTION_LABEL}>New skills</p>
           <ul className="mt-1 space-y-0.5">
             {view.skills.map((s) => (
               <li key={s.name} className="text-foreground text-xs">
@@ -131,7 +128,7 @@ export function ProposalCard({
       {view.preview && (
         <div className="mt-2">
           <div className="flex items-center justify-between">
-            <p className={EYEBROW_CLASS}>{view.preview.label}</p>
+            <p className={SECTION_LABEL}>{view.preview.label}</p>
             {showGraph && (
               <div className="flex gap-2 text-xs">
                 <button
@@ -178,7 +175,7 @@ export function ProposalCard({
 
       {requirements.length > 0 && (
         <div className="mt-3 rounded border border-border p-2">
-          <p className={EYEBROW_CLASS}>Integrations</p>
+          <p className={SECTION_LABEL}>Integrations</p>
           <ul className="mt-1 space-y-1">
             {requirements.map((r) => (
               <RequirementRow

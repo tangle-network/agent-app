@@ -223,7 +223,7 @@ function AssistantMessageImpl({
         <div
           className={`mb-1 flex ${author ? 'items-center' : 'items-baseline'} gap-2 text-xs tabular-nums text-muted-foreground`}
         >
-          {author ?? <span className="font-semibold uppercase tracking-[0.05em]">{agentLabel}</span>}
+          {author ?? <span className="font-semibold">{agentLabel}</span>}
           {msg.modelUsed && <span className="font-mono normal-case">{msg.modelUsed}</span>}
           {formatTokensPerSecond(msg) && <span>{formatTokensPerSecond(msg)}</span>}
           {formatModelCost(msg, models) && <span>{formatModelCost(msg, models)}</span>}
@@ -372,7 +372,7 @@ function ThinkingRow({ agentLabel, chrome = 'labeled', phase }: {
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-3">
       {chrome !== 'quiet' && (
-        <p className="mb-1 text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">{agentLabel}</p>
+        <p className="mb-1 text-xs font-semibold text-muted-foreground">{agentLabel}</p>
       )}
       <TurnProgress phase={phase} pendingMessage="Thinking…" className="text-[15px]" />
     </div>
@@ -556,7 +556,7 @@ export function ChatMessages({
           <div key={msg.id} className={`mx-auto w-full max-w-3xl px-6 ${quiet ? 'group pb-1 pt-3' : 'py-3'}`}>
             <div className={`ml-auto w-fit ${quiet ? 'max-w-[72%]' : 'max-w-[85%]'}`}>
               {!quiet && (
-                <p className="mb-1 text-right text-xs font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                <p className="mb-1 text-right text-xs font-semibold text-muted-foreground">
                   {userLabel}
                 </p>
               )}
