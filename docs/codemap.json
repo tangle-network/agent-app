@@ -1741,6 +1741,12 @@
           "doc": "Map the transcript view onto `AgentTimeline` items."
         },
         {
+          "name": "CancelResult",
+          "kind": "type",
+          "signature": "type CancelResult",
+          "doc": "Whether the server took a cancel."
+        },
+        {
           "name": "ChatMessage",
           "kind": "interface",
           "signature": "interface ChatMessage",
@@ -22581,6 +22587,18 @@
           "doc": "A connection is selected by its opaque ID, never by a provider label."
         },
         {
+          "name": "ConnectPlans",
+          "kind": "function",
+          "signature": "({ plans, apps, errand, adding, only }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocum…",
+          "doc": "The plans, without a card around them: for a dialog, or a page that draws its own."
+        },
+        {
+          "name": "continuePlanWindow",
+          "kind": "function",
+          "signature": "(show: (words: string, code?: string | undefined) => void) => () => void",
+          "doc": "For the page an app's own consent returns to, inside the small window: waits for the vendor's address from the page behind it, copies the vendor's code when there is one, and goes there."
+        },
+        {
           "name": "DeleteCount",
           "kind": "interface",
           "signature": "interface DeleteCount",
@@ -22665,6 +22683,12 @@
           "doc": null
         },
         {
+          "name": "ModelPlanProvider",
+          "kind": "interface",
+          "signature": "interface ModelPlanProvider",
+          "doc": null
+        },
+        {
           "name": "ModelPlansDocument",
           "kind": "interface",
           "signature": "interface ModelPlansDocument",
@@ -22673,8 +22697,44 @@
         {
           "name": "ModelPlansSection",
           "kind": "function",
-          "signature": "({ plans, computeNotice }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocument | null; s…",
+          "signature": "({ plans, title, computeNotice, apps, errand, choose }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data:…",
+          "doc": "The settings card: every plan, and below them which one conversations use, where the server keeps such a choice."
+        },
+        {
+          "name": "PlanApp",
+          "kind": "interface",
+          "signature": "interface PlanApp",
           "doc": null
+        },
+        {
+          "name": "PlanApps",
+          "kind": "interface",
+          "signature": "interface PlanApps",
+          "doc": "Which of the person's apps may use a plan."
+        },
+        {
+          "name": "PlanErrand",
+          "kind": "interface",
+          "signature": "interface PlanErrand",
+          "doc": "Why the person came here, when something is waiting for a plan."
+        },
+        {
+          "name": "PlanSignIn",
+          "kind": "interface",
+          "signature": "interface PlanSignIn",
+          "doc": "A vendor's own sign-in, which the server runs in a small sandbox made for that person."
+        },
+        {
+          "name": "PlanSignInNext",
+          "kind": "type",
+          "signature": "type PlanSignInNext",
+          "doc": "What the one button after a problem does: start over, open the vendor again, bring the code again, or get a plan."
+        },
+        {
+          "name": "PlanSignInState",
+          "kind": "type",
+          "signature": "type PlanSignInState",
+          "doc": "One person's sign-in to a vendor's plan, from the press to the connected row."
         },
         {
           "name": "providerSource",
@@ -22805,7 +22865,7 @@
         {
           "name": "useModelPlans",
           "kind": "function",
-          "signature": "({ endpoint, enabled, refreshOnFocus, request }?: { endpoint?: string | undefined; enabled?: boolean | undefined; refre…",
+          "signature": "({ endpoint, connectionsPath, enabled, refreshOnFocus, request, load }?: { endpoint?: string | undefined; enabled?: boo…",
           "doc": "A model plan selection belongs to the signed-in account."
         },
         {
@@ -28384,12 +28444,6 @@
           "doc": null
         },
         {
-          "name": "VAULT_TREE_CHILD_PAGE",
-          "kind": "const",
-          "signature": "200",
-          "doc": "Children rendered per folder before a \"Show more\" row."
-        },
-        {
           "name": "VaultArtifactRenderProps",
           "kind": "interface",
           "signature": "interface VaultArtifactRenderProps",
@@ -28488,7 +28542,7 @@
         {
           "name": "VaultTree",
           "kind": "function",
-          "signature": "({ root, selectedPath, activeFolder, onSelect, onFolderToggle, onFolderSelect, storageKey, expandAll, label, status, cl…",
+          "signature": "({ storageKey, ...props }: VaultTreeProps) => Element",
           "doc": null
         },
         {
