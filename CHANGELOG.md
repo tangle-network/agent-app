@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.226
+
+- Let a product say what a running turn is doing (#1852)
+
 ## 4.0.225
 
 - One list for choosing a model or a coding agent, everywhere (#1846)
