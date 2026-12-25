@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
-import { AgentSessionControls, ChoicePicker } from '../../web-react/agent-session-controls'
+import { AgentSessionControls, ChoicePicker, type SessionMode } from '../../web-react/agent-session-controls'
 import { AutoClick, catalogModels, DEFAULT_MODEL_ID } from './fixtures'
 import type { Harness } from '../../harness'
 import { buildCatalog } from '../../runtime/model-catalog'
@@ -43,6 +43,29 @@ function UnavailableModels() {
 }
 /** Open the model list: models that can run come first, and the rest say why they cannot. */
 export const ModelsOutOfCapacity: Story = { render: () => <UnavailableModels /> }
+
+// What `harnessModesFor('openai/gpt-6.3-astra')` from `@tangle-network/agent-interface` returns.
+const astraModes: readonly SessionMode[] = [
+  { id: 'ultra', harness: 'codex', label: 'Ultra', description: 'Thinks hardest and hands parts of the task to helpers', level: 'ultracode', setsThinking: true },
+  { id: 'persistent', harness: 'codex', label: 'Persistent', description: 'Keeps working on a long task until it is done', setsThinking: true },
+]
+const modeCatalog = buildCatalog([
+  { id: 'openai/gpt-6.3-astra', name: 'GPT-6.3 Astra', _provider: 'openai', supported_parameters: ['tools', 'reasoning'] },
+  { id: 'zai/glm-5.3', name: 'GLM 5.3', _provider: 'zai', supported_parameters: ['tools', 'reasoning'] },
+])
+
+function OneAgentsModes() {
+  const [harness, choose] = useState<Harness>('opencode')
+  const [model, select] = useState('openai/gpt-6.3-astra')
+  const [effort, setEffort] = useState('high')
+  const [mode, setMode] = useState<string>()
+  return <AgentSessionControls models={modeCatalog.models} model={model} onModelChange={select}
+    harness={harness} onHarnessChange={choose} effort={effort} onEffortChange={setEffort}
+    harnessNote="Another agent starts a new chat. This one stays as it is." modeMoveNote="Starts a new chat"
+    modesFor={id => id === 'openai/gpt-6.3-astra' ? astraModes : []} mode={mode} onModeChange={setMode} />
+}
+/** Open the settings on OpenCode and choose Ultra, which only Codex has: the agent changes to Codex. Then turn on Persistent. */
+export const ModesOfOneAgent: Story = { render: () => <OneAgentsModes /> }
 
 const collections = ['Drafts', 'Saved'] as const
 const documents = {
