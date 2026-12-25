@@ -10,7 +10,7 @@ import type { PlanSignIn } from '../../settings-react/plan-sign-in'
 import { confirmWrite } from '../../web-react/async'
 
 /** How a vendor behaves: it works, or it ends in one of the ways the row must explain. */
-type VendorCase ='works' | 'no-plan' | 'signed-out' | 'expires' | 'refused' | 'lost'
+type VendorCase = 'works' | 'no-plan' | 'signed-out' | 'expires' | 'refused' | 'lost'
 
 export interface PlansBackendOptions {
   /** The vendor's page for a sign-in. Without one, the vendor approves by itself after a while. */

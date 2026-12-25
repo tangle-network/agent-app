@@ -49,7 +49,7 @@ export interface PlanSignInClient {
 }
 
 /** `check` asks the server again after the connection to it was lost. */
-type PlanFix =PlanSignInNext | 'check'
+type PlanFix = PlanSignInNext | 'check'
 
 export type PlanStep =
   | { at: 'idle' }
