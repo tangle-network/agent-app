@@ -22,7 +22,7 @@ _164 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./app-oauth/drizzle`](api/app-oauth-drizzle.md) | 2 | — |
 | [`./app-oauth/issuer`](api/app-oauth-issuer.md) | 10 | — |
 | [`./assets`](api/assets.md) | 40 | — |
-| [`./assistant`](api/assistant.md) | 72 | `runtime`, `web-react` |
+| [`./assistant`](api/assistant.md) | 73 | `runtime`, `web-react` |
 | [`./billing`](api/billing.md) | 37 | — |
 | [`./brand`](api/brand.md) | 5 | — |
 | [`./brand-extraction`](api/brand-extraction.md) | 18 | — |
@@ -110,7 +110,7 @@ _164 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./sequences-react`](api/sequences-react.md) | 106 | `sequences`, `web-react` |
 | [`./sequences/drizzle`](api/sequences-drizzle.md) | 13 | `tools`, `web` |
 | [`./session-shell`](api/session-shell.md) | 62 | — |
-| [`./settings-react`](api/settings-react.md) | 54 | `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export` |
+| [`./settings-react`](api/settings-react.md) | 63 | `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export` |
 | [`./signoff`](api/signoff.md) | 89 | `launch-invariants` |
 | [`./signoff/cli`](api/signoff-cli.md) | 1 | `launch-invariants` |
 | [`./signoff/proof`](api/signoff-proof.md) | 22 | `launch-invariants` |
@@ -317,11 +317,11 @@ Source: `src/assets/index.ts` · 40 exports
 
 ## `./assistant`
 
-Source: `src/assistant/index.ts` · 72 exports
+Source: `src/assistant/index.ts` · 73 exports
 
 Depends on: `runtime`, `web-react`
 
-`ASSISTANT_PANEL_ID`, `AssistantChat`, `AssistantClient`, `AssistantClientConfig`, `AssistantClientInputError`, `AssistantClientProvider`, `AssistantDeliveryMode`, `AssistantDock`, `AssistantDockProps`, `AssistantIntro`, `assistantIsThinking`, `AssistantLauncher`, `AssistantLauncherProvider`, `AssistantModelOption`, `AssistantModels`, `AssistantModelsResult`, `AssistantPageContext`, `AssistantPanel`, `AssistantPanelLayout`, `AssistantPanelProps`, `AssistantPanelToggle`, `AssistantPanelToggleProps`, `AssistantSendOptions`, `assistantShortcutLabel`, `AssistantStreamEvent`, `AssistantThreads`, `AssistantThreadSummary`, `AssistantTimelineOptions`, `AssistantTranscript`, `AssistantTranscriptProps`, `AssistantTranscriptView`, `buildAssistantTimeline`, `ChatMessage`, `ChatRequest`, `ChatRole`, `confirmedKeyCard`, `ConfirmedResult`, `ConfirmResult`, `ConnectionRequirement`, `ConnectionRequirementKind`, `ConnectionRequirementRef`, `ConnectRequirementResult`, `createAssistantClient`, `DeltaEventData`, `DocumentPageContextOptions`, `DoneEventData`, `ErrorEventData`, `MIN_PAGE_WIDTH`, `MIN_PANEL_WIDTH`, `pageLabelFromTitle`, `PendingProposal`, `ProposalCard`, `ProposalCardProps`, `ProposalDisplay`, `ReasoningEventData`, `ThreadEventData`, `ThreadHistoryResult`, `ToolActivityStatus`, `ToolCallEventData`, `ToolOutcome`, `ToolProposalEventData`, `ToolResultEventData`, `UsageEventData`, `UsageInfo`, `useAssistantChat`, `UseAssistantChatOptions`, `useAssistantClient`, `useAssistantLauncher`, `useAssistantModels`, `useAssistantPageLabel`, `useAssistantThreads`, `useDocumentPageContext`
+`ASSISTANT_PANEL_ID`, `AssistantChat`, `AssistantClient`, `AssistantClientConfig`, `AssistantClientInputError`, `AssistantClientProvider`, `AssistantDeliveryMode`, `AssistantDock`, `AssistantDockProps`, `AssistantIntro`, `assistantIsThinking`, `AssistantLauncher`, `AssistantLauncherProvider`, `AssistantModelOption`, `AssistantModels`, `AssistantModelsResult`, `AssistantPageContext`, `AssistantPanel`, `AssistantPanelLayout`, `AssistantPanelProps`, `AssistantPanelToggle`, `AssistantPanelToggleProps`, `AssistantSendOptions`, `assistantShortcutLabel`, `AssistantStreamEvent`, `AssistantThreads`, `AssistantThreadSummary`, `AssistantTimelineOptions`, `AssistantTranscript`, `AssistantTranscriptProps`, `AssistantTranscriptView`, `buildAssistantTimeline`, `CancelResult`, `ChatMessage`, `ChatRequest`, `ChatRole`, `confirmedKeyCard`, `ConfirmedResult`, `ConfirmResult`, `ConnectionRequirement`, `ConnectionRequirementKind`, `ConnectionRequirementRef`, `ConnectRequirementResult`, `createAssistantClient`, `DeltaEventData`, `DocumentPageContextOptions`, `DoneEventData`, `ErrorEventData`, `MIN_PAGE_WIDTH`, `MIN_PANEL_WIDTH`, `pageLabelFromTitle`, `PendingProposal`, `ProposalCard`, `ProposalCardProps`, `ProposalDisplay`, `ReasoningEventData`, `ThreadEventData`, `ThreadHistoryResult`, `ToolActivityStatus`, `ToolCallEventData`, `ToolOutcome`, `ToolProposalEventData`, `ToolResultEventData`, `UsageEventData`, `UsageInfo`, `useAssistantChat`, `UseAssistantChatOptions`, `useAssistantClient`, `useAssistantLauncher`, `useAssistantModels`, `useAssistantPageLabel`, `useAssistantThreads`, `useDocumentPageContext`
 
 [Full API →](api/assistant.md)
 
@@ -1137,11 +1137,11 @@ Source: `src/session-shell/index.ts` · 62 exports
 
 ## `./settings-react`
 
-Source: `src/settings-react/index.ts` · 54 exports
+Source: `src/settings-react/index.ts` · 63 exports
 
 Depends on: `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export`
 
-`AgentAccessConnection`, `AgentAccessFields`, `AgentAccessPanel`, `AgentAccessPanelProps`, `AgentAccessPanelRole`, `AgentAccessRefusal`, `AgentAccessRequest`, `ConfirmAction`, `ConfirmActionProps`, `ConfirmChange`, `confirmSettingResponse`, `ConnectionEditor`, `ConnectionSecret`, `ConnectionSource`, `DeleteCount`, `DeleteWorkspaceSection`, `DeleteWorkspaceSectionProps`, `ExportSection`, `ExportSectionProps`, `InferenceConnectionOption`, `InferenceConnectionPicker`, `InferenceSelection`, `InvitationsSection`, `InvitationsSectionProps`, `MembersSection`, `MembersSectionProps`, `ModelPlan`, `ModelPlanPicker`, `ModelPlansDocument`, `ModelPlansSection`, `providerSource`, `settingFailure`, `SettingFailure`, `SettingFailureCode`, `SettingField`, `SettingFieldRowProps`, `SettingFieldState`, `SettingsDialog`, `SettingsDialogProps`, `SettingsIcon`, `SettingsLayout`, `SettingsLayoutProps`, `SettingsLinkComponent`, `SettingsLinkProps`, `SettingsNav`, `SettingsNavProps`, `SettingsNavSection`, `SettingsSaveBar`, `SettingsSaveBarProps`, `TimezonePicker`, `TimezonePickerProps`, `useModelPlans`, `useSettingField`, `UseSettingFieldOptions`
+`AgentAccessConnection`, `AgentAccessFields`, `AgentAccessPanel`, `AgentAccessPanelProps`, `AgentAccessPanelRole`, `AgentAccessRefusal`, `AgentAccessRequest`, `ConfirmAction`, `ConfirmActionProps`, `ConfirmChange`, `confirmSettingResponse`, `ConnectionEditor`, `ConnectionSecret`, `ConnectionSource`, `ConnectPlans`, `continuePlanWindow`, `DeleteCount`, `DeleteWorkspaceSection`, `DeleteWorkspaceSectionProps`, `ExportSection`, `ExportSectionProps`, `InferenceConnectionOption`, `InferenceConnectionPicker`, `InferenceSelection`, `InvitationsSection`, `InvitationsSectionProps`, `MembersSection`, `MembersSectionProps`, `ModelPlan`, `ModelPlanPicker`, `ModelPlanProvider`, `ModelPlansDocument`, `ModelPlansSection`, `PlanApp`, `PlanApps`, `PlanErrand`, `PlanSignIn`, `PlanSignInNext`, `PlanSignInState`, `providerSource`, `settingFailure`, `SettingFailure`, `SettingFailureCode`, `SettingField`, `SettingFieldRowProps`, `SettingFieldState`, `SettingsDialog`, `SettingsDialogProps`, `SettingsIcon`, `SettingsLayout`, `SettingsLayoutProps`, `SettingsLinkComponent`, `SettingsLinkProps`, `SettingsNav`, `SettingsNavProps`, `SettingsNavSection`, `SettingsSaveBar`, `SettingsSaveBarProps`, `TimezonePicker`, `TimezonePickerProps`, `useModelPlans`, `useSettingField`, `UseSettingFieldOptions`
 
 [Full API →](api/settings-react.md)
 

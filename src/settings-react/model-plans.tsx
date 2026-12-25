@@ -1,13 +1,13 @@
-import { Fragment, useEffect, useId, useState, type FormEvent } from 'react'
-import { Button, Input, Label, SettingsNote, SettingsSection } from '@tangle-network/ui/primitives'
-import { ArrowUpRight, Box, ChevronDown, Plus } from 'lucide-react'
-import { ConnectionEditor, ConnectionSecret, providerSource } from './connection-editor'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button, SettingsNote, SettingsSection } from '@tangle-network/ui/primitives'
+import { providerSource } from './connection-editor'
 import { useAsyncResource } from '../web-react/async/use-async-resource'
 import { confirmSettingResponse } from './setting-outcome'
-import { ConfirmAction } from './confirm-action'
 import { InferenceConnectionPicker } from './inference-connection-picker'
+import { PlanSignInError, type PlanSignIn, type PlanSignInClient } from './plan-sign-in'
+import { PlanRows, PlanRowsLoading, type PlanApps, type PlanErrand } from './plan-rows'
 
-/** Public account metadata only. The connection secret is a write-only form field. */
+/** Public account metadata only. A key or a login is sent once and never read back. */
 export interface ModelPlan {
   id: string
   provider: string
@@ -17,10 +17,36 @@ export interface ModelPlan {
   createdAt: string
   lastUsedAt: string | null
   canRevoke: boolean
+  /** Why it stopped, in one sentence. Unset while it works. */
   unavailableReason?: string
+  /** True when its login can be renewed here, or the address of the page that can renew it. Its row offers that once it stopped. */
+  reconnect?: true | string
   model?: string
   models?: string[]
+  /** What the vendor calls the plan on this account: "Max", "Plus". */
+  plan?: string
+  /** What is used of the plan's own limits, only when the vendor says so. `label` ends the sentence "62% left …": "this week". */
+  limits?: { label: string; usedPercent: number; resetsAt?: string }[]
   usage?: { label: string; value: string }[]
+}
+export interface ModelPlanProvider {
+  id: string
+  label: string
+  kind?: 'subscription' | 'api-key'
+  /** How the person connects it: the vendor's own sign-in, or a key they copy from the vendor. Unset reads as a key. */
+  how?: 'sign-in' | 'key'
+  /** Which account it takes, under the name: "Pro or Max". */
+  account?: string
+  /** The vendor's page where the person makes the key. */
+  keyPage?: string
+  /** What to copy, in the vendor's words, where a key is not what it is called: "The token that claude setup-token prints". */
+  keyHint?: string
+  /** One sentence to read before it is connected, such as the vendor's own condition. It never blocks. */
+  note?: string
+  /** What it runs here, where that is not everything: "Runs your plays. Not chats yet." It stands on the tile, before the press. */
+  runs?: string
+  /** What the person has to do before it can be connected. The link takes the place of the button. */
+  first?: { said: string; label: string; href: string }
 }
 export interface ModelPlansDocument {
   plans: ModelPlan[]
@@ -29,31 +55,37 @@ export interface ModelPlansDocument {
   inheritedModel?: string | null
   selectedModel?: string | null
   selectedPlanId: string | null
-  personalSandbox?: { connected: boolean; connectHref?: string }
-  providers: { id: string; label: string; kind?: 'subscription' | 'api-key' }[]
+  /** The person's Sandbox account holds their plans. When it is not linked, a press on Connect opens `connectHref` first,
+   *  or posts `connectFields` there when the server names them. */
+  personalSandbox?: { connected: boolean; connectHref?: string; connectFields?: Record<string, string> }
+  providers: ModelPlanProvider[]
 }
 type ModelPlanMutation = 'connect' | 'select' | 'revoke'
+type PlanRequest = (path: string, init: RequestInit) => Promise<Response>
 
 /** A model plan selection belongs to the signed-in account. Reads after every write confirm its persisted value. */
-export function useModelPlans({ endpoint = '/api/model-plans', enabled = true, refreshOnFocus = false, request = fetch }: {
+export function useModelPlans({ endpoint = '/api/model-plans', connectionsPath = '', enabled = true, refreshOnFocus = false, request = fetch, load }: {
   endpoint?: string; enabled?: boolean; refreshOnFocus?: boolean
+  /** Where connections live under the endpoint, for a server that keeps them apart from its sign-ins: "/connections". */
+  connectionsPath?: string
   /** A stable, same-origin app transport can enforce the open workspace on reads and writes. */
-  request?: (path: string, init: RequestInit) => Promise<Response>
+  request?: PlanRequest
+  /** Reads the document for a server that answers it in parts. Keep it stable. */
+  load?: (signal: AbortSignal) => Promise<ModelPlansDocument>
 } = {}) {
   const [pending, setPending] = useState<ModelPlanMutation | null>(null)
   const [error, setError] = useState('')
-  const state = useAsyncResource<ModelPlansDocument>({
-    enabled, deps: [endpoint, request], isEmpty: () => false,
-    load: async ({ signal }) => {
-      const response = await request(endpoint, {
-        signal, credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
-      })
-      if (!response.ok) throw new Error('Your model subscriptions could not be loaded.')
-      const data = await response.json() as ModelPlansDocument
-      if (!Array.isArray(data.plans) || !Array.isArray(data.providers)) throw new Error('Your model subscriptions could not be read.')
-      return data
-    },
-  })
+  const read = useMemo(() => async (signal: AbortSignal) => {
+    if (load) return load(signal)
+    const response = await request(endpoint, {
+      signal, credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+    })
+    if (!response.ok) throw new Error('Your plans didn’t load.')
+    const data = await response.json() as ModelPlansDocument
+    if (!Array.isArray(data.plans) || !Array.isArray(data.providers)) throw new Error('Your plans couldn’t be read.')
+    return data
+  }, [endpoint, request, load])
+  const state = useAsyncResource<ModelPlansDocument>({ enabled, deps: [read], isEmpty: () => false, load: ({ signal }) => read(signal) })
   useEffect(() => {
     if (!enabled || !refreshOnFocus) return
     window.addEventListener('focus', state.retry)
@@ -69,16 +101,49 @@ export function useModelPlans({ endpoint = '/api/model-plans', enabled = true, r
         ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
       }))
       if (result.succeeded) state.retry()
-      else setError(result.message)
+      // The plan's own row says why it was not connected.
+      else if (action !== 'connect') setError(result.message)
       return result
     } finally { setPending(null) }
   }
-  const data = state.status === 'ready' ? state.value : null
+  const signIn = useMemo(() => signInClient(endpoint, request), [endpoint, request])
+  // A read after a write keeps the last list on screen instead of blanking it. Another account's list never stays.
+  const kept = useRef<{ read: typeof read; value: ModelPlansDocument } | null>(null)
+  if (state.status === 'ready') kept.current = { read, value: state.value }
+  else if (state.status !== 'loading') kept.current = null
+  const data = state.status === 'ready' ? state.value : kept.current?.read === read ? kept.current.value : null
   return {
-    state, data, selected: data?.plans.find(plan => plan.id === data.selectedPlanId), pending, error,
-    connect: (provider: string, displayName: string, key: string, model?: string) => mutate('connect', 'POST', '', { provider, displayName, key, ...(model ? {model} : {}) }),
+    state, data, selected: data?.plans.find(plan => plan.id === data.selectedPlanId), pending, error, read, signIn,
+    /** With `connection` the key takes the place of that saved plan's, which keeps its id. */
+    connect: (provider: string, displayName: string, key: string, model?: string, connection?: string) =>
+      mutate('connect', 'POST', connectionsPath, { provider, displayName, key, ...(model ? { model } : {}), ...(connection ? { connection } : {}) }),
     select: (planId: string | null, model?: string) => mutate('select', 'PUT', '/selection', { planId, ...(model ? { model } : {}) }),
-    revoke: (id: string) => mutate('revoke', 'DELETE', '/' + encodeURIComponent(id)),
+    revoke: (id: string) => mutate('revoke', 'DELETE', connectionsPath + '/' + encodeURIComponent(id)),
+  }
+}
+
+/** The sign-in routes beside the plans: POST /sign-ins, GET and DELETE /sign-ins/:id, POST /sign-ins/:id/answer. */
+function signInClient(endpoint: string, request: PlanRequest): PlanSignInClient {
+  async function call(method: string, path: string, body?: Record<string, unknown>, signal?: AbortSignal) {
+    const response = await request(endpoint + '/sign-ins' + path, {
+      method, signal, credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+      ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+    })
+    const answer = await response.json().catch(() => null) as (PlanSignIn & { error?: string | { message?: string } }) | null
+    if (response.ok) return answer
+    const said = typeof answer?.error === 'string' ? answer.error : answer?.error?.message
+    throw new PlanSignInError(said ?? '', response.status)
+  }
+  async function signIn(method: string, path: string, body?: Record<string, unknown>, signal?: AbortSignal): Promise<PlanSignIn> {
+    const answer = await call(method, path, body, signal)
+    if (!answer || typeof answer.id !== 'string' || typeof answer.state !== 'string') throw new PlanSignInError('', 502)
+    return answer
+  }
+  return {
+    start: (provider, signal, connection) => signIn('POST', '', { provider, ...(connection && { connection }) }, signal),
+    read: (id, signal) => signIn('GET', '/' + encodeURIComponent(id), undefined, signal),
+    answer: (id, text) => signIn('POST', '/' + encodeURIComponent(id) + '/answer', { text }),
+    cancel: async id => { await call('DELETE', '/' + encodeURIComponent(id)) },
   }
 }
 
@@ -111,115 +176,28 @@ export function ModelPlanPicker({ plans, manageHref, computeNotice }: { plans: P
   </div>
 }
 
-function ConnectPlan({ plans, data }: { plans: Plans; data: ModelPlansDocument }) {
-  const id = useId()
-  const [open, setOpen] = useState(!data.plans.length)
-  const [provider, setProvider] = useState(data.providers[0]?.id ?? '')
-  const mixed = data.providers.some(item => item.kind === 'api-key')
-  const selected = data.providers.find(item => item.id === provider)
-  const apiKey = selected?.kind === 'api-key'
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    if (!selected || plans.pending) return
-    const fields = new FormData(form)
-    const keyInput = form.elements.namedItem('key') as HTMLInputElement
-    keyInput.value = ''
-    const result = await plans.connect(provider, String(fields.get('name')).trim() || selected.label,
-      String(fields.get('key')).trim(), apiKey ? String(fields.get('model')).trim() : undefined)
-    if (result.succeeded) setOpen(false)
-  }
-  const sandbox = data.personalSandbox?.connected === false ? data.personalSandbox : undefined
-  const href = sandbox?.connectHref
-  const link = href && typeof window !== 'undefined' && URL.canParse(href, window.location.origin)
-    ? new URL(href, window.location.origin) : null
-  const available = data.providers.map(providerSource)
-  return <div className="grid min-w-0 gap-4">
-    {!!available.length && (open ?
-      <form method="post" autoComplete="off" onSubmit={submit} className="grid min-w-0 gap-3"
-        aria-label={mixed ? 'Add inference connection' : 'Connect a personal subscription'}>
-        <ConnectionEditor label="Provider" value={provider} sources={available} onChange={setProvider} disabled={!!plans.pending}
-          title={apiKey ? 'Your provider bills you for model usage.' : 'Use your subscription for conversations.'}>
-          <ConnectionSecret key={provider} name="key" label={apiKey ? 'Provider API key' : 'Subscription API key'}
-            disabled={!!plans.pending || !selected}/>
-          {apiKey && <div className="grid min-w-0 gap-2">
-            <Label htmlFor={id + '-model'}>Model ID</Label>
-            <Input key={provider} id={id + '-model'} name="model" required autoComplete="off" spellCheck={false}
-              placeholder="Model ID from your provider" autoCapitalize="none" disabled={!!plans.pending}/>
-          </div>}
-          <details className="group min-w-0">
-            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-sm text-muted-foreground">
-              <ChevronDown aria-hidden className="size-4 group-open:rotate-180"/>Give this connection a name
-            </summary>
-            <div className="mt-1 grid min-w-0 gap-2">
-              <Label htmlFor={id + '-name'}>{mixed ? 'Connection name' : 'Subscription name'}</Label>
-              <Input id={id + '-name'} name="name" autoComplete="off" placeholder={selected?.label} disabled={!!plans.pending}/>
-            </div>
-          </details>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <Button type="submit" size="lg" disabled={!!plans.pending || !selected}>
-              {plans.pending === 'connect' ? 'Connecting…' : apiKey ? 'Connect key' : 'Connect subscription'}
-            </Button>
-            <Button type="button" variant="ghost" disabled={!!plans.pending} onClick={() => setOpen(false)}>Cancel</Button>
-          </div>
-        </ConnectionEditor>
-      </form> :
-      <div><Button type="button" variant="outline" onClick={() => setOpen(true)}>
-        <Plus aria-hidden/>{mixed ? 'Add connection' : 'Connect a subscription'}
-      </Button></div>)}
-    {sandbox && <div className="flex min-w-0 flex-wrap items-center gap-3">
-      <Box aria-hidden className="size-5 text-muted-foreground"/>
-      <p className="min-w-0 flex-1 basis-44 text-sm text-muted-foreground">Link your Sandbox account to use a model subscription.</p>
-      {link && link.origin === window.location.origin && /^https?:$/.test(link.protocol) &&
-        <Button asChild variant="outline"><a href={link.href}>Connect your Sandbox<ArrowUpRight aria-hidden/></a></Button>}
-    </div>}
-  </div>
+/** The plans, without a card around them: for a dialog, or a page that draws its own. `adding` leaves out the ones already
+ *  connected, where another list on the page shows those. `only` is the row of one saved plan, for such a list. */
+export function ConnectPlans({ plans, apps, errand, adding, only }: { plans: Plans; apps?: PlanApps; errand?: PlanErrand; adding?: boolean; only?: string }) {
+  const { state, data } = plans
+  if (data) return <PlanRows plans={plans} data={data} apps={apps} errand={errand} adding={adding} only={only}/>
+  if (state.status !== 'error') return <PlanRowsLoading/>
+  return <div role="alert" className="flex flex-wrap items-center gap-2 py-3 text-sm">{state.message}
+    <Button type="button" variant="outline" size="sm" onClick={state.retry}>Try again</Button></div>
 }
 
-function timestamp(value: string) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : <time dateTime={date.toISOString()}>{date.toLocaleString()}</time>
-}
-
-export function ModelPlansSection({ plans, computeNotice }: { plans: Plans; computeNotice?: string }) {
-  const data = plans.data
-  const mixed = data?.providers.some(provider => provider.kind === 'api-key')
-  return <SettingsSection id="subscriptions" title={mixed ? 'Inference connections' : 'Model subscriptions'}>
-    <div className="grid min-w-0 gap-4 p-2 sm:p-4">
-      <ModelPlanPicker plans={plans} computeNotice={computeNotice} />
-      {data && <>
-        {data.plans.length > 0 && <ul aria-label={mixed ? 'Saved connections' : 'Saved subscriptions'} className="grid min-w-0 divide-y">
-          {data.plans.map(plan => <li key={plan.id} className="min-w-0 py-3">
-            <details className="group">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 font-medium">
-                <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-raised">
-                  {providerSource({id: plan.provider, label: providerLabel(plan, data), kind: plan.kind}).icon}
-                </span>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  {plan.displayName}
-                  <span className="block text-sm font-normal text-muted-foreground">
-                    {[scopeLabel(plan), providerLabel(plan, data), plan.model].filter(Boolean).join(' · ')}
-                  </span>
-                </span>
-                <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"/>
-              </summary>
-              <dl className="my-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-                {plan.unavailableReason && <><dt className="text-muted-foreground">Status</dt><dd>{plan.unavailableReason}</dd></>}
-                {plan.model && <><dt className="text-muted-foreground">Model</dt><dd className="break-all">{plan.model}</dd></>}
-                <dt className="text-muted-foreground">Connected</dt><dd>{timestamp(plan.createdAt)}</dd>
-                <dt className="text-muted-foreground">Last used</dt><dd>{plan.lastUsedAt ? timestamp(plan.lastUsedAt) : 'No use recorded'}</dd>
-                {plan.usage?.map(metric => <Fragment key={metric.label}>
-                  <dt className="text-muted-foreground">{metric.label}</dt><dd>{metric.value}</dd>
-                </Fragment>)}
-              </dl>
-              {plan.canRevoke && <ConfirmAction title={'Disconnect ' + plan.displayName + '?'} consequence={plan.kind === 'api-key' ? 'Future turns will lose access to this API key.' : 'Future turns will lose access to this subscription.'}
-                confirmLabel="Disconnect" trigger={<Button type="button" variant="outline" size="sm">{plan.kind === 'api-key' ? 'Disconnect API key' : 'Disconnect subscription'}</Button>}
-                onConfirm={() => plans.revoke(plan.id)} />}
-            </details>
-          </li>)}
-        </ul>}
-        <div><ConnectPlan plans={plans} data={data} /></div>
-      </>}
+/** The settings card: every plan, and below them which one conversations use, where the server keeps such a choice. */
+export function ModelPlansSection({ plans, title = 'Plans', computeNotice, apps, errand, choose = true }: {
+  plans: Plans; title?: string; computeNotice?: string; apps?: PlanApps; errand?: PlanErrand
+  /** False where nothing chooses a plan for conversations. */
+  choose?: boolean
+}) {
+  const { data } = plans
+  return <SettingsSection id="subscriptions" title={title}>
+    <div className="grid min-w-0 gap-4 px-5 pb-4 @max-[34rem]/settings-section:px-4">
+      <ConnectPlans plans={plans} apps={apps} errand={errand}/>
+      {data?.warning && !choose && <p role="status" className="text-sm text-muted-foreground">{data.warning}</p>}
+      {data && choose && (data.plans.length > 0 || data.warning) && <ModelPlanPicker plans={plans} computeNotice={data.plans.length ? computeNotice : undefined}/>}
     </div>
   </SettingsSection>
 }
