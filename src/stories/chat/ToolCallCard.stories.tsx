@@ -37,9 +37,9 @@ const approval = {
   onReject: (proposalId: string, toolCallId: string) => console.log('reject', proposalId, toolCallId),
 }
 
-/** Keep the one-row threads at a realistic chat-column width. */
+/** Keep the one-row threads at a realistic chat-column width, and inside a phone. */
 const cardWidth = (Story: React.ComponentType) => (
-  <div className="w-[560px]">
+  <div className="w-[560px] max-w-[calc(100vw-2rem)]">
     <Story />
   </div>
 )
@@ -125,7 +125,7 @@ export const Variants: Story = {
     return (
       <div className="flex flex-wrap items-start gap-8">
         {panels.map((panel) => (
-          <figure key={panel.label} className="w-[560px]">
+          <figure key={panel.label} className="w-[560px] max-w-[calc(100vw-2rem)]">
             <figcaption className="mb-2 text-xs font-semibold text-muted-foreground">
               {panel.label}
             </figcaption>
