@@ -1,13 +1,13 @@
 import { SharedProductMark } from '../web-react/shared-product-mark'
 import { useState } from 'react'
 import { ChevronRight, Clock, Zap } from 'lucide-react'
-import { Button, StatusPill, type StatusTone } from '@tangle-network/ui/primitives'
+import { Button, NeedsYou, StatusPill, type StatusTone } from '@tangle-network/ui/primitives'
 
 import { HUB_APPROVAL_PHASE_LABELS, type HubApprovalItem, type HubApprovalPhase, type HubApprovalWait } from '../hub-approvals'
 
 const PHASE_TONES: Record<HubApprovalPhase, StatusTone> = {
-  waiting: 'warning',
-  blocked: 'warning',
+  waiting: 'neutral',
+  blocked: 'neutral',
   queued: 'running',
   running: 'running',
   done: 'success',
@@ -17,8 +17,15 @@ const PHASE_TONES: Record<HubApprovalPhase, StatusTone> = {
   expired: 'neutral',
 }
 
-/** A phase as a toned pill: glyph, colour and label. */
-export function HubApprovalPhasePill({ phase, label }: { phase: HubApprovalPhase; label?: string }) {
+/** A phase as a toned pill: glyph, colour and label. A call that waits for a person has the raised hand, unless its `wait` says a permission runs it. */
+export function HubApprovalPhasePill({ phase, label, wait }: { phase: HubApprovalPhase; label?: string; wait?: HubApprovalWait | null }) {
+  if (phase === 'blocked' || (phase === 'waiting' && wait?.owner !== false)) {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-foreground">
+        <NeedsYou size={18} />{label ?? HUB_APPROVAL_PHASE_LABELS[phase]}
+      </span>
+    )
+  }
   return (
     <StatusPill tone={PHASE_TONES[phase]} size="md" className="shrink-0 whitespace-nowrap">
       {label ?? HUB_APPROVAL_PHASE_LABELS[phase]}

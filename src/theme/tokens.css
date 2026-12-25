@@ -34,6 +34,8 @@
     /* Legacy primary/success/destructive also paint TEXT, unlike Brand's
        solid-control/dot roles. The checked projection converts Brand's text
        roles to HSL channels and chooses a canonical black/white solid label.
+       Primary on a light scope is Brand's button violet instead: the preset
+       already sends primary TEXT to --accent-text.
        Brand's --hsl-* and --surface-* remain available, unchanged. */
     --primary: var(--agent-app-accent-hsl);
     --primary-foreground: var(--agent-app-accent-foreground-hsl);
@@ -66,7 +68,7 @@
     --border-soft: var(--border-subtle);
     /* GTM's card edge: a softened --border, so cards separate from the canvas
        without a hard rule. Dark keeps more of it (below). */
-    --card-edge: color-mix(in oklch, hsl(var(--border)) 60%, transparent);
+    --card-edge: color-mix(in srgb, hsl(var(--border)) 60%, transparent);
     /* The tertiary container is a neutral nested tier, as GTM renders it,
        not Brand's success tint. */
     --md3-tertiary-container: var(--md3-surface-container-high);
@@ -91,7 +93,7 @@
   .dark,
   [data-theme='dark'] {
     --studio-notice-bg: color-mix(in srgb, hsl(var(--primary)) 15%, hsl(var(--card)));
-    --card-edge: color-mix(in oklch, hsl(var(--border)) 80%, transparent);
+    --card-edge: color-mix(in srgb, hsl(var(--border)) 80%, transparent);
   }
 }
 
@@ -103,7 +105,7 @@
   --tw-prose-body: var(--text-primary);
   --tw-prose-headings: var(--text-primary);
   --tw-prose-lead: var(--text-primary);
-  --tw-prose-links: var(--brand-strong);
+  --tw-prose-links: var(--accent-text);
   --tw-prose-bold: var(--text-primary);
   --tw-prose-counters: var(--text-secondary);
   --tw-prose-bullets: var(--text-secondary);
@@ -120,7 +122,6 @@
 }
 .dark .prose,
 [data-theme='dark'] .prose {
-  --tw-prose-links: var(--brand-glow);
   --tw-prose-counters: var(--text-muted);
   --tw-prose-bullets: var(--md3-outline);
   --tw-prose-quote-borders: var(--brand-cool);

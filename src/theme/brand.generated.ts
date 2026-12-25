@@ -9,7 +9,7 @@ export const brandThemes = {
     "cardForeground": "230 8.3333% 14.1176%",
     "popover": "0 0% 100%",
     "popoverForeground": "230 8.3333% 14.1176%",
-    "primary": "245.9091 54.5455% 52.549%",
+    "primary": "245.9504 54.2601% 56.2745%",
     "primaryForeground": "0 0% 100%",
     "secondary": "240 22.2222% 96.4706%",
     "secondaryForeground": "230 8.3333% 14.1176%",

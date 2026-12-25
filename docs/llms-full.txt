@@ -12512,7 +12512,7 @@ type HubApprovalPermissions
 `function` — A phase as a toned pill: glyph, colour and label.
 
 ```ts
-({ phase, label }: { phase: HubApprovalPhase; label?: string | undefined; }) => Element
+({ phase, label, wait }: { phase: HubApprovalPhase; label?: string | undefined; wait?: HubApprovalWait | null | undefin…
 ```
 
 ### `HubApprovalReceipts`
@@ -29024,6 +29024,14 @@ interface ResolveSessionUnreadOptions
 (session: SessionSummary, untitled?: string) => string
 ```
 
+### `SessionLocalTime`
+
+`type` — Writes a moment on the reader's clock: `useLocalTime()` from `@tangle-network/ui/hooks`.
+
+```ts
+type SessionLocalTime
+```
+
 ### `SessionPage`
 
 `interface` — One fetched page of sessions with an optional continuation cursor.
@@ -29077,7 +29085,7 @@ interface SessionRowActions
 `function` — Distinguish sessions whose titles look alike in a narrow list.
 
 ```ts
-(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>
+(sessions: readonly SessionSummary[], untitled?: string, localTime?: SessionLocalTime | undefined) => Map<string, strin…
 ```
 
 ### `SessionRowStatus`
