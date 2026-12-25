@@ -162,16 +162,6 @@ const WORD_DOCUMENT_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"
   <w:body><w:p><w:r><w:t>Master Services Agreement</w:t></w:r></w:p></w:body>
 </w:document>`
 
-const EXCEL_WORKBOOK_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <sheets><sheet name="Schedule C" sheetId="1" r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></sheets>
-</workbook>`
-
-const POWERPOINT_PRESENTATION_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
-  <p:sldIdLst><p:sldId id="256" r:id="rId2" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></p:sldIdLst>
-</p:presentation>`
-
 export interface OoxmlFixtureOptions {
   /** Store `[Content_Types].xml` uncompressed, so its declared content types
    *  are readable without an inflater. Default `false` (deflated, as Word,
@@ -237,30 +227,6 @@ export function docxBytes(options: OoxmlFixtureOptions = {}): Uint8Array {
     'application/vnd.ms-word.document.macroEnabled.main+xml',
     'word/vbaProject.bin',
     WORD_DOCUMENT_XML,
-    options,
-  )
-}
-
-/** A genuine minimal Excel package. */
-export function xlsxBytes(options: OoxmlFixtureOptions = {}): Uint8Array {
-  return ooxmlPackage(
-    'xl/workbook.xml',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml',
-    'application/vnd.ms-excel.sheet.macroEnabled.main+xml',
-    'xl/vbaProject.bin',
-    EXCEL_WORKBOOK_XML,
-    options,
-  )
-}
-
-/** A genuine minimal PowerPoint package. */
-export function pptxBytes(options: OoxmlFixtureOptions = {}): Uint8Array {
-  return ooxmlPackage(
-    'ppt/presentation.xml',
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml',
-    'application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml',
-    'ppt/vbaProject.bin',
-    POWERPOINT_PRESENTATION_XML,
     options,
   )
 }

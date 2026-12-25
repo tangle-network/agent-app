@@ -22,9 +22,9 @@ on:
       # A commit to release instead of the event's own: github.sha or one of its ancestors on the default branch, such as
       # the newest commit the caller found proven. Empty releases github.sha.
       source-sha: {type: string, default: ''}
-      # A partial-clone filter for every checkout, such as blob:none: the whole commit history without old file contents.
-      # Git then fetches an old file when a command reads one, and that command brings its own credentials.
-      checkout-filter: {type: string, default: ''}
+      # Fetch the default branch's history alone instead of every branch's. In a repository with thousands of branches the
+      # rest took over a minute of each release. Leave it false when a command reads another branch or a tag.
+      default-branch-only: {type: boolean, default: false}
     secrets:
       CLOUDFLARE_API_TOKEN: {required: false}
       CLOUDFLARE_ACCOUNT_ID: {required: false}
@@ -85,10 +85,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ env.RELEASE_SOURCE_SHA }}
-          fetch-depth: 0
-          filter: ${{ inputs.checkout-filter }}
+          # A depth past any history makes checkout fetch the named branch alone; 0 fetches every branch.
+          ref: ${{ inputs.default-branch-only && github.event.repository.default_branch || env.RELEASE_SOURCE_SHA }}
+          fetch-depth: ${{ inputs.default-branch-only && 1000000 || 0 }}
           persist-credentials: false
+      - name: Take the released commit from the default branch
+        if: inputs.default-branch-only
+        shell: bash
+        run: git checkout --detach --force "$RELEASE_SOURCE_SHA"
       - name: Require immutable merged source and production event
         id: source
         env:
@@ -311,10 +315,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ env.RELEASE_SOURCE_SHA }}
-          fetch-depth: 0
-          filter: ${{ inputs.checkout-filter }}
+          # A depth past any history makes checkout fetch the named branch alone; 0 fetches every branch.
+          ref: ${{ inputs.default-branch-only && github.event.repository.default_branch || env.RELEASE_SOURCE_SHA }}
+          fetch-depth: ${{ inputs.default-branch-only && 1000000 || 0 }}
           persist-credentials: false
+      - name: Take the released commit from the default branch
+        if: inputs.default-branch-only
+        shell: bash
+        run: git checkout --detach --force "$RELEASE_SOURCE_SHA"
       - uses: tangle-network/agent-app/.github/actions/setup-release@98b7f153b784493d43d04ab2a8ceebe9173158d2
         with:
           node-version-file: ${{ inputs.node-version-file }}
