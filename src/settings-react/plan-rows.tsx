@@ -139,16 +139,20 @@ function StepLine({ step, provider, children }: { step: PlanStep; provider: Mode
   return <div role={stopped ? 'alert' : 'status'} className={TEXT + ' text-muted-foreground'}>{(step.at === 'idle' && children) || lineOf(step, provider)}</div>
 }
 
-/** What a step needs beside its line: the code to type, or the field for one to paste. */
-function StepBody({ step, provider, flow }: { step: PlanStep; provider: ModelPlanProvider; flow: PlanSignInFlow }) {
-  if (step.at !== 'waiting') return null
+/** What a step needs beside its line: the code to type, the field for one to paste, or a key where the vendor takes one too. */
+function StepBody({ step, provider, flow, plan }: { step: PlanStep; provider: ModelPlanProvider; flow: PlanSignInFlow; plan?: ModelPlan }) {
+  if (step.at !== 'waiting' && step.at !== 'stopped') return null
+  const wait = step.at === 'waiting' ? step : undefined
   return <>
-    {step.code && <div className={'col-span-full flex min-w-0 items-center gap-2' + INSET}>
-      <code className="min-w-0 font-mono text-2xl tracking-wider text-foreground [overflow-wrap:anywhere]">{step.code}</code>
-      <IconAction name={step.copied ? 'Copy again' : 'Copy the code'} icon={<Copy aria-hidden/>} onClick={() => void flow.copyCode()}/>
+    {wait?.code && <div className={'col-span-full flex min-w-0 items-center gap-2' + INSET}>
+      <code className="min-w-0 font-mono text-2xl tracking-wider text-foreground [overflow-wrap:anywhere]">{wait.code}</code>
+      <IconAction name={wait.copied ? 'Copy again' : 'Copy the code'} icon={<Copy aria-hidden/>} onClick={() => void flow.copyCode()}/>
     </div>}
-    {step.field && <div className={'col-span-full min-w-0' + INSET}>
+    {wait?.field && <div className={'col-span-full min-w-0' + INSET}>
       <PasteField provider={provider} onAnswer={text => void flow.answer(text)}/>
+    </div>}
+    {provider.how === 'sign-in' && provider.keyPage && <div className={'col-span-full' + INSET}>
+      <Button type="button" variant="link" size="sm" className={TOUCH + ' px-0 text-muted-foreground'} onClick={() => flow.connect({ ...provider, how: 'key' }, plan?.id)}>Use a key instead</Button>
     </div>}
   </>
 }
@@ -300,8 +304,8 @@ function ConnectedRow({ provider, plan, plans, step, flow, apps, errand, onUse }
         confirmLabel="Disconnect" trigger={<IconAction name="Disconnect" aria-label={'Disconnect ' + name} icon={<Unplug aria-hidden/>}/>}
         onConfirm={() => plans.revoke(plan.id)}/>}
     </div>
-    <StepBody step={step} provider={provider} flow={flow}/>
-    {apps && !key && <div className="col-span-full min-w-0 pl-13.5"><Apps plan={plan} apps={apps}/></div>}
+    <StepBody step={step} provider={provider} flow={flow} plan={plan}/>
+    {apps &&!key && <div className="col-span-full min-w-0 pl-13.5"><Apps plan={plan} apps={apps}/></div>}
   </li>
 }
 
@@ -323,7 +327,10 @@ function usePlanFlow(plans: Plans, data: ModelPlansDocument, onConnected: (provi
       href: consent!.href, fields: personalSandbox?.connectFields,
       async ready(provider: PlanFlowProvider, signal: AbortSignal) {
         const now = await plans.read(signal)
-        return now.personalSandbox?.connected === false ? null : now.providers.find(item => item.id === provider.id) ?? provider
+        if (now.personalSandbox?.connected === false) return null
+        // The page's own list learns it too, so the next press asks for nothing.
+        plans.state.retry()
+        return now.providers.find(item => item.id === provider.id) ?? provider
       },
     } }),
     onConnected(provider: string, planId?: string) { plans.state.retry(); onConnected(provider, planId) },
@@ -331,8 +338,10 @@ function usePlanFlow(plans: Plans, data: ModelPlansDocument, onConnected: (provi
   const [flow] = useState(() => new PlanSignInFlow(options))
   flow.options = options
   useEffect(() => flow.attach(), [flow])
-  const { provider, connection, step } = useSyncExternalStore(flow.subscribe, flow.get, flow.get)
-  return { flow, active: provider, connection, step }
+  const { provider, connection, how, step } = useSyncExternalStore(flow.subscribe, flow.get, flow.get)
+  /** What is being connected says the way it is being connected. */
+  const providers = data.providers.map(item => item.id === provider ? { ...item, how } : item)
+  return { flow, active: provider, connection, step, providers }
 }
 
 export function PlanRows({ plans, data, apps, errand, adding, only }: {
@@ -348,7 +357,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
   /** What was just connected, and the plans there were before it. */
   const [joined, setJoined] = useState<{ provider: string; planId?: string; before: ModelPlan[] }>()
   const ending_ = useRef(false)
-  const { flow, active, connection, step } = usePlanFlow(plans, data, (provider, planId) => setJoined({ provider, planId, before: data.plans }))
+  const { flow, active, connection, step, providers } = usePlanFlow(plans, data, (provider, planId) => setJoined({ provider, planId, before: data.plans }))
   const done = errand?.done, after = errand?.after ?? ''
   const end = useCallback(async (planId: string) => {
     if (!done || ending_.current) return
@@ -388,7 +397,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
     return () => clearTimeout(timer)
   }, [joinedId, done, fits, end])
   // A step can take away the button that had focus. Hand it to the row's next one, or back to the tile once it is over.
-  const stepKey = active + step.at + (step.at === 'waiting' ? [step.blocked, step.back, step.field].join() : '') + (joinedId ?? '')
+  const stepKey = [active, providers.find(({ id }) => id === active)?.how, step.at, step.at === 'waiting' && [step.blocked, step.back, step.field], joinedId].join()
   const last = useRef<{ active: string | null; connection?: string }>({ active: null })
   useEffect(() => {
     const now = active ? { active, connection } : last.current, started = !!active && active !== last.current.active
@@ -409,7 +418,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
   const isWanted = (id: string) => !!errand?.providers?.includes(id)
   // Another list on the page shows what is connected when this one only adds.
   const connected = adding ? [] : only ? data.plans.filter(({ id }) => id === only) : data.plans
-  const vendors = only ? [] : data.providers
+  const vendors = only ? [] : providers
   const asked = vendors.filter(({ id }) => isWanted(id) && (adding || !has(id)))
   // What is being connected is the last row, until the list has the plan there. A login is renewed in its plan's own row.
   const going = connection ? undefined : vendors.find(provider => provider.id === active && !asked.includes(provider))
@@ -423,7 +432,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
     && provider !== going && !asked.includes(provider) && has(provider.id)))
   const rowOf = (plan: ModelPlan) => <ConnectedRow key={plan.id} plan={plan} plans={plans} step={stepOf(plan.provider, plan.id)} flow={flow} apps={apps}
     // A plan whose vendor left the list is still the person's to see and disconnect.
-    provider={data.providers.find(({ id }) => id === plan.provider) ?? { id: plan.provider, label: plan.displayName, kind: plan.kind }}
+    provider={providers.find(({ id }) => id === plan.provider) ?? { id: plan.provider, label: plan.displayName, kind: plan.kind }}
     errand={errand && (!errand.providers || isWanted(plan.provider)) ? errand : undefined} onUse={id => void end(id)}/>
   const connect = <PlanTiles label="Connect a plan" providers={tiles} flow={flow}/>
   return <TooltipProvider><div ref={root} tabIndex={-1} className="@container/plans grid min-w-0 gap-3 outline-none">

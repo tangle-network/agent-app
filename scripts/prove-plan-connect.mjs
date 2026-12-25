@@ -109,6 +109,7 @@ const server = createServer(async (request, response) => {
 })
 const vendor = createServer(async (request, response) => {
   const url = new URL(request.url, 'http://vendor'), [, key, id] = url.pathname.split('/'), held = backends.get(key)
+  if (!held) { response.writeHead(200, { 'content-type': 'text/html' }); return response.end(html('<h1>Your keys</h1>')) }
   if (request.method === 'POST') {
     const code = new URLSearchParams(await bodyOf(request)).get('code')
     const right = code === null || code === held.backend.codeOf(id)
@@ -135,7 +136,7 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
   if (only && !name.includes(only)) return
   const key = name.replace(/\W+/g, '-') + '-' + width + '-' + theme, phone = width < 600, tag = `${name.replace(/\W+/g, '-')}-${width}-${theme}`
   const held = { slowReads, backend: createPlansBackend({ startMs: 500, vendorPage: (id, provider) => `${vendorOrigin}/${key}/${id}?provider=${provider}`,
-    ...backend, ...(backend.consent && { consent: `/${key}-consent` }) }) }
+    ...backend, says: { openrouter: { keyPage: vendorOrigin + '/keys?for=proof#new' }, ...backend.says }, ...(backend.consent && { consent: `/${key}-consent` }) }) }
   backends.set(key, held)
   const size = { width, height: phone ? 844 : 900 }
   const context = await browser.newContext({ viewport: size, colorScheme: theme, reducedMotion: 'reduce', ...(phone && { isMobile: true, hasTouch: true }),
@@ -496,6 +497,33 @@ const cases = [
     await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
     await connected(row('claude-subscription'), 'Claude')
   }],
+  ['consent once', { backend: { consent: true }, setup: consent }, async ({ page, row, press, popup }) => {
+    const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
+    await press(opened.getByRole('link', { name: 'Allow' }))
+    await opened.waitForURL(vendorOrigin + '/**provider=claude-subscription', { timeout: 15_000 })
+    await opened.close()
+    await page.bringToFront()
+    await press(row('claude-subscription').getByRole('button', { name: 'Cancel' }))
+    // Another plan, right after: it goes straight to its vendor.
+    const next = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await next.waitForURL(vendorOrigin + '/**provider=codex', { timeout: 15_000 })
+  }],
+  ...[1440, 390].map(width => ['a key instead', { width }, async ({ page, row, press, shot, popup, backend }) => {
+    await popup(() => press(row('openrouter').getByRole('button', { name: 'Connect OpenRouter' })))
+    await expect(row('openrouter')).toContainText('Approve it in the window.')
+    await shot('1-sign-in')
+    const keys = await popup(() => press(row('openrouter').getByRole('button', { name: 'Use a key instead' })))
+    await keys.waitForURL(vendorOrigin + '/keys?for=proof#new')
+    await expect(row('openrouter')).toContainText('Make a key in the window and copy it.')
+    await expect(row('openrouter').getByRole('button', { name: 'Use a key instead' })).toHaveCount(0)
+    await expect.poll(() => backend.requests.filter(line => line.startsWith('DELETE /sign-ins/')).length).toBe(1)
+    await page.bringToFront()
+    await expect(row('openrouter').getByRole('button', { name: 'Paste and finish' })).toBeFocused()
+    await shot('2-key')
+    await page.evaluate(() => navigator.clipboard.writeText('recorded-key-for-proof'))
+    await press(row('openrouter').getByRole('button', { name: 'Paste and finish' }))
+    await connected(row('openrouter'), 'OpenRouter')
+  }]),
   ['consent first, a code', { width: 390, backend: { consent: true }, setup: consent }, async ({ row, press, popup }) => {
     const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
     await press(opened.getByRole('link', { name: 'Allow' }))

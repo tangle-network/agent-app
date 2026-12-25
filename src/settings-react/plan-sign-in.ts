@@ -76,8 +76,8 @@ export type PlanStep =
   | { at: 'connected' }
   | { at: 'stopped'; said: string; fix: PlanFix; url?: string }
 
-/** `connection` is the saved plan whose login is being renewed. */
-export interface PlanFlowSnapshot { provider: string | null; connection?: string; step: PlanStep }
+/** `connection` is the saved plan whose login is being renewed. `how` is the way taken, where the vendor has two. */
+export interface PlanFlowSnapshot { provider: string | null; connection?: string; how?: PlanFlowProvider['how']; step: PlanStep }
 
 export interface PlanFlowProvider { id: string; label: string; kind?: 'subscription' | 'api-key'; how?: 'sign-in' | 'key'; keyPage?: string }
 
@@ -412,7 +412,7 @@ export class PlanSignInFlow {
 
   private show(run: Run, step: PlanStep) {
     if (this.run !== run) return
-    this.snapshot = { provider: run.provider.id, connection: run.connection, step }
+    this.snapshot = { provider: run.provider.id, connection: run.connection, how: run.provider.how, step }
     for (const listener of this.listeners) listener()
   }
 

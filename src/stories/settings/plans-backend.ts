@@ -21,7 +21,7 @@ export interface PlansBackendOptions {
   consent?: string
   keys?: boolean
   /** What some vendors say before they are connected, or need first. */
-  says?: Record<string, Pick<ModelPlanProvider, 'note' | 'first' | 'keyHint'>>
+  says?: Record<string, Pick<ModelPlanProvider, 'note' | 'first' | 'keyHint' | 'keyPage'>>
   /** Milliseconds the server takes to start a vendor's command. */
   startMs?: number
 }
@@ -44,7 +44,8 @@ const providers: ModelPlanProvider[] = [
   { id: 'minimax-coding-plan', label: 'MiniMax', how: 'key' },
   { id: 'opencode-go', label: 'OpenCode Go', how: 'key' },
   { id: 'opencode-zen', label: 'OpenCode Zen', how: 'key' },
-  { id: 'openrouter', label: 'OpenRouter', how: 'key' },
+  // Its own sign-in, and a key as the second way.
+  { id: 'openrouter', label: 'OpenRouter', how: 'sign-in', keyPage: 'https://example.com/keys' },
   { id: 'vercel-ai-gateway', label: 'Vercel AI Gateway', how: 'key' },
   { id: 'zai-coding-plan', label: 'GLM Coding Plan', account: 'Lite, Pro or Max', how: 'key' },
 ]
