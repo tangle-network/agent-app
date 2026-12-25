@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.228
+
+- Let a new chat project build again (#1860)
+
 ## 4.0.227
 
 - Stop a release whose starter projects would not install (#1856)
