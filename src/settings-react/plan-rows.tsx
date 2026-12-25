@@ -256,7 +256,7 @@ function PlanTile({ provider, flow }: { provider: ModelPlanProvider; flow: PlanS
     onClick={event => { if (event.detail < 2) flow.connect(provider) }}>
     <span aria-hidden className="grid size-[32px] shrink-0 place-items-center"><ProviderLogo provider={providerMark(provider.id)} size={32}/></span>
     <span className="min-w-0 text-sm font-medium leading-5 text-foreground [overflow-wrap:anywhere]">{provider.label}
-      {provider.runs && <span className="block font-normal text-muted-foreground">{provider.runs}</span>}</span>
+      {provider.runs && <span className="block text-balance font-normal text-muted-foreground">{provider.runs}</span>}</span>
   </Button>
   return <li data-plan={provider.id} className="flex min-w-0">{more.length
     ? <Tooltip><TooltipTrigger asChild {...hint}>{tile}</TooltipTrigger><TooltipContent>{more.map(line => <p key={line}>{line}</p>)}</TooltipContent></Tooltip> : tile}</li>
