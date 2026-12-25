@@ -5,8 +5,8 @@ set -euo pipefail
 REGISTRY=${NPM_REGISTRY_URL:-https://registry.npmjs.org}
 ROOT_NAME='@tangle-network/agent-app'
 CREATE_NAME='@tangle-network/create-agent-app'
-REGISTRY_VERIFY_ATTEMPTS=${REGISTRY_VERIFY_ATTEMPTS:-180}
-REGISTRY_VERIFY_DELAY_SECONDS=${REGISTRY_VERIFY_DELAY_SECONDS:-5}
+REGISTRY_VERIFY_ATTEMPTS=${REGISTRY_VERIFY_ATTEMPTS:-450}
+REGISTRY_VERIFY_DELAY_SECONDS=${REGISTRY_VERIFY_DELAY_SECONDS:-2}
 
 die() {
   echo "::error::$*" >&2
@@ -66,16 +66,17 @@ npm_command() {
   env -u CREATE_AGENT_APP_NPM_TOKEN -u NODE_AUTH_TOKEN npm "$@"
 }
 
+# Asks for the exact version. `npm view` reads the package's full version list, which npm's servers keep for
+# five minutes, so every release used to wait that long for a version that was already there.
 registry_integrity() {
-  local name=$1 version=$2 key=$3 value
-  if value=$(npm_command view "$name@$version" dist.integrity --registry="$REGISTRY" --prefer-online 2> "$TMP/$key.stderr"); then
-    [[ "$value" =~ ^sha512-[A-Za-z0-9+/]+={0,2}$ ]] || die "registry lookup failed for $name@$version: malformed integrity."
-    printf '%s' "$value"
-    return
-  fi
-  if grep -Eq '(^|[^[:alnum:]_])E404([^[:alnum:]_]|$)' "$TMP/$key.stderr"; then return 44; fi
-  cat "$TMP/$key.stderr" >&2
-  die "registry lookup failed for $name@$version; refusing to publish after an unknown error."
+  local name=$1 version=$2 key=$3 http value
+  http=$(curl --silent --show-error --location --retry 3 --max-time 30 --output "$TMP/$key.version.json" \
+    --write-out '%{http_code}' "$REGISTRY/${name/\//%2f}/$version") || http=000
+  [[ "$http" != 404 ]] || return 44
+  [[ "$http" == 200 ]] || die "registry lookup failed for $name@$version (HTTP $http); refusing to publish after an unknown error."
+  value=$(node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).dist.integrity' "$TMP/$key.version.json") || value=''
+  [[ "$value" =~ ^sha512-[A-Za-z0-9+/]+={0,2}$ ]] || die "registry lookup failed for $name@$version: malformed integrity."
+  printf '%s' "$value"
 }
 
 wait_for_registry_integrity() {

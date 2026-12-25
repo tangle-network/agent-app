@@ -1,5 +1,5 @@
 /** GENERATED from @tangle-network/brand/styles/legacy-light.css
- * SHA-256: e9d9635ececc290f7a6923e38094a08de3ccce2deb52478e0deb3b8c9ad4b17b
+ * SHA-256: 70a72c67c714e490c16308dd6a2fb11d839b5a9328ee01ffa913ae5b27aac8ec
  * Run node src/theme/build.mjs --write; do not edit colors or ratios here. */
 export const brandThemes = {
   "light": {
@@ -9,7 +9,7 @@ export const brandThemes = {
     "cardForeground": "230 8.3333% 14.1176%",
     "popover": "0 0% 100%",
     "popoverForeground": "230 8.3333% 14.1176%",
-    "primary": "246.2264 92.1739% 54.902%",
+    "primary": "245.9091 54.5455% 52.549%",
     "primaryForeground": "0 0% 100%",
     "secondary": "240 22.2222% 96.4706%",
     "secondaryForeground": "230 8.3333% 14.1176%",
@@ -34,10 +34,10 @@ export const brandThemes = {
     "canvasRender": {
       "grid": "#d7d9e4",
       "snapGrid": "#5c5d64",
-      "snapGuide": "#3822f6",
+      "snapGuide": "#5144c8",
       "snapPage": "#904f00",
       "snapElement": "#a42227",
-      "selectionStroke": "#3822f6",
+      "selectionStroke": "#5144c8",
       "selectionAnchorFill": "#ffffff",
       "placeholderFill": "#f4f4f8",
       "placeholderStroke": "#d7d9e4",

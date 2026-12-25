@@ -87,7 +87,7 @@ export function VaultTreePanel({ label, treeHeadingId, headerActions, onRefresh,
           </button>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto border-t border-border px-1.5 py-1.5">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border px-1.5">
         {children}
       </div>
     </section>

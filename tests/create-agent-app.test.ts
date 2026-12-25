@@ -119,7 +119,7 @@ describe('create-agent-app scaffolder', () => {
     expect(JSON.stringify(pkg)).not.toMatch(/__[A-Z_]+__/)
   })
 
-  // The starter's own versions are checked before a release: .github/scripts/check-starter-versions.mjs.
+  // A release builds a new project to check the starter's versions: .github/scripts/build-starters.sh.
   it('agent-app is developed against engines its own peer ranges admit', () => {
     const appPkg = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')) as {
       devDependencies: Record<string, string>

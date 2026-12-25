@@ -53,7 +53,9 @@ export {
   type DeleteWorkspaceSectionProps,
 } from './delete-workspace-section'
 export { TimezonePicker, type TimezonePickerProps } from './timezone-picker'
-export { ModelPlanPicker, ModelPlansSection, useModelPlans, type ModelPlan, type ModelPlansDocument } from './model-plans'
+export { ConnectPlans, ModelPlanPicker, ModelPlansSection, useModelPlans, type ModelPlan, type ModelPlanProvider, type ModelPlansDocument } from './model-plans'
+export type { PlanApp, PlanApps, PlanErrand } from './plan-rows'
+export { continuePlanWindow, type PlanSignIn, type PlanSignInNext, type PlanSignInState } from './plan-sign-in'
 
 export { InferenceConnectionPicker, type InferenceConnectionOption, type InferenceSelection } from './inference-connection-picker'
 export { ConnectionEditor, ConnectionSecret, providerSource, type ConnectionSource } from './connection-editor'

@@ -2,6 +2,9 @@
 
 set -euo pipefail
 
+# The run that built this release already checked it.
+[[ "${GITHUB_EVENT_NAME:-}" != workflow_dispatch ]] || exit 0
+
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 SCRIPT="$ROOT/.github/scripts/write-release.sh"
 TMP=$(mktemp -d)
