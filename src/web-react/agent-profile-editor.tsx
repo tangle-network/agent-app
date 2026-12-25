@@ -467,9 +467,9 @@ function AgentProfileEditorView({ className, error, jsonDirty, unsupportedResour
 
       {show.model && <Section title="Model and runtime" description="Defaults for conversations and automations that do not choose their own.">
         <div className={formRow}>
-          {modelField('Default model', 'default', 'Runs when a conversation or automation does not pick a model.')}
-          {config?.harnesses && config.harnesses.length > 0 && <Field label="Harness" htmlFor={`${id}-harness`}
-            info="The agent runtime that runs this profile, such as OpenCode or Codex.">
+          {modelField(config?.smallModel === false ? 'Model' : 'Default model', 'default', 'Runs when a conversation or automation does not pick a model.')}
+          {config?.harnesses && config.harnesses.length > 0 && <Field label="Runs on" htmlFor={`${id}-harness`}
+            info="The coding agent that runs this profile, such as OpenCode or Codex.">
             <HarnessPicker id={`${id}-harness`} variant="field" value={harness ?? ''} onChange={changeHarness}
               available={config.harnesses} defaultOption={{ label: catalog?.defaultLabel ?? 'Product default' }} disabled={editingDisabled} />
           </Field>}
