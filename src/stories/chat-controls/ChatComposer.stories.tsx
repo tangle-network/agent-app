@@ -29,7 +29,7 @@ import {
 
 function useModelPill() {
   const [model, setModel] = useState(DEFAULT_MODEL_ID)
-  return <ModelPicker value={model} onChange={setModel} models={catalogModels} />
+  return <ModelPicker variant="quiet" aria-label="Model" value={model} onChange={setModel} models={catalogModels} />
 }
 
 function Demo({ title, children }: { title: string; children: ReactNode }) {
@@ -427,7 +427,7 @@ export const InlineSessionFooter: Story = {
     const [effort, setEffort] = useState('low')
     return <div className="w-[min(742px,calc(100vw-2rem))]">
       <ChatComposer onSend={() => {}} onAttach={() => {}} onAttachFolder={() => {}}
-        controls={<AgentSessionControls layout="inline" models={catalogModels}
+        controls={<AgentSessionControls models={catalogModels}
           model={model} onModelChange={setModel} harness={harness} onHarnessChange={setHarness}
           effort={effort} onEffortChange={setEffort} />}
       />

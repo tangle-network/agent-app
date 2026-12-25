@@ -14,7 +14,7 @@
  */
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ChatComposer, ComposerModelPicker } from '@tangle-network/ui/chat'
+import { ChatComposer, ChoiceField, type ComposerChoice } from '@tangle-network/ui/chat'
 import {
   AudioLines,
   Clock,
@@ -67,6 +67,7 @@ import {
   optionValueLabel,
 } from './composer-option-controls'
 import { formatModelPrice } from '../web-react/model-picker'
+import { PickerTrigger } from '../web-react/picker-presentation'
 import { ProviderLogo } from '../web-react/provider-logo'
 import type { CatalogModel } from '../runtime/model-catalog'
 import {
@@ -507,6 +508,13 @@ function StudioComposerView({ variant, className, prompt, setPrompt, generate, m
   showModelMenu, laneDown, modelId, chooseModel, pickerModels, laneLabel, modelDisplayName,
   modelUnavailable, triggerBrand, settings, referenceSupported, referenceImageUrl, attachReference,
   removeReference, pickReferenceImage, canSubmit, sendTone, notice }: StudioComposerViewState) {
+  const listed = pickerModels.map((row): ComposerChoice => ({ value: row.id, label: row.name,
+    provider: row.maker ?? row.provider, makerLabel: row.provider, price: formatModelPrice(row), description: row.capability,
+    icon: row.previewUrl ? <img src={row.previewUrl} alt="" data-model-preview className="size-(--tc-mark) rounded object-cover" />
+      : <ProviderLogo provider={row.maker ?? row.provider} size="var(--tc-mark)" /> }))
+  const chosen: ComposerChoice = listed.find(row => !laneDown && row.value === modelId)
+    ?? { value: laneDown ? '' : modelId, label: modelDisplayName, disabled: true,
+      icon: triggerBrand && <ProviderLogo provider={triggerBrand} size="var(--tc-mark)" /> }
   return (
     <ChatComposer value={prompt} onValueChange={setPrompt} onSend={() => void generate()} canSend={canSubmit}
       actionLabel="Generate" actionTone={sendTone} error={notice || undefined}
@@ -533,16 +541,10 @@ function StudioComposerView({ variant, className, prompt, setPrompt, generate, m
         <ComposerBand bandRef={bandRef} resetKey={type}>
           {showModelMenu && (
             <div className="flex-none">
-              <ComposerModelPicker value={laneDown ? '' : modelId} onChange={chooseModel}
-                options={[
-                  ...(laneDown || !pickerModels.some(row => row.id === modelId)
-                    ? [{ value: laneDown ? '' : modelId, label: modelDisplayName, provider: triggerBrand, disabled: true }] : []),
-                  ...pickerModels.map(row => ({ value: row.id, label: row.name,
-                    provider: row.maker ?? row.provider, makerLabel: row.provider, price: formatModelPrice(row),
-                    description: row.capability, icon: row.previewUrl
-                      ? <img src={row.previewUrl} alt="" data-model-preview className="size-(--tc-mark) rounded object-cover" />
-                      : <ProviderLogo provider={row.maker ?? row.provider} size="var(--tc-mark)" /> })),
-                ]} />
+              <ChoiceField value={chosen.value} onChange={chooseModel} options={listed.includes(chosen) ? listed : [chosen, ...listed]}
+                trigger={<PickerTrigger icon={chosen.icon} aria-label={`Model ${chosen.label}`} title={chosen.label} className="[--tc-mark:18px]">
+                  <span className="min-w-0 max-w-48 truncate">{chosen.label}</span>
+                </PickerTrigger>} />
             </div>
           )}
 

@@ -26,7 +26,7 @@ function SandboxApp({ middle = false, agents = false }: { middle?: boolean; agen
   const [agent, setAgent] = useState('builder')
   return <main className={`flex min-h-dvh flex-col bg-[var(--chat-panel)] px-3 pb-4 sm:px-8 ${middle ? 'justify-center' : 'justify-end'}`}>
     <div className="mx-auto w-full max-w-[760px]">
-      <ChatComposer twoRows placeholder="Ask the agent to build something…" onSend={() => {}} controls={<AgentSessionControls panel models={models} model={model} onModelChange={setModel}
+      <ChatComposer twoRows placeholder="Ask the agent to build something…" onSend={() => {}} controls={<AgentSessionControls models={models} model={model} onModelChange={setModel}
         harness={harness} onHarnessChange={setHarness} availableHarnesses={['opencode', 'claude-code', 'codex', 'kimi-code', 'pi']} harnessNote="Another program starts a new chat. This one stays as it is."
         effort={effort} onEffortChange={setEffort} agents={agents ? { value: agent, onChange: setAgent, onNew: () => {}, options: [
           { value: 'builder', label: 'Builder', description: 'Builds and runs apps' }, { value: 'reviewer', label: 'Code reviewer', description: 'Reads a change before it lands' }] } : undefined} />} />

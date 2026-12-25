@@ -1,4 +1,4 @@
-import { ComposerAgentTiles, type ComposerChoice } from '@tangle-network/ui/chat'
+import { ChoiceList, type ComposerChoice } from '@tangle-network/ui/chat'
 import type { AgentProfilePickerProps } from '@tangle-network/sandbox-ui/chat'
 
 export interface AgentProfileChoicesProps extends Pick<AgentProfilePickerProps, 'value' | 'profiles' | 'onChange' | 'disabled' | 'locked' | 'lockReason' | 'onNewChat'> {
@@ -34,7 +34,7 @@ export function AgentProfileChoices({ value, profiles, onChange, disabled, locke
   }
   if (!profiles.length) return <p role="status">No profiles available.</p>
   return <fieldset disabled={disabled} aria-label={label}>
-    <ComposerAgentTiles agents={profiles.map(profile => withAgentPicture({ value: profile.id, label: profile.name }))}
+    <ChoiceList kind="agent" options={profiles.map(profile => withAgentPicture({ value: profile.id, label: profile.name, disabled }))}
       value={value} onChange={onChange} />
   </fieldset>
 }

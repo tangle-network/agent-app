@@ -12,7 +12,7 @@ type Story = StoryObj
 // The workspace fills the page; under the default centred layout it shrank to the width of its sidebar.
 export const InChat: Story = { parameters: { layout: 'fullscreen' }, render: () => <ChatWorkspace /> }
 
-/** Open session settings, find Claude Code to see why it is unavailable, then choose Pi. */
+/** Open the panel, then the model and the program it works in, find Claude Code to see why it is unavailable, then choose Pi. */
 function SearchableHarnesses() {
   const [harness, choose] = useState<Harness>('opencode')
   const [model, select] = useState(DEFAULT_MODEL_ID)
@@ -64,7 +64,7 @@ function OneAgentsModes() {
     harnessNote="Another agent starts a new chat. This one stays as it is." modeMoveNote="Starts a new chat"
     modesFor={id => id === 'openai/gpt-6.3-astra' ? astraModes : []} mode={mode} onModeChange={setMode} />
 }
-/** Open the settings on OpenCode and choose Ultra, which only Codex has: the agent changes to Codex. Then turn on Persistent. */
+/** Open the panel on OpenCode and choose Ultra, which only Codex has: the agent changes to Codex. Then turn on Persistent. */
 export const ModesOfOneAgent: Story = { render: () => <OneAgentsModes /> }
 
 const collections = ['Drafts', 'Saved'] as const

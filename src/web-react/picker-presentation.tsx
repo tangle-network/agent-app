@@ -123,3 +123,18 @@ export function quietPickerTriggerClass({ interactive = true }: { interactive?: 
     ? `${QUIET_PICKER_TRIGGER_BASE} ${QUIET_PICKER_TRIGGER_INTERACTIVE}`
     : `${QUIET_PICKER_TRIGGER_BASE} cursor-default`
 }
+
+/** The small button that opens a list in place of its field, or none when the field itself is what opens it. */
+export function ownPickerTrigger({ variant, current, content, id, disabled, ...labels }: Pick<PickerTriggerProps, 'id' | 'disabled' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'> & {
+  variant?: PickerVariant
+  /** The name of what is chosen. */
+  current: string
+  content?: ReactNode
+}) {
+  if (content == null && variant !== 'chip' && variant !== 'quiet') return undefined
+  return <PickerTrigger variant={variant} id={id} disabled={disabled} title={current}
+    className={variant === 'quiet' ? quietPickerTriggerClass({ interactive: !disabled }) : undefined}
+    aria-label={labels['aria-label']} aria-labelledby={labels['aria-labelledby']} aria-describedby={labels['aria-describedby']}>
+    {content ?? <span className="min-w-0 truncate">{current}</span>}
+  </PickerTrigger>
+}

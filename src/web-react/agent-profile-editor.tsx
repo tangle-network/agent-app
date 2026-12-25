@@ -7,7 +7,7 @@ import { Field, fieldMessageId, TooltipProvider } from '@tangle-network/ui/primi
 import { isModelCompatibleWithHarness, snapModelToHarness, type Harness } from '../harness'
 import type { CatalogModel } from '../runtime/model-catalog'
 import { publicHttpsUrlProblem, readSkillFrontmatter, type GitHubSourceCheck, type ProfileEditorGitHubPort, type ProfileEditorMcpPort } from '../profile-editor'
-import { ThinkingPicker } from '@tangle-network/ui/chat'
+import { ThinkingLine } from '@tangle-network/ui/chat'
 import { ModelPicker, type EffortLevel, type ModelPickerProps } from './controls'
 import { HarnessPicker, harnessLabel } from './agent-session-controls'
 import type { AgentProfileRegistryPort } from './agent-profile-registry'
@@ -33,7 +33,7 @@ export interface AgentProfileEditorSaveState {
 }
 
 /** The model catalog the selectors offer: the same list the product's chat composer uses. */
-export interface AgentProfileEditorModelCatalog extends Pick<ModelPickerProps, 'groups' | 'footer' | 'noMatches' | 'renderProviderBadge'> {
+export interface AgentProfileEditorModelCatalog extends Pick<ModelPickerProps, 'groups' | 'noMatches' | 'renderProviderBadge'> {
   models: CatalogModel[]
   loading?: boolean
   error?: string | null
@@ -359,7 +359,7 @@ function useAgentProfileEditorViewState({ value, onChange, disabled = false, cla
       {catalog
         ? <ModelPicker id={fieldId} variant="field" value={current} onChange={next => model({ ...value.model, [field]: next || undefined })}
           models={offeredModels} loading={catalog.loading} error={catalog.error} onRetry={catalog.onRetry} disabled={editingDisabled}
-          groups={catalog.groups} footer={catalog.footer} noMatches={catalog.noMatches} renderProviderBadge={catalog.renderProviderBadge}
+          groups={catalog.groups} noMatches={catalog.noMatches} renderProviderBadge={catalog.renderProviderBadge}
           defaultOption={{ label: catalog.defaultLabel ?? 'Product default' }} />
         : <Input id={fieldId} size="compact" value={current} disabled={editingDisabled} placeholder="provider/model" {...noAutofill}
           onChange={event => model({ ...value.model, [field]: event.target.value || undefined })} />}
@@ -473,13 +473,11 @@ function AgentProfileEditorView({ className, error, jsonDirty, unsupportedResour
             <HarnessPicker id={`${id}-harness`} variant="field" value={harness ?? ''} onChange={changeHarness}
               available={config.harnesses} defaultOption={{ label: catalog?.defaultLabel ?? 'Product default' }} disabled={editingDisabled} />
           </Field>}
-          <Field label="Thinking" htmlFor={`${id}-thinking`} info="How hard the agent thinks before answering. Auto lets the agent decide.">
-            <ThinkingPicker id={`${id}-thinking`} modelLabel={selectedModel?.name ?? value.model?.default ?? 'The default model'} disabled={editingDisabled}
-              auto stops={thinkingStops} harness={harness} harnessLabel={harness && harnessLabel(harness)}
-              model={selectedModel ? { id: selectedModel.id, supportsReasoning: selectedModel.supportsReasoning, efforts: selectedModel.reasoningEfforts } : undefined}
-              wish={value.model?.reasoningEffort ?? 'auto'}
-              onWishChange={level => model({ ...value.model, reasoningEffort: level === 'auto' ? undefined : level as NonNullable<AgentProfile['model']>['reasoningEffort'] })} />
-          </Field>
+          <ThinkingLine modelLabel={selectedModel?.name ?? value.model?.default ?? 'The default model'} disabled={editingDisabled}
+            auto stops={thinkingStops} harness={harness} harnessLabel={harness && harnessLabel(harness)}
+            model={selectedModel ? { id: selectedModel.id, supportsReasoning: selectedModel.supportsReasoning, efforts: selectedModel.reasoningEfforts } : undefined}
+            wish={value.model?.reasoningEffort ?? 'auto'}
+            onWishChange={level => model({ ...value.model, reasoningEffort: level === 'auto' ? undefined : level as NonNullable<AgentProfile['model']>['reasoningEffort'] })} />
           {config?.smallModel !== false && modelField('Small model', 'small', 'A faster model for short tasks such as titles and summaries.')}
         </div>
         {modelNotice && <StatusLine tone="neutral">{modelNotice}</StatusLine>}

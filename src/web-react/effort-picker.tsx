@@ -1,6 +1,5 @@
-import { Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@tangle-network/ui/primitives'
+import { Progress } from '@tangle-network/ui/primitives'
 import { thinkingStopLabel } from '@tangle-network/ui/chat'
-import type { PickerVariant } from './picker-presentation'
 
 /** An engine level id and the name shown for it. */
 export interface EffortLevel {
@@ -15,11 +14,11 @@ export const effortLevelLabel = (id: string): string => thinkingStopLabel(id)
 export const effortLevelsFromIds = (ids: readonly string[]): readonly EffortLevel[] =>
   ids.map(id => ({ id, label: thinkingStopLabel(id) }))
 
-/** @deprecated The agent and model decide the levels; see ThinkingPicker from `@tangle-network/ui/chat`. Remove in 5.0.0. */
+/** @deprecated The agent and model decide the levels; see ThinkingLine from `@tangle-network/ui/chat`. Remove in 5.0.0. */
 export const DEFAULT_EFFORT_LEVELS: readonly EffortLevel[] = effortLevelsFromIds(['off', 'low', 'medium', 'high'])
 
 /** The declared levels, plus `value` under its own name when they omit it, so a session's real depth never reads as another level.
- *  @deprecated Used by EffortPicker. Remove in 5.0.0. */
+ *  @deprecated ThinkingLine from `@tangle-network/ui/chat` keeps a level its list omits. Remove in 5.0.0. */
 export function reconcileEffortLevels(
   value: string,
   levels: readonly EffortLevel[] = DEFAULT_EFFORT_LEVELS,
@@ -69,45 +68,4 @@ export function effortMeterFill(
 /** @deprecated The shared composer displays thinking strength. Kept for standalone forms until 5.0.0. */
 export function EffortMeter({ fill, className }: { fill: number; className?: string }) {
   return <Progress aria-hidden="true" value={fill} max={EFFORT_METER_SEGMENTS} className={className ?? 'h-1 w-5'} />
-}
-
-export interface EffortPickerProps {
-  value: string
-  onChange: (id: string) => void
-  /** Selectable levels (engine id + user-facing label). Defaults to the plain
-   *  reasoning-effort vocabulary; override to relabel without changing the ids
-   *  the runtime receives.
-   *
-   *  A list that omits the current `value` is not a rendering error the picker
-   *  papers over: `value` is reconciled INTO the rendered list under its own
-   *  name (see {@link reconcileEffortLevels}), because a control must report
-   *  the depth the session is running at and never some other list entry. */
-  levels?: readonly EffortLevel[]
-  /** Prefix shown before the active level on the pill — the "what is this"
-   *  context the bare value lacked. Default "Reasoning effort". Pass '' to
-   *  hide it. */
-  label?: string
-  /** Fill the container instead of shrink-wrapping — opt-in, default `false`;
-   *  see {@link pickerRootClass} for when and why. */
-  fullWidth?: boolean
-  /** Trigger treatment — see {@link PickerVariant}. Default `chip`. */
-  variant?: PickerVariant
-  /** Disable the trigger and close an open menu; does not change the value. */
-  disabled?: boolean
-  /** Associations belong to the trigger button, for a picker labelled by a form field. */
-  id?: string
-  'aria-describedby'?: string
-}
-
-/** @deprecated Use ThinkingPicker from `@tangle-network/ui/chat` with the harness and model. Remove in 5.0.0. */
-export function EffortPicker({ value, onChange, levels, label = 'Reasoning effort', id, disabled, fullWidth, variant,
-  'aria-describedby': describedBy }: EffortPickerProps) {
-  return <Select value={value} onValueChange={onChange} disabled={disabled}>
-    <SelectTrigger id={id} aria-label={id ? undefined : label || 'Thinking'} aria-describedby={describedBy}
-      size="sm" className={fullWidth || variant === 'field' ? 'w-full' : 'w-auto'}>
-      <SelectValue placeholder="Choose a level" />
-    </SelectTrigger>
-    <SelectContent>{reconcileEffortLevels(value, levels).filter(level => level.id).map(level =>
-      <SelectItem value={level.id} key={level.id}>{level.label}</SelectItem>)}</SelectContent>
-  </Select>
 }

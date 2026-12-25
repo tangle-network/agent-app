@@ -21,22 +21,23 @@ it('offers coding agents in the same list as models, with why one cannot run', (
   expect(onChange).toHaveBeenCalledWith('')
 })
 
-it('names the one agent of a chat, and offers another only where the host takes one', () => {
+it('names the one agent of a chat, and offers a list of them only where the host takes one more', () => {
   const controls = (onNew?: () => void) => <AgentSessionControls models={[{ id: 'openai/gpt-5.2', name: 'GPT-5.2', provider: 'openai', supportsTools: true, supportsReasoning: true, featured: true }]} model="openai/gpt-5.2"
     onModelChange={() => {}} harness="codex" onHarnessChange={() => {}} effort="auto" onEffortChange={() => {}}
     agents={{ options: [{ value: 'keeper', label: 'Keeper of notes' }], value: 'keeper', onChange: () => {}, onNew }} />
   const { rerender } = render(controls())
   fireEvent.click(screen.getByRole('button', { name: /^Agent Keeper of notes, model GPT-5.2/ }))
-  expect(screen.getByRole('button', { name: 'Model GPT-5.2' })).toBeTruthy()
-  expect(screen.queryByRole('radio', { name: 'Keeper of notes' })).toBeNull()
+  expect(document.querySelector('[data-opens="model"]')?.textContent).toContain('GPT-5.2')
+  expect(document.querySelector('[data-opens="agent"]')).toBeNull()
   rerender(controls(() => {}))
-  expect(screen.getByRole('radio', { name: 'Keeper of notes' })).toBeTruthy()
+  fireEvent.click(document.querySelector('[data-opens="agent"]')!)
+  expect(screen.getByRole('option', { name: /^Keeper of notes/ }).getAttribute('aria-checked')).toBe('true')
 })
 
 it('opens one panel that keeps the harness and model coherent, and locks the harness with its reason', () => {
   const onModelChange = vi.fn(), onHarnessChange = vi.fn()
   const row = (id: string, name: string, provider: string, read: string) => ({ id, name, provider, supportsTools: true, supportsReasoning: true, featured: true, pricing: { prompt: read, completion: read } })
-  const controls = (harnessLockReason?: string) => <AgentSessionControls panel models={[row('zai/glm-5.3', 'GLM 5.3', 'zai', '0.0000006'), row('anthropic/claude-opus-5-5', 'Claude Opus 5.5', 'anthropic', '0.000005')]}
+  const controls = (harnessLockReason?: string) => <AgentSessionControls models={[row('zai/glm-5.3', 'GLM 5.3', 'zai', '0.0000006'), row('anthropic/claude-opus-5-5', 'Claude Opus 5.5', 'anthropic', '0.000005')]}
     model="zai/glm-5.3" onModelChange={onModelChange} harness="opencode" onHarnessChange={onHarnessChange} availableHarnesses={['opencode', 'claude-code']} harnessLockReason={harnessLockReason}
     effort="medium" onEffortChange={() => {}} />
   const { container, rerender } = render(controls('This chat stays on OpenCode'))

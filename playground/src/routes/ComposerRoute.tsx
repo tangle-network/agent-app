@@ -57,15 +57,12 @@ export function ComposerRoute() {
   const [railModel, setRailModel] = useState(models[0]!.id)
   const [railHarness, setRailHarness] = useState<Harness>('claude-code')
   const [railEffort, setRailEffort] = useState('medium')
-  const [compactModel, setCompactModel] = useState(models[0]!.id)
-  const [compactHarness, setCompactHarness] = useState<Harness>('claude-code')
-  const [compactEffort, setCompactEffort] = useState('medium')
   const [phoneModel, setPhoneModel] = useState(models[0]!.id)
   const [phonePlan, setPhonePlan] = useState(false)
   const [phoneHarness, setPhoneHarness] = useState<Harness>('claude-code')
   const [phoneEffort, setPhoneEffort] = useState('medium')
   const pill = (
-    <ModelPicker value={model} onChange={setModel} models={models} />
+    <ModelPicker variant="quiet" aria-label="Model" value={model} onChange={setModel} models={models} />
   )
 
   const pendingFiles: ComposerFile[] = [
@@ -178,8 +175,8 @@ export function ComposerRoute() {
           </div>
         </Demo>
 
-        <Demo title="Host scroll rail (inline) — model, backend, thinking">
-          <HostScrollRail label="rail-inline">
+        <Demo title="Host scroll rail — the button for who answers">
+          <HostScrollRail label="rail">
             <AgentSessionControls
               models={models}
               model={railModel}
@@ -188,21 +185,6 @@ export function ComposerRoute() {
               onHarnessChange={setRailHarness}
               effort={railEffort}
               onEffortChange={setRailEffort}
-            />
-          </HostScrollRail>
-        </Demo>
-
-        <Demo title="Host scroll rail (compact) — model + settings gear">
-          <HostScrollRail label="rail-compact">
-            <AgentSessionControls
-              layout="compact"
-              models={models}
-              model={compactModel}
-              onModelChange={setCompactModel}
-              harness={compactHarness}
-              onHarnessChange={setCompactHarness}
-              effort={compactEffort}
-              onEffortChange={setCompactEffort}
             />
           </HostScrollRail>
         </Demo>

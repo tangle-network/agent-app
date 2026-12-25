@@ -11,8 +11,7 @@
  * closing.
  */
 
-import { ComposerModelPicker } from "@tangle-network/ui/chat";
-import { composerModelOptions } from "../web-react/model-picker";
+import { ModelPicker } from "../web-react/model-picker";
 import { focusRing } from "@tangle-network/ui/utils";
 import {
   AlertCircle,
@@ -668,8 +667,10 @@ function AssistantPanelView({ layout, onClose, toggleRef, shownBalance, formatMo
           accept={composerAttachments?.accept}
           trailing={
             pickerModels.length > 0 ? (
-              <ComposerModelPicker
-                {...composerModelOptions(pickerModels, pickerValue)}
+              <ModelPicker
+                variant="quiet"
+                aria-label={`Model ${pickerModels.find((row) => row.id === pickerValue)?.name ?? pickerValue}`}
+                models={pickerModels}
                 value={pickerValue}
                 onChange={(id) =>
                   chat.setModel(nextModelSelection(id, models.default))

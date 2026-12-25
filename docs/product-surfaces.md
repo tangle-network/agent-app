@@ -466,7 +466,7 @@ The ruler, track lanes, and time grid make timing visible before playback.
 
 ## Feature families (same lens, shorter)
 
-### Model and thinking pickers (`ModelPicker`, `ThinkingPicker`)
+### Model and thinking pickers (`AgentSessionControls`, `ModelPicker`)
 - **Purpose / goal:** let the user choose *how capable* and *how hard-thinking*
   the agent is for this turn, without leaving the input row.
 - **First impression we want:** "I can see which model is active and switch it in
@@ -849,7 +849,7 @@ The form uses one type size (14px; section titles 16px), one control height (`--
 info tip, and a short sentence appears only when the person needs it to fill the field in. Schema paths
 and implementation notes do not appear in the form. Copy specific to one source, such as GitHub,
 appears only while that source is selected. Model, harness, and thinking fields reuse `ModelPicker`
-and `HarnessPicker` with `variant="field"`, and `ThinkingPicker` from `@tangle-network/ui/chat`; they are never text inputs.
+and `HarnessPicker` with `variant="field"`, and `ThinkingLine` from `@tangle-network/ui/chat`; they are never text inputs.
 
 The viewer shows model hints, instructions, tool policy, MCP aliases, and declared resources.
 It does not claim that a resource loaded or a model served a request.
