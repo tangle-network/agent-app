@@ -17,8 +17,9 @@ function make(name, pin, port) {
   const project = join(scratch, name)
   execFileSync(process.execPath, [join(repo, 'create-agent-app/index.mjs'), project, '--name', name], { stdio: 'pipe' })
   const policy = join(project, 'pnpm-workspace.yaml'), text = readFileSync(policy, 'utf8')
-  if (text.includes('@pierre/diffs')) throw new Error('The starter still pins @pierre/diffs')
-  if (pin) writeFileSync(policy, text.replace('overrides:\n', `overrides:\n  '@pierre/diffs': ${pin}\n`))
+  const line = `  '@tangle-network/sandbox-ui>@pierre/diffs': 1.7.3\n`
+  if (!text.includes(line)) throw new Error('The starter does not give sandbox-ui 1.7.3')
+  if (!pin) writeFileSync(policy, text.replace(line, ''))
   run(project, 'install', '--strict-peer-dependencies')
   const copies = readdirSync(join(project, 'node_modules/.pnpm')).filter(dir => dir.startsWith('@pierre+diffs@')).map(dir => dir.split('_')[0])
   let build = 'ok'
