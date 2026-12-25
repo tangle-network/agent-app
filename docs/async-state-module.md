@@ -118,6 +118,17 @@ return <Conversation thread={thread} />
 `renderLoading` / `renderError` / `renderIdle` are typed to return an element, and a nullish return at runtime falls back to the built-in block rather than rendering nothing — the escape hatch cannot reopen the defect.
 Only `ready` reaches `children`, and it hands over the value, so the ready branch cannot be entered without data.
 
+`couldNotRead="The messages could not be read."` turns the error branch into the shared `FailedRead` notice: that sentence, why in plain words instead of the raw message, and tries of its own after growing waits when the failure can pass (no answer, a 408, 425 or 429, or a 5xx).
+It waits out `Retry-After`, and stops on a refusal that names the reader or the record.
+
+A screen that polls keeps its last good value beside the failure, so it renders `FailedRead` itself:
+
+```tsx
+{failure && <FailedRead failure={failure} retry={retry}>The newest activity could not be read.</FailedRead>}
+```
+
+Build `failure` with `readFailure(error, url)`, set `nextAt` when the poll has its next read planned, and pass `repair` when nothing else will read again.
+
 ## The write anti-pattern: "Saved" on a 404
 
 ```tsx
@@ -168,13 +179,15 @@ A hand-written `{ succeeded: true }` is not one either — it lands on `failed` 
 | --- | --- |
 | `useAsyncResource(options)` | The five-state machine. Returns the state union with `retry` on every variant. |
 | `AsyncView` | Renders the branch the state is in. `empty` is a required prop. |
+| `FailedRead` | The notice for a read that failed: what, why, whether it is still being tried, and Try again. |
+| `readFailure` / `readFailureReason` / `canRepairRead` / `readRepairWait` | The facts of a failure, their plain words, and when reading again can help. |
 | `useConfirmedMutation(options)` | The write machine. Returns `{ state, run, reset }`. |
 | `MutationStatus` | The write's status line — "Saved" renders only from `succeeded`. |
 | `requireOk` / `readOkJson` | Response readers that turn a non-ok status into a throw. |
 | `confirmWrite` / `confirmResponse` / `confirmJson` / `rejectWrite` | The only builders of a write outcome. |
 | `isConfirmedWrite` | The brand check, for code composing its own outcomes. |
 | `defaultIsEmpty` / `resolveAsyncValue` / `asyncErrorMessage` | The pure rules, for non-React callers and tests. |
-| `AsyncRequestError` | Thrown by `requireOk`; carries `status`, `statusText`, `url`, `body`. |
+| `AsyncRequestError` | Thrown by `requireOk`; carries `status`, `statusText`, `url`, `body`, `retryAfterMs`. |
 
 ### Options that matter
 
