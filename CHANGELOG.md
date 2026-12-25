@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.238
+
+- test: check a turn outlives its browser in seconds, not 40 (#1879)
+
 ## 4.0.237
 
 - Show chat list times on the reader's own clock (#1877)
