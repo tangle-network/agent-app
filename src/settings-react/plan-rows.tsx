@@ -32,9 +32,8 @@ export interface PlanErrand {
   note?: string
   /** The plans that end the wait. They come first, and the others fold away. */
   providers?: readonly string[]
-  /** Shown once connected, while `done` runs: "Taking you back to your play…" Unset with `adding` where another list on the
-   *  page shows the plan: its row here goes the moment that list has it, and what `done` says is only read aloud. */
-  after?: string
+  /** Shown once connected, while `done` runs: "Taking you back to your play…" */
+  after: string
   /** The button on a plan that is already connected: "Use this plan". */
   use?: string
   /** Resolves with a sentence to leave there, when the person stays on this page: "Disco can use it now." */
@@ -250,13 +249,12 @@ const INSET = ' @min-[34rem]/plans:pl-[54px]'
  *  long word would break in two. */
 function PlanTile({ provider, flow }: { provider: ModelPlanProvider; flow: PlanSignInFlow }) {
   const more = [provider.account, provider.note].filter(Boolean)
-  const tile = <Button type="button" variant="bare" data-plan-first aria-label={'Connect ' + provider.label + (provider.runs ? '. ' + provider.runs : '')}
+  const tile = <Button type="button" variant="bare" data-plan-first aria-label={'Connect ' + provider.label}
     className="flex min-h-16 w-full min-w-0 flex-col items-start gap-2 rounded-xl bg-[var(--state-hover)] p-3 text-left hover:bg-[var(--state-selected)] active:bg-[var(--state-pressed)] @min-[24rem]/plans:flex-row @min-[24rem]/plans:items-center @min-[24rem]/plans:gap-3"
     // A double click is one press. Its second half would land on whichever tile moved under the pointer.
     onClick={event => { if (event.detail < 2) flow.connect(provider) }}>
     <span aria-hidden className="grid size-[32px] shrink-0 place-items-center"><ProviderLogo provider={providerMark(provider.id)} size={32}/></span>
-    <span className="min-w-0 text-sm font-medium leading-5 text-foreground [overflow-wrap:anywhere]">{provider.label}
-      {provider.runs && <span className="block font-normal text-muted-foreground">{provider.runs}</span>}</span>
+    <span className="min-w-0 text-sm font-medium leading-5 text-foreground [overflow-wrap:anywhere]">{provider.label}</span>
   </Button>
   return <li data-plan={provider.id} className="flex min-w-0">{more.length
     ? <Tooltip><TooltipTrigger asChild {...hint}>{tile}</TooltipTrigger><TooltipContent>{more.map(line => <p key={line}>{line}</p>)}</TooltipContent></Tooltip> : tile}</li>
@@ -279,7 +277,7 @@ function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; ste
     <div className="min-w-0">
       <h3 className="text-base font-semibold leading-6 text-foreground [overflow-wrap:anywhere]">{provider.label}</h3>
       <StepLine step={step} provider={provider}/>
-      {step.at !== 'connected' && [provider.runs, provider.note].map(line => line && <p key={line} className={TEXT + ' text-muted-foreground'}>{line}</p>)}
+      {step.at !== 'connected' && provider.note && <p className={TEXT + ' text-muted-foreground'}>{provider.note}</p>}
     </div>
     <div className={'flex items-center justify-end gap-1.5' + (active ? BELOW : '')}>
       <RowActions step={step} provider={provider} flow={flow}/>
@@ -370,8 +368,6 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
   const ending_ = useRef(false)
   const { flow, active, connection, step, providers } = usePlanFlow(plans, data, (provider, planId) => setJoined({ provider, planId, before: data.plans }))
   const done = errand?.done, after = errand?.after ?? ''
-  /** Another list on the page shows the plan and the person stays, so nothing of it is left here. */
-  const handsOver = adding && errand?.after === undefined
   const end = useCallback(async (planId: string) => {
     if (!done || ending_.current) return
     ending_.current = true
@@ -383,15 +379,14 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
     } catch (error) { setEnding({ said: error instanceof Error && error.message ? error.message : 'That didn’t work.', failed: true }) }
     finally {
       ending_.current = false
-      // The other list shows the plan from here on, so its row goes and focus stays with this one. A row handed over is gone
-      // by now, and the next plan may be on its way.
-      if (adding && !handsOver) {
+      // The other list shows the plan from here on, so its row goes and focus stays with this one.
+      if (adding) {
         const held = document.activeElement === document.body || root.current?.contains(document.activeElement)
         flow.cancel()
         if (held) root.current?.focus({ preventScroll: true })
       }
     }
-  }, [done, after, adding, handsOver, flow])
+  }, [done, after, adding, flow])
   // A plan that was just connected ends the wait by itself, once the list confirms it.
   // The list from before may hold another account at the same vendor, so only the next one can name the new plan.
   const read = joined && joined.before !== data.plans ? data.plans : [], theirs = read.filter(plan => plan.provider === joined?.provider)
@@ -399,17 +394,17 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
     : theirs.find(plan => !joined?.before.some(({ id }) => id === plan.id)) ?? theirs[0]
   const fits = adding || !errand?.providers || (!!joined && errand.providers.includes(joined.provider))
   const joinedId = joinedPlan?.id
-  // The list has the plan, so its sign-in is over and its row gives way before either is painted. In a dialog that only adds, `end` says when.
-  useLayoutEffect(() => { if (joinedId && (!adding || handsOver)) flow.cancel() }, [joinedId, adding, handsOver, flow])
+  // The list has the plan, so its sign-in is over and its row gives way before either is painted. Where another list has it, `end` says when.
+  useLayoutEffect(() => { if (joinedId && !adding) flow.cancel() }, [joinedId, adding, flow])
   useEffect(() => {
     if (!joinedId || !done || !fits) return
     // Long enough to see the plan connected before the page moves on.
     const timer = setTimeout(() => {
       setJoined(undefined)
       void end(joinedId)
-    }, handsOver ? 0 : 900)
+    }, 900)
     return () => clearTimeout(timer)
-  }, [joinedId, done, fits, handsOver, end])
+  }, [joinedId, done, fits, end])
   // A step can take away the button that had focus. Hand it to the row's next one, or back to the tile once it is over.
   const stepKey = [active, providers.find(({ id }) => id === active)?.how, step.at, step.at === 'waiting' && [step.blocked, step.back, step.field], joinedId].join()
   const last = useRef<{ active: string | null; connection?: string }>({ active: null })
@@ -458,7 +453,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
       {errand.said && <p className="text-base leading-6 text-foreground [overflow-wrap:anywhere]">{errand.said}</p>}
       {errand.note && <p className={TEXT + ' text-muted-foreground'}>{errand.note}</p>}
     </div>}
-    <p role="status" className={ending && !ending.failed && !handsOver ? 'text-sm text-foreground' : 'sr-only'}>
+    <p role="status" className={ending && !ending.failed ? 'text-sm text-foreground' : 'sr-only'}>
       {ending && !ending.failed ? ending.said : joinedPlan ? joinedPlan.displayName + ' is connected.' : ''}</p>
     {ending?.failed && <p role="alert" className="text-sm text-[color:var(--surface-danger-text)]">{ending.said}</p>}
     {(!!shown.length || !!asked.length || going) && <ul aria-label="Your plans" className={LIST}>
