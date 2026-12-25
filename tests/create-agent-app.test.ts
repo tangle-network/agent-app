@@ -119,15 +119,11 @@ describe('create-agent-app scaffolder', () => {
     expect(JSON.stringify(pkg)).not.toMatch(/__[A-Z_]+__/)
   })
 
-  it('template engine pins satisfy agent-app peerDependencies (drift gate)', () => {
+  // The starter's own versions are checked before a release: .github/scripts/check-starter-versions.mjs.
+  it('agent-app is developed against engines its own peer ranges admit', () => {
     const appPkg = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')) as {
       devDependencies: Record<string, string>
       peerDependencies: Record<string, string>
-      peerDependenciesMeta?: Record<string, { optional?: boolean }>
-    }
-    const gen = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf8')) as {
-      peerDependencies: Record<string, string>
-      devDependencies: Record<string, string>
     }
     for (const [name, peerRange] of Object.entries(appPkg.peerDependencies)) {
       if (!name.startsWith('@tangle-network/')) continue
@@ -142,36 +138,6 @@ describe('create-agent-app scaffolder', () => {
       expect(
         minimumVersionGte(devRange as string, peerRange),
         `${name}: we build against ${devRange} but advertise the peer floor ${peerRange}`,
-      ).toBe(true)
-    }
-    // Every engine peer the template pins must be pinned to agent-app's own range.
-    for (const [name, range] of Object.entries(gen.peerDependencies)) {
-      if (!name.startsWith('@tangle-network/')) continue
-      expect(appPkg.peerDependencies[name], `template pins ${name} but it is not an agent-app peer`).toBeTruthy()
-      expect(
-        minimumVersionGte(range, appPkg.peerDependencies[name] as string),
-        `template pins ${name}@${range}, below agent-app's peer floor ${appPkg.peerDependencies[name]}`,
-      ).toBe(true)
-    }
-    // Every REQUIRED engine peer of agent-app must be declared by the template —
-    // an omission is exactly the class of bug that shipped (missing agent-runtime).
-    for (const [name, range] of Object.entries(appPkg.peerDependencies)) {
-      if (!name.startsWith('@tangle-network/')) continue
-      if (appPkg.peerDependenciesMeta?.[name]?.optional) continue
-      expect(gen.peerDependencies[name], `agent-app requires peer ${name}@${range}; the template omits it`).toBeTruthy()
-      expect(
-        minimumVersionGte(gen.peerDependencies[name] as string, range),
-        `agent-app requires peer ${name}@${range}; the template pins ${gen.peerDependencies[name]}`,
-      ).toBe(true)
-    }
-    // Each pinned engine peer must come with a devDependency that installs a
-    // version meeting the peer floor (otherwise `pnpm install` warns/underserves).
-    for (const [name, peerRange] of Object.entries(gen.peerDependencies)) {
-      const dev = gen.devDependencies[name]
-      expect(dev, `${name} has a peer pin but no devDependency to install it`).toBeTruthy()
-      expect(
-        minimumVersionGte(dev as string, peerRange),
-        `${name} devDependency ${dev} is below the peer floor ${peerRange}`,
       ).toBe(true)
     }
   })
