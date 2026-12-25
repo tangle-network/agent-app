@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.237
+
+- Show chat list times on the reader's own clock (#1877)
+- Quote a refusal without a coloured strip (#1876)
+
 ## 4.0.236
 
 - Load the assistant's panel when somebody wants it, with a message box at once (#1871)
