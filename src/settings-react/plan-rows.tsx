@@ -238,18 +238,16 @@ function Apps({ plan, apps }: { plan: ModelPlan; apps: PlanApps }) {
 }
 
 const LIST = 'grid min-w-0 gap-1'
-/** No fill, at any step: logos, words and tiles then start at one edge, the list's own, and nothing shifts as a plan connects. */
-const ROW = 'grid min-w-0 scroll-my-20 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 py-3 outline-none'
-/** Below the words on a phone, from the logo's edge: beside them, the name and the buttons would both be cut. */
+const ROW = 'grid min-w-0 scroll-my-20 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 rounded-xl p-3 outline-none transition-colors motion-reduce:transition-none data-[active=true]:bg-[var(--state-hover)]'
+/** Below the words on a phone, from the row's own edge: beside them, the name and the buttons would both be cut. */
 const BELOW = ' flex-wrap @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start'
 const INSET = ' @min-[34rem]/plans:pl-13.5'
 
-/** A plan that is not connected. The whole tile is the button. On a phone the name is below the logo: beside it, a name of one
- *  long word would break in two. */
+/** A plan that is not connected. The whole tile is the button. */
 function PlanTile({ provider, flow }: { provider: ModelPlanProvider; flow: PlanSignInFlow }) {
   const more = [provider.account, provider.note].filter(Boolean)
   const tile = <Button type="button" variant="bare" data-plan-first aria-label={'Connect ' + provider.label}
-    className="flex min-h-16 w-full min-w-0 flex-col items-start gap-2 rounded-xl bg-[var(--state-hover)] p-3 text-left hover:bg-[var(--state-selected)] active:bg-[var(--state-pressed)] @min-[24rem]/plans:flex-row @min-[24rem]/plans:items-center @min-[24rem]/plans:gap-3"
+    className="flex min-h-16 w-full min-w-0 items-center gap-3 rounded-xl bg-[var(--state-hover)] p-3 text-left hover:bg-[var(--state-selected)] active:bg-[var(--state-pressed)]"
     // A double click is one press. Its second half would land on whichever tile moved under the pointer.
     onClick={event => { if (event.detail < 2) flow.connect(provider) }}>
     <span aria-hidden className="grid size-8 shrink-0 place-items-center"><ProviderLogo provider={providerMark(provider.id)} size={32}/></span>
@@ -267,7 +265,7 @@ function PlanTiles({ label, providers, flow }: { label: string; providers: Model
     {!!free.length && <ul aria-label={label} className={TILES}>{free.map(provider => <PlanTile key={provider.id} provider={provider} flow={flow}/>)}</ul>}
   </>
 }
-const TILES = 'grid min-w-0 grid-cols-2 gap-2 @min-[32rem]/plans:grid-cols-3'
+const TILES = 'grid min-w-0 grid-cols-2 gap-2 @min-[30rem]/plans:grid-cols-3'
 
 function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; step: PlanStep; flow: PlanSignInFlow }) {
   const active = step.at !== 'idle' && step.at !== 'connected'
@@ -313,7 +311,7 @@ function ConnectedRow({ provider, plan, plans, step, flow, apps, errand, onUse, 
         onConfirm={() => plans.revoke(plan.id)}/>}
     </div>
     <StepBody step={step} provider={provider} flow={flow} plan={plan}/>
-    {apps && !key && <div className="col-span-full min-w-0 pl-13.5"><Apps plan={plan} apps={apps}/></div>}
+    {apps &&!key && <div className="col-span-full min-w-0 pl-13.5"><Apps plan={plan} apps={apps}/></div>}
   </li>
 }
 
@@ -448,20 +446,20 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
     errand={errand && (!errand.providers || isWanted(plan.provider)) ? errand : undefined} onUse={id => void end(id)}/>
   const connect = <PlanTiles label="Connect a plan" providers={tiles} flow={flow}/>
   return <TooltipProvider><div ref={root} tabIndex={-1} className="@container/plans grid min-w-0 gap-3 outline-none">
-    {(errand?.said || errand?.note) && <div role="note" className="grid gap-0.5">
+    {(errand?.said || errand?.note) && <div role="note" className="mx-3 grid gap-0.5">
       {errand.said && <p className="text-base leading-6 text-foreground [overflow-wrap:anywhere]">{errand.said}</p>}
       {errand.note && <p className={TEXT + ' text-muted-foreground'}>{errand.note}</p>}
     </div>}
-    <p role="status" className={ending && !ending.failed ? 'text-sm text-foreground' : 'sr-only'}>
+    <p role="status" className={ending && !ending.failed ? 'mx-3 text-sm text-foreground' : 'sr-only'}>
       {ending && !ending.failed ? ending.said : joinedPlan ? joinedPlan.displayName + ' is connected.' : ''}</p>
-    {ending?.failed && <p role="alert" className="text-sm text-[color:var(--surface-danger-text)]">{ending.said}</p>}
+    {ending?.failed && <p role="alert" className="mx-3 text-sm text-[color:var(--surface-danger-text)]">{ending.said}</p>}
     {(!!shown.length || !!asked.length || going) && <ul aria-label="Your plans" className={LIST}>
       {asked.map(provider => <ConnectRow key={provider.id} provider={provider} step={stepOf(provider.id)} flow={flow}/>)}
       {shown.map(rowOf)}
       {going && <ConnectRow key={going.id} provider={going} step={step} flow={flow}/>}
     </ul>}
     {!narrowed && !!tiles.length && <div className="grid min-w-0 gap-2">
-      <p aria-hidden className={TEXT + ' text-muted-foreground'}>Connect a plan</p>
+      <p aria-hidden className={TEXT + ' mx-3 text-muted-foreground'}>Connect a plan</p>
       {connect}
     </div>}
     {!!again.length && <Fold label="Add another account"><PlanTiles label="Add another account" providers={again} flow={flow}/></Fold>}
@@ -476,7 +474,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
 function Fold({ label, open, children }: { label: string; open?: boolean; children: ReactNode }) {
   return <Collapsible defaultOpen={open}>
     <CollapsibleTrigger asChild>
-      <Button type="button" variant="ghost" className={TOUCH + ' group -ml-4 px-4 text-muted-foreground'}>
+      <Button type="button" variant="ghost" className={TOUCH + ' group ml-1 text-muted-foreground'}>
         <Plus aria-hidden className="transition-transform group-data-[state=open]:rotate-45 motion-reduce:transition-none"/>{label}</Button>
     </CollapsibleTrigger>
     <CollapsibleContent><div className="grid min-w-0 gap-2 pt-1">{children}</div></CollapsibleContent>
