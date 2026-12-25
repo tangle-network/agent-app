@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { Button, Input } from '@tangle-network/ui/primitives'
-import { ConfirmDialog } from '../../vault/ConfirmDialog'
+import { ConfirmDialog, ConfirmProvider, useConfirm } from '../../web-react/confirm-dialog'
 
 function KeyboardConfirmation({ create = false }: { create?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -48,6 +48,22 @@ function KeyboardConfirmation({ create = false }: { create?: boolean }) {
   )
 }
 
+function AskAndWait() {
+  const confirm = useConfirm()
+  const [answer, setAnswer] = useState('Not asked')
+  return (
+    <div className="p-6">
+      <Button type="button" onClick={async () => setAnswer(await confirm({
+        title: 'Revoke key "Nightly build"?',
+        description: 'This cannot be undone. All child keys will also be revoked.',
+        confirmLabel: 'Revoke',
+        destructive: true,
+      }) ? 'Revoked' : 'Kept')}>Revoke</Button>
+      <p role="status" className="mt-3 text-sm">{answer}</p>
+    </div>
+  )
+}
+
 const meta: Meta<typeof KeyboardConfirmation> = {
   title: 'Vault/Keyboard confirmation',
   component: KeyboardConfirmation,
@@ -64,4 +80,7 @@ export default meta
 export const DiscardDraft: StoryObj<typeof KeyboardConfirmation> = {}
 export const CreateFile: StoryObj<typeof KeyboardConfirmation> = {
   args: { create: true },
+}
+export const Awaited: StoryObj<typeof KeyboardConfirmation> = {
+  render: () => <ConfirmProvider><AskAndWait /></ConfirmProvider>,
 }

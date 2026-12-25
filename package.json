@@ -420,6 +420,11 @@
       "import": "./dist/web-react/async/index.js",
       "default": "./dist/web-react/async/index.js"
     },
+    "./web-react/confirm-dialog": {
+      "types": "./dist/web-react/confirm-dialog.d.ts",
+      "import": "./dist/web-react/confirm-dialog.js",
+      "default": "./dist/web-react/confirm-dialog.js"
+    },
     "./web-react/terminal": {
       "types": "./dist/web-react/terminal.d.ts",
       "import": "./dist/web-react/terminal.js",

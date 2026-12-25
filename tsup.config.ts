@@ -107,6 +107,7 @@ export default defineConfig({
     'web-react/agent-profile-editor': 'src/web-react/agent-profile-editor.tsx',
     // A page that needs only one of these loads neither the chat composer nor the model catalog.
     'web-react/choice-picker': 'src/web-react/choice-picker.tsx',
+    'web-react/confirm-dialog': 'src/web-react/confirm-dialog.tsx',
     'web-react/lazy-load-boundary': 'src/web-react/lazy-load-boundary.tsx',
     'web-react/popover-surface': 'src/web-react/popover-surface.tsx',
     'work-product/index': 'src/work-product/index.ts',

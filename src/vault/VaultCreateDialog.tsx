@@ -1,6 +1,6 @@
 /** Controlled file-creation confirmation; mutation and dismissal stay with the pane. */
 import { Input } from '@tangle-network/ui/primitives'
-import { ConfirmDialog } from './ConfirmDialog'
+import { ConfirmDialog } from '../web-react/confirm-dialog'
 import type { VaultOperationFailure } from './contracts'
 
 interface VaultCreateDialogProps {
