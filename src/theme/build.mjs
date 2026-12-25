@@ -112,7 +112,7 @@ function adapters(own, inherited = darkValues) {
       return [size, Number.parseFloat(value)]
     }))
     if (!(sizes.lg > 0)) throw new Error('Canonical radius-lg must be positive')
-    result['--agent-app-radius-lg'] = defs['--radius-lg']
+    result['--agent-app-radius-lg'] = resolve(defs['--radius-lg'], defs)
     for (const size of ['sm', 'md', 'xl']) result[`--agent-app-radius-${size}-factor`] = round(sizes[size] / sizes.lg)
   }
   return result

@@ -69,7 +69,7 @@ const agentAppPreset = {
         'card-edge': tier('--card-edge'),
         strong: 'hsl(var(--border))',
       },
-      borderRadius: { control: 'var(--radius-sm)', card: 'var(--radius-lg)', surface: 'var(--radius-2xl)' },
+      borderRadius: { control: 'var(--radius-md)', card: 'var(--radius-lg)', surface: 'var(--radius-2xl)' },
       transitionDuration: {
         instant: 'var(--duration-instant)', fast: 'var(--duration-fast)',
         base: 'var(--duration-base)', slow: 'var(--duration-slow)',

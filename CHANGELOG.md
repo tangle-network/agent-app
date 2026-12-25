@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.0.233
+
+- test: drop unit tests that repeat a fuller check (#1864)
+
+## 4.0.232
+
+- Fetch only the default branch for a release, with its file contents (#1867)
+- Let a release skip old file contents and an empty suites job (#1866)
+- Regenerate the e-mail colours for brand 1.31.39 (#1865)
+- chore(release): stop waiting on npm's cached page and repeating checks after a release (#1862)
+- One paperclip to attach files, and long names that fit (#1863)
+
 ## 4.0.231
 
 - Build a new project before the starter is published (#1861)

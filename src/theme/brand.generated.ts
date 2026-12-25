@@ -1,5 +1,5 @@
 /** GENERATED from @tangle-network/brand/styles/legacy-light.css
- * SHA-256: 70a72c67c714e490c16308dd6a2fb11d839b5a9328ee01ffa913ae5b27aac8ec
+ * SHA-256: 4e2c45bc494bafd8e8409a8127d8321a0a0c27a0bbebd0255e20443645011e04
  * Run node src/theme/build.mjs --write; do not edit colors or ratios here. */
 export const brandThemes = {
   "light": {
