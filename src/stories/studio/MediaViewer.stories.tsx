@@ -15,7 +15,7 @@ const meta: Meta<typeof MediaViewerModal> = {
   decorators: [
     (Story) => (
       <StudioProviders>
-        <div className="min-h-screen bg-[radial-gradient(circle_at_top,hsl(var(--accent)),hsl(var(--background))_55%)] p-8">
+        <div className="min-h-screen bg-background p-8">
           <p className="text-sm text-muted-foreground">Backdrop canvas behind the portaled viewer.</p>
           <Story />
         </div>
