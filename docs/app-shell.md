@@ -4,6 +4,8 @@ Chat workspaces use the shared chat sidebar and account menu. Products pass rout
 
 Long chat titles wrap by default. Set `singleLineSessionTitles` on `AgentWorkspaceLayout` to shorten them with an ellipsis in the sidebar and phone drawer. The date stays visible and screen readers still announce the full title.
 
+Set `framed` for Disco's sidebar with the page as one rounded sheet beside it. When that sidebar is folded, the product's `mark` stands on the button that opens it.
+
 For account destinations, pass `profileMenuLinks={[<Link key="profile" href="/me">View profile</Link>]}`. Use a link that forwards its ref and props to the anchor. The shared menu handles keyboard selection and dismissal. Use `profileMenuItems` for custom actions.
 
 Every Tangle agent product wears the same shell. The rail's top line, the workspace switcher, the listing page, and the destructive-action pattern come from `@tangle-network/agent-app/workspace-react`. A product configures only these:

@@ -2,4 +2,4 @@
 "@tangle-network/agent-app": patch
 ---
 
-A folded workspace sidebar shows the product's mark on the button that opens it. `AgentWorkspaceLayout` takes `framed`, which lays the page on the sidebar's plane as one rounded sheet on a wide window. Both need `@tangle-network/ui` with the new sidebar.
+`AgentWorkspaceLayout` takes `framed`: Disco's sidebar, with the page as one rounded sheet beside it on a wide window. When that sidebar is folded, the product's mark stands on the button that opens it. It needs the `@tangle-network/ui` release that adds `framed` to `ChatSidebar`.
