@@ -37,25 +37,37 @@ function isChunkLoadFailure(error: unknown): boolean {
     (typeof candidate.message === 'string' && CHUNK_LOAD_FAILURE.test(candidate.message))
 }
 
-function loadFreshDocument(): void {
+/** Load this history entry again in place, under an address no cache holds, and where the site sends that address. A replaced
+ * entry and a redirected reload both drop the entry's state, which is where an app keeps what an address does not say, such as
+ * the open part of a document or the place in a list. A reload nobody asked for names who `allows` it: asked once the site has
+ * answered, for a reader may have started to write meanwhile. */
+async function loadFreshDocument(allows?: () => boolean): Promise<void> {
   const url = new URL(window.location.href)
   url.searchParams.set(ROUTE_RELOAD_PARAM, Date.now().toString(36))
-  window.location.replace(url.toString())
+  // A stalled connection counts as none after five seconds, so the Reload button never waits for longer than that.
+  const answer = await fetch(url, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5_000) }).catch(() => null)
+  // With no connection the browser's own error would take the place of a page that works.
+  if (allows && !(answer && allows())) return
+  window.history.replaceState(window.history.state, '', answer?.redirected ? answer.url : url)
+  window.location.reload()
 }
 
-function RouteLoadFailure({ error, autoReloadOnChunkError }: { error: unknown; autoReloadOnChunkError: boolean }) {
+function RouteLoadFailure({ error, autoReloadOnChunkError }: { error: unknown; autoReloadOnChunkError: boolean | (() => boolean) }) {
+  const allows = typeof autoReloadOnChunkError === 'function' ? autoReloadOnChunkError : () => autoReloadOnChunkError
+  // Asked on the first render, while the failed route is still in the document with whatever was typed there.
+  const [reload] = useState(allows)
   useEffect(() => {
-    if (!autoReloadOnChunkError || !isChunkLoadFailure(error) || typeof window === 'undefined') return
+    if (!reload || !isChunkLoadFailure(error)) return
     try {
       const lastReload = Number(window.sessionStorage.getItem(ROUTE_RELOAD_KEY) ?? 0)
       const elapsed = Date.now() - lastReload
       if (lastReload > 0 && elapsed >= 0 && elapsed < ROUTE_RELOAD_WINDOW_MS) return
       window.sessionStorage.setItem(ROUTE_RELOAD_KEY, String(Date.now()))
-      loadFreshDocument()
     } catch {
-      // Storage may be disabled. The visible reload action remains available.
+      return // Storage may be disabled. The visible reload action remains available.
     }
-  }, [error, autoReloadOnChunkError])
+    void loadFreshDocument(allows)
+  }, [error, reload])
 
   return (
     <div role="alert" className="rounded-xl border border-border bg-card p-5 text-foreground">
@@ -64,7 +76,7 @@ function RouteLoadFailure({ error, autoReloadOnChunkError }: { error: unknown; a
       <button
         type="button"
         className="mt-4 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={loadFreshDocument}
+        onClick={() => void loadFreshDocument()}
       >
         Reload page
       </button>
@@ -74,8 +86,9 @@ function RouteLoadFailure({ error, autoReloadOnChunkError }: { error: unknown; a
 
 export interface RouteChunkBoundaryProps {
   children: ReactNode
-  /** Enable only where a reload cannot discard unsaved work. Default: false. */
-  autoReloadOnChunkError?: boolean
+  /** Enable only where a reload cannot discard unsaved work. A function is asked when the route fails, before it leaves
+   * the document, and again just before the reload, so it can look for unsent words. Default: false. */
+  autoReloadOnChunkError?: boolean | (() => boolean)
 }
 
 /** Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL. */

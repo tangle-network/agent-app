@@ -10,7 +10,7 @@ against the rendered product.
 
 ## Before choosing a visual theme
 
-Give the first screen a job. Ask the person to finish this sentence in their own words. “I open it when ___, I need to decide ___, and I know I’m done when ___.” Write down one real interruption and what has to survive it. Use the [design exercise](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#give-an-agent-app-a-recognizable-place-to-work) for alternatives and evidence.
+Give the first screen a job. Ask the person to finish this sentence in their own words. “I open it when ___, I need to decide ___, and I know I’m done when ___.” Write down one real interruption and what has to survive it. The [design bible](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#what-a-page-is-for) says what the page has to answer.
 
 | Person and moment | Artifact they recognize | Which part of it helps? | What would make the screen wrong? |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ Choose the surface by what the person needs to decide. For example, a contractor
 | Another person contributes | Keep the request, outside submission, review and final filing distinct. State who receives access and what the next action does. | Return from the outside flow with a review open. A refresh must preserve the selection and draft. Revoke the link, reopen it, then check the saved result. |
 | A form saves or fails | Place the result by its field. Keep the next action on the same line when the label changes. | Measure after fonts and entry motion settle. Repeat the click, use the keyboard, then repeat after an error and recovery. |
 
-Compare meaningful alternatives with the same data. Record where the first useful result appears, how far the next action moves and which work survives returning. Keep observed results separate from claims about time saved. The [design bible](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#keep-the-next-action-in-place) and [evidence contract](https://github.com/tangle-network/brand/blob/main/docs/design-evidence-contract.md#reading-and-recovery) own the review criteria.
+Compare meaningful alternatives with the same data. Record where the first useful result appears, how far the next action moves and which work survives returning. Keep observed results separate from claims about time saved. The [design bible](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#when-a-person-is-needed) and [evidence contract](https://github.com/tangle-network/brand/blob/main/docs/design-evidence-contract.md#reading-and-recovery) own the review criteria.
 
 ### Enter an address
 
@@ -68,7 +68,7 @@ Keep the director conversation in the maintained workspace. A recorded assignmen
 
 For a worker selected in chat, compose `WorkHandoff`, `WorkReader` and `AgentTimeline` from `@tangle-network/ui/chat`. Bind the reader to the selected worker’s authenticated stream and use the producer’s public transcript projection. For a parallel run, give `TraceWorkspace` from `@tangle-network/sandbox-ui/run` the recorded spans, parent IDs and selected-agent stream. Its graph and inspector share a clock and selection. Use `AgentRecord` from `@tangle-network/sandbox-ui/record` to revisit a saved execution. [Run and record integration](https://github.com/tangle-network/sandbox-ui/blob/main/docs/integration.md#live-run-viewer)
 
-When the run produces a finding and retained evidence, place them together with `WorkReportSpread`. Supply the artifact's actual bytes or read callback. `WorkFigure` keeps its caption, provenance and inspection action with the preview. Size the composition to the space inside the workspace. Open a reader only when the user has selected a worker or file. A pending selection gets a contextual skeleton, an empty capture gets its recorded coverage, and a failed read gets the matching error. [Brand design bible](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#open-the-work-from-a-conversation)
+When the run produces a finding and retained evidence, place them together with `WorkReportSpread`. Supply the artifact's actual bytes or read callback. `WorkFigure` keeps its caption, provenance and inspection action with the preview. Size the composition to the space inside the workspace. Open a reader only when the user has selected a worker or file. A pending selection gets a contextual skeleton, an empty capture gets its recorded coverage, and a failed read gets the matching error. [Brand design bible](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#the-work-is-the-picture)
 
 Open **Corpus verification, August 5** in the public record viewer and select a verifier to inspect a recorded tool call and its output. The producer retained 399 results for 400 calls across the six sessions. [Explore the recording](https://drewstone.github.io/agent-record/) · [Source and capture coverage](https://github.com/drewstone/agent-record/blob/main/docs/evidence/README.md)
 
@@ -701,7 +701,7 @@ One trigger has one duration and one easing, both taken from the token scale; a 
 
 **Anatomy — the vocabulary.**
 Brand owns the motion scale and its roles: `--motion-control`, `--motion-surface`, `--motion-dismiss`, `--motion-stream` and `--motion-arrive`, built from Brand's `--duration-*` and `--ease-*`.
-The [design bible's Motion character](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#motion-character) says which role each kind of change uses; this package declares no timing of its own.
+The [design bible](https://github.com/tangle-network/brand/blob/main/docs/design-bible.md#motion) says what motion is for; this package declares no timing of its own.
 A trigger the bible does not cover does not animate until the bible says what it signals.
 
 **What we deliberately do not animate** — naming these is half the vocabulary:

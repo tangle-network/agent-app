@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.224
+
+- Point the design links at the new bible and drop uppercase labels from the stories (#1845)
+
 ## 4.0.223
 
 - Connect an agent from its link, and never lose a new key (#1844)
