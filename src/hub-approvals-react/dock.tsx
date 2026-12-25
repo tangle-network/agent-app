@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, ExternalLink, Loader2, X } from 'lucide-react'
-import { appFrameColor, Button, Label, NeedsYou, RadioGroup, RadioGroupItem } from '@tangle-network/ui/primitives'
+import { appFrameColor, Button, Label, RadioGroup, RadioGroupItem } from '@tangle-network/ui/primitives'
 
 import {
   HUB_APPROVAL_ACTIVE_PHASES,
@@ -206,7 +206,6 @@ export function HubApprovalDock({ items, onDecide, resolveRevisionDigest, permis
     <>
       <div className="flex items-start gap-3 px-4 pt-3">
         <HubProviderMark providerId={presentation.provider.id} name={presentation.provider.name} size={28} />
-        {active.phase === 'waiting' && active.wait?.owner !== false && <NeedsYou size={28} />}
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 break-words text-base font-semibold leading-6 text-foreground" title={presentation.title}>{presentation.title}</h3>
           <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
