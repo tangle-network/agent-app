@@ -80,7 +80,10 @@ export interface AgentAccessOptions {
   apiUrl: string
   /** Where the owner manages connections. */
   manageUrl: string
-  /** Where the owner types the code. Defaults to `${origin}/connect`. */
+  /**
+   * Where the owner types the code. Defaults to `${origin}/connect`. The reply's `verification_uri_complete` is this
+   * address with the code after #. The page may fill the code in from there; only the owner approves.
+   */
   verificationUri?: string
   idleDays?: number
   maxDays?: number
@@ -195,7 +198,7 @@ function sharedContext(options: AgentAccessOptions) {
 type Shared = ReturnType<typeof sharedContext>
 
 function agentRoutes(shared: Shared) {
-  const { db, options, keyTable, maxLife, codeLife, interval, verificationUri, roles, log, findRole, countAttempt } = shared
+  const { db, options, keyTable, maxLife, codeLife, interval, origin, verificationUri, roles, log, findRole, countAttempt } = shared
   // ── Agent endpoints: public, read no cookie ────────────────────────────────
 
   async function start(request: Request): Promise<Response> {
@@ -234,7 +237,13 @@ function agentRoutes(shared: Shared) {
       }
       if (inserted?.meta.changes !== 1) return limited()
       log('connect.start', { role: role.id })
-      return json({ api_key: key.raw, user_code: formatAgentCode(code), verification_uri: verificationUri, expires_in: codeLife, interval })
+      const link = new URL(verificationUri, origin)
+      // A browser never sends the part after #, so no server log or referrer holds the code.
+      link.hash = formatAgentCode(code)
+      return json({
+        api_key: key.raw, user_code: formatAgentCode(code), verification_uri: verificationUri,
+        verification_uri_complete: link.href, expires_in: codeLife, interval,
+      })
     }
     return json({ error: 'temporarily_unavailable' }, 503)
   }
