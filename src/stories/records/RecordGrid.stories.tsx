@@ -149,13 +149,13 @@ export const SideBySide: Story = {
   render: () => (
     <div className="grid w-[1200px] grid-cols-2 gap-4 p-4">
       <div>
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+        <p className="mb-2 text-[11px] font-semibold text-muted-foreground">
           On file
         </p>
         <RecordGrid columns={COLUMNS} caption="Deductible expenses, on file" state={ready(ROWS)} empty={EMPTY} />
       </div>
       <div>
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+        <p className="mb-2 text-[11px] font-semibold text-muted-foreground">
           Proposed revision
         </p>
         <RecordGrid
