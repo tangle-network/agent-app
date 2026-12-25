@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, ExternalLink, Loader2, X } from 'lucide-react'
-import { Button, Label, RadioGroup, RadioGroupItem } from '@tangle-network/ui/primitives'
+import { appFrameColor, Button, Label, RadioGroup, RadioGroupItem } from '@tangle-network/ui/primitives'
 
 import {
   HUB_APPROVAL_ACTIVE_PHASES,
@@ -321,7 +321,8 @@ export function HubApprovalDock({ items, onDecide, resolveRevisionDigest, permis
     <section
       aria-label={active.phase === 'unknown' ? 'Action may have run' : 'Waiting for your approval'}
       data-hub-approval-dock={active.id}
-      className={`overflow-hidden rounded-2xl border border-[var(--surface-warning-border)] bg-card shadow-md ${className}`}
+      {...appFrameColor(presentation.provider.id)}
+      className={`overflow-hidden rounded-2xl border-2 bg-card shadow-md ${active.phase === 'unknown' ? 'border-[var(--surface-warning-border)]' : 'border-[var(--app-frame,hsl(var(--border)))]'} ${className}`}
     >
       {queue.length > 1 ? (
         <div className="max-h-[70vh] overflow-y-auto pt-2.5">
@@ -350,7 +351,7 @@ export function HubApprovalDock({ items, onDecide, resolveRevisionDigest, permis
                     </span>
                     {/* Every row here waits unless it says otherwise; on a phone the title keeps that width. */}
                     <span className={item.phase === 'waiting' ? 'hidden sm:inline-flex' : 'inline-flex'}>
-                      <HubApprovalPhasePill phase={item.phase} label={openPhaseLabel(item)} />
+                      <HubApprovalPhasePill phase={item.phase} label={openPhaseLabel(item)} wait={item.wait} />
                     </span>
                   </Button>
                 </li>
