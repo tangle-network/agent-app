@@ -150,6 +150,20 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
   const shot = async label => {
     await page.screenshot({ path: path.join(output, `${tag}-${label}.jpg`), type: 'jpeg', quality: 80 })
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('button, a')].filter(item => item.textContent.trim() && item.scrollWidth > item.clientWidth + 1).map(item => item.textContent)), [], 'words are cut in ' + label)
+    const drawn = await page.evaluate(() => {
+      const left = (item, at = item.getBoundingClientRect()) => at.width > 1 ? [Math.round(at.left + (item.matches('button[aria-expanded]') ? parseFloat(getComputedStyle(item).paddingLeft) : 0))] : []
+      const list = document.querySelector('[class~="@container/plans"]'), tiles = [...document.querySelectorAll('[data-plan] > [data-plan-first]')]
+      const columns = tiles.flatMap(tile => left(tile)), first = columns.length ? [Math.min(...columns)] : []
+      /** The words of a name that stand on two lines. */
+      const broken = tiles.flatMap(tile => {
+        const text = tile.lastElementChild.firstChild, range = document.createRange()
+        return [...text.data.matchAll(/\S+/g)].filter(word => { range.setStart(text, word.index); range.setEnd(text, word.index + word[0].length); return range.getClientRects().length > 1 }).map(([word]) => word)
+      })
+      return { broken, edge: list && left(list), starts: list && [document.querySelector('h2'), ...list.querySelectorAll('li[data-plan] > [aria-hidden]:first-child, [role=note], p[aria-hidden], button[aria-expanded]:not([aria-haspopup])')]
+        .filter(Boolean).flatMap(item => left(item)).concat(first) }
+    })
+    assert.deepEqual(drawn.broken, [], 'a name is broken inside a word in ' + label)
+    if (drawn.edge) assert.ok(drawn.starts.every(start => Math.abs(start - drawn.edge[0]) <= 1), `not at one edge in ${label}: ${drawn.edge} ${drawn.starts}`)
   }
   try {
     await page.goto(`${origin}/?key=${key}&theme=${theme}${query && '&' + query}`)
@@ -443,9 +457,11 @@ const cases = [
     await expect(row('claude-subscription').getByRole('button')).toHaveCount(1)
     await expect(tiles(page).first()).toHaveText('Claude')
   }],
-  ['the last tile', { width: 390 }, async ({ page, row, press, shot }) => {
+  // The narrowest phone, where a name of one long word breaks first.
+  ['the last tile', { width: 320 }, async ({ page, row, press, shot }) => {
     const last = tiles(page).last(), name = (await last.innerText()).trim()
     assert.equal(name, 'Vercel AI Gateway')
+    await shot('tiles')
     await press(last)
     // Its row is above sixteen tiles, and the page goes there.
     await expect(row('vercel-ai-gateway')).toBeInViewport({ ratio: 1 })

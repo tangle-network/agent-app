@@ -180,7 +180,7 @@ export function ConnectPlans({ plans, apps, errand, adding, only }: { plans: Pla
   const { state, data } = plans
   if (data) return <PlanRows plans={plans} data={data} apps={apps} errand={errand} adding={adding} only={only}/>
   if (state.status !== 'error') return <PlanRowsLoading/>
-  return <div role="alert" className="flex flex-wrap items-center gap-2 p-3 text-sm">{state.message}
+  return <div role="alert" className="flex flex-wrap items-center gap-2 py-3 text-sm">{state.message}
     <Button type="button" variant="outline" size="sm" onClick={state.retry}>Try again</Button></div>
 }
 
@@ -192,10 +192,10 @@ export function ModelPlansSection({ plans, title = 'Plans', computeNotice, apps,
 }) {
   const { data } = plans
   return <SettingsSection id="subscriptions" title={title}>
-    <div className="grid min-w-0 gap-4 px-2 pb-4 @max-[34rem]/settings-section:px-1">
+    <div className="grid min-w-0 gap-4 px-5 pb-4 @max-[34rem]/settings-section:px-4">
       <ConnectPlans plans={plans} apps={apps} errand={errand}/>
-      {data?.warning && !choose && <p role="status" className="mx-3 text-sm text-muted-foreground">{data.warning}</p>}
-      {data && choose && (data.plans.length > 0 || data.warning) && <div className="mx-3"><ModelPlanPicker plans={plans} computeNotice={data.plans.length ? computeNotice : undefined}/></div>}
+      {data?.warning && !choose && <p role="status" className="text-sm text-muted-foreground">{data.warning}</p>}
+      {data && choose && (data.plans.length > 0 || data.warning) && <ModelPlanPicker plans={plans} computeNotice={data.plans.length ? computeNotice : undefined}/>}
     </div>
   </SettingsSection>
 }
