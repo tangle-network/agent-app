@@ -225,7 +225,7 @@ export function InsightCard({
       style={style}
     >
       {eyebrow ? (
-        <p data-insight-eyebrow="" className="mb-0.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+        <p data-insight-eyebrow="" className="mb-0.5 text-xs font-semibold text-muted-foreground">
           {eyebrow}
         </p>
       ) : null}

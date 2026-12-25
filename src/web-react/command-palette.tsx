@@ -227,7 +227,7 @@ export function CommandPalette({
           {!loading &&
             sections.map((section) => (
               <div key={section.group}>
-                <div className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="px-3 pb-1 pt-3 text-xs font-semibold text-muted-foreground">
                   {section.group}
                 </div>
                 {section.items.map((item) => {
