@@ -22,7 +22,7 @@ it('says one thing under a name, searches by words and draws the maker', () => {
       model({ id: 'a', name: 'GPT-5.6', maker: 'openai', capability: 'Included', pricing: { prompt: '0.000003' } }),
     ]} />)
   fireEvent.click(screen.getByRole('button', { name: 'Model GPT-5.6' }))
-  expect(screen.getAllByRole('option').map(row => row.textContent)).toEqual(['openaiGPT-5.6Included$3/M', 'togetherKimi K3Unavailable right now.'])
+  expect(screen.getAllByRole('option').map(row => row.textContent)).toEqual(['openaiGPT-5.6Included$3 for reading', 'togetherKimi K3Unavailable right now.'])
   expect(screen.getByRole('option', { name: /Kimi K3/ }).getAttribute('aria-disabled')).toBe('true')
   const search = screen.getByPlaceholderText('Find a model')
   fireEvent.change(search, { target: { value: '5 6 gpt' } })

@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { ComposerModelPicker, type ComposerChoice, type ComposerChoiceGroup } from '@tangle-network/ui/chat'
+import { ComposerModelPicker, type ChoicePrice, type ComposerChoice, type ComposerChoiceGroup } from '@tangle-network/ui/chat'
 import { isModelAvailable, MAX_RECOMMENDED_MODELS, sortModelsByFreshness, type CatalogModel } from '../runtime/model-catalog'
 import { PickerTrigger, quietPickerTriggerClass, type PickerVariant } from './picker-presentation'
 
@@ -85,13 +85,20 @@ export function formatModelPrice(model: Pick<CatalogModel, 'pricing' | 'outputPr
   return formatPrice(model.pricing?.prompt)
 }
 
+/** The price a row shows: both numbers of a model paid by the token, or a media model's price in its own unit. */
+function rowPrice(row: CatalogModel): string | ChoicePrice | undefined {
+  const read = Number(row.pricing?.prompt), write = Number(row.pricing?.completion)
+  if (row.outputPrice || !(read > 0)) return formatModelPrice(row)
+  return { in: read * 1_000_000, out: write > 0 ? write * 1_000_000 : undefined }
+}
+
 type Badge = ModelPickerProps['renderProviderBadge']
 
 /** One catalogue model as a row: its maker's logo, its name, one line on its use, and its price. */
 function modelChoice(row: CatalogModel, badge?: Badge): ComposerChoice {
   const maker = row.maker ?? row.provider
   const disabled = !isModelAvailable(row)
-  return { value: row.id, label: row.name, provider: maker, makerLabel: maker, icon: badge?.(maker), price: formatModelPrice(row),
+  return { value: row.id, label: row.name, provider: maker, makerLabel: maker, icon: badge?.(maker), price: rowPrice(row),
     // One line under the name: why a model cannot run, else what it is.
     description: row.statusReason ?? (disabled ? 'Unavailable right now' : row.capability), disabled,
     keywords: [row.provider, row.servedBy, row.capability, row.description].filter(Boolean).join(' ') }
@@ -133,6 +140,19 @@ function groupedModelOptions({ models, value, priorityGroup, groups = [], recomm
   const saved = listed ? [] : options.filter(row => row.value === value)
   return { options: saved, olderModels, groups: [...shown,
     { key: 'recommended', label: recommendedLabel ?? 'Recommended', options: options.filter(row => !saved.includes(row)) }] }
+}
+
+const reading = (choice: ComposerChoice) => typeof choice.price === 'object' ? choice.price.in : 0
+
+/** The same models as the composer's panel lists them: the host's sections, then the recommended ones by price, highest
+ *  first, then every other model. The panel says once, over the first prices, what they are for. */
+export function panelModelGroups(props: ModelPickerProps): ComposerChoiceGroup[] {
+  const { options, olderModels, groups = [] } = groupedModelOptions({ ...props, recommendedLabel: props.recommendedLabel ?? 'Recommended' })
+  const shown = groups.filter(group => group.options.length)
+    .map(group => group.key === 'recommended' ? { ...group, options: [...group.options].sort((a, b) => Number(a.disabled) - Number(b.disabled) || reading(b) - reading(a)) } : group)
+  const listed = [...shown, ...olderModels.length ? [{ key: 'others', label: 'Other models', options: olderModels }] : []]
+  const priced = listed.find(group => group.options.some(choice => typeof choice.price === 'object'))
+  return [...options.length ? [{ key: 'saved', options }] : [], ...listed.map(group => group === priced ? { ...group, unit: 'per million tokens' } : group)]
 }
 
 /** The shared model list over a host's catalogue: a settings row, a form field or a small button opens it. */

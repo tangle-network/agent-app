@@ -8,10 +8,11 @@ import {
 } from '../harness'
 import { isModelAvailable, type CatalogModel } from '../runtime/model-catalog'
 import { ModelPicker } from './controls'
+import { panelModelGroups } from './model-picker'
 import type { ChoiceOption, ChoicePickerProps } from './choice-picker'
 import type { EffortLevel, ModelPickerProps, PickerVariant } from './controls'
 import { HARNESS_BRAND } from '@tangle-network/sandbox-ui/dashboard'
-import { ComposerAgentTiles, ComposerChoicePicker, ComposerControls, thinkingStops, type ComposerChoice, type ComposerMode, type ComposerThinking, type ThinkingModel } from '@tangle-network/ui/chat'
+import { ChoicePanel, ComposerAgentTiles, ComposerChoicePicker, ComposerControls, thinkingStops, type ComposerChoice, type ComposerMode, type ComposerThinking, type ThinkingModel } from '@tangle-network/ui/chat'
 import { REASONING_EFFORTS } from '@tangle-network/agent-interface/profile'
 import { withAgentPicture } from './agent-profile-choices'
 
@@ -57,12 +58,18 @@ export function HarnessPicker({ value, onChange, available, optionsOverride, def
   const ids = new Set(available ?? Object.keys(HARNESS_LABELS).filter(isHarness))
   if (value) ids.add(value)
   const options: ComposerChoice[] = [...ids].map(id => ({ value: id, label: harnessLabel(id), ...optionsOverride?.[id] }))
-  return <ComposerChoicePicker {...field} kind="agent" appearance={variant === 'field' ? 'field' : 'row'} value={value}
+  return <ComposerChoicePicker {...field} kind="program" appearance={variant === 'field' ? 'field' : 'row'} value={value}
     onChange={next => { if (next === '' || isHarness(next)) onChange(next) }}
     options={defaultOption ? [{ value: '', label: defaultOption.label }, ...options] : options} />
 }
 
 export interface AgentSessionControlsProps {
+  /**
+   * Open the one small panel in place of the older settings: the agent, the model with the coding agent it works in, and
+   * the thinking on one line. Each list opens in the panel's own place, and typing finds any of them. It takes no
+   * `profileControl`, `settingsSummary` or `modelFooter`. The next major version always opens it.
+   */
+  panel?: boolean
   /** Catalog models — canonical provider-prefixed ids. */
   models: CatalogModel[]
   modelsLoading?: boolean
@@ -262,6 +269,24 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
   const thinkingModel = { ...(harnessOffer ? {} : { id: model }), supportsReasoning: selected?.supportsReasoning ?? true, efforts: selected?.reasoningEfforts }
   const agentOptions = useMemo(() => agents?.options.map(withAgentPicture), [agents?.options])
   const maker = selected && (selected.maker ?? selected.provider)
+  const scale: ComposerThinking = { defaultWish: props.effort, harness, harnessLabel: harnessLabel(harness),
+    model: thinkingModel, ...thinking, wish, onWishChange: onWish, stops: admittedStops(props, thinkingModel),
+    onChange: effective => {
+      thinking?.onChange?.(effective)
+      if (effective !== undefined && effective !== props.effort) props.onEffortChange(effective)
+    } }
+  const { modelGroups, renderProviderBadge } = props
+  const panelModels = useMemo(() => props.panel ? panelModelGroups({ models, value: model, onChange: () => {}, groups: modelGroups, renderProviderBadge }) : undefined,
+    [props.panel, models, model, modelGroups, renderProviderBadge])
+  if (panelModels) return <div className={['ml-auto min-w-0', props.className].filter(Boolean).join(' ')}>
+    <ChoicePanel agent={agents && { value: agents.value, options: agentOptions, onChange: agents.onChange }} onNewAgent={agents?.onNew}
+      model={{ value: model, groups: panelModels, onChange: onModel, note: props.modelNote, noMatches: props.modelNoMatches,
+        loading: props.modelsLoading, error: props.modelsError, onRetry: props.onModelsRetry }}
+      program={props.showHarness === false ? undefined : { value: harness, note: harnessLockReason ?? props.harnessNote,
+        options: harnessLockReason === undefined ? harnesses : harnesses.map(option => ({ ...option, disabled: option.value !== harness })),
+        onChange: value => { if (isHarness(value)) onHarness(value) } }}
+      modes={modes} thinking={scale} onOpenChange={props.onModelPickerOpenChange} />
+  </div>
   return <div className={['ml-auto min-w-0', props.className].filter(Boolean).join(' ')}>
     <ComposerControls agent={agentOptions?.find(option => option.value === agents?.value)}
       settingsSummary={props.settingsSummary} modelLabel={selected?.name ?? model} modelProvider={maker} modelIcon={maker && props.renderProviderBadge?.(maker)}
@@ -273,12 +298,7 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
       harness={props.showHarness === false ? undefined : { value: harness, options: harnesses,
         note: props.harnessNote, lockReason: harnessLockReason, onChange: value => { if (isHarness(value)) onHarness(value) } }}
       modes={modes}
-      thinking={{ defaultWish: props.effort, harness, harnessLabel: harnessLabel(harness),
-        model: thinkingModel, ...thinking, wish, onWishChange: onWish, stops: admittedStops(props, thinkingModel),
-        onChange: effective => {
-          thinking?.onChange?.(effective)
-          if (effective !== undefined && effective !== props.effort) props.onEffortChange(effective)
-        } }}
+      thinking={scale}
     />
   </div>
 }
