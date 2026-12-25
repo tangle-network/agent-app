@@ -10,7 +10,8 @@ on:
       report-runs-on: {type: string, default: '{"group":"app-production","labels":["ci-ops"]}'}
       preflight-command: {type: string, required: true}
       release-command: {type: string, required: true}
-      suites-command: {type: string, required: true}
+      # Empty: the app has no post-release suites, so the run ends with its release.
+      suites-command: {type: string, default: ''}
       signoff-report: {type: string, default: ''}
       release-env: {type: string, default: '{}'}
       store-dir: {type: string, default: ''}
@@ -21,6 +22,9 @@ on:
       # A commit to release instead of the event's own: github.sha or one of its ancestors on the default branch, such as
       # the newest commit the caller found proven. Empty releases github.sha.
       source-sha: {type: string, default: ''}
+      # A partial-clone filter for every checkout, such as blob:none: the whole commit history without old file contents.
+      # Git then fetches an old file when a command reads one, and that command brings its own credentials.
+      checkout-filter: {type: string, default: ''}
     secrets:
       CLOUDFLARE_API_TOKEN: {required: false}
       CLOUDFLARE_ACCOUNT_ID: {required: false}
@@ -83,6 +87,7 @@ jobs:
         with:
           ref: ${{ env.RELEASE_SOURCE_SHA }}
           fetch-depth: 0
+          filter: ${{ inputs.checkout-filter }}
           persist-credentials: false
       - name: Require immutable merged source and production event
         id: source
@@ -288,7 +293,7 @@ jobs:
   suites:
     needs: [release]
     # A failed release still gets its post-merge test signal; never block or roll back a served release on a red suite.
-    if: ${{ always() && !cancelled() && needs.release.outputs.source-validated == 'true' && needs.release.result != 'cancelled' }}
+    if: ${{ always() && !cancelled() && inputs.suites-command != '' && needs.release.outputs.source-validated == 'true' && needs.release.result != 'cancelled' }}
     name: ${{ inputs.suites-shards > 1 && format('suites ({0}/{1})', matrix.shard, strategy.job-total) || 'suites' }}
     runs-on: ${{ fromJSON(inputs.suites-runs-on) }}
     timeout-minutes: ${{ inputs.suites-timeout-minutes }}
@@ -308,6 +313,7 @@ jobs:
         with:
           ref: ${{ env.RELEASE_SOURCE_SHA }}
           fetch-depth: 0
+          filter: ${{ inputs.checkout-filter }}
           persist-credentials: false
       - uses: tangle-network/agent-app/.github/actions/setup-release@98b7f153b784493d43d04ab2a8ceebe9173158d2
         with:
