@@ -181,6 +181,9 @@ export interface ChatComposerProps {
   disabled?: boolean
   /** Block sending while keeping the draft editable (e.g. model choices load). */
   sendDisabled?: boolean
+  /** The words use the whole width, with larger controls on a row under them, and the button for who answers joins
+   *  the logos of the agent, the model's maker and the coding agent. */
+  twoRows?: boolean
   placeholder?: string
 
   /** Controlled value. Omit for self-managed internal state (cleared on send by default). */

@@ -162,14 +162,14 @@ function PickUnavailableModel({ children }: { children: ReactNode }) {
         window.clearInterval(timer)
         return
       }
-      const pill = host.current?.querySelector<HTMLButtonElement>('button[aria-label^="Model:"]')
+      const pill = host.current?.querySelector<HTMLButtonElement>('button[aria-label^="Model "]')
       if (!pill) return
       if (pill.getAttribute('aria-expanded') !== 'true') pill.click()
       const panelId = pill.getAttribute('aria-controls')
       const panel = panelId ? document.getElementById(panelId) : null
       if (!panel) return
-      const row = Array.from(panel.querySelectorAll<HTMLButtonElement>('button[role="menuitemradio"]'))
-        .find((item) => item.textContent?.trim().startsWith('Veo 3.1'))
+      const row = Array.from(panel.querySelectorAll<HTMLElement>('[role="option"]'))
+        .find((item) => item.textContent?.includes('Veo 3.1'))
       if (row) {
         row.click()
         window.clearInterval(timer)

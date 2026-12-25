@@ -539,9 +539,9 @@ function StudioComposerView({ variant, className, prompt, setPrompt, generate, m
                     ? [{ value: laneDown ? '' : modelId, label: modelDisplayName, provider: triggerBrand, disabled: true }] : []),
                   ...pickerModels.map(row => ({ value: row.id, label: row.name,
                     provider: row.maker ?? row.provider, makerLabel: row.provider, price: formatModelPrice(row),
-                    description: row.capability, icon: <>
-                      {row.previewUrl && <img src={row.previewUrl} alt="" data-model-preview className="size-6 rounded object-cover" />}
-                      <ProviderLogo provider={row.maker ?? row.provider} size={18} /></> })),
+                    description: row.capability, icon: row.previewUrl
+                      ? <img src={row.previewUrl} alt="" data-model-preview className="size-(--tc-mark) rounded object-cover" />
+                      : <ProviderLogo provider={row.maker ?? row.provider} size="var(--tc-mark)" /> })),
                 ]} />
             </div>
           )}

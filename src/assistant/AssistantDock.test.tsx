@@ -79,12 +79,12 @@ describe("AssistantDock", () => {
     await screen.findByRole("complementary", { name: "Assistant" });
 
     const trigger = await screen.findByRole("button", { name: /Claude Sonnet/ });
-    fireEvent.keyDown(trigger, { key: "Enter" });
+    fireEvent.click(trigger);
     expect(
       await screen.findByPlaceholderText("Find a model"),
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("menuitemradio", { name: /GPT-5/ }));
+    fireEvent.click(screen.getByRole("option", { name: /GPT-5/ }));
     await waitFor(() =>
       expect(screen.queryByPlaceholderText("Find a model")).toBeNull(),
     );
@@ -97,7 +97,7 @@ describe("AssistantDock", () => {
     await screen.findByRole("complementary", { name: "Assistant" });
 
     const trigger = await screen.findByRole("button", { name: /Claude Sonnet/ });
-    fireEvent.keyDown(trigger, { key: "Enter" });
+    fireEvent.click(trigger);
     expect(
       await screen.findByPlaceholderText("Find a model"),
     ).toBeTruthy();

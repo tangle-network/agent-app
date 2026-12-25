@@ -8,7 +8,7 @@ import { isModelCompatibleWithHarness, snapModelToHarness, type Harness } from '
 import type { CatalogModel } from '../runtime/model-catalog'
 import { publicHttpsUrlProblem, readSkillFrontmatter, type GitHubSourceCheck, type ProfileEditorGitHubPort, type ProfileEditorMcpPort } from '../profile-editor'
 import { ThinkingPicker } from '@tangle-network/ui/chat'
-import { ModelPicker, type EffortLevel } from './controls'
+import { ModelPicker, type EffortLevel, type ModelPickerProps } from './controls'
 import { HarnessPicker, harnessLabel } from './agent-session-controls'
 import type { AgentProfileRegistryPort } from './agent-profile-registry'
 import { AgentProfileRegistrySkillSearch } from './agent-profile-registry-search'
@@ -33,7 +33,7 @@ export interface AgentProfileEditorSaveState {
 }
 
 /** The model catalog the selectors offer: the same list the product's chat composer uses. */
-export interface AgentProfileEditorModelCatalog {
+export interface AgentProfileEditorModelCatalog extends Pick<ModelPickerProps, 'groups' | 'footer' | 'noMatches' | 'renderProviderBadge'> {
   models: CatalogModel[]
   loading?: boolean
   error?: string | null
@@ -359,6 +359,7 @@ function useAgentProfileEditorViewState({ value, onChange, disabled = false, cla
       {catalog
         ? <ModelPicker id={fieldId} variant="field" value={current} onChange={next => model({ ...value.model, [field]: next || undefined })}
           models={offeredModels} loading={catalog.loading} error={catalog.error} onRetry={catalog.onRetry} disabled={editingDisabled}
+          groups={catalog.groups} footer={catalog.footer} noMatches={catalog.noMatches} renderProviderBadge={catalog.renderProviderBadge}
           defaultOption={{ label: catalog.defaultLabel ?? 'Product default' }} />
         : <Input id={fieldId} size="compact" value={current} disabled={editingDisabled} placeholder="provider/model" {...noAutofill}
           onChange={event => model({ ...value.model, [field]: event.target.value || undefined })} />}
@@ -466,9 +467,9 @@ function AgentProfileEditorView({ className, error, jsonDirty, unsupportedResour
 
       {show.model && <Section title="Model and runtime" description="Defaults for conversations and automations that do not choose their own.">
         <div className={formRow}>
-          {modelField('Default model', 'default', 'Runs when a conversation or automation does not pick a model.')}
-          {config?.harnesses && config.harnesses.length > 0 && <Field label="Harness" htmlFor={`${id}-harness`}
-            info="The agent runtime that runs this profile, such as OpenCode or Codex.">
+          {modelField(config?.smallModel === false ? 'Model' : 'Default model', 'default', 'Runs when a conversation or automation does not pick a model.')}
+          {config?.harnesses && config.harnesses.length > 0 && <Field label="Runs on" htmlFor={`${id}-harness`}
+            info="The coding agent that runs this profile, such as OpenCode or Codex.">
             <HarnessPicker id={`${id}-harness`} variant="field" value={harness ?? ''} onChange={changeHarness}
               available={config.harnesses} defaultOption={{ label: catalog?.defaultLabel ?? 'Product default' }} disabled={editingDisabled} />
           </Field>}

@@ -344,10 +344,10 @@ describe('ChatComposer controls strip', () => {
 
     // The popover lifecycle works inside the strip: closed → open → closed.
     expect(strip.matches(':has([aria-expanded="true"])')).toBe(false)
-    fireEvent.keyDown(screen.getByRole('button', { name: /Claude Sonnet/ }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: /Claude Sonnet/ }))
     expect(screen.getByPlaceholderText('Find a model')).toBeTruthy()
     expect(strip.matches(':has([aria-expanded="true"])')).toBe(true)
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    fireEvent.keyDown(screen.getByPlaceholderText('Find a model'), { key: 'Escape' })
     expect(strip.matches(':has([aria-expanded="true"])')).toBe(false)
   })
 })

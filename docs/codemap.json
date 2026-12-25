@@ -31562,7 +31562,7 @@
           "name": "HarnessPicker",
           "kind": "function",
           "signature": "({ value, onChange, available, optionsOverride, defaultOption, variant, ...field }: HarnessPickerProps) => Element",
-          "doc": null
+          "doc": "A coding agent, chosen from the same list as a model."
         },
         {
           "name": "HarnessPickerProps",
@@ -32162,7 +32162,7 @@
           "name": "ModelPicker",
           "kind": "function",
           "signature": "(props: ModelPickerProps) => Element",
-          "doc": null
+          "doc": "The shared model list over a host's catalogue: a settings row, a form field or a small button opens it."
         },
         {
           "name": "ModelPickerProps",
