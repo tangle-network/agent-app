@@ -381,14 +381,14 @@ try {
       const members = page.locator('#members')
       await expect(members).toBeVisible()
       await check(`${tag}: roles are named by capability${phone ? ', the picker full width under the name, the Team tab in view' : ''}`, async () => {
-        await expect(members.getByRole('combobox', { name: 'Role for Ana Lima' })).toContainText('Can edit')
+        await expect(members.getByRole('combobox', { name: 'Role for Team editor' })).toContainText('Can edit')
         if (!phone) return
-        const select = await members.getByRole('combobox', { name: 'Role for Ana Lima' }).boundingBox()
-        const name = await members.getByText('Ana Lima', { exact: true }).boundingBox()
+        const select = await members.getByRole('combobox', { name: 'Role for Team editor' }).boundingBox()
+        const name = await members.getByText('Team editor', { exact: true }).boundingBox()
         const card = await members.boundingBox()
         assert.ok(select.y > name.y + name.height - 1, 'the role picker sits under the name')
         assert.ok(select.width >= card.width - 2 * 16 - 2, `the role picker is ${select.width}px of a ${card.width}px card`)
-        const clipped = await members.getByRole('combobox', { name: 'Role for Jonas Weber' }).evaluate((trigger) => {
+        const clipped = await members.getByRole('combobox', { name: 'Role for Team admin' }).evaluate((trigger) => {
           const value = trigger.querySelector('span')
           return value.scrollWidth > value.clientWidth + 1
         })
@@ -406,7 +406,7 @@ try {
       })
       await shot('team')
       // The open list hides the rest of the page from the accessibility tree, so the trigger is read first.
-      const samRole = members.getByRole('combobox', { name: 'Role for Sam Okafor' })
+      const samRole = members.getByRole('combobox', { name: 'Role for Team viewer' })
       const roles = page.getByRole('listbox')
       await check(`${tag}: the trigger shows the role's name alone, the open list says what each role adds, and the list fits the screen`, async () => {
         await expect(samRole).toHaveText('Can view')
@@ -423,15 +423,15 @@ try {
       await check(`${tag}: a role change saves at once and says so in its row`, async () => {
         await expect(members.locator('[data-setting-status="saved"]')).toBeVisible()
       })
-      await members.getByRole('button', { name: /^More actions.*Sam Okafor/ }).click()
+      await members.getByRole('button', { name: /^More actions.*Team viewer/ }).click()
       await page.getByRole('menuitem', { name: /^Remove from/ }).click()
       const remove = phone ? page.getByRole('dialog') : page.getByRole('alertdialog')
       await check(`${tag}: Remove opens on Cancel, so Enter keeps the member`, async () => {
-        await expect(remove).toContainText('Remove Sam Okafor?')
+        await expect(remove).toContainText('Remove Team viewer?')
         await expect(remove.getByRole('button', { name: 'Cancel' })).toBeFocused()
         await page.keyboard.press('Enter')
         await expect(remove).toHaveCount(0)
-        await expect(members.getByRole('combobox', { name: 'Role for Sam Okafor' })).toBeVisible()
+        await expect(members.getByRole('combobox', { name: 'Role for Team viewer' })).toBeVisible()
       })
       await check(`${tag}: the page takes clicks again once a confirmation opened from a menu closes`, async () => {
         await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).pointerEvents)).not.toBe('none')
@@ -528,24 +528,24 @@ try {
       // What an admin cannot change is locked with the reason.
       await open('viewer=admin&section=limits')
       await check(`${tag}: an admin sees owner-only caps locked with the reason`, async () => {
-        await expect(page.locator('#spend-caps')).toContainText('Only Priya, the owner, can change ad spend caps.')
+        await expect(page.locator('#spend-caps')).toContainText('Only Rowan, the owner, can change ad spend caps.')
         await expect(page.locator('#cap-perDay')).toBeDisabled()
       })
       await shot('locked-limits')
       await open('viewer=admin&section=general')
       await check(`${tag}: an admin sees export and delete locked with the reason`, async () => {
-        await expect(page.locator('#export')).toContainText('Only Priya, the owner, can export everything.')
-        await expect(page.locator('#delete')).toContainText('Only Priya, the owner, can delete this project.')
+        await expect(page.locator('#export')).toContainText('Only Rowan, the owner, can export everything.')
+        await expect(page.locator('#delete')).toContainText('Only Rowan, the owner, can delete this project.')
         await expect(page.getByRole('button', { name: 'Delete project…' })).toBeDisabled()
       })
       await page.locator('#export').scrollIntoViewIfNeeded()
       await shot('locked-general')
       await open('viewer=admin&section=team')
       await check(`${tag}: an admin's own row in Members offers no role change or removal`, async () => {
-        await expect(members).toContainText('Jonas Weber (you)')
-        await expect(members.getByRole('combobox', { name: 'Role for Jonas Weber' })).toHaveCount(0)
-        await expect(members.getByRole('button', { name: /^More actions.*Jonas Weber/ })).toHaveCount(0)
-        await expect(members.getByRole('combobox', { name: 'Role for Ana Lima' })).toBeVisible()
+        await expect(members).toContainText('Team admin (you)')
+        await expect(members.getByRole('combobox', { name: 'Role for Team admin' })).toHaveCount(0)
+        await expect(members.getByRole('button', { name: /^More actions.*Team admin/ })).toHaveCount(0)
+        await expect(members.getByRole('combobox', { name: 'Role for Team editor' })).toBeVisible()
       })
       await check(`${tag}: every member and invitation control stays inside its section`, async () => {
         await expect(page.locator('#invitations')).toBeVisible()
