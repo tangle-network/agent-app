@@ -22722,7 +22722,7 @@
           "name": "PlanSignIn",
           "kind": "interface",
           "signature": "interface PlanSignIn",
-          "doc": "A vendor's own sign-in, run by the server on a computer that belongs to the person."
+          "doc": "A vendor's own sign-in, which the server runs in a small sandbox made for that person."
         },
         {
           "name": "PlanSignInNext",

@@ -20,7 +20,7 @@ export type PlanSignInState = 'opening' | 'waiting' | 'checking' | 'connected' |
 /** What the one button after a problem does: start over, open the vendor again, bring the code again, or get a plan. */
 export type PlanSignInNext = 'again' | 'open' | 'answer' | 'plan'
 
-/** A vendor's own sign-in, run by the server on a computer that belongs to the person. */
+/** A vendor's own sign-in, which the server runs in a small sandbox made for that person. */
 export interface PlanSignIn {
   id: string
   provider: string

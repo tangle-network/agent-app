@@ -29367,7 +29367,7 @@ interface PlanErrand
 
 ### `PlanSignIn`
 
-`interface` — A vendor's own sign-in, run by the server on a computer that belongs to the person.
+`interface` — A vendor's own sign-in, which the server runs in a small sandbox made for that person.
 
 ```ts
 interface PlanSignIn
