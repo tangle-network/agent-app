@@ -17,18 +17,19 @@ export async function listRunning(
 }
 
 /**
- * The running box this isolate last used under `name`, read by id. Null when it
- * is gone, stopped, renamed, or answers without the metadata a reuse decides on;
- * the caller then lists, which is the authority.
+ * The box last used under `name`, read by id: running, or stopped and ready to
+ * resume. Null when it is gone, renamed, between states, or answers without the
+ * metadata a reuse decides on; the caller then lists, which is the authority.
  */
-export async function getRunningBox(
+export async function getKnownBox(
   client: Sandbox,
   id: string,
   name: string,
 ): Promise<SandboxInstance | null> {
   try {
     const box = await client.get(id)
-    if (!box || box.name !== name || box.status !== 'running') return null
+    if (!box || box.name !== name) return null
+    if (box.status !== 'running' && box.status !== 'stopped') return null
     if (typeof box.metadata?.harness !== 'string') return null
     return box
   } catch {

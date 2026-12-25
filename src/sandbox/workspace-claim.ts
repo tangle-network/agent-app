@@ -1,11 +1,14 @@
 import {
   type SandboxRuntimeConfig,
   type EnsureWorkspaceSandboxOptions,
+  type WorkspaceSandboxPreview,
   DEFAULT_SANDBOX_RESOURCES,
 } from './configuration'
 import type { SandboxInstance } from '@tangle-network/sandbox'
-import { hydrateReuseState, hasRecentProbe, trustedBoxes, persistReuseState } from './runtime-cache'
+import { hydrateReuseState, hasRecentProbe, knownBoxIds, trustedBoxes, persistReuseState } from './runtime-cache'
 import { provisionWorkspaceSandbox } from './workspace-provision'
+import { previewEgress } from './existing-box'
+import { getKnownBox, resolveWorkspaceSandboxClient } from './workspace-boxes'
 import { SandboxRecoveryFailedError } from './lifecycle-errors'
 import {
   serializeSandboxProvisioningError,
@@ -41,6 +44,33 @@ export async function reuseWorkspaceSandbox(
   options.signal?.throwIfAborted()
   if (!hasRecentProbe(shell, options)) return undefined
   return claimWorkspaceSandbox(shell, options, true)
+}
+
+/**
+ * Read the box last used for this workspace, for a caller that may not use it yet:
+ * its state, and the egress policy a reuse would check. Only control-plane reads:
+ * nothing is created, woken, renewed or charged, so it can run beside the check of
+ * whether the caller is allowed. Hand the promise to `preview` of the claim that
+ * follows, which then skips those two reads. Undefined when no box is remembered.
+ */
+export async function previewWorkspaceSandbox(
+  shell: SandboxRuntimeConfig,
+  options: Pick<EnsureWorkspaceSandboxOptions, 'workspaceId' | 'userId' | 'harness' | 'trace' | 'traceParent'>,
+): Promise<WorkspaceSandboxPreview | undefined> {
+  const read = async (): Promise<WorkspaceSandboxPreview | undefined> => {
+    const [{ client, name }] = await Promise.all([
+      resolveWorkspaceSandboxClient(shell, options.workspaceId, options.userId),
+      hydrateReuseState(shell, options),
+    ])
+    const id = knownBoxIds.get(name)
+    const box = id && await getKnownBox(client, id, name)
+    if (!box) return undefined
+    const egress = box.status === 'running' ? previewEgress(shell, box) : undefined
+    return { name, box, at: Date.now(), ...(egress ? { egress } : {}) }
+  }
+  const work = options.trace ? options.trace.measure('sandbox.preview', 'sandbox', read, undefined, options.traceParent) : read()
+  // The claim that follows reports a fault this read met; a refused caller never awaits it.
+  return work.catch(() => undefined)
 }
 
 /** The spend gate, run at most once per ensure and timed under the turn's trace when it has one. */

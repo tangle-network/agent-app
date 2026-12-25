@@ -25,6 +25,19 @@ export async function resolveWorkspaceRuntimeEnv(
 
 type EgressRead = Awaited<ReturnType<SandboxInstance['egress']['get']>>
 
+async function readEgress(box: SandboxInstance): Promise<Outcome<EgressRead>> {
+  try {
+    return ok(await box.egress.get())
+  } catch (cause) {
+    return fail(cause)
+  }
+}
+
+/** The egress read a reuse of this running box will ask for, or undefined when it will ask for none. */
+export function previewEgress(shell: SandboxRuntimeConfig, box: SandboxInstance): Promise<Outcome<EgressRead>> | undefined {
+  return shell.egressPolicy && !hasRecentEgress(box, shell.egressPolicy) ? readEgress(box) : undefined
+}
+
 /**
  * Round trips of a reused box that do not depend on its liveness, started with
  * the liveness probe so they overlap it. The egress read and the corpus marker
@@ -91,25 +104,21 @@ async function pushRuntimeEnv(
  * when this reuse sends the box no credentials: the environment it would send is
  * already there and the shell has no bootstrap. A `strict` or `blocked` verdict
  * never stands in for the read that gates credentials, so a changed environment
- * or a bootstrap waits for a fresh read.
+ * or a bootstrap waits for a fresh read. `previewedEgress` is that read when the
+ * caller started it for this same claim (`previewWorkspaceSandbox`).
  */
 export function prefetchExistingBoxReads(
   shell: SandboxRuntimeConfig,
   box: SandboxInstance,
   runtimeEnv: Promise<Record<string, string>>,
   measure: ReuseMeasure,
+  previewedEgress?: Promise<Outcome<EgressRead>>,
 ): ExistingBoxPrefetch {
   const desired = shell.egressPolicy
-  const readEgress = () => measure('egress', async () => {
-    try {
-      return ok(await box.egress.get())
-    } catch (cause) {
-      return fail(cause)
-    }
-  })
+  const egress = () => measure('egress', () => previewedEgress ?? readEgress(box))
   const egressRecent = desired !== undefined && hasRecentEgress(box, desired)
   const prefetch: ExistingBoxPrefetch = { decided: Promise.resolve() }
-  if (desired && !egressRecent) prefetch.egress = readEgress()
+  if (desired && !egressRecent) prefetch.egress = egress()
   if (shell.deferProfileFiles && !isRecent(checksFor(box)?.corpus?.at, TRUSTED_REUSE_TTL_MS)) {
     prefetch.corpusMarker = readDeferredCorpusMarker(box)
   }
@@ -120,7 +129,7 @@ export function prefetchExistingBoxReads(
     prefetch.envDelivered = delivered
     if (desired && egressRecent) {
       if (desired.mode === 'open' || (delivered && !shell.bootstrap)) prefetch.egressVerified = true
-      else prefetch.egress = readEgress()
+      else prefetch.egress = egress()
     }
     if (!delivered && !egressGatesCredentials(desired)) {
       prefetch.runtimeEnv = pushRuntimeEnv(box, env, measure)

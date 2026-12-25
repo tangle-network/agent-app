@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.235
+
+- Let a turn claim its box, and send its prompt, sooner (#1870)
+
+## 4.0.234
+
+- Use the shared corner scale (#1872)
+
 ## 4.0.233
 
 - test: drop unit tests that repeat a fuller check (#1864)
