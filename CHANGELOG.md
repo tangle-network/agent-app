@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.221
+
+- One confirmation dialog for settings, the vault and products (#1840)
+
 ## 4.0.220
 
 - Give a failed read one notice that says why and keeps trying (#1839)
