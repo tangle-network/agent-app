@@ -139,12 +139,12 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
     ...(film && { recordVideo: { dir: path.join(temp, 'film'), size } }) })
   if (clipboard) await Promise.all([origin, vendorOrigin].map(site => context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: site })))
   if (setup) await setup(context, held, key)
-  const page = await context.newPage(), started = Date.now(), shots = []
+  const page = await context.newPage(), started = Date.now()
   let clicks = 0
   page.on('pageerror', error => errors.push(`${tag}: ${error.message}`))
   const row = id => page.locator(`[data-plan="${id}"]`).first()
   const press = async target => { clicks++; await target.click() }
-  const shot = async label => { const file = `${tag}-${label}.png`; await page.screenshot({ path: path.join(output, file) }); shots.push(file) }
+  const shot = async label => { await page.screenshot({ path: path.join(output, `${tag}-${label}.jpg`), type: 'jpeg', quality: 80 }) }
   try {
     await page.goto(`${origin}/?key=${key}&theme=${theme}${query && '&' + query}`)
     await expect(page.getByRole('heading', { name: 'Claude', exact: true }).or(page.getByRole('heading', { name: 'Claude Max' })).first()).toBeVisible()
@@ -153,7 +153,7 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
     assert.ok(!held.backend.requests.some(line => /claude-|WDJB|sk-/.test(line)), 'a code or an answer reached an address')
     results.push({ name: tag, result: 'PASS', clicks, seconds: Math.round((Date.now() - started) / 100) / 10 })
   } catch (error) {
-    await page.screenshot({ path: path.join(output, `FAIL-${tag}.png`) }).catch(() => undefined)
+    await page.screenshot({ path: path.join(output, `FAIL-${tag}.jpg`), type: 'jpeg', quality: 80 }).catch(() => undefined)
     results.push({ name: tag, result: 'FAIL', error: String(error?.message ?? error).slice(0, 900), row: await page.locator('[data-active=true]').first().innerText({ timeout: 500 }).catch(() => '') })
   }
   const video = page.video()
