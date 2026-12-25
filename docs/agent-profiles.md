@@ -125,7 +125,26 @@ For account settings, render `ModelPlansSection` with `useModelPlans({ endpoint 
 
 When sign-in can change in another tab, supply a stable `request` function to `useModelPlans`. Keep the request on the same origin, preserve its redirect policy and abort signal, and attach the workspace identity the person opened. Check that identity against the current session before reading a plan or saving a key. Reject a mismatch and ask the person to reload. The session determines access. A browser header can only narrow it.
 
-The [first provider story](../src/stories/settings/ModelSubscriptions.stories.tsx) starts without a connection. Changing providers clears the key and model fields. The connection name stays editable. Wider panels keep a searchable provider list beside the form. In a narrow panel, use the provider picker above the fields.
+`ModelPlansSection` lists every plan the account service offers. A connected one is a row. Each of the others is a tile with the vendor's logo and name, and the whole tile connects it: the tile becomes the last row, says what to do, and stays there once it is connected. The plans most people have come first, then the server's order. `ConnectPlans` is the same list without the surrounding section, for a step inside another screen. A plan whose provider says `how: 'sign-in'` connects through these routes under your endpoint:
+
+| Request | Reply |
+|---|---|
+| `POST /sign-ins {provider, connection?}` | The sign-in. `201` when new, `200` when this person already has one open for that provider. With `connection`, the ID of a saved plan, it renews that plan's login: the plan keeps its ID and its apps. |
+| `GET /sign-ins/:id` | The sign-in as it stands. |
+| `POST /sign-ins/:id/answer {text}` | The sign-in, after the vendor's code was handed over. `400` with `error`, one sentence for the person, when the text cannot be the whole code. The sign-in still waits and the row asks for it again. |
+| `DELETE /sign-ins/:id` | Ends it. |
+
+A sign-in is `{ id, provider, state, open?, connection?, problem?, expiresAt }`. Its `state` is `opening`, `waiting`, `checking`, `connected`, `failed` or `expired`. `open` holds the vendor's page, a `code` to type there, and `wantsAnswer` when the vendor hands a code back. `problem` holds one sentence for the person and `next`, which picks the one button that fixes it.
+
+The press opens the vendor's window, because a browser blocks a window opened later. Several vendors isolate their page from the one that opened it, so the browser reports that window as closed while it is still open. The row therefore never says the window was closed. When your server holds plans under an account the person must link first, answer `personalSandbox: { connected: false, connectHref, connectFields }`. The press then posts `connectFields` to `connectHref` in the same window, and links there when the browser refused the window. The page your consent returns to calls `continuePlanWindow(show)`, which copies the vendor's code and goes on to the vendor.
+
+Pass `apps` to show a switch for each app that may use a plan, by the app's own name. Pass `errand` when a person arrives from something that waits for a plan: the page says what is waiting, grants that app in the same step and sends them back. A provider with `how: 'key'` opens its `keyPage`, where it names one, and "Paste and finish" takes the key from the clipboard. One with `how: 'sign-in'` and a `keyPage` takes either: the press starts the sign-in, and its row offers "Use a key instead". A field appears only when the browser refuses the clipboard. A vendor's own condition goes in `note`, one sentence that never blocks the button: it shows on pointing at the tile, and in the row from the press until the plan is connected. When something has to happen first, `first: { said, label, href }` puts that link in place of the button.
+
+In a dialog over a page that already lists what is connected, pass `adding` to `ConnectPlans`. It shows only what can be added, offers a connected plan as another account, and runs `errand.done` for whatever was added.
+
+A plan that stopped says why in its own row: answer it with `unavailableReason`, one sentence. With `reconnect: true` the row has a Reconnect button, which takes the same steps as Connect and sends the plan's ID as `connection`, beside the provider in `POST /sign-ins` or beside the key. Whatever waits for the plan holds its ID, so the server must save the new login over the old one. When only another page may renew it, such as the account's own, answer `reconnect` with that page's address and the button links there. Without `reconnect` the vendor is offered among the tiles again. For a list of your own, `<ConnectPlans plans={plans} only={planId}/>` is that one plan's row, which offers Reconnect while the plan works too.
+
+The [plans stories](../src/stories/settings/ModelSubscriptions.stories.tsx) show each state against recorded replies. `node scripts/prove-plan-connect.mjs --output <dir>` drives the same component in a browser against a vendor page on another origin, and writes pictures, films, and the clicks and seconds each plan took.
 
 `ConnectionEditor` accepts public labels and opaque choice IDs. Key `ConnectionSecret` by provider so changing provider destroys the previous input. Read the password field only at submit and clear it before sending. A missing Sandbox link can coexist with Router keys. The server advertises only the sources the current user can connect.
 

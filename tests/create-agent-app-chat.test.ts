@@ -161,7 +161,7 @@ describe('create-agent-app --chat scaffolder', () => {
     expect(wrangler).toContain('run_worker_first = ["/", "/api/*", "/v1/*"]')
   })
 
-  // Whether the versions suit agent-app is checked before a release: .github/scripts/check-starter-versions.mjs.
+  // A release builds a new project to check the versions: .github/scripts/build-starters.sh.
   it('installs the engines the chat imports as real dependencies', () => {
     const gen = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
     // The engines the chat vertical imports at module top must ride as REAL

@@ -4,7 +4,7 @@
 
 Source: `src/vault/index.ts`
 
-23 exports.
+22 exports.
 
 ### `ConfirmDialog`
 
@@ -20,14 +20,6 @@ Source: `src/vault/index.ts`
 
 ```ts
 interface ConfirmDialogProps
-```
-
-### `VAULT_TREE_CHILD_PAGE`
-
-`const` — Children rendered per folder before a "Show more" row.
-
-```ts
-200
 ```
 
 ### `VaultArtifactRenderProps`
@@ -163,7 +155,7 @@ type VaultRichParts
 `function`
 
 ```ts
-({ root, selectedPath, activeFolder, onSelect, onFolderToggle, onFolderSelect, storageKey, expandAll, label, status, cl…
+({ storageKey, ...props }: VaultTreeProps) => Element
 ```
 
 ### `VaultTreeNode`
