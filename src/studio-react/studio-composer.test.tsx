@@ -566,9 +566,9 @@ describe('StudioComposer — model availability', () => {
     const limitedRow = within(picker).getByRole('option', { name: /^limited-video.*Limited/ })
 
     expect(unavailableRow.textContent).toContain('Unavailable')
-    expect(unavailableRow.hasAttribute('data-disabled')).toBe(false)
+    expect(unavailableRow.getAttribute('aria-disabled')).not.toBe('true')
     expect(limitedRow.textContent).toContain('Limited')
-    expect(limitedRow.hasAttribute('data-disabled')).toBe(false)
+    expect(limitedRow.getAttribute('aria-disabled')).not.toBe('true')
   })
 
   it('shows each media model in the shared picker with its logo, published price and preview', async () => {

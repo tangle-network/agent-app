@@ -22,7 +22,7 @@ it('offers coding agents in the same list as models, with why one cannot run', (
 })
 
 it('names the one agent of a chat, and offers another only where the host takes one', () => {
-  const controls = (onNew?: () => void) => <AgentSessionControls models={[{ id: 'openai/gpt-5.2', name: 'GPT-5.2', provider: 'openai' }]} model="openai/gpt-5.2"
+  const controls = (onNew?: () => void) => <AgentSessionControls models={[{ id: 'openai/gpt-5.2', name: 'GPT-5.2', provider: 'openai', supportsTools: true, supportsReasoning: true, featured: true }]} model="openai/gpt-5.2"
     onModelChange={() => {}} harness="codex" onHarnessChange={() => {}} effort="auto" onEffortChange={() => {}}
     agents={{ options: [{ value: 'keeper', label: 'Keeper of notes' }], value: 'keeper', onChange: () => {}, onNew }} />
   const { rerender } = render(controls())

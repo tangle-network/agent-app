@@ -36,7 +36,7 @@ it('keeps the host’s groups in order, each model in the first it matches', () 
     groups={[{ key: 'latest', label: 'Latest', match: row => row.id !== 'b' }]}
     models={['a', 'b', 'c'].map(id => model({ id, name: 'Model ' + id }))} />)
   fireEvent.click(screen.getByRole('button', { name: 'Model saved/gone' }))
-  expect(screen.getAllByRole('group').map(group => group.textContent)).toEqual(['Model cTogether', 'Model aTogether', 'Model bTogether'])
+  expect(screen.getAllByRole('group').map(group => group.textContent)).toEqual(['Model cTogether AI', 'Model aTogether AI', 'Model bTogether AI'])
   expect(['Yours', 'Latest', 'Recommended'].map(name => screen.getByRole('group', { name }).querySelector('.tc-choice-name')?.textContent)).toEqual(['Model c', 'Model a', 'Model b'])
   // The saved model the catalogue lost is shown, and cannot be chosen again.
   expect(screen.getByRole('option', { name: /saved\/gone/ }).textContent).toContain('Not offered here')
