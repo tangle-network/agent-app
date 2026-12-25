@@ -33,7 +33,7 @@ it('names the one agent of a chat, and offers another only where the host takes 
   expect(screen.getByRole('radio', { name: 'Keeper of notes' })).toBeTruthy()
 })
 
-it('opens one panel that keeps the harness and model coherent, and locks the harness with its reason', () => {
+it('chooses the harness and the model in one panel, and locks the harness with its reason', () => {
   const onModelChange = vi.fn(), onHarnessChange = vi.fn()
   const row = (id: string, name: string, provider: string, read: string) => ({ id, name, provider, supportsTools: true, supportsReasoning: true, featured: true, pricing: { prompt: read, completion: read } })
   const controls = (harnessLockReason?: string) => <AgentSessionControls panel models={[row('zai/glm-5.3', 'GLM 5.3', 'zai', '0.0000006'), row('anthropic/claude-opus-5-5', 'Claude Opus 5.5', 'anthropic', '0.000005')]}
@@ -51,5 +51,8 @@ it('opens one panel that keeps the harness and model coherent, and locks the har
   rerender(controls())
   fireEvent.click(screen.getByRole('option', { name: /Claude Code/ }))
   expect(onHarnessChange).toHaveBeenCalledWith('claude-code')
+  fireEvent.click(container.querySelector('.tc-control')!)
+  fireEvent.click(document.querySelector('[data-opens="model"]')!)
+  fireEvent.click(screen.getByRole('option', { name: /Claude Opus 5.5/ }))
   expect(onModelChange).toHaveBeenCalledWith('anthropic/claude-opus-5-5')
 })
