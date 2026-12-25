@@ -86,9 +86,12 @@ export function ConnectionEditor({ label, value, sources, onChange, children, di
   </div>
 }
 
+/** The artwork's name for a provider id, such as "claude" for "claude-subscription". */
+export const providerMark = (id: string) => id.replace(/^key\//, '').replace(/-(?:coding-plan|subscription|plan|api)$/, '')
+
 export function providerSource(provider: { id: string; label: string; kind?: 'subscription' | 'api-key' }): ConnectionSource {
   const api = provider.kind === 'api-key'
-  const vendor = provider.id.replace(/^key\//, '').replace(/-coding-plan$|-api$/, '')
+  const vendor = providerMark(provider.id)
   const name = provider.label.replace(/\s+API key$/i, '')
   return {
     value: provider.id, label: name, description: api ? 'API key' : 'Subscription', group: api ? 'API key' : 'Subscription',

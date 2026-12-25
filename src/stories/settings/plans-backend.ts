@@ -1,0 +1,151 @@
+/**
+ * The plan routes, answered from recorded replies: the sign-in interface of
+ * `/v1/model-credentials` with each vendor's own shape. The story calls it in
+ * the page, and `scripts/prove-plan-connect.mjs` serves it over HTTP beside a
+ * vendor page on another origin. No vendor, account or credential is involved.
+ */
+
+import type { ModelPlan, ModelPlanProvider, ModelPlansDocument } from '../../settings-react/model-plans'
+import type { PlanSignIn } from '../../settings-react/plan-sign-in'
+import { confirmWrite } from '../../web-react/async'
+
+/** How a vendor behaves: it works, or it ends in one of the ways the row must explain. */
+export type VendorCase = 'works' | 'no-plan' | 'signed-out' | 'expires' | 'refused' | 'lost'
+
+export interface PlansBackendOptions {
+  /** The vendor's page for a sign-in. Without one, the vendor approves by itself after a while. */
+  vendorPage?: (id: string, provider: string) => string
+  cases?: Record<string, VendorCase>
+  connected?: string[]
+  /** The app's own consent has to come first. */
+  consent?: string
+  keys?: boolean
+  /** Milliseconds the server takes to start a vendor's command. */
+  startMs?: number
+}
+
+interface Open { signIn: PlanSignIn; at: number; approvedAt?: number; answer: string }
+
+const providers: ModelPlanProvider[] = [
+  { id: 'claude-subscription', label: 'Claude', account: 'Pro or Max', how: 'sign-in' },
+  { id: 'codex', label: 'ChatGPT', account: 'Plus, Pro or Team', how: 'sign-in' },
+  { id: 'kimi-code', label: 'Kimi Code', account: 'Any membership', how: 'sign-in' },
+  { id: 'grok', label: 'Grok', account: 'SuperGrok', how: 'sign-in' },
+  { id: 'github-copilot', label: 'GitHub Copilot', account: 'Pro or Business', how: 'sign-in' },
+  { id: 'zai-coding-plan', label: 'GLM Coding Plan', account: 'Lite, Pro or Max', how: 'key' },
+]
+const runs: Record<string, Pick<ModelPlan, 'models' | 'plan' | 'limits'>> = {
+  'claude-subscription': { plan: 'Max', models: ['opus', 'sonnet', 'haiku'], limits: [{ label: 'this week', usedPercent: 38, resetsAt: '2026-03-06T09:00:00Z' }, { label: 'this session', usedPercent: 81 }] },
+  codex: { plan: 'Plus', models: ['gpt-5.6-codex', 'gpt-5.6', 'gpt-5.5', 'gpt-5.5-mini'] },
+  'kimi-code': { models: ['k3.1-pro'] },
+  grok: { models: ['grok-5'] },
+  'github-copilot': { models: ['gpt-5.6', 'sonnet'] },
+  'zai-coding-plan': { plan: 'Pro', models: ['glm-5.4', 'glm-5.3'] },
+}
+const NEEDS_CODE = new Set(['codex', 'kimi-code', 'github-copilot'])
+const apiKeys: ModelPlanProvider[] = ['OpenAI', 'Anthropic', 'DeepSeek'].map(label => ({ id: 'key/' + label.toLowerCase(), label, kind: 'api-key', how: 'key' }))
+
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
+
+export function createPlansBackend(options: PlansBackendOptions = {}) {
+  const { cases = {}, startMs = 900 } = options
+  const open = new Map<string, Open>()
+  const grants = new Map<string, Map<string, boolean>>()
+  /** Every request, without what it carried: the proof counts them and checks nothing private is in a path. */
+  const requests: string[] = []
+  let count = 0, consented = !options.consent, selected: string | null = null
+  const plan = (provider: string): ModelPlan => {
+    const vendor = [...providers, ...apiKeys].find(item => item.id === provider)!
+    const id = `plan_${String(++count).padStart(4, '0')}`
+    grants.set(id, new Map([['disco', true], ['gtm', false]]))
+    return { id, provider, displayName: vendor.label, kind: vendor.kind ?? 'subscription', scope: 'personal', canRevoke: true,
+      createdAt: '2026-03-01T09:40:00Z', lastUsedAt: null, model: runs[provider]?.models?.[0], ...runs[provider] }
+  }
+  let plans: ModelPlan[] = (options.connected ?? []).map(plan)
+
+  /** Moves a sign-in to where its clock and its vendor have brought it. */
+  function settle(item: Open): PlanSignIn {
+    const { signIn } = item, { provider } = signIn, how = cases[provider] ?? 'works', now = Date.now()
+    if (signIn.state === 'opening' && now - item.at >= startMs) {
+      signIn.state = 'waiting'
+      const code = NEEDS_CODE.has(provider) ? 'WDJB-' + String(1000 + open.size) : undefined
+      signIn.open = { url: options.vendorPage?.(signIn.id, provider) ?? 'https://example.com/', ...(code && { code }), ...(provider === 'claude-subscription' && { wantsAnswer: true }) }
+    }
+    if (signIn.state === 'waiting' && how === 'expires' && now - item.at >= startMs + 3_000)
+      Object.assign(signIn, { state: 'expired', problem: { said: 'The code ran out before it was used.', next: 'again' } })
+    if (signIn.state === 'waiting' && !options.vendorPage && !signIn.open?.wantsAnswer && now - item.at >= startMs + 5_000) item.approvedAt ??= now
+    if (signIn.state === 'waiting' && item.approvedAt && !signIn.open?.wantsAnswer) signIn.state = 'checking'
+    if (signIn.state === 'checking' && item.approvedAt && now - item.approvedAt >= 900) {
+      if (how === 'no-plan') Object.assign(signIn, { state: 'failed', problem: { said: 'That account has no paid plan.', next: 'plan', url: 'https://example.com/plans' } })
+      else if (how === 'signed-out') Object.assign(signIn, { state: 'failed', problem: { said: 'You were signed out there.', next: 'open' } })
+      else {
+        const joined = plan(provider)
+        plans = [...plans, joined]
+        Object.assign(signIn, { state: 'connected', connection: { id: joined.id } })
+      }
+    }
+    return signIn
+  }
+
+  const page = (): ModelPlansDocument => ({
+    plans, providers: options.keys ? [...providers, ...apiKeys] : providers, selectedPlanId: selected,
+    ...(options.consent && { personalSandbox: { connected: consented, connectHref: options.consent } }),
+  })
+
+  async function handle(path: string, init: { method?: string; body?: BodyInit | null } = {}): Promise<Response> {
+    const method = init.method ?? 'GET'
+    requests.push(method + ' ' + path)
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : {}
+    const [, id, answering] = /^\/sign-ins\/([\w-]+)(\/answer)?$/.exec(path) ?? []
+    if (path === '' && method === 'GET') return json(page())
+    if (path === '/selection') { selected = body.planId as string | null; return json({ selectedPlanId: selected }) }
+    if (path === '/sign-ins') {
+      const provider = String(body.provider)
+      if (!consented) return json({ error: 'Link your Tangle account first.' }, 403)
+      if (cases[provider] === 'refused') return json({ error: 'This plan isn’t open to your account yet.' }, 403)
+      const held = [...open.values()].find(item => item.signIn.provider === provider && !['connected', 'failed', 'expired'].includes(item.signIn.state))
+      if (held) return json(settle(held))
+      const signIn: PlanSignIn = { id: 'signin_' + ++count, provider, state: 'opening' }
+      open.set(signIn.id, { signIn, at: Date.now(), answer: 'claude-' + count + '#proof' })
+      return json(signIn, 201)
+    }
+    if (id) {
+      const item = open.get(id)
+      if (!item) return json({ error: 'This sign-in is over.' }, 404)
+      if (method === 'DELETE') { open.delete(id); return json({ cancelled: true }) }
+      if (cases[item.signIn.provider] === 'lost' && settle(item).state === 'waiting') return json({ error: 'Unavailable' }, 503)
+      if (!answering) return json(settle(item))
+      if (String(body.text) !== item.answer && options.vendorPage) {
+        item.signIn.problem = { said: 'That isn’t the code. Copy it again.', next: 'answer' }
+        return json(item.signIn)
+      }
+      delete item.signIn.problem
+      item.signIn.state = 'checking'
+      item.approvedAt = Date.now()
+      return json(item.signIn)
+    }
+    if (path === '' && method === 'POST') {
+      if (String(body.key).length < 12) return json({ error: 'That isn’t a key. Copy it again.' }, 400)
+      plans = [...plans, plan(String(body.provider))]
+      return json({ connected: true }, 201)
+    }
+    if (method === 'DELETE') { plans = plans.filter(item => '/' + item.id !== path); return json({ revoked: true }) }
+    return json({ error: 'Not found' }, 404)
+  }
+
+  return {
+    handle, requests,
+    request: (path: string, init: RequestInit) => handle(path.replace(/^\/api\/model-plans/, ''), init),
+    /** What the vendor's own page does when the person approves. */
+    approve(id: string) { const item = open.get(id); if (item) item.approvedAt = Date.now() },
+    answerOf: (id: string) => open.get(id)?.answer,
+    codeOf: (id: string) => open.get(id)?.signIn.open?.code,
+    consent() { consented = true },
+    /** A login the vendor ended, or a plan that stopped answering. */
+    end(provider: string, reason: string) { plans = plans.map(item => item.provider === provider ? { ...item, unavailableReason: reason } : item) },
+    apps: {
+      read: async (planId: string) => [...grants.get(planId) ?? []].map(([id, allowed]) => ({ id, name: id === 'disco' ? 'Disco' : 'GTM', allowed })),
+      set: async (planId: string, appId: string, allowed: boolean) => { grants.get(planId)?.set(appId, allowed); return confirmWrite(null) },
+    },
+  }
+}

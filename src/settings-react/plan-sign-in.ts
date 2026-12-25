@@ -1,0 +1,565 @@
+/**
+ * One person's sign-in to a vendor's plan, from the press to the connected row.
+ *
+ * The window opens inside the press, because a browser blocks one opened later.
+ * The vendor's address comes from the server some seconds after, so the window
+ * first holds one short line in the app's own colours.
+ *
+ * Nothing here trusts `window.closed`. Claude's and Tangle's sign-in pages send
+ * `Cross-Origin-Opener-Policy: same-origin`, which cuts our handle the moment
+ * they load, and a cut handle reads as closed while the window is still open.
+ * So the row never says a window was closed. It says the sign-in is not
+ * finished, and only once the person has been back on this page for a while.
+ *
+ * An answer or a key is sent once and kept nowhere: not in state, a log or an
+ * error. The code a vendor asks the person to type is on screen by design.
+ */
+
+export type PlanSignInState = 'opening' | 'waiting' | 'checking' | 'connected' | 'failed' | 'expired'
+
+/** What the one button after a problem does: start over, open the vendor again, bring the code again, or get a plan. */
+export type PlanSignInNext = 'again' | 'open' | 'answer' | 'plan'
+
+/** A vendor's own sign-in, run by the server on a computer that belongs to the person. */
+export interface PlanSignIn {
+  id: string
+  provider: string
+  state: PlanSignInState
+  open?: { url: string; code?: string; wantsAnswer?: boolean }
+  connection?: { id: string }
+  problem?: { said: string; next?: PlanSignInNext; url?: string }
+  expiresAt?: string
+}
+
+/** The server refused a step. The message is its sentence, written for the person. */
+export class PlanSignInError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = 'PlanSignInError'
+  }
+}
+
+export interface PlanSignInClient {
+  /** Answers the sign-in already open for this person and vendor, when there is one. */
+  start(provider: string, signal: AbortSignal): Promise<PlanSignIn>
+  read(id: string, signal: AbortSignal): Promise<PlanSignIn>
+  answer(id: string, text: string): Promise<PlanSignIn>
+  cancel(id: string): Promise<void>
+}
+
+/** `check` asks the server again after the connection to it was lost. */
+export type PlanFix = PlanSignInNext | 'check'
+
+export type PlanStep =
+  | { at: 'idle' }
+  /** The app's own consent is open in the window. */
+  | { at: 'account'; blocked?: string; back?: boolean }
+  | { at: 'opening' }
+  | {
+    at: 'waiting'
+    code?: string
+    copied?: boolean
+    wantsAnswer?: boolean
+    /** There is a page to open again. A vendor that only takes a key may have none. */
+    opens?: boolean
+    /** The browser refused the window: the address, for a link the person presses. */
+    blocked?: string
+    /** The person is back here and the sign-in is not finished. */
+    back?: boolean
+    /** The browser refused the clipboard, so the person pastes into a field. */
+    field?: boolean
+    /** What a press on "Paste and finish" found instead of a code. */
+    note?: string
+  }
+  | { at: 'checking' }
+  | { at: 'connected' }
+  | { at: 'stopped'; said: string; fix: PlanFix; url?: string }
+
+export interface PlanFlowSnapshot { provider: string | null; step: PlanStep }
+
+export interface PlanFlowProvider { id: string; label: string; how?: 'sign-in' | 'key'; keyPage?: string }
+
+export interface PlanFlowOptions {
+  client: PlanSignInClient
+  /** Saves a key the person copied from the vendor. Resolves with the refusal's sentence, or null once it is saved. */
+  saveKey: (provider: string, key: string) => Promise<string | null>
+  /** The app's own consent, when it has to come first: its page, and whether it is done. */
+  account?: { href: string; ready: (signal: AbortSignal) => Promise<boolean> }
+  onConnected: (provider: string, planId?: string) => void
+}
+
+const WINDOW = { width: 520, height: 740 }
+const CHANNEL = 'tangle-plan-window'
+const POLL_MS = 1_500
+/** Long enough to read one line and a code before the vendor's page takes its place. */
+const READ_MS = 1_400
+/** A vendor's page can close some seconds before its command line has the login. */
+const BACK_MS = 6_000
+const LOST_AFTER = 5
+
+const TIMED_OUT = 'That took too long, so the sign-in ran out.'
+const LOST = 'We lost touch with the sign-in.'
+const UNREACHED = 'We couldn’t reach the server.'
+
+const idle: PlanFlowSnapshot = { provider: null, step: { at: 'idle' } }
+
+interface Run {
+  provider: PlanFlowProvider
+  controller: AbortController
+  window: Window | null
+  /** Settles once: with the code to copy, or rejected when there is none. */
+  code: { copied: Promise<boolean>; give: (code: string) => void; none: () => void }
+  signIn?: PlanSignIn
+  /** The address the window was sent to. */
+  sentTo?: string
+  /** Odd while an answer is on its way. A reply asked for before or during one is out of date. */
+  turn: number
+  /** The code is being copied and the window sent on. The row waits for the outcome. */
+  sending?: boolean
+  following?: boolean
+  /** The problem already on the row, so a later reply repeating it does not undo what the person did next. */
+  told?: string
+  left: boolean
+  returnedAt?: number
+}
+
+const ended = (signIn: PlanSignIn) => ['connected', 'failed', 'expired'].includes(signIn.state)
+const gone = (error: unknown) => error instanceof PlanSignInError && (error.status === 404 || error.status === 410)
+
+/** The address of a vendor's page, or null for anything a window must not be sent to. */
+export function planPage(address: string | undefined): string | null {
+  if (!address || !URL.canParse(address)) return null
+  const url = new URL(address)
+  const loopback = url.hostname === '127.0.0.1' || url.hostname === 'localhost'
+  return url.protocol === 'https:' || (url.protocol === 'http:' && loopback) ? url.href : null
+}
+
+/** Opens the small window. Only inside a press. Null when the browser refused it. */
+function openWindow(words: string): Window | null {
+  const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - WINDOW.width) / 2))
+  const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - WINDOW.height) / 2))
+  const opened = window.open('about:blank', '_blank', `popup=yes,width=${WINDOW.width},height=${WINDOW.height},left=${left},top=${top}`)
+  if (!opened) return null
+  try { opened.opener = null } catch { /* the vendor's page gets no way back to this one either way */ }
+  hold(opened, words)
+  return opened
+}
+
+/** One line in the app's colours while the window is still ours. The vendor's page replaces it. */
+function hold(target: Window | null, words: string, code?: string) {
+  if (!target) return
+  try {
+    const page = target.document
+    const look = getComputedStyle(document.body)
+    const root = getComputedStyle(document.documentElement)
+    const solid = [look.backgroundColor, root.backgroundColor].find(colour => colour && !/^(?:transparent|rgba\(.*, 0\))$/.test(colour))
+    page.title = words
+    page.documentElement.lang = document.documentElement.lang || 'en'
+    page.documentElement.style.colorScheme = root.colorScheme
+    Object.assign(page.body.style, {
+      margin: '0', minHeight: '100vh', display: 'grid', placeContent: 'center', justifyItems: 'center', gap: '16px',
+      padding: '24px', boxSizing: 'border-box', textAlign: 'center',
+      background: solid ?? 'Canvas', color: look.color || 'CanvasText', fontFamily: look.fontFamily, fontSize: '17px', lineHeight: '1.5',
+    })
+    const line = page.createElement('p')
+    line.setAttribute('role', 'status')
+    line.style.margin = '0'
+    line.textContent = words
+    const shown: HTMLElement[] = [line]
+    if (code) {
+      const text = page.createElement('strong')
+      text.textContent = code
+      Object.assign(text.style, { fontFamily: 'ui-monospace, monospace', fontSize: '30px', letterSpacing: '.06em' })
+      shown.push(text)
+    }
+    page.body.replaceChildren(...shown)
+  } catch { /* the vendor's page is already there */ }
+}
+
+const pause = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => {
+  if (signal.aborted) return resolve()
+  const done = () => { clearTimeout(timer); signal.removeEventListener('abort', done); resolve() }
+  const timer = setTimeout(done, ms)
+  signal.addEventListener('abort', done)
+})
+
+/**
+ * Starts a copy inside the press, for a code that arrives later. Safari and
+ * Firefox let a page write the clipboard only in answer to a press, and take a
+ * promise for the text. Rejecting the promise leaves the clipboard as it was.
+ */
+function copyLater(): Run['code'] {
+  let give!: (code: string) => void, none!: () => void
+  const text = new Promise<Blob>((resolve, reject) => {
+    give = code => resolve(new Blob([code], { type: 'text/plain' }))
+    none = () => reject(new Error('This vendor needs no code.'))
+  })
+  text.catch(() => undefined)
+  let copied = Promise.resolve(false)
+  try {
+    if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write)
+      copied = navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => true, () => false)
+  } catch { /* the window or the row's own button copies it instead */ }
+  return { copied, give, none }
+}
+
+/** Copies from one document. The one in front may, the one behind it may not. */
+async function copyFrom(target: Window | null, code: string): Promise<boolean> {
+  try {
+    if (!target?.navigator.clipboard?.writeText) return false
+    await target.navigator.clipboard.writeText(code)
+    return true
+  } catch { return false }
+}
+
+const refusal = (error: unknown) => error instanceof PlanSignInError && error.message ? error.message : UNREACHED
+
+/**
+ * Runs one sign-in at a time. `connect`, `openAgain` and `paste` must be called
+ * inside a press: each opens a window or uses the clipboard before it waits.
+ */
+export class PlanSignInFlow {
+  private snapshot = idle
+  private readonly listeners = new Set<() => void>()
+  private run: Run | null = null
+  private wake: (() => void) | null = null
+
+  constructor(public options: PlanFlowOptions) {}
+
+  readonly get = () => this.snapshot
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+
+  /** Listens for the person leaving this page and coming back. Returns the stop, which also ends the run on screen. */
+  readonly attach = () => {
+    const left = () => { if (this.run) { this.run.left = true; this.run.returnedAt = undefined } }
+    const back = () => {
+      if (document.visibilityState === 'hidden') return left()
+      if (this.run?.left && this.run.returnedAt === undefined) this.run.returnedAt = Date.now()
+      this.wake?.()
+    }
+    window.addEventListener('blur', left)
+    window.addEventListener('focus', back)
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      window.removeEventListener('blur', left)
+      window.removeEventListener('focus', back)
+      document.removeEventListener('visibilitychange', back)
+      // The person may still be signing in at the vendor. Their next press answers with the same sign-in.
+      this.leave()
+    }
+  }
+
+  readonly connect = (provider: PlanFlowProvider) => {
+    this.end()
+    const { account } = this.options
+    const run: Run = {
+      provider, controller: new AbortController(), window: null, turn: 0, left: false,
+      code: provider.how === 'sign-in' ? copyLater() : { copied: Promise.resolve(false), give() {}, none() {} },
+    }
+    this.run = run
+    if (provider.how !== 'sign-in') {
+      const page = planPage(provider.keyPage)
+      run.window = page ? openWindow(`Opening ${provider.label}…`) : null
+      if (page && run.window) run.window.location.replace(page)
+      this.show(run, { at: 'waiting', wantsAnswer: true, opens: !!page, ...(page && !run.window && { blocked: page }) })
+      return
+    }
+    run.window = openWindow(account ? 'One moment…' : `Opening ${provider.label}…`)
+    if (account) {
+      if (run.window) run.window.location.replace(account.href)
+      this.show(run, { at: 'account', ...(!run.window && { blocked: account.href }) })
+      void this.afterConsent(run, account)
+    } else {
+      this.show(run, { at: 'opening' })
+      void this.start(run)
+    }
+  }
+
+  /** The vendor's page again, with its code copied again. */
+  readonly openAgain = () => {
+    const run = this.run, open = run?.signIn?.open
+    const page = planPage(open?.url ?? run?.provider.keyPage)
+    if (!run || !page) return
+    const copying = open?.code ? copyFrom(window, open.code) : null
+    const opened = openWindow(`Opening ${run.provider.label}…`)
+    run.left = false
+    run.returnedAt = undefined
+    if (opened) { run.window = opened; opened.location.replace(page) }
+    if (this.snapshot.step.at === 'stopped') this.show(run, this.waiting(run, false))
+    this.patch(run, { back: false, blocked: opened ? undefined : page })
+    void copying?.then(copied => { if (copied) this.patch(run, { copied }) })
+  }
+
+  /** The code, from the row's own button. */
+  readonly copyCode = async () => {
+    const run = this.run, code = run?.signIn?.open?.code
+    if (run && code && await copyFrom(window, code)) this.patch(run, { copied: true })
+  }
+
+  /** Reads what the person copied at the vendor. A browser that refuses gets a field instead. */
+  readonly paste = async () => {
+    const run = this.run
+    if (!run) return
+    const field = () => { this.show(run, { ...this.waiting(run, false), field: true }) }
+    if (!navigator.clipboard?.readText) return field()
+    let text: string
+    try { text = (await navigator.clipboard.readText()).trim() } catch { return field() }
+    if (this.run !== run) return
+    if (!text || text === run.signIn?.open?.code)
+      return this.show(run, { ...this.waiting(run, false), note: 'Nothing is copied yet. Copy it there first.' })
+    await this.answer(text)
+  }
+
+  readonly answer = async (text: string) => {
+    const run = this.run
+    if (!run || !text.trim()) return
+    run.turn++
+    run.told = undefined
+    this.show(run, { at: 'checking' })
+    try {
+      if (run.provider.how !== 'sign-in') {
+        const refused = await this.options.saveKey(run.provider.id, text.trim())
+        if (this.run !== run) return
+        if (refused === null) this.finish(run)
+        else this.show(run, { at: 'stopped', said: refused, fix: 'answer' })
+        return
+      }
+      if (!run.signIn) return
+      const next = await this.options.client.answer(run.signIn.id, text.trim())
+      if (this.run === run) this.apply(run, next)
+    } catch (error) {
+      this.show(run, gone(error) ? { at: 'stopped', said: TIMED_OUT, fix: 'again' } : { at: 'stopped', said: refusal(error), fix: 'answer' })
+    } finally {
+      run.turn++
+      // An answer the vendor refused can have ended the watch. A second one starts it again.
+      void this.follow(run)
+    }
+  }
+
+  /** The person gave up. The server stops the vendor's command too. */
+  readonly cancel = () => this.end()
+
+  /** The one button after a problem. */
+  readonly fix = () => {
+    const run = this.run, { step } = this.snapshot
+    if (!run || step.at !== 'stopped') return
+    if (step.fix === 'answer') return void this.paste()
+    if (step.fix === 'open' && run.signIn && !ended(run.signIn)) return this.openAgain()
+    if (step.fix !== 'check') return this.connect(run.provider)
+    this.show(run, { at: 'checking' })
+    void this.follow(run)
+  }
+
+  private show(run: Run, step: PlanStep) {
+    if (this.run !== run) return
+    this.snapshot = { provider: run.provider.id, step }
+    for (const listener of this.listeners) listener()
+  }
+
+  /** Changes a row that is waiting. Any other step has moved on. */
+  private patch(run: Run, change: Partial<Extract<PlanStep, { at: 'waiting' }>>) {
+    const { step } = this.snapshot
+    if (this.run === run && (step.at === 'waiting' || step.at === 'account')) this.show(run, { ...step, ...change } as PlanStep)
+  }
+
+  private waiting(run: Run, copied: boolean): Extract<PlanStep, { at: 'waiting' }> {
+    const open = run.signIn?.open
+    return open ? { at: 'waiting', opens: true, code: open.code, wantsAnswer: open.wantsAnswer, copied }
+      : { at: 'waiting', opens: !!planPage(run.provider.keyPage), wantsAnswer: true }
+  }
+
+  /** Stops following without telling the server. */
+  private leave() {
+    const run = this.run
+    if (!run) return
+    this.run = null
+    run.controller.abort()
+    run.code.none()
+    this.snapshot = idle
+    for (const listener of this.listeners) listener()
+  }
+
+  private end() {
+    const run = this.run
+    if (!run) return
+    const { signIn } = run
+    this.leave()
+    closeWindow(run)
+    if (signIn && !ended(signIn)) void this.options.client.cancel(signIn.id).catch(() => undefined)
+  }
+
+  private async afterConsent(run: Run, account: NonNullable<PlanFlowOptions['account']>) {
+    const { signal } = run.controller
+    while (!signal.aborted) {
+      await this.tick(run)
+      if (signal.aborted) return
+      if (await account.ready(signal).catch(() => false)) break
+      this.noticeReturn(run)
+    }
+    if (signal.aborted) return
+    this.show(run, { at: 'opening' })
+    // The consent page cut our handle, so its last page asks for the vendor's address itself.
+    run.window = null
+    await this.start(run)
+  }
+
+  private async start(run: Run) {
+    const { signal } = run.controller
+    try {
+      const signIn = await this.options.client.start(run.provider.id, signal)
+      // Cancelled while the server was starting it.
+      if (signal.aborted) return void this.options.client.cancel(signIn.id).catch(() => undefined)
+      this.apply(run, signIn)
+      await this.follow(run)
+    } catch (error) {
+      if (signal.aborted) return
+      closeWindow(run)
+      this.show(run, { at: 'stopped', said: refusal(error), fix: 'again' })
+    }
+  }
+
+  /** Waits for the next look, or for the person to come back. */
+  private async tick(run: Run) {
+    const waking = new AbortController(), wake = () => waking.abort()
+    this.wake = wake
+    await pause(POLL_MS, AbortSignal.any([run.controller.signal, waking.signal]))
+    // A run that ended must not take the next one's.
+    if (this.wake === wake) this.wake = null
+  }
+
+  /** Reads the sign-in until it ends. One watch for each run, whoever asks. */
+  private async follow(run: Run) {
+    if (run.following) return
+    run.following = true
+    try { await this.watch(run) } finally { run.following = false }
+  }
+
+  private async watch(run: Run) {
+    const { signal } = run.controller
+    let misses = 0
+    while (!signal.aborted && run.signIn && !ended(run.signIn)) {
+      await this.tick(run)
+      if (signal.aborted) return
+      const { turn } = run
+      try {
+        const next = await this.options.client.read(run.signIn.id, signal)
+        misses = 0
+        if (turn !== run.turn || turn % 2) continue
+        this.apply(run, next)
+        this.noticeReturn(run)
+      } catch (error) {
+        if (signal.aborted) return
+        if (gone(error)) {
+          run.signIn = { ...run.signIn, state: 'expired' }
+          this.show(run, { at: 'stopped', said: TIMED_OUT, fix: 'again' })
+        } else if (++misses >= LOST_AFTER) {
+          this.show(run, { at: 'stopped', said: LOST, fix: 'check' })
+          return
+        }
+      }
+    }
+  }
+
+  private noticeReturn(run: Run) {
+    if (run.returnedAt !== undefined && Date.now() - run.returnedAt >= BACK_MS && document.hasFocus()) this.patch(run, { back: true })
+  }
+
+  private apply(run: Run, signIn: PlanSignIn) {
+    if (this.run !== run) return
+    const before = run.signIn
+    run.signIn = signIn
+    const { state, open, problem } = signIn
+    if (state === 'connected') return this.finish(run)
+    if (state === 'failed' || state === 'expired') {
+      closeWindow(run)
+      this.show(run, { at: 'stopped', said: problem?.said || (state === 'expired' ? TIMED_OUT : 'That sign-in didn’t work.'),
+        fix: problem?.next ?? 'again', url: planPage(problem?.url) ?? undefined })
+      return
+    }
+    // The vendor refused something and still waits, such as for the right code. Said once: the person may be past it.
+    if (problem && run.told !== problem.said) {
+      run.told = problem.said
+      return this.show(run, { at: 'stopped', said: problem.said, fix: problem.next ?? 'open', url: planPage(problem.url) ?? undefined })
+    }
+    if (problem || run.sending) return
+    run.told = undefined
+    if (state === 'checking') return this.show(run, { at: 'checking' })
+    if (state !== 'waiting' || !open) return this.show(run, { at: 'opening' })
+    const page = planPage(open.url)
+    if (!page) {
+      closeWindow(run)
+      return this.show(run, { at: 'stopped', said: 'The sign-in page didn’t open.', fix: 'again' })
+    }
+    if (run.sentTo !== page) return void this.send(run, page, open)
+    const { step } = this.snapshot
+    // Keep what the row already says: a copied code, the paste field, a note.
+    if (step.at !== 'waiting' || before?.open?.code !== open.code) this.show(run, this.waiting(run, false))
+  }
+
+  /** Copies the code if there is one, then sends the window to the vendor. */
+  private async send(run: Run, page: string, open: NonNullable<PlanSignIn['open']>) {
+    run.sentTo = page
+    run.sending = true
+    const { signal } = run.controller
+    let copied = false
+    if (open.code) {
+      run.code.give(open.code)
+      copied = await Promise.race([run.code.copied, pause(500, signal).then(() => false)]) || await copyFrom(run.window, open.code)
+      if (signal.aborted) return
+      hold(run.window, copied ? 'Code copied. Paste it on the next page.' : 'Type this code on the next page.', open.code)
+    } else run.code.none()
+    run.sending = false
+    this.show(run, { ...this.waiting(run, copied), ...(!run.window && !this.options.account && { blocked: page }) })
+    if (open.code) await pause(READ_MS, signal)
+    if (signal.aborted) return
+    try { run.window?.location.replace(page) } catch { /* cut by the page that was there; the row's button opens it */ }
+    this.tellWindow(run, page)
+  }
+
+  /** The app's own consent page ends in the same window, out of our reach. It asks for the address here. */
+  private tellWindow(run: Run, page: string) {
+    if (run.window || typeof BroadcastChannel === 'undefined') return
+    const channel = new BroadcastChannel(CHANNEL)
+    const tell = () => channel.postMessage({ go: page })
+    channel.onmessage = event => { if ((event.data as { ready?: unknown } | null)?.ready === true) tell() }
+    run.controller.signal.addEventListener('abort', () => channel.close(), { once: true })
+    tell()
+  }
+
+  private finish(run: Run) {
+    closeWindow(run)
+    const { signIn, provider } = run
+    this.show(run, { at: 'connected' })
+    run.controller.abort()
+    run.code.none()
+    this.options.onConnected(provider.id, signIn?.connection?.id)
+  }
+}
+
+function closeWindow(run: Run) {
+  try { run.window?.close() } catch { /* cut by the vendor's page, which says it can be closed */ }
+  run.window = null
+}
+
+/**
+ * For the page an app's own consent returns to, inside the small window: waits
+ * for the vendor's address from the page behind it and goes there. `stuck` runs
+ * when no page answers, such as after the person closed it. Returns the stop.
+ */
+export function continuePlanWindow(stuck: () => void): () => void {
+  if (typeof BroadcastChannel === 'undefined') { stuck(); return () => undefined }
+  const channel = new BroadcastChannel(CHANNEL)
+  const timer = setTimeout(stuck, 30_000)
+  const stop = () => { clearTimeout(timer); channel.close() }
+  channel.onmessage = event => {
+    const page = planPage((event.data as { go?: string } | null)?.go)
+    if (!page) return
+    stop()
+    window.location.replace(page)
+  }
+  channel.postMessage({ ready: true })
+  return stop
+}
