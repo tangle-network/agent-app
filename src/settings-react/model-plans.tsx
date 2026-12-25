@@ -17,7 +17,10 @@ export interface ModelPlan {
   createdAt: string
   lastUsedAt: string | null
   canRevoke: boolean
+  /** Why it stopped, in one sentence. Unset while it works. */
   unavailableReason?: string
+  /** Once it stopped: true when its login can be renewed here, or the address of the page that can renew it. */
+  reconnect?: true | string
   model?: string
   models?: string[]
   /** What the vendor calls the plan on this account: "Max", "Plus". */
@@ -109,7 +112,9 @@ export function useModelPlans({ endpoint = '/api/model-plans', connectionsPath =
   const data = state.status === 'ready' ? state.value : kept.current?.read === read ? kept.current.value : null
   return {
     state, data, selected: data?.plans.find(plan => plan.id === data.selectedPlanId), pending, error, read, signIn,
-    connect: (provider: string, displayName: string, key: string, model?: string) => mutate('connect', 'POST', connectionsPath, { provider, displayName, key, ...(model ? {model} : {}) }),
+    /** With `connection` the key takes the place of that saved plan's, which keeps its id. */
+    connect: (provider: string, displayName: string, key: string, model?: string, connection?: string) =>
+      mutate('connect', 'POST', connectionsPath, { provider, displayName, key, ...(model ? { model } : {}), ...(connection ? { connection } : {}) }),
     select: (planId: string | null, model?: string) => mutate('select', 'PUT', '/selection', { planId, ...(model ? { model } : {}) }),
     revoke: (id: string) => mutate('revoke', 'DELETE', connectionsPath + '/' + encodeURIComponent(id)),
   }
@@ -133,7 +138,7 @@ function signInClient(endpoint: string, request: PlanRequest): PlanSignInClient 
     return answer
   }
   return {
-    start: (provider, signal) => signIn('POST', '', { provider }, signal),
+    start: (provider, signal, connection) => signIn('POST', '', { provider, ...(connection && { connection }) }, signal),
     read: (id, signal) => signIn('GET', '/' + encodeURIComponent(id), undefined, signal),
     answer: (id, text) => signIn('POST', '/' + encodeURIComponent(id) + '/answer', { text }),
     cancel: async id => { await call('DELETE', '/' + encodeURIComponent(id)) },
@@ -169,11 +174,11 @@ export function ModelPlanPicker({ plans, manageHref, computeNotice }: { plans: P
   </div>
 }
 
-/** The plans as rows, without a card around them: for a dialog, or a page that draws its own. `adding` leaves out the ones
- *  already connected, where another list on the page shows those. */
-export function ConnectPlans({ plans, apps, errand, adding }: { plans: Plans; apps?: PlanApps; errand?: PlanErrand; adding?: boolean }) {
+/** The plans, without a card around them: for a dialog, or a page that draws its own. `adding` leaves out the ones already
+ *  connected, where another list on the page shows those. `only` is the row of one saved plan, for such a list. */
+export function ConnectPlans({ plans, apps, errand, adding, only }: { plans: Plans; apps?: PlanApps; errand?: PlanErrand; adding?: boolean; only?: string }) {
   const { state, data } = plans
-  if (data) return <PlanRows plans={plans} data={data} apps={apps} errand={errand} adding={adding}/>
+  if (data) return <PlanRows plans={plans} data={data} apps={apps} errand={errand} adding={adding} only={only}/>
   if (state.status !== 'error') return <PlanRowsLoading/>
   return <div role="alert" className="flex flex-wrap items-center gap-2 p-3 text-sm">{state.message}
     <Button type="button" variant="outline" size="sm" onClick={state.retry}>Try again</Button></div>

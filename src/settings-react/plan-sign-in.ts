@@ -40,8 +40,9 @@ export class PlanSignInError extends Error {
 }
 
 export interface PlanSignInClient {
-  /** Answers the sign-in already open for this person and vendor, when there is one. */
-  start(provider: string, signal: AbortSignal): Promise<PlanSignIn>
+  /** Answers the sign-in already open for this person and vendor, when there is one. With `connection` it renews that saved
+   *  plan's login instead of adding another account. */
+  start(provider: string, signal: AbortSignal, connection?: string): Promise<PlanSignIn>
   read(id: string, signal: AbortSignal): Promise<PlanSignIn>
   answer(id: string, text: string): Promise<PlanSignIn>
   cancel(id: string): Promise<void>
@@ -75,7 +76,8 @@ export type PlanStep =
   | { at: 'connected' }
   | { at: 'stopped'; said: string; fix: PlanFix; url?: string }
 
-export interface PlanFlowSnapshot { provider: string | null; step: PlanStep }
+/** `connection` is the saved plan whose login is being renewed. */
+export interface PlanFlowSnapshot { provider: string | null; connection?: string; step: PlanStep }
 
 export interface PlanFlowProvider { id: string; label: string; kind?: 'subscription' | 'api-key'; how?: 'sign-in' | 'key'; keyPage?: string }
 
@@ -85,7 +87,7 @@ interface PlanConsent { href: string; fields?: Record<string, string> }
 export interface PlanFlowOptions {
   client: PlanSignInClient
   /** Saves a key the person copied from the vendor. Resolves with the refusal's sentence, or null once it is saved. */
-  saveKey: (provider: string, key: string) => Promise<string | null>
+  saveKey: (provider: string, key: string, connection?: string) => Promise<string | null>
   /**
    * The app's own consent, when it has to come first. `ready` answers null until it is done, then the plan as the server
    * lists it for this account: how it connects can depend on who asks.
@@ -113,6 +115,7 @@ const idle: PlanFlowSnapshot = { provider: null, step: { at: 'idle' } }
 
 interface Run {
   provider: PlanFlowProvider
+  connection?: string
   controller: AbortController
   window: Window | null
   /** Settles once: with the code to copy, or rejected when there is none. */
@@ -291,12 +294,12 @@ export class PlanSignInFlow {
     }
   }
 
-  readonly connect = (provider: PlanFlowProvider) => {
+  readonly connect = (provider: PlanFlowProvider, connection?: string) => {
     this.end()
     // The linked account holds plans. An API key is kept elsewhere, so it waits for no consent.
     const account = provider.kind === 'api-key' ? undefined : this.options.account, signsIn = provider.how === 'sign-in'
     const run: Run = {
-      provider, controller: new AbortController(), window: null, turn: 0, left: false,
+      provider, connection, controller: new AbortController(), window: null, turn: 0, left: false,
       code: signsIn || account ? copyLater() : { copied: Promise.resolve(false), give() {}, none() {} },
     }
     this.run = run
@@ -366,7 +369,7 @@ export class PlanSignInFlow {
     this.show(run, { at: 'checking' })
     try {
       if (run.provider.how !== 'sign-in') {
-        const refused = await this.options.saveKey(run.provider.id, text.trim())
+        const refused = await this.options.saveKey(run.provider.id, text.trim(), run.connection)
         if (this.run !== run) return
         if (refused === null) this.finish(run)
         else this.askAgain(run, refused)
@@ -399,14 +402,17 @@ export class PlanSignInFlow {
     if (!run || step.at !== 'stopped') return
     if (step.fix === 'answer') return void this.paste()
     if (step.fix === 'open' && run.signIn && !ended(run.signIn)) return this.openAgain()
-    if (step.fix !== 'check') return this.connect(run.provider)
+    if (step.fix !== 'check') return this.again()
     this.show(run, { at: 'checking' })
     void this.follow(run)
   }
 
+  /** The same press once more, from the start. */
+  readonly again = () => { if (this.run) this.connect(this.run.provider, this.run.connection) }
+
   private show(run: Run, step: PlanStep) {
     if (this.run !== run) return
-    this.snapshot = { provider: run.provider.id, step }
+    this.snapshot = { provider: run.provider.id, connection: run.connection, step }
     for (const listener of this.listeners) listener()
   }
 
@@ -466,7 +472,7 @@ export class PlanSignInFlow {
   private async start(run: Run) {
     const { signal } = run.controller
     try {
-      const signIn = await this.options.client.start(run.provider.id, signal)
+      const signIn = await this.options.client.start(run.provider.id, signal, run.connection)
       // Cancelled while the server was starting it.
       if (signal.aborted) return void this.options.client.cancel(signIn.id).catch(() => undefined)
       this.apply(run, signIn)
@@ -596,11 +602,11 @@ export class PlanSignInFlow {
 
   private finish(run: Run) {
     closeWindow(run)
-    const { signIn, provider } = run
+    const { signIn, provider, connection } = run
     this.show(run, { at: 'connected' })
     run.controller.abort()
     run.code.none()
-    this.options.onConnected(provider.id, signIn?.connection?.id)
+    this.options.onConnected(provider.id, signIn?.connection?.id ?? connection)
   }
 }
 

@@ -28,6 +28,7 @@ export const NothingConnected: Story = {}
 export const Connected: Story = { args: { connected: ['claude-subscription', 'codex'] } }
 /** The page of the account that owns the plans: each app that can use one is a switch. */
 export const WhichAppsUseThem: Story = { args: { connected: ['claude-subscription', 'codex'], apps: true } }
+/** Reconnect renews the login in the plan's own row. */
 export const SignedOutAtTheVendor: Story = { args: { connected: ['claude-subscription', 'codex'], ended: 'claude-subscription' } }
 export const WithApiKeys: Story = { args: { connected: ['codex'], keys: true } }
 /** ChatGPT has no paid plan, Kimi's code runs out, Grok's sign-in can't start, Copilot was signed out. */

@@ -26,7 +26,8 @@ export interface PlansBackendOptions {
   startMs?: number
 }
 
-interface Open { signIn: PlanSignIn; at: number; approvedAt?: number; answer: string }
+/** `renews` is the saved plan whose login it replaces. */
+interface Open { signIn: PlanSignIn; at: number; approvedAt?: number; answer: string; renews?: string }
 
 /** In the order a server might keep them. The list puts the ones most people have first. */
 const providers: ModelPlanProvider[] = [
@@ -75,6 +76,24 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
       createdAt: '2026-03-01T09:40:00Z', lastUsedAt: null, model: runs[provider]?.models?.[0], ...runs[provider] }
   }
   let plans: ModelPlan[] = (options.connected ?? []).map(plan)
+  /** Saves a login: over the plan it renews, which keeps its id and its apps, or as one more plan. */
+  function save(provider: string, renews?: string): string {
+    if (renews) {
+      plans = plans.map(item => item.id === renews ? { ...item, unavailableReason: undefined, reconnect: undefined } : item)
+      return renews
+    }
+    const joined = plan(provider)
+    plans = [...plans, joined]
+    return joined.id
+  }
+  /** Why a login may not take the place of this plan's, if it names one. */
+  function refusal(provider: string, renews: unknown): Response | undefined {
+    if (renews === undefined) return undefined
+    const held = plans.find(item => item.id === renews)
+    if (!held) return json({ error: 'That plan is gone.' }, 404)
+    if (held.provider !== provider) return json({ error: 'That plan is from another vendor.' }, 400)
+    return held.reconnect === true ? undefined : json({ error: 'Another app connected this plan.' }, 403)
+  }
 
   /** Moves a sign-in to where its clock and its vendor have brought it. */
   function settle(item: Open): PlanSignIn {
@@ -91,11 +110,7 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
     if (signIn.state === 'checking' && item.approvedAt && now - item.approvedAt >= 900) {
       if (how === 'no-plan') Object.assign(signIn, { state: 'failed', problem: { said: 'That account has no paid plan.', next: 'plan', url: 'https://example.com/plans' } })
       else if (how === 'signed-out') Object.assign(signIn, { state: 'failed', problem: { said: 'You were signed out there.', next: 'open' } })
-      else {
-        const joined = plan(provider)
-        plans = [...plans, joined]
-        Object.assign(signIn, { state: 'connected', connection: { id: joined.id } })
-      }
+      else Object.assign(signIn, { state: 'connected', connection: { id: save(provider, item.renews) } })
     }
     return signIn
   }
@@ -117,10 +132,12 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
       const provider = String(body.provider)
       if (!consented) return json({ error: 'Link your Tangle account first.' }, 403)
       if (cases[provider] === 'refused') return json({ error: 'This sign-in can’t start right now.' }, 503)
-      const held = [...open.values()].find(item => item.signIn.provider === provider && !['connected', 'failed', 'expired'].includes(item.signIn.state))
+      const refused = refusal(provider, body.connection), renews = body.connection as string | undefined
+      if (refused) return refused
+      const held = [...open.values()].find(item => item.signIn.provider === provider && item.renews === renews && !['connected', 'failed', 'expired'].includes(item.signIn.state))
       if (held) return json(settle(held))
       const signIn: PlanSignIn = { id: 'signin_' + ++count, provider, state: 'opening' }
-      open.set(signIn.id, { signIn, at: Date.now(), answer: 'claude-' + count + '#proof' })
+      open.set(signIn.id, { signIn, at: Date.now(), answer: 'claude-' + count + '#proof', renews })
       return json(signIn, 201)
     }
     if (id) {
@@ -143,9 +160,11 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
     }
     if (path === '' && method === 'POST') {
       if (!consented) return json({ error: 'Link your Tangle account first.' }, 403)
+      const refused = refusal(String(body.provider), body.connection)
+      if (refused) return refused
       if (String(body.key).length < 12) return json({ error: 'That isn’t a key. Copy it again.' }, 400)
-      plans = [...plans, plan(String(body.provider))]
-      return json({ connected: true }, 201)
+      save(String(body.provider), body.connection as string | undefined)
+      return json({ connected: true }, body.connection ? 200 : 201)
     }
     if (method === 'DELETE') { plans = plans.filter(item => '/' + item.id !== path); return json({ revoked: true }) }
     return json({ error: 'Not found' }, 404)
@@ -159,8 +178,10 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
     answerOf: (id: string) => open.get(id)?.answer,
     codeOf: (id: string) => open.get(id)?.signIn.open?.code,
     consent() { consented = true },
-    /** A login the vendor ended, or a plan that stopped answering. */
-    end(provider: string, reason: string) { plans = plans.map(item => item.provider === provider ? { ...item, unavailableReason: reason } : item) },
+    /** A login the vendor ended, or a plan that stopped answering, and where it can be renewed. */
+    end(provider: string, reason: string, reconnect: ModelPlan['reconnect'] | null = true) {
+      plans = plans.map(item => item.provider === provider ? { ...item, unavailableReason: reason, reconnect: reconnect ?? undefined } : item)
+    },
     apps: {
       read: async (planId: string) => [...grants.get(planId) ?? []].map(([id, allowed]) => ({ id, name: id === 'disco' ? 'Disco' : 'GTM', allowed })),
       set: async (planId: string, appId: string, allowed: boolean) => { grants.get(planId)?.set(appId, allowed); return confirmWrite(null) },

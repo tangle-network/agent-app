@@ -47,6 +47,7 @@ const adding = params.has('adding') ? { after: 'Adding it…', done: async id =>
 function App() {
   const plans = useModelPlans({ endpoint })
   return <main className="mx-auto max-w-3xl p-3 sm:p-8">{params.has('bare') ? <ConnectPlans plans={plans} errand={errand ?? adding} adding={!!adding}/>
+    : params.has('only') ? <ConnectPlans plans={plans} only={params.get('only')}/>
     : <ModelPlansSection plans={plans} errand={errand} choose={!params.has('apps')} apps={params.has('apps') ? apps : undefined}/>}</main>
 }
 if (location.pathname === '/window') continuePlanWindow((words, code = '') => { document.body.textContent = words + ' ' + code })
@@ -152,7 +153,7 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
   }
   try {
     await page.goto(`${origin}/?key=${key}&theme=${theme}${query && '&' + query}`)
-    await expect(row('claude-subscription')).toBeVisible()
+    await expect(page.locator('[data-plan]').first()).toBeVisible()
     await run({ page, context, backend: held.backend, held, row, press, shot, popup: action => Promise.all([context.waitForEvent('page'), action()]).then(([opened]) => opened) })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the page scrolls sideways')
     assert.ok(!held.backend.requests.some(line => /claude-|WDJB|sk-/.test(line)), 'a code or an answer reached an address')
@@ -167,7 +168,13 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
 }
 
 const connected = (row, name) => expect(row.getByRole('button', { name: 'Disconnect ' + name })).toBeVisible({ timeout: 15_000 })
-const tiles = page => page.getByRole('list', { name: 'Connect a plan', exact: true }).getByRole('button')
+/** From here on, whether the vendor had no row for even one frame. A tile is not a row. */
+const watchRow = (page, id) => page.evaluate(id => {
+  window.gone = 0
+  new MutationObserver(() => { if (!document.querySelector(`[data-plan="${id}"]:is([data-step], [data-connection])`)) window.gone++ }).observe(document.body, { subtree: true, childList: true })
+}, id)
+const stayed = async page => assert.equal(await page.evaluate(() => window.gone), 0, 'the row went away on its way to connected')
+const tiles = page =>page.getByRole('list', { name: 'Connect a plan', exact: true }).getByRole('button')
 const claude = async ({ page, row, press, shot, popup, backend }) => {
   // Sixteen, and the ones most people have first.
   assert.deepEqual((await tiles(page).allInnerTexts()).slice(0, 8), ['Claude', 'ChatGPT', 'Kimi Code', 'Grok', 'GLM Coding Plan', 'GitHub Copilot', 'Gemini', 'Cursor'])
@@ -181,15 +188,12 @@ const claude = async ({ page, row, press, shot, popup, backend }) => {
   await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()
   await opened.close()
   await page.bringToFront()
-  await page.evaluate(() => {
-    window.gone = 0
-    new MutationObserver(() => { if (!document.querySelector('[data-plan="claude-subscription"]:is([data-step], [data-connection])')) window.gone++ }).observe(document.body, { subtree: true, childList: true })
-  })
+  await watchRow(page, 'claude-subscription')
   await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
   await expect(row('claude-subscription')).toContainText('Checking your plan…')
   const at = (await row('claude-subscription').boundingBox()).y
   await connected(row('claude-subscription'), 'Claude')
-  assert.equal(await page.evaluate(() => window.gone), 0, 'the row went away on its way to connected')
+  await stayed(page)
   assert.ok(Math.abs((await row('claude-subscription').boundingBox()).y - at) < 2, 'the row moved when its plan was connected')
   await expect(tiles(page)).toHaveCount(15)
   await expect(row('claude-subscription')).toContainText('Runs Opus, Sonnet, and Haiku')
@@ -348,6 +352,63 @@ const cases = [
     await press(page.getByRole('button', { name: 'Add another account' }))
     await expect(page.getByRole('list', { name: 'Add another account' }).getByRole('button', { name: 'Connect ChatGPT' })).toBeVisible()
   }]),
+  // A plan's login ended. It is renewed in its own row, and stays the same plan: what waits for it holds its id.
+  ...[1440, 390].map(width => ['reconnect', { width, theme: width === 390 ? 'dark' : 'light', film: true, backend: { connected: ['claude-subscription', 'codex', 'codex'] },
+    setup: (_, held) => held.backend.end('codex', 'You were signed out at ChatGPT.') }, async ({ page, press, shot, popup, backend }) => {
+    const ids = () => page.locator('[data-connection]').evaluateAll(rows => rows.map(item => item.dataset.connection)), saved = await ids()
+    const mine = page.locator(`[data-connection="${saved[2]}"]`), other = page.locator(`[data-connection="${saved[1]}"]`)
+    await expect(mine).toContainText('You were signed out at ChatGPT.')
+    await expect(tiles(page).filter({ hasText: 'ChatGPT' })).toHaveCount(0)
+    await shot('1-stopped')
+    const opened = await popup(() => press(mine.getByRole('button', { name: 'Reconnect ChatGPT' })))
+    await expect(mine).toContainText('Code copied. Paste it in the window.')
+    await expect(mine.locator('code')).toBeVisible()
+    // The other account at the same vendor keeps its own row and its own button.
+    await expect(other).toContainText('You were signed out at ChatGPT.')
+    await expect(other.getByRole('button', { name: 'Reconnect ChatGPT' })).toBeVisible()
+    await shot('2-code')
+    await approve(opened)
+    await expect(mine).toContainText('Runs GPT-5.6-codex', { timeout: 15_000 })
+    await connected(mine, 'ChatGPT')
+    await expect(other).toContainText('You were signed out at ChatGPT.')
+    assert.deepEqual(await ids(), saved, 'the renewed plan is not the same plan')
+    assert.ok(!backend.requests.some(line => line.startsWith('DELETE /plan_')), 'the old plan was removed')
+    await shot('3-connected')
+  }]),
+  ['reconnect, given up', { backend: { connected: ['codex', 'codex'], cases: { codex: 'no-plan' } }, setup: (_, held) => held.backend.end('codex', 'You were signed out at ChatGPT.') }, async ({ page, press, popup }) => {
+    const mine = page.locator('[data-connection]').nth(1), again = mine.getByRole('button', { name: 'Reconnect ChatGPT' })
+    await approve(await popup(() => press(again)))
+    await expect(mine.getByRole('alert')).toHaveText('That account has no paid plan.', { timeout: 15_000 })
+    await press(mine.getByRole('button', { name: 'Cancel' }))
+    // It still says why it stopped, and focus is on its own button, not on the first ChatGPT row's.
+    await expect(mine).toContainText('You were signed out at ChatGPT.')
+    await expect(again).toBeFocused()
+  }],
+  ['reconnect a key', { width: 390, query: 'only=plan_0002', backend: { connected: ['claude-subscription', 'zai-coding-plan'] },
+    setup: (_, held) => held.backend.end('zai-coding-plan', 'This key was turned off.') }, async ({ page, row, press, shot, backend }) => {
+    // One saved plan's row alone, for a list that belongs to the page.
+    await expect(page.locator('[data-plan]')).toHaveCount(1)
+    await press(row('zai-coding-plan').getByRole('button', { name: 'Reconnect GLM Coding Plan' }))
+    await page.evaluate(() => navigator.clipboard.writeText('recorded-key-for-proof'))
+    await press(row('zai-coding-plan').getByRole('button', { name: 'Paste and finish' }))
+    await expect(row('zai-coding-plan')).toContainText('Runs GLM-5.4 and GLM-5.3', { timeout: 15_000 })
+    await expect(page.locator('[data-connection=plan_0002]')).toHaveCount(1)
+    assert.equal(backend.requests.filter(line => line === 'POST ').length, 1)
+    await shot('connected')
+  }],
+  ['reconnect elsewhere', { backend: { connected: ['claude-subscription'] },
+    setup: (_, held) => held.backend.end('claude-subscription', 'You were signed out at Claude.', 'https://example.com/coding-plans') }, async ({ row, shot }) => {
+    await expect(row('claude-subscription').getByRole('link', { name: 'Reconnect Claude' })).toHaveAttribute('href', 'https://example.com/coding-plans')
+    await expect(row('claude-subscription').getByRole('button', { name: /^Reconnect/ })).toHaveCount(0)
+    await shot('link')
+  }],
+  ['stopped, with no way back', { backend: { connected: ['claude-subscription'] },
+    setup: (_, held) => held.backend.end('claude-subscription', 'You were signed out at Claude.', null) }, async ({ page, row }) => {
+    // Then the vendor is among the tiles, to be connected anew.
+    await expect(row('claude-subscription').getByRole('button', { name: 'Disconnect Claude' })).toBeVisible()
+    await expect(row('claude-subscription').getByRole('button')).toHaveCount(1)
+    await expect(tiles(page).first()).toHaveText('Claude')
+  }],
   ['the last tile', { width: 390 }, async ({ page, row, press, shot }) => {
     const last = tiles(page).last(), name = (await last.innerText()).trim()
     assert.equal(name, 'Vercel AI Gateway')
@@ -377,6 +438,13 @@ const cases = [
     await press(page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Disconnect' }))
     await expect(row('codex').getByRole('button', { name: 'Connect ChatGPT' })).toBeVisible()
     await expect(row('codex')).not.toContainText('Connected')
+    // Once more on the same page: what is left of the first time must not hide the second.
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await expect(row('codex').locator('code')).toBeVisible()
+    await watchRow(page, 'codex')
+    await approve(opened)
+    await connected(row('codex'), 'ChatGPT')
+    await stayed(page)
   }],
   ['a late reply', { slowReads: 1_800 }, async ({ page, row, press, popup, backend }) => {
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
