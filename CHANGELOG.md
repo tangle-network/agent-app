@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.242
+
+- Accept sandbox-ui 13 (#1875)
+
 ## 4.0.241
 
 - fix: keep four assistant helpers inside their files (#1882)
