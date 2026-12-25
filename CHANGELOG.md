@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.0.224
+
+- Point the design links at the new bible and drop uppercase labels from the stories (#1845)
+
+## 4.0.223
+
+- Connect an agent from its link, and never lose a new key (#1844)
+
+## 4.0.222
+
+- Return the approval link from connect start (#1842)
+
+## 4.0.221
+
+- One confirmation dialog for settings, the vault and products (#1840)
+
+## 4.0.220
+
+- Give a failed read one notice that says why and keeps trying (#1839)
+
 ## 4.0.219
 
 - Draw the agent in the model's row, and offer the modes one agent has (#1838)

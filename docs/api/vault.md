@@ -11,7 +11,7 @@ Source: `src/vault/index.ts`
 `function`
 
 ```ts
-({ open, title, description, confirmLabel, cancelLabel, destructive, confirmDisabled, onConfirm, onCancel, children, cl…
+({ open, title, description, confirmLabel, cancelLabel, destructive, confirmDisabled, requireText, pending, error, ente…
 ```
 
 ### `ConfirmDialogProps`

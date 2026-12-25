@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import { History, X } from 'lucide-react'
-import { ConfirmDialog } from './ConfirmDialog'
+import { ConfirmDialog } from '../web-react/confirm-dialog'
 import type { VaultRevision } from './contracts'
 
 type Load<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'error'; message: string }

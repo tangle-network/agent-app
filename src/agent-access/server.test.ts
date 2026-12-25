@@ -2,7 +2,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { normalizeAgentCode } from './code'
 import { roleOf, type AgentAccessRole } from './roles'
-import { createAgentAccess, ipBucket, type AgentAccessDatabase, type AgentAccessKey, type AgentAccessKeyStore, type AgentAccessStatement } from './server'
+import { createAgentAccess, ipBucket } from './server'
+import { AGENT_ACCESS_HOST_TABLES, d1, keyStore, mintKey, sha256 } from '../../tests/helpers/agent-access-db'
 
 const roles: AgentAccessRole[] = [
   { id: 'reader', label: 'Can read', line: '', card: '', scopes: ['operator:read', 'universe:read'] },
@@ -10,65 +11,6 @@ const roles: AgentAccessRole[] = [
   { id: 'operator', label: 'Can chat', line: '', card: '', scopes: ['operator:read', 'universe:read', 'research:submit', 'operator:run'] },
 ]
 const ORIGIN = 'https://app.example'
-
-/** The narrow D1 shape over a real SQLite, so the module's SQL runs against the engine D1 is built on. */
-function d1(db: DatabaseSync): AgentAccessDatabase {
-  const statement = (sql: string, values: unknown[] = []): AgentAccessStatement & { exec(): { changes: number; results?: unknown[] } } => ({
-    bind: (...next: unknown[]) => statement(sql, next),
-    first: async <T,>() => (db.prepare(sql).get(...values as never[]) ?? null) as T | null,
-    all: async <T,>() => ({ results: db.prepare(sql).all(...values as never[]) as T[] }),
-    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...values as never[]).changes) } }),
-    exec: () => /^\s*SELECT/i.test(sql)
-      ? { changes: 0, results: db.prepare(sql).all(...values as never[]) }
-      : { changes: Number(db.prepare(sql).run(...values as never[]).changes) },
-  })
-  return {
-    prepare: sql => statement(sql),
-    async batch(statements) {
-      db.exec('BEGIN')
-      try {
-        const out = statements.map(s => {
-          const { changes, results } = (s as ReturnType<typeof statement>).exec()
-          return { meta: { changes }, ...(results && { results }) }
-        })
-        db.exec('COMMIT')
-        return out
-      } catch (error) { db.exec('ROLLBACK'); throw error }
-    },
-  }
-}
-
-/** The agent gateway's key table and the store calls this module makes, over the same database. */
-function keyStore(db: DatabaseSync): AgentAccessKeyStore {
-  type Row = { id: string; user_id: string; name: string; scopes: string; last_used_at: number | null; expires_at: number | null; created_at: number }
-  const toKey = (row: Row): AgentAccessKey => ({
-    id: row.id, userId: row.user_id, name: row.name, scopes: JSON.parse(row.scopes),
-    lastUsedAt: row.last_used_at ? new Date(row.last_used_at * 1000) : null,
-    expiresAt: row.expires_at ? new Date(row.expires_at * 1000) : null, createdAt: new Date(row.created_at * 1000),
-  })
-  return {
-    async create(userId, data) {
-      const id = crypto.randomUUID().replaceAll('-', '')
-      db.prepare(`INSERT INTO agent_api_key(id, user_id, name, key_hash, key_prefix, scopes, rate_limit, daily_limit, expires_at, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, userId, data.name, data.keyHash, data.keyPrefix, JSON.stringify(data.scopes),
-        data.rateLimit, data.dailyLimit, data.expiresAt ? Math.floor(data.expiresAt.getTime() / 1000) : null, Math.floor(Date.now() / 1000))
-      return { id }
-    },
-    async list(userId) { return (db.prepare('SELECT * FROM agent_api_key WHERE user_id=?').all(userId) as Row[]).map(toKey) },
-    async findByHash(hash) { const row = db.prepare('SELECT * FROM agent_api_key WHERE key_hash=?').get(hash) as Row | undefined; return row ? toKey(row) : null },
-    async update(userId, keyId, changes) {
-      if (changes.name) db.prepare('UPDATE agent_api_key SET name=? WHERE id=? AND user_id=?').run(changes.name, keyId, userId)
-      if (changes.scopes) db.prepare('UPDATE agent_api_key SET scopes=? WHERE id=? AND user_id=?').run(JSON.stringify(changes.scopes), keyId, userId)
-      return null
-    },
-    async delete(userId, keyId) { return db.prepare('DELETE FROM agent_api_key WHERE id=? AND user_id=?').run(keyId, userId).changes > 0 },
-  }
-}
-
-async function sha256(raw: string) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw))
-  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
-}
 
 let db: DatabaseSync
 let access: ReturnType<typeof createAgentAccess>
@@ -78,20 +20,13 @@ const roleChanges: string[][] = []
 
 beforeEach(() => {
   db = new DatabaseSync(':memory:')
-  db.exec(`CREATE TABLE users (id TEXT PRIMARY KEY);
-    INSERT INTO users VALUES ('owner'), ('other');
-    CREATE TABLE agent_api_key (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE,
-      key_prefix TEXT NOT NULL, scopes TEXT NOT NULL, rate_limit INTEGER, daily_limit INTEGER, last_used_at INTEGER,
-      expires_at INTEGER, created_at INTEGER NOT NULL)`)
+  db.exec(AGENT_ACCESS_HOST_TABLES)
   session = { userId: 'owner' }
   revoked.length = 0
   roleChanges.length = 0
   access = createAgentAccess({
     db: d1(db), keys: keyStore(db), roles, origin: ORIGIN,
-    mintKey: async () => {
-      const raw = 'ak_' + Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
-      return { raw, hash: await sha256(raw), prefix: raw.slice(0, 11) }
-    },
+    mintKey,
     hashKey: sha256,
     claimRequest: async () => ({ allowed: true }),
     getSession: async () => session,
@@ -117,7 +52,7 @@ async function call(path: string, init: { method?: string; body?: unknown; heade
 async function start(role = 'contributor', address?: string) {
   const res = await call('/api/connect/start', { body: { name: 'Claude Code', role }, headers: address ? ip(address) : {} })
   expect(res.status).toBe(200)
-  return res.body as { api_key: string; user_code: string; interval: number }
+  return res.body as { api_key: string; user_code: string; verification_uri_complete: string; interval: number }
 }
 const poll = (key: string) => call('/api/connect/poll', { headers: { authorization: `Bearer ${key}` } })
 
@@ -126,8 +61,12 @@ describe('pairing', () => {
     const started = await start('operator')
     expect(started.user_code).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/)
     expect((await poll(started.api_key)).body).toEqual({ error: 'authorization_pending', interval: 5 })
-    const found = await call('/api/connect/lookup', { body: { code: started.user_code.toLowerCase().replace('-', ' ') } })
+    const link = new URL(started.verification_uri_complete)
+    expect(link.origin + link.pathname + link.search).toBe(`${ORIGIN}/connect`)
+    const found = await call('/api/connect/lookup', { body: { code: link.hash.slice(1).toLowerCase().replace('-', ' ') } })
     expect(found.status).toBe(200)
+    // Reading the code from the link approves nothing.
+    expect((await poll(started.api_key)).body.error).toBe('slow_down')
     expect(found.body).toMatchObject({ name: 'Claude Code', role: 'operator', sameNetwork: true })
     expect(found.body.id).toMatch(/^[0-9a-f]{32}$/)
     const approved = await call('/api/connect/approve', { body: { id: found.body.id, role: 'contributor' } })

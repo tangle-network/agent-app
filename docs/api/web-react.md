@@ -4432,10 +4432,10 @@ type SubmitInteractionAnswer
 
 ### `TeamChips`
 
-`function` — A team as chips, each with a role avatar.
+`function` — A team as chips, each with its `avatar`, a mark up to 20px, or else its initials.
 
 ```ts
-({ members }: { members: { name: string; role?: string | undefined; }[]; }) => Element
+({ members }: { members: { name: string; role?: string | undefined; avatar?: ReactNode; }[]; }) => Element
 ```
 
 ### `TerminalCard`

@@ -21,7 +21,7 @@ Who did what, and why does it change their decision? Keep source titles exact.
 Read each control label alone and predict what it does.
 
 Compare the actual product at phone and desktop sizes. Save before and after views and
-[record the decision the evidence changed](https://github.com/tangle-network/brand/blob/main/docs/design-evidence-contract.md).
+[check the changed screen](https://github.com/tangle-network/brand/blob/main/docs/design-evidence-contract.md).
 
 ## DATA vs CODE
 

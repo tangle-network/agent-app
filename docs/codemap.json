@@ -22503,6 +22503,12 @@
           "doc": "One connected agent as `GET /api/agent-access` lists it."
         },
         {
+          "name": "AgentAccessFields",
+          "kind": "interface",
+          "signature": "interface AgentAccessFields",
+          "doc": null
+        },
+        {
           "name": "AgentAccessPanel",
           "kind": "function",
           "signature": "(props: AgentAccessPanelProps) => Element",
@@ -22513,6 +22519,24 @@
           "kind": "interface",
           "signature": "interface AgentAccessPanelProps",
           "doc": null
+        },
+        {
+          "name": "AgentAccessPanelRole",
+          "kind": "interface",
+          "signature": "interface AgentAccessPanelRole",
+          "doc": "A role as the panel shows it: `card` may be more than a sentence, such as what the role can reach."
+        },
+        {
+          "name": "AgentAccessRefusal",
+          "kind": "interface",
+          "signature": "interface AgentAccessRefusal",
+          "doc": "A server's refusal of an answer: `field` names what to answer again."
+        },
+        {
+          "name": "AgentAccessRequest",
+          "kind": "interface",
+          "signature": "interface AgentAccessRequest",
+          "doc": "An agent waiting for its owner, with any field the product's server adds to the lookup."
         },
         {
           "name": "ConfirmAction",
@@ -25261,7 +25285,6 @@
       "dependsOn": [
         "runtime",
         "studio",
-        "vault",
         "web-react"
       ],
       "error": null,
@@ -28343,14 +28366,15 @@
         "sandbox",
         "store",
         "teams",
-        "web"
+        "web",
+        "web-react"
       ],
       "error": null,
       "exports": [
         {
           "name": "ConfirmDialog",
           "kind": "function",
-          "signature": "({ open, title, description, confirmLabel, cancelLabel, destructive, confirmDisabled, onConfirm, onCancel, children, cl…",
+          "signature": "({ open, title, description, confirmLabel, cancelLabel, destructive, confirmDisabled, requireText, pending, error, ente…",
           "doc": null
         },
         {
@@ -28495,7 +28519,8 @@
         "sandbox",
         "store",
         "teams",
-        "web"
+        "web",
+        "web-react"
       ],
       "error": null,
       "exports": [
@@ -28587,7 +28612,8 @@
         "sandbox",
         "store",
         "teams",
-        "web"
+        "web",
+        "web-react"
       ],
       "error": null,
       "exports": [
@@ -28619,7 +28645,8 @@
         "sandbox",
         "store",
         "teams",
-        "web"
+        "web",
+        "web-react"
       ],
       "error": null,
       "exports": [
@@ -33400,8 +33427,8 @@
         {
           "name": "TeamChips",
           "kind": "function",
-          "signature": "({ members }: { members: { name: string; role?: string | undefined; }[]; }) => Element",
-          "doc": "A team as chips, each with a role avatar."
+          "signature": "({ members }: { members: { name: string; role?: string | undefined; avatar?: ReactNode; }[]; }) => Element",
+          "doc": "A team as chips, each with its `avatar`, a mark up to 20px, or else its initials."
         },
         {
           "name": "TerminalCard",
@@ -34241,7 +34268,7 @@
         {
           "name": "AsyncView",
           "kind": "function",
-          "signature": "<T>({ state, children, empty, renderLoading, renderError, renderIdle, loadingLabel, retryLabel, className, }: AsyncView…",
+          "signature": "<T>({ state, children, empty, renderLoading, renderError, couldNotRead, renderIdle, loadingLabel, retryLabel, className…",
           "doc": "Renders the branch the state is actually in."
         },
         {
@@ -34249,6 +34276,12 @@
           "kind": "interface",
           "signature": "interface AsyncViewProps",
           "doc": null
+        },
+        {
+          "name": "canRepairRead",
+          "kind": "function",
+          "signature": "({ status, code }: ReadFailure, tries: number) => boolean",
+          "doc": "Whether reading again without being asked can help."
         },
         {
           "name": "CONFIRMED_WRITE",
@@ -34291,6 +34324,18 @@
           "kind": "function",
           "signature": "(value: unknown) => boolean",
           "doc": "Default emptiness rule: `null`/`undefined`, an empty array, an empty `Map` or `Set`."
+        },
+        {
+          "name": "FailedRead",
+          "kind": "function",
+          "signature": "({ failure, children, retry, repair, place, onTryAgain, reason, repairingLabel, actions, className, }: FailedReadProps)…",
+          "doc": "The one notice for a read that failed: what could not be read, why, what happens next, and Try again."
+        },
+        {
+          "name": "FailedReadProps",
+          "kind": "interface",
+          "signature": "interface FailedReadProps",
+          "doc": null
         },
         {
           "name": "isConfirmedWrite",
@@ -34341,10 +34386,34 @@
           "doc": null
         },
         {
+          "name": "readFailure",
+          "kind": "function",
+          "signature": "(cause: unknown, path: string) => ReadFailure",
+          "doc": "Reads the facts off anything a load threw."
+        },
+        {
+          "name": "ReadFailure",
+          "kind": "interface",
+          "signature": "interface ReadFailure",
+          "doc": "Never holds the answer's own text."
+        },
+        {
+          "name": "readFailureReason",
+          "kind": "function",
+          "signature": "({ status, code }: ReadFailure) => string | undefined",
+          "doc": "The reason in plain words, or nothing where the record gives none a person could use."
+        },
+        {
           "name": "readOkJson",
           "kind": "function",
           "signature": "{ (response: Response): Promise<unknown>; <T>(response: Response, parse: (data: unknown) => T): Promise<T>; }",
           "doc": "`requireOk` + `response.json()`."
+        },
+        {
+          "name": "readRepairWait",
+          "kind": "function",
+          "signature": "(failure: ReadFailure, tries: number) => number | undefined",
+          "doc": "How long to wait before reading again after `tries` failures in a row, or undefined when reading again cannot help."
         },
         {
           "name": "rejectWrite",
@@ -34434,6 +34503,71 @@
           "kind": "interface",
           "signature": "interface ChoicePickerProps",
           "doc": null
+        }
+      ]
+    },
+    {
+      "id": "./web-react/confirm-dialog",
+      "source": "src/web-react/confirm-dialog.tsx",
+      "dependsOn": [
+        "brand",
+        "catalog",
+        "chat-routes",
+        "chat-store",
+        "harness",
+        "hub-approvals",
+        "hub-approvals-react",
+        "interactions",
+        "missions",
+        "plans",
+        "platform",
+        "profile-editor",
+        "runtime",
+        "session-shell",
+        "theme",
+        "trace",
+        "turn-trace",
+        "voice",
+        "web",
+        "work-product"
+      ],
+      "error": null,
+      "exports": [
+        {
+          "name": "Confirm",
+          "kind": "type",
+          "signature": "type Confirm",
+          "doc": "Resolves true on confirm, and false on Cancel, Escape, an aborted `signal` or a newer question."
+        },
+        {
+          "name": "ConfirmDialog",
+          "kind": "function",
+          "signature": "({ open, title, description, confirmLabel, cancelLabel, destructive, confirmDisabled, requireText, pending, error, ente…",
+          "doc": null
+        },
+        {
+          "name": "ConfirmDialogProps",
+          "kind": "interface",
+          "signature": "interface ConfirmDialogProps",
+          "doc": null
+        },
+        {
+          "name": "ConfirmOptions",
+          "kind": "interface",
+          "signature": "interface ConfirmOptions",
+          "doc": null
+        },
+        {
+          "name": "ConfirmProvider",
+          "kind": "function",
+          "signature": "({ children }: { children: ReactNode; }) => ReactElement<unknown, string | JSXElementConstructor<any>>",
+          "doc": "Draws the questions asked with `useConfirm` below it, one at a time."
+        },
+        {
+          "name": "useConfirm",
+          "kind": "function",
+          "signature": "() => Confirm",
+          "doc": "Asks before acting: `if (!(await confirm({ title: 'Revoke key?', destructive: true }))) return`."
         }
       ]
     },

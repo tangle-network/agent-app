@@ -2,7 +2,7 @@
 
 # @tangle-network/agent-app code map
 
-_163 entries — tsup.config `entry`. Regenerate with `agent-docs`._
+_164 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 
 | Entry | Exports | Depends on |
 |---|---|---|
@@ -110,7 +110,7 @@ _163 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./sequences-react`](api/sequences-react.md) | 106 | `sequences`, `web-react` |
 | [`./sequences/drizzle`](api/sequences-drizzle.md) | 13 | `tools`, `web` |
 | [`./session-shell`](api/session-shell.md) | 62 | — |
-| [`./settings-react`](api/settings-react.md) | 50 | `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export` |
+| [`./settings-react`](api/settings-react.md) | 54 | `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export` |
 | [`./signoff`](api/signoff.md) | 89 | `launch-invariants` |
 | [`./signoff/cli`](api/signoff-cli.md) | 1 | `launch-invariants` |
 | [`./signoff/proof`](api/signoff-proof.md) | 22 | `launch-invariants` |
@@ -124,7 +124,7 @@ _163 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./store`](api/store.md) | 16 | — |
 | [`./stream`](api/stream.md) | 68 | `interactions`, `plans` |
 | [`./studio`](api/studio.md) | 68 | `media`, `runtime`, `tools`, `vault`, `web` |
-| [`./studio-react`](api/studio-react.md) | 53 | `runtime`, `studio`, `vault`, `web-react` |
+| [`./studio-react`](api/studio-react.md) | 53 | `runtime`, `studio`, `web-react` |
 | [`./studio/generated-media`](api/studio-generated-media.md) | 39 | `media`, `tools`, `vault`, `web` |
 | [`./tasks`](api/tasks.md) | 43 | `crypto`, `record` |
 | [`./teams`](api/teams.md) | 38 | — |
@@ -143,18 +143,19 @@ _163 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./turn-health`](api/turn-health.md) | 31 | `alerting`, `launch-invariants` |
 | [`./turn-stream`](api/turn-stream.md) | 79 | `chat-routes`, `crypto`, `stream` |
 | [`./turn-trace`](api/turn-trace.md) | 33 | `redact` |
-| [`./vault`](api/vault.md) | 23 | `crypto`, `sandbox`, `store`, `teams`, `web` |
-| [`./vault/collaboration`](api/vault-collaboration.md) | 13 | `crypto`, `sandbox`, `store`, `teams`, `web` |
-| [`./vault/lazy`](api/vault-lazy.md) | 3 | `crypto`, `sandbox`, `store`, `teams`, `web` |
-| [`./vault/server`](api/vault-server.md) | 8 | `crypto`, `sandbox`, `store`, `teams`, `web` |
+| [`./vault`](api/vault.md) | 23 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
+| [`./vault/collaboration`](api/vault-collaboration.md) | 13 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
+| [`./vault/lazy`](api/vault-lazy.md) | 3 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
+| [`./vault/server`](api/vault-server.md) | 8 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
 | [`./vault/store`](api/vault-store.md) | 151 | `crypto`, `sandbox`, `store`, `web` |
 | [`./voice`](api/voice.md) | 11 | `media` |
 | [`./voice/react`](api/voice-react.md) | 2 | `media` |
 | [`./web`](api/web.md) | 59 | — |
 | [`./web-react`](api/web-react.md) | 669 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
 | [`./web-react/agent-profile-editor`](api/web-react-agent-profile-editor.md) | 8 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
-| [`./web-react/async`](api/web-react-async.md) | 35 | — |
+| [`./web-react/async`](api/web-react-async.md) | 42 | — |
 | [`./web-react/choice-picker`](api/web-react-choice-picker.md) | 3 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
+| [`./web-react/confirm-dialog`](api/web-react-confirm-dialog.md) | 6 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
 | [`./web-react/document`](api/web-react-document.md) | 7 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
 | [`./web-react/lazy-load-boundary`](api/web-react-lazy-load-boundary.md) | 6 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
 | [`./web-react/popover-surface`](api/web-react-popover-surface.md) | 5 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
@@ -1136,11 +1137,11 @@ Source: `src/session-shell/index.ts` · 62 exports
 
 ## `./settings-react`
 
-Source: `src/settings-react/index.ts` · 50 exports
+Source: `src/settings-react/index.ts` · 54 exports
 
 Depends on: `agent-access`, `teams`, `teams-react`, `web-react`, `workspace-export`
 
-`AgentAccessConnection`, `AgentAccessPanel`, `AgentAccessPanelProps`, `ConfirmAction`, `ConfirmActionProps`, `ConfirmChange`, `confirmSettingResponse`, `ConnectionEditor`, `ConnectionSecret`, `ConnectionSource`, `DeleteCount`, `DeleteWorkspaceSection`, `DeleteWorkspaceSectionProps`, `ExportSection`, `ExportSectionProps`, `InferenceConnectionOption`, `InferenceConnectionPicker`, `InferenceSelection`, `InvitationsSection`, `InvitationsSectionProps`, `MembersSection`, `MembersSectionProps`, `ModelPlan`, `ModelPlanPicker`, `ModelPlansDocument`, `ModelPlansSection`, `providerSource`, `settingFailure`, `SettingFailure`, `SettingFailureCode`, `SettingField`, `SettingFieldRowProps`, `SettingFieldState`, `SettingsDialog`, `SettingsDialogProps`, `SettingsIcon`, `SettingsLayout`, `SettingsLayoutProps`, `SettingsLinkComponent`, `SettingsLinkProps`, `SettingsNav`, `SettingsNavProps`, `SettingsNavSection`, `SettingsSaveBar`, `SettingsSaveBarProps`, `TimezonePicker`, `TimezonePickerProps`, `useModelPlans`, `useSettingField`, `UseSettingFieldOptions`
+`AgentAccessConnection`, `AgentAccessFields`, `AgentAccessPanel`, `AgentAccessPanelProps`, `AgentAccessPanelRole`, `AgentAccessRefusal`, `AgentAccessRequest`, `ConfirmAction`, `ConfirmActionProps`, `ConfirmChange`, `confirmSettingResponse`, `ConnectionEditor`, `ConnectionSecret`, `ConnectionSource`, `DeleteCount`, `DeleteWorkspaceSection`, `DeleteWorkspaceSectionProps`, `ExportSection`, `ExportSectionProps`, `InferenceConnectionOption`, `InferenceConnectionPicker`, `InferenceSelection`, `InvitationsSection`, `InvitationsSectionProps`, `MembersSection`, `MembersSectionProps`, `ModelPlan`, `ModelPlanPicker`, `ModelPlansDocument`, `ModelPlansSection`, `providerSource`, `settingFailure`, `SettingFailure`, `SettingFailureCode`, `SettingField`, `SettingFieldRowProps`, `SettingFieldState`, `SettingsDialog`, `SettingsDialogProps`, `SettingsIcon`, `SettingsLayout`, `SettingsLayoutProps`, `SettingsLinkComponent`, `SettingsLinkProps`, `SettingsNav`, `SettingsNavProps`, `SettingsNavSection`, `SettingsSaveBar`, `SettingsSaveBarProps`, `TimezonePicker`, `TimezonePickerProps`, `useModelPlans`, `useSettingField`, `UseSettingFieldOptions`
 
 [Full API →](api/settings-react.md)
 
@@ -1270,7 +1271,7 @@ Depends on: `media`, `runtime`, `tools`, `vault`, `web`
 
 Source: `src/studio-react/index.tsx` · 53 exports
 
-Depends on: `runtime`, `studio`, `vault`, `web-react`
+Depends on: `runtime`, `studio`, `web-react`
 
 `AudioTogglePill`, `ComposerBand`, `ComposerType`, `CustomSizeForm`, `DeferredDelete`, `downloadGenerationFiles`, `downloadGenerationsViaAnchor`, `formatClock`, `GenerationHistoryState`, `GenerationNoticeChip`, `GenerationSetting`, `GenerationSettings`, `MediaTile`, `MediaTileProps`, `MediaTypeSegment`, `MediaTypeSegments`, `MediaViewerModal`, `MediaViewerModalProps`, `MenuPill`, `OptionChoice`, `OptionPill`, `optionValueLabel`, `ReferencePill`, `StudioAudioElementLike`, `StudioComposer`, `StudioComposerProps`, `StudioConfirmDialog`, `StudioConfirmDialogProps`, `StudioGenerationScreen`, `StudioGenerationScreenProps`, `studioHistoryFetcher`, `StudioHistoryScreen`, `StudioHistoryScreenProps`, `StudioHomeScreen`, `StudioHomeScreenProps`, `StudioPlayback`, `StudioPlaybackProvider`, `StudioScreen`, `studioShouldRevalidate`, `StudioToastInput`, `StudioToastProvider`, `useBatchNavigation`, `UseBatchNavigationOptions`, `useDeferredDelete`, `UseDeferredDeleteOptions`, `useGenerationHistory`, `UseGenerationHistoryOptions`, `useStudioGenerations`, `useStudioPlayback`, `useStudioScreens`, `useStudioToast`, `VaultPathPopover`, `VaultPathPopoverProps`
 
@@ -1442,7 +1443,7 @@ Depends on: `redact`
 
 Source: `src/vault/index.ts` · 23 exports
 
-Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`
+Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react`
 
 `ConfirmDialog`, `ConfirmDialogProps`, `VAULT_TREE_CHILD_PAGE`, `VaultArtifactRenderProps`, `VaultContentMatch`, `VaultDataPort`, `VaultDockRenderProps`, `VaultDockToggle`, `VaultEditorMode`, `VaultFile`, `VaultMarkdownCodec`, `VaultOperation`, `VaultOperationFailure`, `VaultOperationPhase`, `VaultPane`, `VaultPaneHandle`, `VaultPaneProps`, `VaultRevision`, `VaultRichParts`, `VaultTree`, `VaultTreeNode`, `VaultTreeProps`, `VaultTreeRenderProps`
 
@@ -1452,7 +1453,7 @@ Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`
 
 Source: `src/vault/collaboration.ts` · 13 exports
 
-Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`
+Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react`
 
 `buildVaultCollaborationBootstrap`, `CollaborationAccess`, `CollaborationEnv`, `CollaborationSessionUser`, `CollaborationVaultFile`, `CollaborationViewer`, `CollaborationWorkspaceAccess`, `createVaultCollaborationRoutes`, `isCollaborationConfigured`, `ReadCollaborationVaultFile`, `refreshVaultCollaborationToken`, `saveVaultCollaborationSnapshot`, `VaultCollaborationRoutesConfig`
 
@@ -1462,7 +1463,7 @@ Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`
 
 Source: `src/vault/lazy.tsx` · 3 exports
 
-Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`
+Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react`
 
 `VaultPaneHandle`, `VaultPaneLazy`, `VaultPaneProps`
 
@@ -1472,7 +1473,7 @@ Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`
 
 Source: `src/vault/server.ts` · 8 exports
 
-Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`
+Depends on: `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react`
 
 `assessVaultDeletionBatch`, `compareIncarnationBaseline`, `FilesystemIncarnationLike`, `IncarnationComparison`, `VAULT_DELETION_REFUSAL_MIN_LIVE_FILES`, `VAULT_DELETION_REFUSAL_RATIO`, `VaultDeletionAssessment`, `VaultDeletionPolicy`
 
@@ -1538,9 +1539,9 @@ Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-app
 
 ## `./web-react/async`
 
-Source: `src/web-react/async/index.ts` · 35 exports
+Source: `src/web-react/async/index.ts` · 42 exports
 
-`AsyncEmptyAction`, `AsyncEmptySpec`, `asyncErrorMessage`, `AsyncErrorRenderProps`, `AsyncLoadContext`, `AsyncRequestError`, `AsyncResolution`, `AsyncResourceState`, `AsyncResourceStatus`, `AsyncRetryable`, `AsyncView`, `AsyncViewProps`, `CONFIRMED_WRITE`, `ConfirmedMutation`, `confirmJson`, `confirmResponse`, `confirmWrite`, `DEFAULT_ASYNC_ERROR_MESSAGE`, `defaultIsEmpty`, `isConfirmedWrite`, `MutationConfirmed`, `MutationOutcome`, `MutationRejected`, `MutationState`, `MutationStatus`, `MutationStatusLabels`, `MutationStatusProps`, `readOkJson`, `rejectWrite`, `requireOk`, `resolveAsyncValue`, `useAsyncResource`, `UseAsyncResourceOptions`, `useConfirmedMutation`, `UseConfirmedMutationOptions`
+`AsyncEmptyAction`, `AsyncEmptySpec`, `asyncErrorMessage`, `AsyncErrorRenderProps`, `AsyncLoadContext`, `AsyncRequestError`, `AsyncResolution`, `AsyncResourceState`, `AsyncResourceStatus`, `AsyncRetryable`, `AsyncView`, `AsyncViewProps`, `canRepairRead`, `CONFIRMED_WRITE`, `ConfirmedMutation`, `confirmJson`, `confirmResponse`, `confirmWrite`, `DEFAULT_ASYNC_ERROR_MESSAGE`, `defaultIsEmpty`, `FailedRead`, `FailedReadProps`, `isConfirmedWrite`, `MutationConfirmed`, `MutationOutcome`, `MutationRejected`, `MutationState`, `MutationStatus`, `MutationStatusLabels`, `MutationStatusProps`, `readFailure`, `ReadFailure`, `readFailureReason`, `readOkJson`, `readRepairWait`, `rejectWrite`, `requireOk`, `resolveAsyncValue`, `useAsyncResource`, `UseAsyncResourceOptions`, `useConfirmedMutation`, `UseConfirmedMutationOptions`
 
 [Full API →](api/web-react-async.md)
 
@@ -1553,6 +1554,16 @@ Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-app
 `ChoiceOption`, `ChoicePicker`, `ChoicePickerProps`
 
 [Full API →](api/web-react-choice-picker.md)
+
+## `./web-react/confirm-dialog`
+
+Source: `src/web-react/confirm-dialog.tsx` · 6 exports
+
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+
+`Confirm`, `ConfirmDialog`, `ConfirmDialogProps`, `ConfirmOptions`, `ConfirmProvider`, `useConfirm`
+
+[Full API →](api/web-react-confirm-dialog.md)
 
 ## `./web-react/document`
 

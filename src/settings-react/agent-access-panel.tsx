@@ -4,18 +4,22 @@
  * `createAgentAccess` (`@tangle-network/agent-app/agent-access`) on the server.
  *
  * At rest the section is one sentence, one code field and the list of
- * connected agents; every decision lives in a sheet. No URL ever carries a code.
+ * connected agents; every decision lives in a sheet. A link may carry a code
+ * after its #, where no server sees it (`initialCode`); opening one shows the
+ * same sheet as typing the code, and only the person's Connect approves.
  */
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Pencil } from 'lucide-react'
 import {
   Button, CodeField, CopyButton, IconTile, Input, SettingsList, SettingsListItem, SettingsSection,
   Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle,
 } from '@tangle-network/ui/primitives'
 import { copyText } from '@tangle-network/ui/utils'
+import { normalizeAgentCode } from '../agent-access/code'
 import type { AgentAccessRole } from '../agent-access/roles'
 import { RoleSelect } from '../teams-react/components/RoleSelect'
 import { confirmWrite } from '../web-react/async'
+import { ConfirmDialog } from '../web-react/confirm-dialog'
 import { ConfirmAction } from './confirm-action'
 
 /** One connected agent as `GET /api/agent-access` lists it. */
@@ -32,16 +36,71 @@ export interface AgentAccessConnection {
   pendingDrafts: number
 }
 
-interface PendingRequest { id: string; name: string; role: string; askedAt: string; place: string | null; sameNetwork: boolean }
+/** An agent waiting for its owner, with any field the product's server adds to the lookup. */
+export interface AgentAccessRequest {
+  id: string
+  name: string
+  /** The role it asked for. */
+  role: string
+  askedAt: string
+  place: string | null
+  /** False when the request came from another network than this browser. */
+  sameNetwork: boolean
+  [field: string]: unknown
+}
+
+/** A role as the panel shows it: `card` may be more than a sentence, such as what the role can reach. */
+export interface AgentAccessPanelRole extends Omit<AgentAccessRole, 'card'> {
+  card: ReactNode
+}
+
+/** A server's refusal of an answer: `field` names what to answer again. */
+export interface AgentAccessRefusal {
+  error: string
+  field: string
+  error_description?: string
+  [field: string]: unknown
+}
+
+export interface AgentAccessFields {
+  /** The waiting request, or null while creating a key. */
+  request: AgentAccessRequest | null
+  /** The name the agent asked with, or the one typed for a key. */
+  name: string
+  /** The access chosen so far. */
+  scopes: readonly string[]
+  /** The server's last refusal that names a `field`. It clears `value`. */
+  refusal: AgentAccessRefusal | null
+  /** The answers so far. Connect and Create key wait while this is null. */
+  value: Record<string, unknown> | null
+  onChange: (value: Record<string, unknown> | null) => void
+}
 
 export interface AgentAccessPanelProps {
-  /** Cumulative, least access first; the last is never preselected. */
-  roles: readonly AgentAccessRole[]
+  /** Least access first. The last is preselected only when no smaller role fits what the agent asked for. */
+  roles: readonly AgentAccessPanelRole[]
   productName: string
   /** The agent guide whose step 1 connects, e.g. https://disco.tangle.tools/agent-setup.md. */
   setupUrl: string
   /** Focus the code field on mount (the `/connect` way in). */
   focusCode?: boolean
+  /** The code from an agent's approval link. Opens the same sheet as typing it, and approves nothing. */
+  initialCode?: string
+  /** The section's title. Default "API access". */
+  title?: string
+  /** How to get a code, shown under the code field in place of the description and the Copy prompt line. */
+  guide?: ReactNode
+  /** False when the product draws its own list of connected agents. */
+  showConnections?: boolean
+  /** An agent was connected, a key was created, or a connection changed. */
+  onConnectionsChange?: () => void
+  /** Drawn above the approval sheet's title, such as the account the agent will reach. */
+  approvalHeader?: (request: AgentAccessRequest) => ReactNode
+  /**
+   * What the product also asks before an agent connects or a key is created, such as a public name. Drawn under the
+   * access choice; return null when there is nothing to ask. The answers join the request to the server.
+   */
+  requestFields?: (fields: AgentAccessFields) => ReactNode
   /** A scope whose loss deletes waiting drafts; a change or disconnect that drops it asks first. */
   draftScope?: string
   /** Where waiting drafts are reviewed, opened through `onNavigate`. */
@@ -98,7 +157,7 @@ async function api<T>(path: string, init: { method?: string; body?: unknown } = 
 }
 
 function lookupError(status: number, body: { retryAfter?: number } | null): string {
-  if (status === 404) return 'That code doesn’t match an agent that’s waiting. Check it, or ask your agent for a new one.'
+  if (status === 404) return 'That code is wrong or has expired. Check it, or ask your agent for a new one.'
   if (status === 429) return body?.retryAfter === 3600 ? 'Too many tries. Try again in an hour.' : 'Too many tries. Wait a minute and try again.'
   return 'Couldn’t check the code. Try again.'
 }
@@ -109,13 +168,16 @@ function AgentTile({ name, size = 'md' }: { name: string; size?: 'md' | 'lg' }) 
 }
 
 export function AgentAccessPanel(props: AgentAccessPanelProps) {
-  const { roles, productName, setupUrl, focusCode, connectPath = '/api/connect', accessPath = '/api/agent-access' } = props
+  const {
+    roles, productName, setupUrl, focusCode, initialCode, title = 'API access', guide, showConnections = true, onConnectionsChange,
+    connectPath = '/api/connect', accessPath = '/api/agent-access',
+  } = props
   const [connections, setConnections] = useState<AgentAccessConnection[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [request, setRequest] = useState<PendingRequest | null>(null)
+  const [request, setRequest] = useState<AgentAccessRequest | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [announcement, setAnnouncement] = useState('')
@@ -132,7 +194,11 @@ export function AgentAccessPanel(props: AgentAccessPanelProps) {
     } catch { setLoadFailed(true) }
   }, [accessPath])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { if (showConnections) void load() }, [showConnections, load])
+  const changed = () => {
+    if (showConnections) void load()
+    onConnectionsChange?.()
+  }
   useEffect(() => { if (focusCode) field.current?.focus() }, [focusCode])
   // While an agent is waiting to make its first call, re-read the list so its row turns to "Used just now".
   const anyWaiting = connections?.some(connection => waiting(connection)) ?? false
@@ -146,11 +212,22 @@ export function AgentAccessPanel(props: AgentAccessPanelProps) {
     setBusy(true)
     setError(null)
     try {
-      const res = await api<PendingRequest & { retryAfter?: number }>(`${connectPath}/lookup`, { method: 'POST', body: { code: value } })
+      const res = await api<AgentAccessRequest & { retryAfter?: number }>(`${connectPath}/lookup`, { method: 'POST', body: { code: value } })
       if (res.ok) setRequest(res.body)
       else setError(lookupError(res.status, res.body))
     } catch { setError(lookupError(0, null)) } finally { setBusy(false) }
   }
+
+  // Each lookup counts against the person's limit, so a link's code is looked up once.
+  const linked = useRef(false)
+  useEffect(() => {
+    if (!initialCode || linked.current) return
+    linked.current = true
+    const value = normalizeAgentCode(initialCode)
+    if (!value) return setError(lookupError(404, null))
+    setCode(value)
+    void lookup(value)
+  })
 
   async function copyPrompt() {
     const copied = await copyText(`Connect to my ${productName} account. Read ${setupUrl} and follow step 1.`)
@@ -160,8 +237,9 @@ export function AgentAccessPanel(props: AgentAccessPanelProps) {
   const open = connections?.find(connection => connection.id === openId) ?? null
   return (
     <SettingsSection
-      id="agents" title="API access" description={`Let an agent you run, like Claude Code, use ${productName} for you.`}
-      footer={<Button type="button" variant="ghost" onClick={() => setCreating(true)}>Create a key</Button>}
+      id="agents" title={title}
+      description={guide ? undefined : `Let an agent you run, like Claude Code, use ${productName} for you.`}
+      footer={<Button type="button" variant="outline" onClick={() => setCreating(true)}>Create a key</Button>}
     >
       <div className="space-y-2 px-5 py-4">
         <label className="block text-sm font-medium" htmlFor={`${errorId}-code`}>Code from your agent</label>
@@ -170,36 +248,41 @@ export function AgentAccessPanel(props: AgentAccessPanelProps) {
           aria-describedby={error ? errorId : undefined} onChange={value => { setCode(value); if (error) setError(null) }} onComplete={lookup}
         />
         {error && <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p>}
-        <p className="text-sm text-muted-foreground">
+        {!guide && <p className="text-sm text-muted-foreground">
           No code yet? <Button type="button" variant="link" className="h-auto p-0" onClick={() => void copyPrompt()}>Copy prompt</Button>
-        </p>
+        </p>}
       </div>
-      <ConnectionList
+      {guide && <div className="px-5 pb-4">{guide}</div>}
+      {showConnections && <ConnectionList
         connections={connections} failed={loadFailed} roles={roles} onRetry={() => void load()} onOpen={setOpenId}
-      />
+      />}
       <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
       {request && (
         <ApprovalSheet
           request={request} roles={roles} connectPath={connectPath} neverLine={props.neverLine}
+          approvalHeader={props.approvalHeader} requestFields={props.requestFields}
           onClose={() => { setRequest(null); setCode('') }}
-          onDone={(message) => { setRequest(null); setCode(''); notify(message); void load() }}
+          onDone={(message, approved) => { setRequest(null); setCode(''); notify(message); if (approved) changed() }}
         />
       )}
       {open && (
         <ConnectionSheet
           connection={open} {...props} accessPath={accessPath} notify={notify}
-          onClose={() => setOpenId(null)} onChanged={() => void load()}
+          onClose={() => setOpenId(null)} onChanged={changed}
         />
       )}
       {creating && (
-        <CreateKeySheet roles={roles} accessPath={accessPath} keyEnv={props.keyEnv} onClose={() => { setCreating(false); void load() }} />
+        <CreateKeySheet
+          roles={roles} accessPath={accessPath} keyEnv={props.keyEnv} requestFields={props.requestFields}
+          onCreated={changed} onClose={() => setCreating(false)}
+        />
       )}
     </SettingsSection>
   )
 }
 
 function ConnectionList({ connections, failed, roles, onRetry, onOpen }: {
-  connections: AgentAccessConnection[] | null; failed: boolean; roles: readonly AgentAccessRole[]
+  connections: AgentAccessConnection[] | null; failed: boolean; roles: readonly AgentAccessPanelRole[]
   onRetry: () => void; onOpen: (id: string) => void
 }) {
   if (failed && !connections) {
@@ -237,19 +320,59 @@ function ConnectionList({ connections, failed, roles, onRetry, onOpen }: {
   )
 }
 
-function ApprovalSheet({ request, roles, connectPath, neverLine, onClose, onDone }: {
-  request: PendingRequest; roles: readonly AgentAccessRole[]; connectPath: string; neverLine?: string
-  onClose: () => void; onDone: (message: string) => void
+/** Long access or a product's own fields scroll. A wide sheet keeps its buttons in view; a phone reads to the end first. */
+const SCROLLING_SHEET = 'max-h-dvh overflow-y-auto'
+const SCROLLING_FOOTER = 'sm:sticky sm:bottom-0 sm:bg-inherit'
+
+/** The product's own questions, their answers and the server's last refusal of one. */
+function useRequestFields(render: AgentAccessPanelProps['requestFields'], input: Pick<AgentAccessFields, 'request' | 'name' | 'scopes'>) {
+  const [value, setValue] = useState<Record<string, unknown> | null>(null)
+  const [refusal, setRefusal] = useState<AgentAccessRefusal | null>(null)
+  const node = render?.({ ...input, refusal, value, onChange: setValue })
+  const asking = node != null && node !== false
+  return {
+    node,
+    /** Sent with the request, before the panel's own fields so it can never replace them. */
+    answers: asking ? value : null,
+    waiting: asking && !value,
+    /** A refusal the product's fields do not show. */
+    unshown: refusal && !asking ? refusal.error_description ?? 'Something is missing. Try again.' : null,
+    refuse(body: { error?: string; field?: unknown } | null) {
+      if (!render || typeof body?.field !== 'string') return false
+      setValue(null)
+      setRefusal(body as AgentAccessRefusal)
+      return true
+    },
+    reset() {
+      setValue(null)
+      setRefusal(null)
+    },
+  }
+}
+
+/** The role to start from: never one that allows something the agent did not ask for. */
+function startingRole(roles: readonly AgentAccessPanelRole[], asked: AgentAccessPanelRole | undefined, sameNetwork: boolean) {
+  const last = roles[roles.length - 1]
+  if (sameNetwork && asked !== last) return asked
+  const smaller = roles.filter(role => role !== last && role.scopes.every(scope => asked?.scopes.includes(scope)))
+  // The most powerful role is never preselected while a smaller one fits, and a request from another network starts at the least.
+  return (sameNetwork ? smaller[smaller.length - 1] : smaller[0]) ?? asked
+}
+
+function ApprovalSheet({ request, roles, connectPath, neverLine, approvalHeader, requestFields, onClose, onDone }: {
+  request: AgentAccessRequest; roles: readonly AgentAccessPanelRole[]; connectPath: string; neverLine?: string
+  approvalHeader: AgentAccessPanelProps['approvalHeader']; requestFields: AgentAccessPanelProps['requestFields']
+  onClose: () => void; onDone: (message: string, approved: boolean) => void
 }) {
   const narrow = useNarrow()
   const title = useRef<HTMLHeadingElement>(null)
-  const asked = Math.max(0, roles.findIndex(role => role.id === request.role))
-  // The most powerful role is never preselected, and a request from another network starts at the least.
-  const preselected = request.sameNetwork ? Math.min(asked, Math.max(0, roles.length - 2)) : 0
-  const [roleId, setRoleId] = useState(roles[preselected]?.id ?? '')
+  const asked = roles.find(item => item.id === request.role) ?? roles[0]
+  const [first] = useState(() => startingRole(roles, asked, request.sameNetwork))
+  const [roleId, setRoleId] = useState(first?.id ?? '')
   const [refusal, setRefusal] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const role = roles.find(item => item.id === roleId)
+  const fields = useRequestFields(requestFields, { request, name: request.name, scopes: role?.scopes ?? [] })
   const meta = request.place
     ? `Asked ${ago(request.askedAt)} from ${request.place}${request.sameNetwork ? '' : ', on another network'}.`
     : `Asked ${ago(request.askedAt)}.`
@@ -257,10 +380,13 @@ function ApprovalSheet({ request, roles, connectPath, neverLine, onClose, onDone
   async function decide(approve: boolean) {
     setPending(true)
     try {
-      const res = await api<{ error?: string }>(`${connectPath}/${approve ? 'approve' : 'deny'}`, {
-        method: 'POST', body: approve ? { id: request.id, role: roleId } : { id: request.id },
+      const res = await api<{ error?: string; field?: unknown; connection?: { name?: string } }>(`${connectPath}/${approve ? 'approve' : 'deny'}`, {
+        method: 'POST', body: approve ? { ...fields.answers, id: request.id, role: roleId } : { id: request.id },
       })
-      if (res.ok) return onDone(approve ? `${request.name} is connected.` : `${request.name} was not connected.`)
+      if (res.ok) {
+        return onDone(approve ? `${res.body?.connection?.name ?? request.name} is connected · ${role?.label}.` : `${request.name} was not connected.`, approve)
+      }
+      if (approve && fields.refuse(res.body)) return
       setRefusal(res.body?.error === 'too_many_connections'
         ? 'You have 25 connected agents. Disconnect one to connect another.'
         : res.status === 409 ? 'This request is no longer waiting. Ask your agent for a new code.' : 'Couldn’t save your choice. Try again.')
@@ -268,29 +394,34 @@ function ApprovalSheet({ request, roles, connectPath, neverLine, onClose, onDone
   }
 
   return (
-    <Sheet open onOpenChange={next => { if (!next) onClose() }}>
-      <SheetContent side={narrow ? 'bottom' : 'right'} onOpenAutoFocus={event => { event.preventDefault(); title.current?.focus() }}>
+    <Sheet open onOpenChange={next => { if (!next && !pending) onClose() }}>
+      <SheetContent
+        side={narrow ? 'bottom' : 'right'} className={SCROLLING_SHEET}
+        onOpenAutoFocus={event => { event.preventDefault(); title.current?.focus({ preventScroll: true }) }}
+      >
         <SheetHeader>
-          <SheetTitle ref={title} tabIndex={-1}>Connect {request.name}?</SheetTitle>
+          {approvalHeader?.(request)}
+          <SheetTitle ref={title} tabIndex={-1} className="outline-none [overflow-wrap:anywhere]">Connect {request.name}?</SheetTitle>
           <SheetDescription>{meta}</SheetDescription>
         </SheetHeader>
         <div className="space-y-4 px-4 py-2 text-sm">
           <div className="space-y-1.5">
-            <span className="block font-medium" id="agent-access-role">Access</span>
+            <span className="block font-medium">Access</span>
             <RoleSelect roles={roles} value={roleId} onChange={setRoleId} ariaLabel="Access" />
-            {asked > preselected && <p className="text-muted-foreground">Asked for {roles[asked]?.label}.</p>}
+            {asked !== first && <p className="text-muted-foreground">Asked for {asked?.label}.</p>}
           </div>
-          {role && <p>{role.card}</p>}
+          {fields.node}
+          {role && <div>{role.card}</div>}
           {neverLine && <p className="text-muted-foreground">{neverLine}</p>}
-          <p className="text-muted-foreground">Access ends after 30 days without use. Connect only if you just asked this agent to connect.</p>
-          {refusal && <p role="alert" className="text-destructive">{refusal}</p>}
+          <p className="text-muted-foreground">Access ends after 30 days without use, and after one year at most. Connect only if you just asked this agent to connect.</p>
+          {(refusal ?? fields.unshown) && <p role="alert" className="text-destructive">{refusal ?? fields.unshown}</p>}
         </div>
-        <SheetFooter>
+        <SheetFooter className={SCROLLING_FOOTER}>
           {refusal
             ? <Button type="button" variant="outline" onClick={onClose}>Close</Button>
             : <>
                 <Button type="button" variant="outline" disabled={pending} onClick={() => void decide(false)}>Deny</Button>
-                <Button type="button" disabled={pending} onClick={() => void decide(true)}>Connect</Button>
+                <Button type="button" disabled={pending || fields.waiting} onClick={() => void decide(true)}>Connect</Button>
               </>}
         </SheetFooter>
       </SheetContent>
@@ -299,16 +430,16 @@ function ApprovalSheet({ request, roles, connectPath, neverLine, onClose, onDone
 }
 
 function ConnectionSheet({ connection, roles, accessPath, draftScope, draftsHref, onNavigate, notify, scopeLabels, onClose, onChanged }: {
-  connection: AgentAccessConnection; roles: readonly AgentAccessRole[]; accessPath: string; draftScope?: string
+  connection: AgentAccessConnection; roles: readonly AgentAccessPanelRole[]; accessPath: string; draftScope?: string
   draftsHref?: string; onNavigate?: (href: string) => void; notify: (message: string) => void
   scopeLabels?: Record<string, string>; onClose: () => void; onChanged: () => void
 }) {
   const narrow = useNarrow()
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState(connection.name)
-  const [confirm, setConfirm] = useState<{ kind: 'disconnect' } | { kind: 'role'; role: AgentAccessRole } | null>(null)
+  const [confirm, setConfirm] = useState<{ kind: 'disconnect' } | { kind: 'role'; role: AgentAccessPanelRole } | null>(null)
   const drafts = connection.pendingDrafts
-  const loses = (role: AgentAccessRole | null) => !!draftScope && drafts > 0 && connection.scopes.includes(draftScope) && !role?.scopes.includes(draftScope)
+  const loses = (role: AgentAccessPanelRole | null) => !!draftScope && drafts > 0 && connection.scopes.includes(draftScope) && !role?.scopes.includes(draftScope)
   const path = `${accessPath}/${connection.id}`
 
   async function patch(changes: { name?: string; role?: string }) {
@@ -316,7 +447,7 @@ function ConnectionSheet({ connection, roles, accessPath, draftScope, draftsHref
     if (!res.ok) throw new Error('Couldn’t save the change. Try again.')
     onChanged()
   }
-  async function setRole(role: AgentAccessRole) {
+  async function setRole(role: AgentAccessPanelRole) {
     await patch({ role: role.id })
     notify(`Access changed to ${role.label}.`)
   }
@@ -395,8 +526,9 @@ function ConnectionSheet({ connection, roles, accessPath, draftScope, draftsHref
   )
 }
 
-function CreateKeySheet({ roles, accessPath, keyEnv = 'API_KEY', onClose }: {
-  roles: readonly AgentAccessRole[]; accessPath: string; keyEnv?: string; onClose: () => void
+function CreateKeySheet({ roles, accessPath, keyEnv = 'API_KEY', requestFields, onCreated, onClose }: {
+  roles: readonly AgentAccessPanelRole[]; accessPath: string; keyEnv?: string
+  requestFields: AgentAccessPanelProps['requestFields']; onCreated: () => void; onClose: () => void
 }) {
   const narrow = useNarrow()
   const [name, setName] = useState('')
@@ -404,22 +536,32 @@ function CreateKeySheet({ roles, accessPath, keyEnv = 'API_KEY', onClose }: {
   const [key, setKey] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const nameId = useId()
+  const role = roles.find(item => item.id === roleId)
+  const fields = useRequestFields(requestFields, { request: null, name: name.trim(), scopes: role?.scopes ?? [] })
 
   async function create() {
     setPending(true)
     setFailure(null)
     try {
-      const res = await api<{ key?: string; error?: string }>(`${accessPath}/keys`, { method: 'POST', body: { name: name.trim(), role: roleId } })
-      if (res.ok && res.body.key) setKey(res.body.key)
-      else setFailure(res.body?.error === 'too_many_connections'
+      const res = await api<{ key?: string; error?: string; field?: unknown }>(`${accessPath}/keys`, { method: 'POST', body: { ...fields.answers, name: name.trim(), role: roleId } })
+      if (res.ok && res.body.key) {
+        setKey(res.body.key)
+        onCreated()
+      } else if (!fields.refuse(res.body)) setFailure(res.body?.error === 'too_many_connections'
         ? 'You have 25 connected agents. Disconnect one to create a key.' : 'Couldn’t create the key. Try again.')
     } catch { setFailure('Couldn’t create the key. Try again.') } finally { setPending(false) }
   }
 
   return (
-    <Sheet open onOpenChange={next => { if (!next) onClose() }}>
-      <SheetContent side={narrow ? 'bottom' : 'right'}>
+    <Sheet open onOpenChange={next => {
+      if (next || pending) return
+      // The key is shown once, so leaving it asks first.
+      if (key === null) onClose()
+      else setLeaving(true)
+    }}>
+      <SheetContent side={narrow ? 'bottom' : 'right'} className={SCROLLING_SHEET}>
         {key === null ? <>
           <SheetHeader>
             <SheetTitle>Create a key</SheetTitle>
@@ -428,16 +570,18 @@ function CreateKeySheet({ roles, accessPath, keyEnv = 'API_KEY', onClose }: {
           <div className="space-y-4 px-4 py-2 text-sm">
             <div className="space-y-1.5">
               <label className="block font-medium" htmlFor={nameId}>Name</label>
-              <Input id={nameId} value={name} maxLength={64} placeholder="Nightly digest" onChange={event => setName(event.target.value)} />
+              <Input id={nameId} value={name} maxLength={64} placeholder="Nightly digest" onChange={event => { setName(event.target.value); fields.reset() }} />
             </div>
             <div className="space-y-1.5">
               <span className="block font-medium">Access</span>
               <RoleSelect roles={roles} value={roleId} onChange={setRoleId} ariaLabel="Access" />
             </div>
-            {failure && <p role="alert" className="text-destructive">{failure}</p>}
+            {fields.node}
+            {role && <div>{role.card}</div>}
+            {(failure ?? fields.unshown) && <p role="alert" className="text-destructive">{failure ?? fields.unshown}</p>}
           </div>
-          <SheetFooter>
-            <Button type="button" disabled={pending || !name.trim()} onClick={() => void create()}>Create key</Button>
+          <SheetFooter className={SCROLLING_FOOTER}>
+            <Button type="button" disabled={pending || !name.trim() || fields.waiting} onClick={() => void create()}>Create key</Button>
           </SheetFooter>
         </> : <>
           <SheetHeader>
@@ -448,7 +592,12 @@ function CreateKeySheet({ roles, accessPath, keyEnv = 'API_KEY', onClose }: {
             <Input type="password" readOnly value={key} aria-label="Key" className="font-mono" />
             <CopyButton text={key} label="Copy" />
           </div>
-          <SheetFooter><Button type="button" onClick={onClose}>Done</Button></SheetFooter>
+          <SheetFooter><Button type="button" onClick={onClose}>I saved my key</Button></SheetFooter>
+          <ConfirmDialog
+            open={leaving} destructive title="Close without saving the key?"
+            description="You can’t see this key again. To replace it, disconnect it and create another."
+            confirmLabel="Close anyway" onConfirm={onClose} onCancel={() => setLeaving(false)}
+          />
         </>}
       </SheetContent>
     </Sheet>
