@@ -91,14 +91,6 @@ function formatTurnCost(costUsd: number): string {
   return costUsd < 0.01 ? `$${costUsd.toFixed(4)}` : `$${costUsd.toFixed(2)}`;
 }
 
-/**
- * Custom rows take the timeline's tool-row bleed. Cards and notes inside them
- * cancel it so their edges line up with the prose column.
- */
-function ProseAligned({ children }: { children: ReactNode }) {
-  return <div className="mx-3">{children}</div>;
-}
-
 export interface AssistantTimelineOptions {
   toolRenderers?: ToolDetailRenderers;
   renderConfirmedResult?: (result: ConfirmedResult) => ReactNode;
@@ -187,7 +179,7 @@ export function buildAssistantTimeline(
       items.push({
         id: `${message.id}-result`,
         kind: "custom",
-        content: <ProseAligned>{card}</ProseAligned>,
+        content: card,
       });
     }
   });
@@ -196,7 +188,7 @@ export function buildAssistantTimeline(
     items.push({
       id: `proposal-${proposal.callId}`,
       kind: "custom",
-      content: <ProseAligned>{view.renderProposal(proposal)}</ProseAligned>,
+      content: view.renderProposal(proposal),
     });
   }
 
@@ -210,11 +202,9 @@ export function buildAssistantTimeline(
       id: "turn-cost",
       kind: "custom",
       content: (
-        <ProseAligned>
-          <p className="text-muted-foreground text-xs tabular-nums">
-            {formatTurnCost(view.usage.costUsd)} this turn
-          </p>
-        </ProseAligned>
+        <p className="text-muted-foreground text-xs tabular-nums">
+          {formatTurnCost(view.usage.costUsd)} this turn
+        </p>
       ),
     });
   }
@@ -239,9 +229,6 @@ export function AssistantTranscript({
     [view, toolRenderers, renderConfirmedResult],
   );
   if (items.length === 0 && !view.isStreaming) return <>{emptyState}</>;
-  // The panel is narrow, so the prose column is inset 24px: tool rows bleed
-  // 12px past it and their expanded cards keep 12px from the panel edge, in
-  // line with the composer card below.
   return (
     <AgentTimeline items={items} isThinking={view.isThinking && view.messages.at(-1)?.role !== "reasoning"} className="px-6" />
   );
