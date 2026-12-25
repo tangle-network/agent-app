@@ -77,10 +77,10 @@ describe('ChatComposer', () => {
 
   it('hides attachment affordances unless onAttach is provided', () => {
     const { rerender } = render(<ChatComposer onSend={vi.fn()} />)
-    expect(screen.queryByLabelText('Add to chat')).toBeNull()
+    expect(screen.queryByLabelText('Attach files')).toBeNull()
 
     rerender(<ChatComposer onSend={vi.fn()} onAttach={vi.fn()} />)
-    expect(screen.getByLabelText('Add to chat')).toBeTruthy()
+    expect(screen.getByLabelText('Attach files')).toBeTruthy()
   })
 
   it('renders pending-file chips and removes them', () => {
@@ -272,7 +272,7 @@ describe('ChatComposer layout', () => {
         controls={<button type="button">Model</button>}
       />,
     )
-    const attach = screen.getByLabelText('Add to chat')
+    const attach = screen.getByLabelText('Attach files')
     expect(card().contains(attach)).toBe(true)
     expect(card().contains(screen.getByText('Model'))).toBe(true)
     expect(card().contains(screen.getByLabelText('Send'))).toBe(true)
@@ -718,7 +718,7 @@ describe('ChatComposer file ingress', () => {
     expect(renderAttachButton).not.toHaveBeenCalled()
 
     rerender(<ChatComposer {...props} onAttach={onAttach} />)
-    expect(screen.queryByLabelText('Add to chat')).toBeNull()
+    expect(screen.queryByLabelText('Attach files')).toBeNull()
     const input = pickerInput(container)
     const pick = vi.spyOn(input, 'click')
     fireEvent.click(screen.getByText('Add a file'))
