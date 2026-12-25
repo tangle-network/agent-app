@@ -84,13 +84,19 @@ export interface AssistantModelsResult {
 
 /**
  * Outcome of a thread-history restore. The three cases drive different recovery:
- * `ok` rehydrates the transcript; `gone` (the thread 404s — deleted or from a
+ * `ok` rehydrates the transcript, with `answering` while the reply to the last
+ * question is still being written; `gone` (the thread 404s — deleted or from a
  * reset DB) tells the caller to drop the dead thread id so the next turn starts
  * fresh; `error` (transient/network/aborted) keeps the thread id and simply
  * doesn't restore, so a later attempt or send still targets the live thread.
  */
 export type ThreadHistoryResult =
-  | { status: "ok"; messages: ChatMessage[]; proposals: PendingProposal[] }
+  | {
+      status: "ok";
+      messages: ChatMessage[];
+      proposals: PendingProposal[];
+      answering?: boolean;
+    }
   | { status: "gone" }
   | { status: "error" };
 
@@ -118,6 +124,9 @@ export interface AssistantClient {
     signal: AbortSignal,
   ): Promise<void>;
   confirmProposal(proposalId: string): Promise<ConfirmResult>;
+  /** Tell the server a card was cancelled, so it neither comes back on reload nor
+   *  can still run. Optional, since an older server has no such endpoint. */
+  cancelProposal?(proposalId: string): Promise<void>;
   /** Delete a thread and its server-side turns/proposals. Resolves `{ ok }`; a
    *  404 (already gone) is treated as success so a double-delete is harmless.
    *  Optional so a host with no delete endpoint stays a valid client — the panel
@@ -578,6 +587,7 @@ export function createAssistantClient(
         const body = (await res.json()) as {
           messages?: Array<{ id?: unknown; role?: unknown; text?: unknown; reasoning?: unknown }>;
           proposals?: unknown[];
+          answering?: unknown;
         };
         if (!Array.isArray(body.messages)) return { status: "error" };
         const out: ChatMessage[] = [];
@@ -603,7 +613,12 @@ export function createAssistantClient(
             if (parsed) proposals.push(parsed);
           }
         }
-        return { status: "ok", messages: out, proposals };
+        return {
+          status: "ok",
+          messages: out,
+          proposals,
+          ...(body.answering === true ? { answering: true } : {}),
+        };
       } catch {
         if (signal?.aborted) return { status: "error" };
         return { status: "error" };
@@ -693,6 +708,10 @@ export function createAssistantClient(
         ok: false,
         error: body?.error?.message ?? "The action could not be completed",
       };
+    },
+
+    async cancelProposal(proposalId) {
+      await postJson("/tools/cancel", { proposalId });
     },
 
     async deleteThread(threadId) {

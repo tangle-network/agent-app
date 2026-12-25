@@ -5,7 +5,7 @@
  * a deletion takes two answers, and what the action returned reaches the person
  * and the page.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistantDock, type AssistantDockProps } from "./AssistantDock";
 import { createAssistantClient } from "./client";
@@ -37,7 +37,7 @@ const approvals = () =>
     .mocked(fetch)
     .mock.calls.filter(([url]) => String(url).endsWith("/tools/execute"));
 
-function ask(props: Partial<AssistantDockProps> = {}) {
+function open(props: Partial<AssistantDockProps> = {}) {
   render(
     <AssistantClientProvider client={live}>
       <AssistantLauncherProvider>
@@ -46,6 +46,10 @@ function ask(props: Partial<AssistantDockProps> = {}) {
     </AssistantClientProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Ask the assistant" }));
+}
+
+function ask(props: Partial<AssistantDockProps> = {}) {
+  open(props);
   const box = screen.getByLabelText("Message input");
   fireEvent.change(box, { target: { value: "Do it" } });
   fireEvent.keyDown(box, { key: "Enter" });
@@ -158,5 +162,100 @@ describe("approving what the assistant proposes", () => {
     expect(key.value).toBe("sk-tan-test-only");
     fireEvent.click(screen.getByRole("button", { name: "Show" }));
     await waitFor(() => expect(key.type).toBe("text"));
+  });
+
+  it("tells the server about a cancelled card, and claims no success", async () => {
+    serve(
+      {
+        name: "stop_sandbox",
+        args: { id: "sbx_1" },
+        display: { title: "Stop checkout-api", confirmLabel: "Stop" },
+      },
+      Response.json({ success: true }),
+    );
+    ask();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    const note = await screen.findByText("Cancelled. Nothing changed.");
+    expect(note.className).not.toContain("success");
+    expect(approvals()).toHaveLength(0);
+    const cancels = vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => String(url).endsWith("/tools/cancel"));
+    expect(cancels.map(([, init]) => init?.body)).toEqual(['{"proposalId":"p1"}']);
+  });
+});
+
+describe("loading the page again while an answer is being written", () => {
+  /** A turn whose reply stays unfinished, and a history that answers from
+   *  `turns`, one per request, the last one again and again. */
+  function serveHistory(turns: object[]) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/messages")) {
+          return Response.json(turns.length > 1 ? turns.shift() : turns[0]);
+        }
+        if (!url.endsWith("/chat")) return new Response("{}", { status: 503 });
+        return new Response(
+          new ReadableStream({
+            start(reply) {
+              reply.enqueue(
+                new TextEncoder().encode(
+                  'event: thread\ndata: {"threadId":"t1","turnId":"r1"}\n\n',
+                ),
+              );
+            },
+          }),
+        );
+      }),
+    );
+  }
+  const question = { id: "r1:u", role: "user", text: "Do it" };
+  const wide = window.innerWidth;
+  // On a phone the panel is closed after every load, so each test opens it.
+  beforeEach(() => {
+    window.innerWidth = 390;
+  });
+  afterEach(() => {
+    window.innerWidth = wide;
+  });
+
+  /** Ask, then load the page again once the browser knows the chat. */
+  async function askAndReload() {
+    ask();
+    await waitFor(() =>
+      expect(window.localStorage.getItem("assistant:v1:u1")).toContain('"t1"'),
+    );
+    cleanup();
+    open();
+    expect(await screen.findByText("Do it")).toBeTruthy();
+  }
+
+  it("shows the question at once, then its answer", async () => {
+    serveHistory([
+      { messages: [question], answering: true },
+      {
+        messages: [question, { id: "r1:a", role: "assistant", text: "It cost $0.98." }],
+        answering: false,
+      },
+    ]);
+    await askAndReload();
+    expect(screen.queryByText("It cost $0.98.")).toBeNull();
+    expect(
+      await screen.findByText("It cost $0.98.", {}, { timeout: 4_000 }),
+    ).toBeTruthy();
+  });
+
+  it("gives the words back when the answer never came", async () => {
+    serveHistory([
+      { messages: [question], answering: true },
+      { messages: [], answering: false },
+    ]);
+    await askAndReload();
+    expect(
+      await screen.findByText(/That answer didn't finish/, {}, { timeout: 4_000 }),
+    ).toBeTruthy();
+    const box = screen.getByLabelText("Message input") as HTMLTextAreaElement;
+    expect(box.value).toBe("Do it");
   });
 });

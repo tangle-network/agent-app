@@ -173,7 +173,12 @@ export function buildAssistantTimeline(
       return;
     }
     // `status`: a settled action's note ("Created workflow …").
-    items.push({ id: message.id, kind: "status", label: message.text, tone: "success" });
+    items.push({
+      id: message.id,
+      kind: "status",
+      label: message.text,
+      tone: message.quiet ? "default" : "success",
+    });
     const card =
       message.result && options.renderConfirmedResult
         ? options.renderConfirmedResult(message.result)

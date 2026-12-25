@@ -105,6 +105,19 @@ function dropReturnedCopy(event: PageTransitionEvent): void {
   if (event.persisted) clearDrafts();
 }
 
+/** How long to wait before asking again for a reply still being written. */
+const ANSWER_POLL_MS = 2_000;
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      resolve();
+    }, { once: true });
+  });
+}
+
 function statusMessage(text: string): ChatMessage {
   return { id: `status-${uuid()}`, role: "status", text };
 }
@@ -361,16 +374,15 @@ export function useAssistantChat(
     const ac = new AbortController();
     historyAbortRef.current?.abort();
     historyAbortRef.current = ac;
-    restoreAssistantThreadHistory(clientRef.current, userId, threadId, ac, dispatch);
+    void restoreAssistantThreadHistory(clientRef.current, userId, threadId, ac, dispatch);
     return () => ac.abort();
   }, [userId]);
 
-  // Persist thread id + transcript whenever the conversation settles, under the
-  // owner carried in state. Because `state.ownerId` and the data it labels move
-  // together (set atomically by the reducer), a write can never land under a
-  // different user's key. Skipped while streaming: `state.messages` gets a fresh
-  // reference on every delta, so persisting per-delta would hammer localStorage;
-  // the turn is saved once it settles (status leaves "streaming").
+  // Persist the thread id as soon as the server names it, under the owner carried
+  // in state. A turn outlives its page, so a reload during the first answer finds
+  // the chat again. Because `state.ownerId` and the data it labels move together
+  // (set atomically by the reducer), a write can never land under a different
+  // user's key.
   useEffect(() => persistAssistantChatSelection({ state, userIdRef, selectedModelRef }), [state.ownerId, state.threadId, state.status]);
 
   // Abort any in-flight stream on unmount so a closed panel stops billing.
@@ -387,6 +399,8 @@ export function useAssistantChat(
 
   const stop = useCallback(() => {
     abortActiveStream();
+    // A restored question waits for its answer by asking for the history again.
+    historyAbortRef.current?.abort();
     streamSeqRef.current += 1;
     clearPendingQueuedSend();
     sendingRef.current = false;
@@ -404,7 +418,7 @@ export function useAssistantChat(
   const confirm = useCallback((proposal: PendingProposal) => confirmAssistantChatProposal(proposal,
     { dispatch, confirmingRef, setConfirmingIds, confirmSeqRef, clientRef, onWorkflowMutationRef, onSettledRef }), []);
 
-  const cancel = useCallback((proposal: PendingProposal) => cancelAssistantChatProposal(proposal, { confirmingRef, dispatch }), []);
+  const cancel = useCallback((proposal: PendingProposal) => cancelAssistantChatProposal(proposal, { confirmingRef, clientRef, dispatch }), []);
 
   const connectRequirement = useCallback(
     (proposal: PendingProposal,
@@ -763,7 +777,7 @@ function switchAssistantChatThread(threadId: string, { stateRef, userIdRef, stre
       const ac = new AbortController();
       historyAbortRef.current?.abort();
       historyAbortRef.current = ac;
-      restoreAssistantThreadHistory(clientRef.current, uid, threadId, ac, dispatch, () => {
+      void restoreAssistantThreadHistory(clientRef.current, uid, threadId, ac, dispatch, () => {
             dispatch({ type: "history_failed", ownerId: uid, threadId,
               error: { code: "HISTORY_LOAD_FAILED", message: "Couldn't load that conversation. You're in a new chat — reopen it from history to try again." } });
           }, () => setRestoringBoth(false));
@@ -822,25 +836,31 @@ function sendAssistantChatMessage(message: string, options: AssistantSendOptions
   }
 
 
-/** Shared response handling; mount and explicit-switch callers retain their own failure policy. */
-function restoreAssistantThreadHistory(client: ReturnType<typeof useAssistantClient>,
+/** Shared response handling; mount and explicit-switch callers retain their own failure policy.
+ *  While the last question is still being answered, asks again until it is. */
+async function restoreAssistantThreadHistory(client: ReturnType<typeof useAssistantClient>,
   ownerId: string | null, threadId: string, ac: AbortController,
-  dispatch: (action: Parameters<typeof assistantReducer>[1]) => void, onLoadError?: () => void, onSettled?: () => void): void {
-  void client.fetchThreadHistory(threadId, ac.signal).then((result) => {
+  dispatch: (action: Parameters<typeof assistantReducer>[1]) => void, onLoadError?: () => void, onSettled?: () => void): Promise<void> {
+  let answering = false;
+  do {
+    if (answering) await pause(ANSWER_POLL_MS, ac.signal);
+    const result = await client.fetchThreadHistory(threadId, ac.signal)
+      .catch(() => ({ status: "error" as const }));
     if (ac.signal.aborted) return;
     if (result.status === "ok") {
-      if (result.messages.length > 0 || result.proposals.length > 0) {
-        dispatch({ type: "restore_history", ownerId, threadId, messages: result.messages, proposals: result.proposals });
+      if (answering || result.messages.length > 0 || result.proposals.length > 0) {
+        dispatch({ type: "restore_history", ownerId, threadId, messages: result.messages,
+          proposals: result.proposals, answering: result.answering });
       }
+      answering = result.answering === true;
     } else if (result.status === "gone") {
       dispatch({ type: "thread_gone", ownerId, threadId });
-    } else {
+      answering = false;
+    } else if (!answering) {
       onLoadError?.();
     }
     onSettled?.();
-  }).catch(() => {
-    if (!ac.signal.aborted) onSettled?.();
-  });
+  } while (answering);
 }
 
 
@@ -925,7 +945,6 @@ function hydrateAssistantChatOwner({ hydratedUserRef, userId, streamSeqRef, conf
 
 function persistAssistantChatSelection({ state, userIdRef,
   selectedModelRef }: { state: AssistantState; userIdRef: { current: string | null }; selectedModelRef: { current: string | null } }) {
-    if (state.status === "streaming") return;
     // Skip while the data's owner doesn't match the live user — the window
     // between an auth change and the hydrate that follows it. `selectedModelRef`
     // lives outside the reducer, so it can already hold the NEW user's preference
@@ -944,18 +963,24 @@ function persistAssistantChatSelection({ state, userIdRef,
   }
 
 
-function cancelAssistantChatProposal(proposal: PendingProposal, { confirmingRef,
-  dispatch }: { confirmingRef: { current: Set<string> }; dispatch: (action: Parameters<typeof assistantReducer>[1]) => void }) {
+function cancelAssistantChatProposal(proposal: PendingProposal, { confirmingRef, clientRef,
+  dispatch }: { confirmingRef: { current: Set<string> };
+  clientRef: { current: ReturnType<typeof useAssistantClient> }; dispatch: (action: Parameters<typeof assistantReducer>[1]) => void }) {
     // Once a confirmation is in flight the action is already running server-side
     // and can't be cancelled — ignore a cancel click that races it, so the
     // transcript can't show both "cancelled" and the action's success.
     if (proposal.proposalId && confirmingRef.current.has(proposal.proposalId)) {
       return;
     }
+    // Not waited for: nothing runs without a press on the card, so if this fails
+    // the worst is a card that comes back.
+    if (proposal.proposalId) {
+      void clientRef.current.cancelProposal?.(proposal.proposalId).catch(() => {});
+    }
     dispatch({
       type: "proposal_resolved",
       callId: proposal.callId,
-      status: statusMessage("Action cancelled."),
+      status: { ...statusMessage("Cancelled. Nothing changed."), quiet: true },
       error: null,
     });
   }
