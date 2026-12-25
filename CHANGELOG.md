@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.239
+
+- Mark what waits for approval with the raised hand instead of amber (#1868)
+
 ## 4.0.238
 
 - test: check a turn outlives its browser in seconds, not 40 (#1879)
