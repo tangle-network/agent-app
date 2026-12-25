@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.231
+
+- Build a new project before the starter is published (#1861)
+
 ## 4.0.230
 
 - Draw the Vault's files with the shared tree (#1858)
