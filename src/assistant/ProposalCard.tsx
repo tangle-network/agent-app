@@ -68,6 +68,12 @@ export function ProposalCard({
   const [tab, setTab] = useState<"graph" | "yaml">("graph");
   // A destructive action takes two clicks. `asked` is set by the first.
   const [asked, setAsked] = useState(false);
+  // The second question makes the card taller, which would push its answers
+  // behind the message box.
+  const answersRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (asked) answersRef.current?.scrollIntoView({ block: "nearest" });
+  }, [asked]);
   const confirmLabel = view.confirmLabel ?? "Confirm";
   const isWorkflow = view.preview?.kind === "workflow";
   const showGraph = isWorkflow && !!renderGraph;
@@ -77,7 +83,7 @@ export function ProposalCard({
 
   return (
     <div className="rounded-lg border border-primary/40 bg-card p-3 text-sm">
-      <p className="font-semibold text-[15px] text-foreground">{view.title}</p>
+      <p className="font-semibold text-base text-foreground">{view.title}</p>
 
       {view.fields.length > 0 && (
         // Values wrap: what is being approved is never cut short.
@@ -203,7 +209,7 @@ export function ProposalCard({
         </p>
       )}
 
-      <div className="mt-3 flex gap-2">
+      <div ref={answersRef} className="mt-3 flex scroll-mb-6 gap-2">
         <button
           type="button"
           onClick={(e) => {
