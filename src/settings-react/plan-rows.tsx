@@ -66,9 +66,10 @@ function runs(models: readonly string[] | undefined) {
 const COMMON = [/^claude/, /^(?:chatgpt|codex|openai)/, /^kimi/, /^(?:grok|xai)/, /^(?:zai|glm)/, /copilot/, /gemini/, /^cursor/]
 const rank = ({ id }: ModelPlanProvider) => { const at = COMMON.findIndex(vendor => vendor.test(id)); return at < 0 ? COMMON.length : at }
 
-/** The logo as the model list shows it: 40px, on no tile. */
+/** The logo as the model list shows it: 40px, on no tile. Its room is in pixels too, or an app with larger type would set the
+ *  logo in from the edge and the name away from the names above it. */
 function Mark({ provider, connected }: { provider: ModelPlanProvider; connected?: boolean }) {
-  return <span aria-hidden className="relative grid size-10 shrink-0 place-items-center">
+  return <span aria-hidden className="relative grid size-[40px] shrink-0 place-items-center">
     <ProviderLogo provider={providerMark(provider.id)} size={40}/>
     {connected && <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-[var(--surface-success-text)] text-card ring-2 ring-card">
       <Check className="size-3" strokeWidth={3}/>
@@ -239,10 +240,10 @@ function Apps({ plan, apps }: { plan: ModelPlan; apps: PlanApps }) {
 
 const LIST = 'grid min-w-0 gap-1'
 /** No fill, at any step: logos, words and tiles then start at one edge, the list's own, and nothing shifts as a plan connects. */
-const ROW = 'grid min-w-0 scroll-my-20 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 py-3 outline-none'
+const ROW = 'grid min-w-0 scroll-my-20 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-[14px] gap-y-3 py-3 outline-none'
 /** Below the words on a phone, from the logo's edge: beside them, the name and the buttons would both be cut. */
 const BELOW = ' flex-wrap @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start'
-const INSET = ' @min-[34rem]/plans:pl-13.5'
+const INSET = ' @min-[34rem]/plans:pl-[54px]'
 
 /** A plan that is not connected. The whole tile is the button. On a phone the name is below the logo: beside it, a name of one
  *  long word would break in two. */
@@ -252,7 +253,7 @@ function PlanTile({ provider, flow }: { provider: ModelPlanProvider; flow: PlanS
     className="flex min-h-16 w-full min-w-0 flex-col items-start gap-2 rounded-xl bg-[var(--state-hover)] p-3 text-left hover:bg-[var(--state-selected)] active:bg-[var(--state-pressed)] @min-[24rem]/plans:flex-row @min-[24rem]/plans:items-center @min-[24rem]/plans:gap-3"
     // A double click is one press. Its second half would land on whichever tile moved under the pointer.
     onClick={event => { if (event.detail < 2) flow.connect(provider) }}>
-    <span aria-hidden className="grid size-8 shrink-0 place-items-center"><ProviderLogo provider={providerMark(provider.id)} size={32}/></span>
+    <span aria-hidden className="grid size-[32px] shrink-0 place-items-center"><ProviderLogo provider={providerMark(provider.id)} size={32}/></span>
     <span className="min-w-0 text-sm font-medium leading-5 text-foreground [overflow-wrap:anywhere]">{provider.label}</span>
   </Button>
   return <li data-plan={provider.id} className="flex min-w-0">{more.length
@@ -313,7 +314,7 @@ function ConnectedRow({ provider, plan, plans, step, flow, apps, errand, onUse, 
         onConfirm={() => plans.revoke(plan.id)}/>}
     </div>
     <StepBody step={step} provider={provider} flow={flow} plan={plan}/>
-    {apps && !key && <div className="col-span-full min-w-0 pl-13.5"><Apps plan={plan} apps={apps}/></div>}
+    {apps && !key && <div className="col-span-full min-w-0 pl-[54px]"><Apps plan={plan} apps={apps}/></div>}
   </li>
 }
 
