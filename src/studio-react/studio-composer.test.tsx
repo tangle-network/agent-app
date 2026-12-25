@@ -111,14 +111,14 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 
 /** The shared ModelPicker's panel and its model rows (pressed = chosen). */
 async function openModelPicker() {
-  fireEvent.keyDown(modelPill(), { key: 'Enter' })
-  return screen.findByRole('menu')
+  fireEvent.click(modelPill())
+  return screen.findByRole('listbox')
 }
-const modelRows = (picker: HTMLElement) => within(picker).getAllByRole('menuitemradio')
+const modelRows = (picker: HTMLElement) => within(picker).getAllByRole('option')
 
 async function chooseModel(name: string) {
   const picker = await openModelPicker()
-  fireEvent.click(within(picker).getByRole('menuitemradio', { name: new RegExp(`^${escapeRegExp(name)}`) }))
+  fireEvent.click(within(picker).getByRole('option', { name: new RegExp(`^${escapeRegExp(name)}`) }))
 }
 
 async function submit(prompt: string) {
@@ -369,8 +369,7 @@ describe('StudioComposer — the reference image swaps the model', () => {
 
     // The i2v sibling is never offered in the menu — it is reached by attaching.
     const picker = await openModelPicker()
-    // Rows of a provider-less fixture lead with the unknown-provider monogram.
-    expect(modelRows(picker).map((row) => row.textContent?.replace(/^\?/, ''))).toEqual([SEEDANCE])
+    expect(modelRows(picker).map((row) => row.querySelector('.tc-choice-name')?.textContent)).toEqual([SEEDANCE])
     fireEvent.keyDown(document, { key: 'Escape' })
 
     await attachReference()
@@ -563,8 +562,8 @@ describe('StudioComposer — model availability', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Video' }))
     await screen.findByRole('button', { name: 'Model live-video' })
     const picker = await openModelPicker()
-    const unavailableRow = within(picker).getByRole('menuitemradio', { name: /^dead-video.*Unavailable/ })
-    const limitedRow = within(picker).getByRole('menuitemradio', { name: /^limited-video.*Limited/ })
+    const unavailableRow = within(picker).getByRole('option', { name: /^dead-video.*Unavailable/ })
+    const limitedRow = within(picker).getByRole('option', { name: /^limited-video.*Limited/ })
 
     expect(unavailableRow.textContent).toContain('Unavailable')
     expect(unavailableRow.hasAttribute('data-disabled')).toBe(false)
@@ -589,13 +588,13 @@ describe('StudioComposer — model availability', () => {
     await screen.findByRole('button', { name: `Model ${SEEDANCE}` })
 
     const picker = await openModelPicker()
-    const seedance = within(picker).getByRole('menuitemradio', { name: new RegExp(`^${escapeRegExp(SEEDANCE)}`) })
+    const seedance = within(picker).getByRole('option', { name: new RegExp(`^${escapeRegExp(SEEDANCE)}`) })
     expect(seedance.getAttribute('aria-checked')).toBe('true')
-    expect(seedance.querySelector('.tc-price')?.textContent).toBe('$0.303/sec')
+    expect(seedance.querySelector('.tc-choice-price')?.textContent).toBe('$0.303/sec')
     expect(seedance.querySelector('img')?.getAttribute('src')).toBe('https://example.com/seedance.webp')
-    expect(seedance.querySelector('small')?.textContent).toBe('Text to video with audio')
-    const veo = within(picker).getByRole('menuitemradio', { name: /^fal-ai\/veo3\.1/ })
-    expect(veo.querySelector('.tc-price')?.textContent).toBe('')
+    expect(seedance.querySelector('.tc-choice-detail')?.textContent).toBe('Text to video with audio')
+    const veo = within(picker).getByRole('option', { name: /^fal-ai\/veo3\.1/ })
+    expect(veo.querySelector('.tc-choice-price')).toBeNull()
     expect(veo.querySelector('[data-model-preview]')).toBeNull()
   })
 
@@ -614,10 +613,10 @@ describe('StudioComposer — model availability', () => {
     expect(trigger.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe('ByteDance')
 
     const picker = await openModelPicker()
-    const veo = within(picker).getByRole('menuitemradio', { name: /^fal-ai\/veo3\.1/ })
+    const veo = within(picker).getByRole('option', { name: /^fal-ai\/veo3\.1/ })
     expect(veo.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe('Google')
     // Without a maker the host's mark stays.
-    const other = within(picker).getByRole('menuitemradio', { name: /^fal-ai\/other/ })
+    const other = within(picker).getByRole('option', { name: /^fal-ai\/other/ })
     expect(other.querySelector('[aria-label]')?.getAttribute('aria-label')).toBe('fal')
   })
 
@@ -673,7 +672,7 @@ describe('StudioComposer — image lane', () => {
     await screen.findByRole('button', { name: 'Model gpt-image-2' })
 
     const picker = await openModelPicker()
-    expect(modelRows(picker).map((row) => row.textContent?.replace(/^\?/, ''))).toEqual(['gpt-image-2'])
+    expect(modelRows(picker).map((row) => row.querySelector('.tc-choice-name')?.textContent)).toEqual(['gpt-image-2'])
     fireEvent.keyDown(document, { key: 'Escape' })
 
     await openSetting('Size')

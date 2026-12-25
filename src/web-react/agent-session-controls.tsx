@@ -8,14 +8,12 @@ import {
 } from '../harness'
 import { isModelAvailable, type CatalogModel } from '../runtime/model-catalog'
 import { ModelPicker } from './controls'
-import { ChoicePicker, type ChoiceOption, type ChoicePickerProps } from './choice-picker'
+import type { ChoiceOption, ChoicePickerProps } from './choice-picker'
 import type { EffortLevel, ModelPickerProps, PickerVariant } from './controls'
-import { HarnessGlyph } from './harness-glyphs'
 import { HARNESS_BRAND } from '@tangle-network/sandbox-ui/dashboard'
-import { ComposerAgentTiles, ComposerControls, ComposerModelPicker, thinkingStops, type ComposerChoice, type ComposerMode, type ComposerThinking, type ThinkingModel } from '@tangle-network/ui/chat'
+import { ComposerAgentTiles, ComposerChoicePicker, ComposerControls, thinkingStops, type ComposerChoice, type ComposerMode, type ComposerThinking, type ThinkingModel } from '@tangle-network/ui/chat'
 import { REASONING_EFFORTS } from '@tangle-network/agent-interface/profile'
 import { withAgentPicture } from './agent-profile-choices'
-import { composerModelOptions } from './model-picker'
 
 export { ChoicePicker, type ChoiceOption, type ChoicePickerProps } from './choice-picker'
 
@@ -42,7 +40,7 @@ const legacyLabels: Partial<Record<Harness, string>> = {
 }
 export const harnessLabel = (h: Harness): string => HARNESS_LABELS[h] ?? HARNESS_BRAND[h]?.label ?? legacyLabels[h] ?? h
 
-export type HarnessPickerProps = Omit<ChoicePickerProps, 'value' | 'onChange' | 'options' | 'placeholder' | 'title'> & {
+export type HarnessPickerProps = Pick<ChoicePickerProps, 'id' | 'disabled' | 'lockReason' | 'variant' | 'defaultOpen' | 'onOpenChange' | 'aria-label' | 'aria-describedby'> & {
   /** The selected harness, or `''` for none when {@link HarnessPickerProps.defaultOption} is offered. */
   value: Harness | ''
   onChange: (h: Harness | '') => void
@@ -54,24 +52,23 @@ export type HarnessPickerProps = Omit<ChoicePickerProps, 'value' | 'onChange' | 
   defaultOption?: { label: string }
 }
 
-/** @deprecated The composer supplies harnesses to ComposerControls. This field serves profile forms. */
+/** A coding agent, chosen from the same list as a model. The composer passes its harnesses to ComposerControls instead. */
 export function HarnessPicker({ value, onChange, available, optionsOverride, defaultOption, variant, ...field }: HarnessPickerProps) {
   const ids = new Set(available ?? Object.keys(HARNESS_LABELS).filter(isHarness))
   if (value) ids.add(value)
-  const options = [...ids].map(id => ({
-    value: id, label: harnessLabel(id),
-    icon: <HarnessGlyph harness={id} className="h-5 w-5" />, ...optionsOverride?.[id],
-  }))
-  return <ChoicePicker {...field} variant={variant} value={value}
+  const options: ComposerChoice[] = [...ids].map(id => ({ value: id, label: harnessLabel(id), ...optionsOverride?.[id] }))
+  return <ComposerChoicePicker {...field} kind="agent" appearance={variant === 'field' ? 'field' : 'row'} value={value}
     onChange={next => { if (next === '' || isHarness(next)) onChange(next) }}
-    options={defaultOption ? [{ value: '', label: defaultOption.label }, ...options] : options}
-    placeholder={defaultOption?.label ?? 'Choose a harness'} title="Harness" />
+    options={defaultOption ? [{ value: '', label: defaultOption.label }, ...options] : options} />
 }
 
 export interface AgentSessionControlsProps {
   /** Catalog models — canonical provider-prefixed ids. */
   models: CatalogModel[]
   modelsLoading?: boolean
+  /** The catalogue could not be read. null/undefined means no failure; even '' is one. */
+  modelsError?: string | null
+  onModelsRetry?: () => void
   /** Selected canonical model id. */
   model: string
   onModelChange(modelId: string): void
@@ -136,7 +133,7 @@ export interface AgentSessionControlsProps {
   onModeChange?(mode: string | undefined): void
   /** Said beside a mode that moves to another harness, such as "Starts a new chat". */
   modeMoveNote?: string
-  /** @deprecated The shared composer owns its trigger style. Only a host's own model list still draws it. */
+  /** @deprecated The shared composer owns its trigger style. */
   variant?: PickerVariant
   renderProviderBadge?: (provider: string) => ReactNode
   /** Named sections of the model list, such as one per connection; forwarded to {@link ModelPicker}. */
@@ -260,25 +257,18 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
       agent: own ? undefined : { value: row.harness, label: harnessLabel(row.harness as Harness) },
       onChange: on => onMode(row, on) }]
   })
-  const options = useMemo(() => composerModelOptions(models, model, props.renderProviderBadge), [models, model, props.renderProviderBadge])
   // An offer resolves account-specific model IDs itself, so the ID says nothing about the harness.
   const thinkingModel = { ...(harnessOffer ? {} : { id: model }), supportsReasoning: selected?.supportsReasoning ?? true, efforts: selected?.reasoningEfforts }
-  // Some hosts load their catalogue on opening and supply account actions.
   const agentOptions = useMemo(() => agents?.options.map(withAgentPicture), [agents?.options])
-  const hostMenu = props.modelFooter || props.modelGroups || props.modelNoMatches || props.onModelPickerOpenChange || props.modelsLoading
+  const maker = selected && (selected.maker ?? selected.provider)
   return <div className={['ml-auto min-w-0', props.className].filter(Boolean).join(' ')}>
     <ComposerControls agent={agentOptions?.find(option => option.value === agents?.value)}
-      settingsSummary={props.settingsSummary} modelLabel={selected?.name ?? model} modelProvider={selected?.provider}
+      settingsSummary={props.settingsSummary} modelLabel={selected?.name ?? model} modelProvider={maker} modelIcon={maker && props.renderProviderBadge?.(maker)}
       agentPicker={agents ? <ComposerAgentTiles agents={agentOptions!.filter(option => !option.disabled)}
         value={agents.value} onChange={agents.onChange} onNew={agents.onNew} /> : props.profileControl}
-      modelPicker={hostMenu ? <ModelPicker models={models} value={model} onChange={onModel}
-        groups={props.modelGroups} footer={props.modelFooter} noMatches={props.modelNoMatches} loading={props.modelsLoading}
-        onOpenChange={props.onModelPickerOpenChange} renderProviderBadge={props.renderProviderBadge} variant={props.variant}
-        triggerContent={selected && props.renderProviderBadge && <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
-          {props.renderProviderBadge(selected.maker ?? selected.provider)}
-          <span className="min-w-0 truncate" title={selected.name}>{selected.name}</span>
-        </span>} />
-        : <ComposerModelPicker {...options} value={model} onChange={onModel} note={props.modelNote} />}
+      modelPicker={<ModelPicker models={models} value={model} onChange={onModel} groups={props.modelGroups} footer={props.modelFooter}
+        noMatches={props.modelNoMatches} note={props.modelNote} loading={props.modelsLoading} error={props.modelsError} onRetry={props.onModelsRetry}
+        onOpenChange={props.onModelPickerOpenChange} renderProviderBadge={props.renderProviderBadge} />}
       harness={props.showHarness === false ? undefined : { value: harness, options: harnesses,
         note: props.harnessNote, lockReason: harnessLockReason, onChange: value => { if (isHarness(value)) onHarness(value) } }}
       modes={modes}

@@ -1,27 +1,60 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { beforeAll, expect, it, vi } from 'vitest'
 import type { CatalogModel } from '../runtime/model-catalog'
+import { AgentSessionControls } from './agent-session-controls'
 import { ModelPicker } from './model-picker'
 
 const model = (row: Partial<CatalogModel> & Pick<CatalogModel, 'id' | 'name'>): CatalogModel =>
   ({ provider: 'together', supportsTools: true, supportsReasoning: false, featured: false, ...row })
+const names = () => screen.getAllByRole('option').map(row => row.querySelector('.tc-choice-name')?.textContent)
+
+beforeAll(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  Element.prototype.scrollIntoView = () => {}
+})
 
 it('says one thing under a name, searches by words and draws the maker', () => {
   const badge = vi.fn((provider: string) => <i>{provider}</i>)
   render(<ModelPicker value="a" onChange={vi.fn()} renderProviderBadge={badge} noMatches={query => `Nothing for ${query}`}
     models={[
-      { ...model({ id: 'a', name: 'GPT-5.6', maker: 'openai', capability: 'Included' }), capabilityMarks: <b>mark</b> },
       model({ id: 'b', name: 'Kimi K3', capability: 'Your key', status: 'unavailable', statusReason: 'Unavailable right now.' }),
+      model({ id: 'a', name: 'GPT-5.6', maker: 'openai', capability: 'Included', pricing: { prompt: '0.000003' } }),
     ]} />)
-  const trigger = screen.getByRole('button', { name: 'GPT-5.6' })
-  fireEvent.click(trigger)
-  expect(document.getElementById(trigger.getAttribute('aria-controls')!)).toBe(screen.getByRole('dialog', { name: 'Choose a model' }))
-  expect(screen.getByTitle('GPT-5.6 (a)').textContent).toBe('openaiGPT-5.6mark Included')
-  expect(screen.getByTitle('Kimi K3 (b)').textContent).toBe('togetherKimi K3Unavailable right now.')
+  fireEvent.click(screen.getByRole('button', { name: 'Model GPT-5.6' }))
+  expect(screen.getAllByRole('option').map(row => row.textContent)).toEqual(['openaiGPT-5.6Included$3/M', 'togetherKimi K3Unavailable right now.'])
+  expect(screen.getByRole('option', { name: /Kimi K3/ }).getAttribute('aria-disabled')).toBe('true')
   const search = screen.getByPlaceholderText('Find a model')
   fireEvent.change(search, { target: { value: '5 6 gpt' } })
-  expect(screen.getAllByRole('option')).toHaveLength(1)
+  expect(names()).toEqual(['GPT-5.6'])
   fireEvent.change(search, { target: { value: 'llama' } })
   expect(screen.getByText('Nothing for llama')).toBeTruthy()
+})
+
+it('keeps the host’s groups in order, each model in the first it matches', () => {
+  render(<ModelPicker value="saved/gone" onChange={vi.fn()} priorityGroup={{ label: 'Yours', match: row => row.id === 'c' }}
+    groups={[{ key: 'latest', label: 'Latest', match: row => row.id !== 'b' }]}
+    models={['a', 'b', 'c'].map(id => model({ id, name: 'Model ' + id }))} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Model saved/gone' }))
+  expect(screen.getAllByRole('group').map(group => group.textContent)).toEqual(['Model cTogether', 'Model aTogether', 'Model bTogether'])
+  expect(['Yours', 'Latest', 'Recommended'].map(name => screen.getByRole('group', { name }).querySelector('.tc-choice-name')?.textContent)).toEqual(['Model c', 'Model a', 'Model b'])
+  // The saved model the catalogue lost is shown, and cannot be chosen again.
+  expect(screen.getByRole('option', { name: /saved\/gone/ }).textContent).toContain('Not offered here')
+})
+
+it('is the list in a form too, with a default, and in the session’s controls when the catalogue failed', () => {
+  const onChange = vi.fn(), onRetry = vi.fn()
+  const { unmount } = render(<><label id="name">Default model</label>
+    <ModelPicker variant="field" aria-labelledby="name" value="a" onChange={onChange} defaultOption={{ label: 'Product default' }} models={[model({ id: 'a', name: 'Model a' })]} /></>)
+  fireEvent.click(screen.getByRole('button', { name: 'Default model' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Product default' }))
+  expect(onChange).toHaveBeenCalledWith('')
+  unmount()
+  render(<AgentSessionControls models={[]} model="a" onModelChange={() => {}} harness="opencode" onHarnessChange={() => {}} effort="low" onEffortChange={() => {}}
+    modelsError="" onModelsRetry={onRetry} />)
+  fireEvent.click(screen.getByRole('button', { name: /^model a/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Model a' }))
+  expect(screen.getByRole('alert').textContent).toContain('Couldn’t load the models.')
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(onRetry).toHaveBeenCalledOnce()
 })

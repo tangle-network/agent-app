@@ -92,6 +92,7 @@ function useChatComposerViewState({
   isStreaming = false,
   disabled = false,
   sendDisabled = false,
+  twoRows = false,
   placeholder = 'Message the agent…',
   value,
   onValueChange,
@@ -398,7 +399,7 @@ function useChatComposerViewState({
     text, setText, send, placeholder, autoFocus, inputMinHeight, maxHeight, registerRichFocus,
     handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered,
     slashActiveIndex, ingestPastedFiles, filePicker, trailing, dictation, isStreaming,
-    sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
+    twoRows, sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
     hasSkills, setSlashActive, pickSlash, steering, stopAndSend, canStopAndSend,
     showStopAndSend: steering && Boolean(onStopAndSend) }
 }
@@ -532,7 +533,7 @@ function ChatComposerView(view: ChatComposerViewState) {
         </div>
       )}
 
-      <ComposerFrame value={text} onValueChange={setText} onSend={send} canSend={canSend}
+      <ComposerFrame twoRows={view.twoRows} value={text} onValueChange={setText} onSend={send} canSend={canSend}
         rootProps={frameProps}
         placeholder={view.placeholder} inputProps={view.inputProps}
         editor={mention && <ComposerEditor {...view} />}
@@ -561,7 +562,7 @@ function ChatComposerView(view: ChatComposerViewState) {
             : <ComposerPendingFileChips folderChips={folderChips}
                 fileChips={fileChips} onRetryFile={onRetryFile} onRemoveFile={onRemoveFile} />)}
         </> : undefined}
-        controls={<div data-testid="composer-controls" className="composer-controls flex min-w-min has-[.tc-control]:min-w-0 flex-1 flex-wrap items-center gap-1.5">
+        controls={<div data-testid="composer-controls" className={`composer-controls flex min-w-min has-[.tc-control]:min-w-0 flex-1 flex-wrap items-center gap-1.5 ${view.twoRows ? '[&>*]:ml-0' : ''}`}>
           {controls}
         </div>}
         actionLabel={view.sendLabel} stopLabel="Stop response" actionTone={view.sendTone} showActionLabel={view.sendVariant === 'pill'}
@@ -711,11 +712,11 @@ function ComposerEditor({ mention, textareaInput, MentionEditor, text, setText, 
   )
 }
 
-function ComposerActions({ trailing, dictation, disabled, isStreaming, primary,
+function ComposerActions({ twoRows, trailing, dictation, disabled, isStreaming, primary,
   showStopAndSend, stopAndSend, canStopAndSend, steering, send, canSend, sendLabel
 }: ChatComposerViewState & { primary: ReactNode }) {
   return (
-    <div data-testid="composer-actions" className="ml-auto flex min-w-0 max-w-full flex-wrap items-end justify-end gap-2">
+    <div data-testid="composer-actions" className={`ml-auto flex min-w-0 max-w-full flex-wrap justify-end ${twoRows ? 'items-center gap-1' : 'items-end gap-2'}`}>
       {trailing && (
         <div data-testid="composer-trailing" className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           {trailing}
@@ -772,7 +773,7 @@ function ComposerActions({ trailing, dictation, disabled, isStreaming, primary,
             disabled={disabled}
             aria-label="Dictate message"
             title="Dictate message"
-            className="shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={twoRows ? 'tc-tool' : 'shrink-0 rounded-lg p-2 text-muted-foreground transition hover:bg-accent hover:text-foreground disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring'}
           >
             <MicGlyph className="h-4 w-4" />
           </button>

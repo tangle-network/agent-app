@@ -40,6 +40,9 @@ export function usePopover<Trigger extends HTMLElement = HTMLButtonElement>(open
           ? target.closest(`[${POPOVER_SURFACE_ATTR}]`)?.getAttribute(POPOVER_SURFACE_ATTR)
           : null
       if (ownPath && hitPath && (hitPath === ownPath || hitPath.startsWith(`${ownPath}${POPOVER_PATH_SEPARATOR}`))) return
+      // The shared package's lists have a portal of their own. Such a list belongs to the surface that holds its button.
+      const list = target instanceof Element ? target.closest('[role="dialog"][id]') : null
+      if (list && panel?.querySelector(`[aria-controls="${CSS.escape(list.id)}"]`)) return
       setOpen(false)
     }
     const modal = modalOwner(triggerRef.current)

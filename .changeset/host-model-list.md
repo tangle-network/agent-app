@@ -2,4 +2,6 @@
 '@tangle-network/agent-app': patch
 ---
 
-The model list shows a model's `capability` under its name, or why it cannot run, draws the maker's logo, searches by whole words in any order and takes `noMatches`. `AgentSessionControls` forwards `modelNoMatches`, and its host model list shows the maker's logo on its trigger. `HarnessPicker` opens the same choice menu as other settings.
+There is one list for choosing a model or a coding agent. `ModelPicker`, `HarnessPicker` and `AgentSessionControls` all open it, in chat, forms and settings. A row is a large logo, the name over the model's `capability` or why it cannot run, and the price. What can run comes first, and search takes whole words in any order. `ModelPicker` takes `noMatches` and `note`; `AgentSessionControls` takes `modelNoMatches`, `modelsError` and `onModelsRetry`.
+
+`ChatComposer` takes `twoRows`: the words use the whole width, the controls under them are larger, and the button for who answers joins the logos of the agent, the model's maker and the coding agent.
