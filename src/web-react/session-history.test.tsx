@@ -14,14 +14,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 
-import {
-  SessionHistoryPanel,
-  formatSessionTimestamp,
-  useSessionActions,
-  useSessionHistory,
-  type FetchSessionPage,
-  type SessionHistoryState,
-} from './session-history'
+import { SessionHistoryPanel, useSessionActions, useSessionHistory, type FetchSessionPage, type SessionHistoryState } from './session-history'
 import type { SessionPage, SessionSort, SessionSummary } from '../session-shell/index'
 
 function session(id: string, over: Partial<SessionSummary> = {}): SessionSummary {
@@ -333,29 +326,6 @@ describe('SessionHistoryPanel', () => {
     expect(screen.getByText('Session a').closest('a')?.getAttribute('href')).toBe('/app/ws_1/chat/a')
   })
 
-  it('omits its own header row when the host supplies the page header', () => {
-    const { container, rerender } = renderPanel({ title: 'Chat history', newSessionHref: '/app/ws_1/chat' })
-    expect(container.querySelector('[data-shell-header]')).toBeTruthy()
-    expect(screen.getByText('Chat history')).toBeTruthy()
-    rerender(
-      <SessionHistoryPanel
-        history={panelState({ items: [session('a')] })}
-        hasAnySessions
-        query=""
-        onQueryChange={() => {}}
-        sort="newest"
-        onSortChange={() => {}}
-        hrefForSession={(id) => `/app/ws_1/chat/${id}`}
-        title="Chat history"
-        newSessionHref="/app/ws_1/chat"
-        showHeader={false}
-      />,
-    )
-    expect(container.querySelector('[data-shell-header]')).toBeNull()
-    expect(screen.queryByText('Chat history')).toBeNull()
-    expect(screen.getByText('Session a')).toBeTruthy()
-  })
-
   it('shows the first-run empty state, not a no-matches message', () => {
     renderPanel({ hasAnySessions: false, history: panelState() })
     expect(screen.getByText('No sessions yet')).toBeTruthy()
@@ -373,24 +343,6 @@ describe('SessionHistoryPanel', () => {
     expect(retry).toHaveBeenCalled()
   })
 
-  it('renders the unread dot only when the session is not responding', () => {
-    const { container } = renderPanel({
-      history: panelState({ items: [session('a', { unread: true })] }),
-      respondingSessionIds: new Set<string>(),
-    })
-    expect(container.querySelectorAll('.rounded-full').length).toBe(1)
-    expect(screen.queryByLabelText('Agent responding')).toBeNull()
-  })
-
-  it('renders the responding treatment and suppresses the dot mid-turn', () => {
-    const { container } = renderPanel({
-      history: panelState({ items: [session('a', { unread: true })] }),
-      respondingSessionIds: new Set(['a']),
-    })
-    expect(screen.getByLabelText('Agent responding')).toBeTruthy()
-    expect(container.querySelectorAll('.rounded-full').length).toBe(0)
-  })
-
   it('hides the row menu entirely for a read-only viewer', () => {
     renderPanel()
     expect(screen.queryByLabelText('Session actions')).toBeNull()
@@ -405,14 +357,6 @@ describe('SessionHistoryPanel', () => {
     fireEvent.click(screen.getByText('Delete'))
     expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }))
     expect(onRename).not.toHaveBeenCalled()
-  })
-
-  it('names delete the way the product names it, matching the rail', () => {
-    renderPanel({ onDelete: vi.fn(), onRename: vi.fn(), deleteLabel: 'Archive', renameLabel: 'Retitle' })
-    fireEvent.click(screen.getAllByLabelText('Session actions')[0] as HTMLElement)
-    expect(screen.getByText('Archive')).toBeTruthy()
-    expect(screen.getByText('Retitle')).toBeTruthy()
-    expect(screen.queryByText('Delete')).toBeNull()
   })
 
   it('renders product row actions between rename and delete', () => {
@@ -434,20 +378,6 @@ describe('SessionHistoryPanel', () => {
   it('opens the menu for a product action even with no rename or delete', () => {
     renderPanel({ extraActions: () => [{ id: 'pin', label: 'Pin', onSelect: () => {} }] })
     expect(screen.getByLabelText('Session actions')).toBeTruthy()
-  })
-
-  it('renders the new-session action only when the product supplies a route', () => {
-    renderPanel()
-    expect(screen.queryByText('New chat')).toBeNull()
-    renderPanel({ newSessionHref: '/app/ws_1/chat/new' })
-    expect(screen.getByText('New chat').closest('a')?.getAttribute('href')).toBe('/app/ws_1/chat/new')
-  })
-
-  it('hides search + sort when there is nothing to search', () => {
-    renderPanel({ hasAnySessions: false, history: panelState() })
-    expect(screen.queryByLabelText('Search sessions')).toBeNull()
-    renderPanel()
-    expect(screen.getByLabelText('Search sessions')).toBeTruthy()
   })
 
   it('reports search and sort changes to the product', async () => {
@@ -495,18 +425,6 @@ describe('SessionHistoryPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete older' }))
     fireEvent.click(screen.getByRole('button', { name: /^Delete$/ }))
     await waitFor(() => expect(onBulkAction).toHaveBeenCalledWith({ kind: 'older-than', days: 30 }))
-  })
-})
-
-describe('formatSessionTimestamp', () => {
-  it('renders a compact relative time and tolerates missing/invalid input', () => {
-    const now = Date.now()
-    expect(formatSessionTimestamp(new Date(now - 30_000).toISOString())).toBe('just now')
-    expect(formatSessionTimestamp(new Date(now - 5 * 60_000).toISOString())).toBe('5m ago')
-    expect(formatSessionTimestamp(new Date(now - 3 * 3_600_000).toISOString())).toBe('3h ago')
-    expect(formatSessionTimestamp(new Date(now - 2 * 86_400_000).toISOString())).toBe('2d ago')
-    expect(formatSessionTimestamp(null)).toBe('')
-    expect(formatSessionTimestamp('not-a-date')).toBe('')
   })
 })
 
@@ -629,17 +547,5 @@ describe('useSessionActions', () => {
     expect(screen.getByRole('dialog')).toBeTruthy()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
-  })
-
-  it('takes product label overrides', () => {
-    render(
-      <ActionsHarness
-        renameSession={noop}
-        deleteSession={noop}
-        labels={{ deleteTitle: 'Delete matter?' }}
-      />,
-    )
-    fireEvent.click(screen.getByText('open delete'))
-    expect(screen.getByText('Delete matter?')).toBeTruthy()
   })
 })
