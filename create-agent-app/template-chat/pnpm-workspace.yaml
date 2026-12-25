@@ -17,7 +17,7 @@ overrides:
   hono: 4.13.16
   zod@4: 4.6.7
   # One copy of the diff viewer, at the version ui needs. With two, the one that loads first draws both, and the older one
-  # doesn't colour what a search in a file finds. Remove this when sandbox-ui takes 1.7.3 itself.
+  # doesn't colour what a search in a file finds. Remove this with sandbox-ui 13, which takes 1.7.3 itself (sandbox-ui #738).
   '@tangle-network/sandbox-ui>@pierre/diffs': 1.7.3
 
 allowBuilds:
