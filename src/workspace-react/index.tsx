@@ -181,6 +181,8 @@ export interface AgentWorkspaceLayoutProps
   hideBelow?: SidebarLayoutProps['hideBelow']
   /** Show labels beside rail icons. Defaults to `true`. */
   railLabels?: SidebarLayoutProps['railLabels']
+  /** Lay the page on the sidebar's plane as one rounded sheet on a wide window. */
+  framed?: boolean
   /**
    * Warm the open workspace: the shell posts to the product's prewarm route
    * (`createWorkspacePrewarmRoute`) when the page opens in a visible tab, and
@@ -353,7 +355,7 @@ export function AgentWorkspaceLayout({
       panelOpen={sidebarProps.panelOpen} defaultPanelOpen={sidebarProps.defaultPanelOpen}
       onPanelOpenChange={sidebarProps.onPanelOpenChange} railCollapsed={sidebarProps.railCollapsed}
       defaultRailCollapsed={sidebarProps.defaultRailCollapsed} onRailCollapsedChange={sidebarProps.onRailCollapsedChange}>
-      <WorkspaceSidebar {...sidebarProps} header={header} accountBalance={accountBalance} railLabels={railLabels}
+      <WorkspaceSidebar {...sidebarProps} header={header} mark={product?.mark} accountBalance={accountBalance} railLabels={railLabels}
         navItems={workspaceNavItems} activeId={resolvedActiveId}>{children}</WorkspaceSidebar>
     </SidebarProvider>
   </WorkspacePrewarmContext.Provider>
@@ -396,7 +398,7 @@ function groupChats(rows: WorkspaceRow[], now: number) {
 }
 
 function WorkspaceSidebar(props: SidebarLayoutProps & WorkspaceAccountOptions &
-  Pick<AgentWorkspaceLayoutProps, 'singleLineSessionTitles'> & { header: ReactNode }) {
+  Pick<AgentWorkspaceLayoutProps, 'singleLineSessionTitles' | 'framed'> & { header: ReactNode; mark?: ReactNode }) {
   const { railCollapsed, setRailCollapsed, panelOpen, setPanelOpen, togglePanel, hidden } = useSidebar()
   const [phoneOpen, setPhoneOpen] = useState(false)
   const [opened, setOpened] = useState<Record<string, boolean>>({})
@@ -462,7 +464,7 @@ function WorkspaceSidebar(props: SidebarLayoutProps & WorkspaceAccountOptions &
   const main = <main className={['agent-workspace-main', props.contentClassName].filter(Boolean).join(' ')}>{props.children}</main>
   if (hidden) return main
   return <div className={props.className}>
-    <ChatSidebar label="Workspace navigation" header={props.header} sections={sections}
+    <ChatSidebar label="Workspace navigation" header={props.header} mark={props.mark} framed={props.framed} sections={sections}
       account={<>{props.railFooter}{hasAccount && <WorkspaceAccount account={props} />}</>}
       collapsed={!props.railLabels || railCollapsed} onCollapsedChange={setRailCollapsed} collapsible={props.railLabels}
       phoneOpen={phoneOpen} onPhoneOpenChange={setPhoneOpen} railClassName={['agent-workspace-sidebar', TOUCH_TARGETS, props.sidebarClassName].filter(Boolean).join(' ')}
