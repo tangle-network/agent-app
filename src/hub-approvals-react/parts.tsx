@@ -18,7 +18,7 @@ const PHASE_TONES: Record<HubApprovalPhase, StatusTone> = {
 }
 
 /** A phase as a toned pill: glyph, colour and label. A call that waits for a person has the raised hand, unless its `wait` says a permission runs it. */
-export function HubApprovalPhasePill({ phase, label, wait }: { phase: HubApprovalPhase; label?: string; wait?: HubApprovalWait }) {
+export function HubApprovalPhasePill({ phase, label, wait }: { phase: HubApprovalPhase; label?: string; wait?: HubApprovalWait | null }) {
   if (phase === 'blocked' || (phase === 'waiting' && wait?.owner !== false)) {
     return (
       <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-foreground">
