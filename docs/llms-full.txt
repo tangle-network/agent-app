@@ -12512,7 +12512,7 @@ type HubApprovalPermissions
 `function` — A phase as a toned pill: glyph, colour and label.
 
 ```ts
-({ phase, label }: { phase: HubApprovalPhase; label?: string | undefined; }) => Element
+({ phase, label, wait }: { phase: HubApprovalPhase; label?: string | undefined; wait?: HubApprovalWait | null | undefin…
 ```
 
 ### `HubApprovalReceipts`

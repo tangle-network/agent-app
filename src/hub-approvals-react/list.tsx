@@ -84,7 +84,7 @@ export function HubApprovalsList({ items, onSelect, selectedId, className = '' }
                           {(item.phase === 'waiting' || item.phase === 'blocked') && item.wait && <span className="mt-1 line-clamp-2 block text-sm text-muted-foreground">{item.wait.reason}</span>}
                         </span>
                         <span className="flex shrink-0 items-center gap-1">
-                          <HubApprovalPhasePill phase={item.phase} label={openPhaseLabel(item, 'Owner')} />
+                          <HubApprovalPhasePill phase={item.phase} label={openPhaseLabel(item, 'Owner')} wait={item.wait} />
                           <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
                         </span>
                       </Button>
