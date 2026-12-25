@@ -45,8 +45,10 @@ const errand = params.has('errand') ? { said: '“Tiny sailing” is waiting for
   done: async id => { await new Promise(r => setTimeout(r, 600)); location.assign('/play?plan=' + id) } } : undefined
 const listed = params.has('listed')
 const adding = params.has('adding') ? { ...(!listed && { after: 'Adding it…' }), done: async id => { document.title = 'Added ' + id; return 'Added.' } } : undefined
+// An app's own transport that keeps the signal to itself: what the page gave up on is answered all the same.
+const deaf = params.has('deaf') ? (path, { signal, ...init }) => fetch(path, init) : undefined
 function App() {
-  const plans = useModelPlans({ endpoint })
+  const plans = useModelPlans({ endpoint, request: deaf })
   return <main className="mx-auto max-w-3xl p-3 sm:p-8">
     {listed && <ul aria-label="Plans and keys" className="mb-6 grid gap-3">{plans.data?.plans.map(plan => <li key={plan.id} data-listed={plan.provider}>{plan.displayName}</li>)}</ul>}
     {params.has('bare') ? <ConnectPlans plans={plans} errand={errand ?? adding} adding={!!adding}/>
@@ -112,7 +114,7 @@ const server = createServer(async (request, response) => {
     // The server did it and its answer is lost on the way: the connection stays open and nothing comes, until `late` sends something.
     if (held.loses === request.method && rest) {
       held.loses = undefined
-      held.late = (late = sent) => { response.writeHead(200, { 'content-type': 'application/json' }); response.end(late) }
+      held.late = (late = sent) => new Promise(done => { response.writeHead(200, { 'content-type': 'application/json' }); response.end(late, done) })
       return
     }
     // A slow network: what was read before an answer arrives after it.
@@ -347,14 +349,28 @@ const cases = [
     assert.equal(held.mostReads, 1, 'reads pile up')
   }],
   // The server starts the sign-in and its answer is lost. The next try is answered with the same one, which the late answer must not end.
-  ['a start is lost', { setup: (_, held) => { held.loses = 'POST' } }, async ({ row, press, popup, backend, held }) => {
+  ['a start is lost', { query: 'deaf', setup: (_, held) => { held.loses = 'POST' } }, async ({ row, press, popup, backend, held }) => {
     const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
     await press(opened.getByRole('button', { name: 'Try again' }))
     await opened.waitForURL(vendorOrigin + '/**')
-    held.late()
+    await held.late()
     await approve(opened)
     await connected(row('codex'), 'ChatGPT')
     assert.deepEqual(backend.requests.filter(line => !line.startsWith('GET')), ['POST /sign-ins', 'POST /sign-ins'])
+  }],
+  // A read hangs, the person tries again, and then the old sign-in's answer arrives and says "connected". It connects nothing.
+  ['a late answer', { query: 'deaf', setup: (_, held) => { held.loses = 'GET' } }, async ({ page, row, press, popup, backend, held }) => {
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await press(opened.getByRole('button', { name: 'Try again' }))
+    await opened.waitForURL(vendorOrigin + '/**')
+    const old = backend.requests.map(line => /^DELETE \/sign-ins\/(\w+)$/.exec(line)?.[1]).find(Boolean), reads = backend.requests.length
+    await held.late(JSON.stringify({ id: old, provider: 'codex', state: 'connected', connection: { id: 'plan_late' } }))
+    await expect.poll(() => backend.requests.length, { timeout: 10_000 }).toBeGreaterThan(reads + 1)
+    await expect(row('codex')).toContainText('Paste it in the window.')
+    await expect(page.getByRole('button', { name: 'Disconnect ChatGPT' })).toHaveCount(0)
+    assert.ok(!opened.url().includes(old) && !backend.requests.slice(reads).includes('GET /sign-ins/' + old), 'the old sign-in is followed again')
+    await approve(opened)
+    await connected(row('codex'), 'ChatGPT')
   }],
   ['window blocked', { setup: context => context.addInitScript(() => { window.open = () => null }) }, async ({ row, press, shot }) => {
     await press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' }))
