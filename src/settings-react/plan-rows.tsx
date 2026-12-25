@@ -9,7 +9,7 @@
  * or dialog. `plan-sign-in.ts` runs the steps.
  */
 
-import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentPropsWithoutRef, type FocusEvent, type FormEvent, type ReactNode } from 'react'
+import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentPropsWithoutRef, type FormEvent, type ReactNode } from 'react'
 import {
   Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Input, Progress, Skeleton, Switch, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '@tangle-network/ui/primitives'
@@ -76,15 +76,11 @@ function Mark({ provider, connected }: { provider: ModelPlanProvider; connected?
   </span>
 }
 
-/** A hint opens on pointing, or on reaching its control with the keyboard. Focus the page puts there by itself, after Cancel or
- * as a dialog opens, opens none: the hint would cover what is beside it and take the Escape meant for the dialog. */
-const hint = { onFocus: (event: FocusEvent<HTMLElement>) => { if (!event.currentTarget.matches(':focus-visible')) event.preventDefault() } }
-
-/** An action whose name is its hint. */
+/** An action whose name shows on pointing or focus. */
 const IconAction = forwardRef<HTMLButtonElement, { name: string; icon: ReactNode } & ComponentPropsWithoutRef<typeof Button>>(
   function IconAction({ name, icon, ...props }, ref) {
     return <Tooltip>
-      <TooltipTrigger asChild {...hint}>
+      <TooltipTrigger asChild>
         <Button ref={ref} type="button" variant="ghost" size="icon" className="shrink-0 text-muted-foreground pointer-coarse:size-11" aria-label={name} {...props}>{icon}</Button>
       </TooltipTrigger>
       <TooltipContent>{name}</TooltipContent>
@@ -254,7 +250,7 @@ function PlanTile({ provider, flow }: { provider: ModelPlanProvider; flow: PlanS
     <span className="min-w-0 text-sm font-medium leading-5 text-foreground [overflow-wrap:anywhere]">{provider.label}</span>
   </Button>
   return <li data-plan={provider.id} className="flex min-w-0">{more.length
-    ? <Tooltip><TooltipTrigger asChild {...hint}>{tile}</TooltipTrigger><TooltipContent>{more.map(line => <p key={line}>{line}</p>)}</TooltipContent></Tooltip> : tile}</li>
+    ? <Tooltip><TooltipTrigger asChild>{tile}</TooltipTrigger><TooltipContent>{more.map(line => <p key={line}>{line}</p>)}</TooltipContent></Tooltip> : tile}</li>
 }
 
 /** What can be connected. One that needs something else first says so in a row above the tiles. */
