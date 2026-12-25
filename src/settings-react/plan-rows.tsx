@@ -98,7 +98,7 @@ function lineOf(step: PlanStep, provider: ModelPlanProvider): string {
   switch (step.at) {
     case 'idle': return provider.first?.said ?? provider.account ?? ''
     case 'account': return step.blocked ? 'Your browser blocked the window.' : step.back ? 'Not finished yet.' : 'Allow it in the window that opened.'
-    case 'opening': return step.slow ? 'This is taking longer than usual.' : 'Opening the sign-in…'
+    case 'opening': return 'Opening the sign-in…'
     case 'checking': return 'Checking your plan…'
     case 'connected': return 'Connected'
     case 'stopped': return step.said
@@ -178,7 +178,6 @@ function RowActions({ step, provider, flow, plan }: { step: PlanStep; provider: 
       : step.at === 'waiting' && step.wantsAnswer ? { label: 'Paste and finish', press: () => void flow.paste() }
       : step.at === 'waiting' ? { label: 'Open again', quiet: !step.back, press: flow.openAgain }
       : step.at === 'account' && step.back ? { label: 'Try again', press: flow.again }
-      : step.at === 'opening' && step.slow ? { label: 'Try again', press: flow.retry }
       : { label: step.at === 'checking' ? 'Checking…' : 'Opening…', quiet: true }
   const name = first.label + (step.at === 'idle' ? ' ' + (plan?.displayName || provider.label) : '')
   return <>
@@ -454,8 +453,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
     renew={plan.unavailableReason || (only && !joinedId) ? plan.reconnect : undefined}
     errand={errand && (!errand.providers || isWanted(plan.provider)) ? errand : undefined} onUse={id => void end(id)}/>
   const connect = <PlanTiles label="Connect a plan" providers={tiles} flow={flow}/>
-  // The line for a screen reader stands inside this box. Measured against the page, it made a phone scroll the whole screen.
-  return <TooltipProvider><div ref={root} tabIndex={-1} className="@container/plans relative grid min-w-0 gap-3 outline-none">
+  return <TooltipProvider><div ref={root} tabIndex={-1} className="@container/plans grid min-w-0 gap-3 outline-none">
     {(errand?.said || errand?.note) && <div role="note" className="grid gap-0.5">
       {errand.said && <p className="text-base leading-6 text-foreground [overflow-wrap:anywhere]">{errand.said}</p>}
       {errand.note && <p className={TEXT + ' text-muted-foreground'}>{errand.note}</p>}
