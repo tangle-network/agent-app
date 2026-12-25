@@ -138,7 +138,7 @@ export function ModelPicker(props: ModelPickerProps) {
   // Remeasure the surface when the catalogue arrives or fails; a fresh object every render would remeasure for ever.
   const contentKey = useMemo(() => ({ loading, error, models, value }), [loading, error, models, value])
   if (!props.id && !props.variant && !props.triggerContent && !props.groups && !props.footer &&
-      !props.priorityGroup && !props.recommendedLabel && !props.onOpenChange && !defaultOption &&
+      !props.priorityGroup && !props.recommendedLabel && !props.onOpenChange && !props.noMatches && !defaultOption &&
       !disabled && !loading && error == null && !props['aria-label'] && !props['aria-labelledby'] && !props['aria-describedby'] &&
       (!value || selected)) {
     return <ComposerModelPicker value={value} onChange={onChange} {...options} />
