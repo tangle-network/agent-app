@@ -108,6 +108,8 @@ const BACK_MS = 6_000
 const LOST_AFTER = 5
 
 const TIMED_OUT = 'That took too long, so the sign-in ran out.'
+/** The server no longer has it: it ended, or another page started one for the same vendor. */
+const OVER = 'That sign-in is over.'
 const LOST = 'We lost touch with the sign-in.'
 const UNREACHED = 'We couldn’t reach the server.'
 
@@ -379,7 +381,7 @@ export class PlanSignInFlow {
       const next = await this.options.client.answer(run.signIn.id, text.trim())
       if (this.run === run) this.apply(run, next)
     } catch (error) {
-      if (gone(error)) this.show(run, { at: 'stopped', said: TIMED_OUT, fix: 'again' })
+      if (gone(error)) this.show(run, { at: 'stopped', said: OVER, fix: 'again' })
       else this.askAgain(run, refusal(error))
     } finally {
       run.turn++
@@ -518,7 +520,7 @@ export class PlanSignInFlow {
         if (signal.aborted) return
         if (gone(error)) {
           run.signIn = { ...run.signIn, state: 'expired' }
-          this.show(run, { at: 'stopped', said: TIMED_OUT, fix: 'again' })
+          this.show(run, { at: 'stopped', said: OVER, fix: 'again' })
         } else if (++misses >= LOST_AFTER) {
           this.show(run, { at: 'stopped', said: LOST, fix: 'check' })
           return

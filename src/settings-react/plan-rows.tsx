@@ -32,8 +32,9 @@ export interface PlanErrand {
   note?: string
   /** The plans that end the wait. They come first, and the others fold away. */
   providers?: readonly string[]
-  /** Shown once connected, while `done` runs: "Taking you back to your play…" */
-  after: string
+  /** Shown once connected, while `done` runs: "Taking you back to your play…" Unset with `adding` where another list on the
+   *  page shows the plan: its row here goes the moment that list has it, and what `done` says is only read aloud. */
+  after?: string
   /** The button on a plan that is already connected: "Use this plan". */
   use?: string
   /** Resolves with a sentence to leave there, when the person stays on this page: "Disco can use it now." */
@@ -368,6 +369,8 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
   const ending_ = useRef(false)
   const { flow, active, connection, step, providers } = usePlanFlow(plans, data, (provider, planId) => setJoined({ provider, planId, before: data.plans }))
   const done = errand?.done, after = errand?.after ?? ''
+  /** Another list on the page shows the plan and the person stays, so nothing of it is left here. */
+  const handsOver = adding && errand?.after === undefined
   const end = useCallback(async (planId: string) => {
     if (!done || ending_.current) return
     ending_.current = true
@@ -379,14 +382,15 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
     } catch (error) { setEnding({ said: error instanceof Error && error.message ? error.message : 'That didn’t work.', failed: true }) }
     finally {
       ending_.current = false
-      // The other list shows the plan from here on, so its row goes and focus stays with this one.
-      if (adding) {
+      // The other list shows the plan from here on, so its row goes and focus stays with this one. A row handed over is gone
+      // by now, and the next plan may be on its way.
+      if (adding && !handsOver) {
         const held = document.activeElement === document.body || root.current?.contains(document.activeElement)
         flow.cancel()
         if (held) root.current?.focus({ preventScroll: true })
       }
     }
-  }, [done, after, adding, flow])
+  }, [done, after, adding, handsOver, flow])
   // A plan that was just connected ends the wait by itself, once the list confirms it.
   // The list from before may hold another account at the same vendor, so only the next one can name the new plan.
   const read = joined && joined.before !== data.plans ? data.plans : [], theirs = read.filter(plan => plan.provider === joined?.provider)
@@ -394,17 +398,17 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
     : theirs.find(plan => !joined?.before.some(({ id }) => id === plan.id)) ?? theirs[0]
   const fits = adding || !errand?.providers || (!!joined && errand.providers.includes(joined.provider))
   const joinedId = joinedPlan?.id
-  // The list has the plan, so its sign-in is over and its row gives way before either is painted. Where another list has it, `end` says when.
-  useLayoutEffect(() => { if (joinedId && !adding) flow.cancel() }, [joinedId, adding, flow])
+  // The list has the plan, so its sign-in is over and its row gives way before either is painted. In a dialog that only adds, `end` says when.
+  useLayoutEffect(() => { if (joinedId && (!adding || handsOver)) flow.cancel() }, [joinedId, adding, handsOver, flow])
   useEffect(() => {
     if (!joinedId || !done || !fits) return
     // Long enough to see the plan connected before the page moves on.
     const timer = setTimeout(() => {
       setJoined(undefined)
       void end(joinedId)
-    }, 900)
+    }, handsOver ? 0 : 900)
     return () => clearTimeout(timer)
-  }, [joinedId, done, fits, end])
+  }, [joinedId, done, fits, handsOver, end])
   // A step can take away the button that had focus. Hand it to the row's next one, or back to the tile once it is over.
   const stepKey = [active, providers.find(({ id }) => id === active)?.how, step.at, step.at === 'waiting' && [step.blocked, step.back, step.field], joinedId].join()
   const last = useRef<{ active: string | null; connection?: string }>({ active: null })
@@ -453,7 +457,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
       {errand.said && <p className="text-base leading-6 text-foreground [overflow-wrap:anywhere]">{errand.said}</p>}
       {errand.note && <p className={TEXT + ' text-muted-foreground'}>{errand.note}</p>}
     </div>}
-    <p role="status" className={ending && !ending.failed ? 'text-sm text-foreground' : 'sr-only'}>
+    <p role="status" className={ending && !ending.failed && !handsOver ? 'text-sm text-foreground' : 'sr-only'}>
       {ending && !ending.failed ? ending.said : joinedPlan ? joinedPlan.displayName + ' is connected.' : ''}</p>
     {ending?.failed && <p role="alert" className="text-sm text-[color:var(--surface-danger-text)]">{ending.said}</p>}
     {(!!shown.length || !!asked.length || going) && <ul aria-label="Your plans" className={LIST}>

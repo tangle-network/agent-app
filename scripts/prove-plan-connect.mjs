@@ -43,10 +43,13 @@ const apps = {
 const errand = params.has('errand') ? { said: '“Tiny sailing” is waiting for a Claude plan.', note: 'Machinist’s plays can use this plan too.',
   providers: ['claude-subscription'], after: 'Taking you back to your play…', use: 'Use this plan',
   done: async id => { await new Promise(r => setTimeout(r, 600)); location.assign('/play?plan=' + id) } } : undefined
-const adding = params.has('adding') ? { after: 'Adding it…', done: async id => { document.title = 'Added ' + id; return 'Added.' } } : undefined
+const listed = params.has('listed')
+const adding = params.has('adding') ? { ...(!listed && { after: 'Adding it…' }), done: async id => { document.title = 'Added ' + id; return 'Added.' } } : undefined
 function App() {
   const plans = useModelPlans({ endpoint })
-  return <main className="mx-auto max-w-3xl p-3 sm:p-8">{params.has('bare') ? <ConnectPlans plans={plans} errand={errand ?? adding} adding={!!adding}/>
+  return <main className="mx-auto max-w-3xl p-3 sm:p-8">
+    {listed && <ul aria-label="Plans and keys" className="mb-6 grid gap-3">{plans.data?.plans.map(plan => <li key={plan.id} data-listed={plan.provider}>{plan.displayName}</li>)}</ul>}
+    {params.has('bare') ? <ConnectPlans plans={plans} errand={errand ?? adding} adding={!!adding}/>
     : params.has('only') ? <ConnectPlans plans={plans} only={params.get('only')}/>
     : <ModelPlansSection plans={plans} errand={errand} choose={!params.has('apps')} apps={params.has('apps') ? apps : undefined}/>}</main>
 }
@@ -376,6 +379,41 @@ const cases = [
     await press(page.getByRole('button', { name: 'Add another account' }))
     await expect(page.getByRole('list', { name: 'Add another account' }).getByRole('button', { name: 'Connect ChatGPT' })).toBeVisible()
   }]),
+  // A page whose own list shows what is connected. Each plan stands in one place at every moment, and nothing is left between two.
+  ...[1440, 390].map(width => ['another list shows it', { width, theme: width === 390 ? 'dark' : 'light', query: 'adding&bare&listed' }, async ({ page, row, press, shot, popup }) => {
+    const mine = page.getByRole('list', { name: 'Plans and keys' }).getByRole('listitem')
+    const watch = id => page.evaluate(id => {
+      window.places = []
+      new MutationObserver(() => {
+        const now = document.querySelectorAll(`[data-listed="${id}"], [data-plan="${id}"][data-step]`).length
+        if (now !== 1) window.places.push(now)
+      }).observe(document.body, { subtree: true, childList: true, attributes: true })
+    }, id)
+    const once = async name => assert.deepEqual(await page.evaluate(() => window.places), [], name + ' stood in two places, or in none')
+    const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
+    await press(opened.getByRole('button', { name: 'Approve and copy code' }))
+    await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()
+    await opened.close()
+    await page.bringToFront()
+    await watch('claude-subscription')
+    await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
+    await expect(mine).toHaveText(['Claude'], { timeout: 15_000 })
+    await expect.poll(() => page.title(), { timeout: 10_000 }).toMatch(/^Added plan_/)
+    await once('Claude')
+    // Said to somebody who listens. Somebody who looks has the list.
+    const said = page.getByRole('status').filter({ hasText: 'Added.' })
+    await expect(said).toBeAttached()
+    assert.ok((await said.boundingBox()).width <= 1, 'words about the last plan stay on the page')
+    assert.equal(await page.evaluate(() => !!document.activeElement?.closest('[class~="@container/plans"]')), true, 'focus left the list')
+    const next = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await shot('1-second')
+    await watch('codex')
+    await approve(next)
+    await expect(mine).toHaveText(['Claude', 'ChatGPT'], { timeout: 15_000 })
+    await shot('2-both')
+    await once('ChatGPT')
+    await expect(page.getByRole('list', { name: 'Your plans' })).toHaveCount(0)
+  }]),
   // A plan's login ended. It is renewed in its own row, and stays the same plan: what waits for it holds its id.
   ...[1440, 390].map(width => ['reconnect', { width, theme: width === 390 ? 'dark' : 'light', film: true, backend: { connected: ['claude-subscription', 'codex', 'codex'] },
     setup: (_, held) => held.backend.end('codex', 'You were signed out at ChatGPT.') }, async ({ page, press, shot, popup, backend }) => {
@@ -541,7 +579,16 @@ const cases = [
     assert.equal(second.url(), first.url(), 'a second press started a second sign-in')
     assert.ok(!backend.requests.some(line => line.startsWith('DELETE')))
   }],
-  ['consent first', { backend: { consent: true }, film: true, setup: consent }, async ({ row, press, popup }) => {
+  ['ended elsewhere', {}, async ({ row, press, popup, backend }) => {
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await opened.waitForURL(vendorOrigin + '/**')
+    const id = backend.requests.map(line => /sign-ins\/([\w]+)/.exec(line)?.[1]).find(Boolean)
+    await backend.handle('/sign-ins/' + id, { method: 'DELETE' })
+    await expect(row('codex').getByRole('alert')).toHaveText('That sign-in is over.', { timeout: 15_000 })
+    await approve(await popup(() => press(row('codex').getByRole('button', { name: 'Try again' }))))
+    await connected(row('codex'), 'ChatGPT')
+  }],
+  ['consent first', { backend: { consent: true }, film: true, setup: consent },async ({ row, press, popup }) => {
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
     await press(opened.getByRole('link', { name: 'Allow' }))
     // The same window goes on to the vendor, though its handle was cut.
