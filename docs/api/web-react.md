@@ -1944,7 +1944,7 @@ interface HarnessGlyphProps
 
 ### `HarnessPicker`
 
-`function`
+`function` — A coding agent, chosen from the same list as a model.
 
 ```ts
 ({ value, onChange, available, optionsOverride, defaultOption, variant, ...field }: HarnessPickerProps) => Element
@@ -2744,7 +2744,7 @@ interface MissionActivityLaneProps
 
 ### `ModelPicker`
 
-`function`
+`function` — The shared model list over a host's catalogue: a settings row, a form field or a small button opens it.
 
 ```ts
 (props: ModelPickerProps) => Element
