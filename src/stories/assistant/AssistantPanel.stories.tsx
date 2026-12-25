@@ -139,7 +139,8 @@ export const PanelWithProposal: Story = {
 }
 
 /** A deletion at the bottom of a full panel. Press Delete: the card grows to ask
- *  again, and "Yes, delete" stays in view above the composer. */
+ *  again, and "Yes, delete" stays in view above the composer. It has no cost line,
+ *  as in the Sandbox app: under the card, that line would give it room to grow. */
 export const PanelWithDeletion: Story = {
   name: 'With Deletion',
   render: () => (
@@ -169,7 +170,6 @@ export const PanelWithDeletion: Story = {
           },
         ],
         model: 'anthropic/claude-sonnet-4-6',
-        usage: settledUsage,
       }}
     />
   ),
