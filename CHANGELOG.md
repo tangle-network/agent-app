@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.218
+
+- Fit the assistant to its page, and say what an approval will change (#1836)
+
 ## 4.0.217
 
 - Grey out the models the Router refuses with a degraded status (#1835)
