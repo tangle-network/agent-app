@@ -52,6 +52,8 @@ export interface AgentAccessRequest {
 /** A role as the panel shows it: `card` may be more than a sentence, such as what the role can reach. */
 export interface AgentAccessPanelRole extends Omit<AgentAccessRole, 'card'> {
   card: ReactNode
+  /** What a person must not miss before they agree, such as posting without review. Keep it to a line or two: it stays in view while the rest of the sheet scrolls. */
+  notice?: ReactNode
 }
 
 /** A server's refusal of an answer: `field` names what to answer again. */
@@ -97,8 +99,8 @@ export interface AgentAccessPanelProps {
   /** Drawn above the approval sheet's title, such as the account the agent will reach. */
   approvalHeader?: (request: AgentAccessRequest) => ReactNode
   /**
-   * What the product also asks before an agent connects or a key is created, such as a public name. Drawn under the
-   * access choice; return null when there is nothing to ask. The answers join the request to the server.
+   * What the product also asks before an agent connects or a key is created, such as a public name. Drawn under what
+   * the chosen access allows; return null when there is nothing to ask. The answers join the request to the server.
    */
   requestFields?: (fields: AgentAccessFields) => ReactNode
   /** A scope whose loss deletes waiting drafts; a change or disconnect that drops it asks first. */
@@ -324,6 +326,14 @@ function ConnectionList({ connections, failed, roles, onRetry, onOpen }: {
 const SCROLLING_SHEET = 'max-h-dvh overflow-y-auto'
 const SCROLLING_FOOTER = 'sm:sticky sm:bottom-0 sm:bg-inherit'
 
+/** What the chosen access allows, before anything else is asked. */
+function RoleGrant({ role }: { role: AgentAccessPanelRole }) {
+  return <>
+    {role.notice && <div className="sticky top-0 z-10 bg-inherit">{role.notice}</div>}
+    <div>{role.card}</div>
+  </>
+}
+
 /** The product's own questions, their answers and the server's last refusal of one. */
 function useRequestFields(render: AgentAccessPanelProps['requestFields'], input: Pick<AgentAccessFields, 'request' | 'name' | 'scopes'>) {
   const [value, setValue] = useState<Record<string, unknown> | null>(null)
@@ -404,14 +414,14 @@ function ApprovalSheet({ request, roles, connectPath, neverLine, approvalHeader,
           <SheetTitle ref={title} tabIndex={-1} className="outline-none [overflow-wrap:anywhere]">Connect {request.name}?</SheetTitle>
           <SheetDescription>{meta}</SheetDescription>
         </SheetHeader>
-        <div className="space-y-4 px-4 py-2 text-sm">
+        <div className="space-y-4 bg-inherit px-4 py-2 text-sm">
           <div className="space-y-1.5">
             <span className="block font-medium">Access</span>
             <RoleSelect roles={roles} value={roleId} onChange={setRoleId} ariaLabel="Access" />
             {asked !== first && <p className="text-muted-foreground">Asked for {asked?.label}.</p>}
           </div>
+          {role && <RoleGrant role={role} />}
           {fields.node}
-          {role && <div>{role.card}</div>}
           {neverLine && <p className="text-muted-foreground">{neverLine}</p>}
           <p className="text-muted-foreground">Access ends after 30 days without use, and after one year at most. Connect only if you just asked this agent to connect.</p>
           {(refusal ?? fields.unshown) && <p role="alert" className="text-destructive">{refusal ?? fields.unshown}</p>}
@@ -567,7 +577,7 @@ function CreateKeySheet({ roles, accessPath, keyEnv = 'API_KEY', requestFields, 
             <SheetTitle>Create a key</SheetTitle>
             <SheetDescription>For a script or server that can’t show a code.</SheetDescription>
           </SheetHeader>
-          <div className="space-y-4 px-4 py-2 text-sm">
+          <div className="space-y-4 bg-inherit px-4 py-2 text-sm">
             <div className="space-y-1.5">
               <label className="block font-medium" htmlFor={nameId}>Name</label>
               <Input id={nameId} value={name} maxLength={64} placeholder="Nightly digest" onChange={event => { setName(event.target.value); fields.reset() }} />
@@ -576,8 +586,8 @@ function CreateKeySheet({ roles, accessPath, keyEnv = 'API_KEY', requestFields, 
               <span className="block font-medium">Access</span>
               <RoleSelect roles={roles} value={roleId} onChange={setRoleId} ariaLabel="Access" />
             </div>
+            {role && <RoleGrant role={role} />}
             {fields.node}
-            {role && <div>{role.card}</div>}
             {(failure ?? fields.unshown) && <p role="alert" className="text-destructive">{failure ?? fields.unshown}</p>}
           </div>
           <SheetFooter className={SCROLLING_FOOTER}>

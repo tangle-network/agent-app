@@ -287,7 +287,9 @@ page reads the code there, keeps it through sign-in, removes it from the address
 and passes it as `initialCode`. That opens the review and approves nothing: only
 the person's **Connect** does. To make the panel your product's own:
 
-- a role's `card` says what the role allows, in a sentence or any node;
+- a role's `card` says what the role allows, in a sentence or any node, above
+  anything you ask. Its `notice` is the line nobody may miss, such as posting
+  without review: it stays in view while the questions scroll;
 - `title` and `guide` replace how the section explains itself;
 - `approvalHeader` draws above the review's title, such as which account it is for;
 - `requestFields` asks what your product also needs, such as a public name.

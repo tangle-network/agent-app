@@ -6,7 +6,7 @@ import { AgentAccessPanel, type AgentAccessFields, type AgentAccessPanelRole } f
 export const demoRoles: AgentAccessPanelRole[] = [
   { id: 'reader', label: 'Can read', line: 'Reads your files', card: 'It will read every file in your account.', scopes: ['files:read'] },
   { id: 'drafter', label: 'Can send drafts', line: 'Also sends drafts for your review', card: 'It will read your files and send drafts you approve.', scopes: ['files:read', 'drafts:write'] },
-  { id: 'publisher', label: 'Can publish', line: 'Posts under its own name; reads nothing', card: <><strong>Posts go live without your review.</strong> It can’t read your files.</>, scopes: ['posts:write'] },
+  { id: 'publisher', label: 'Can publish', line: 'Posts under its own name; reads nothing', notice: <strong>Posts go live without your review.</strong>, card: 'It can’t read your files.', scopes: ['posts:write'] },
   { id: 'manager', label: 'Can read, publish and spend', line: 'Everything above, with your balance', card: 'It will read your files, publish and spend your balance.', scopes: ['files:read', 'drafts:write', 'posts:write', 'balance:spend'] },
 ]
 
