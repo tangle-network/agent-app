@@ -28,10 +28,11 @@ export interface PlanErrand {
   /** The plans that end the wait. They come first, and the others fold away. */
   providers?: readonly string[]
   /** Shown once connected, while `done` runs: "Taking you back to your play…" */
-  then: string
+  after: string
   /** The button on a plan that is already connected: "Use this plan". */
   use?: string
-  done: (planId: string) => void | Promise<void>
+  /** Resolves with a sentence to leave there, when the person stays on this page: "Disco can use it now." */
+  done: (planId: string) => Promise<string | void>
 }
 
 export interface PlanApp { id: string; name: string; allowed: boolean }
@@ -272,20 +273,22 @@ function usePlanFlow(plans: Plans, data: ModelPlansDocument, onConnected: (provi
 
 export function PlanRows({ plans, data, apps, errand }: { plans: Plans; data: ModelPlansDocument; apps?: PlanApps; errand?: PlanErrand }) {
   const root = useRef<HTMLDivElement>(null)
-  /** `true` while the errand ends, or the sentence that says why it did not. */
-  const [ending, setEnding] = useState<true | string>()
+  /** What is said while the errand ends and after it, or why it did not. */
+  const [ending, setEnding] = useState<{ said: string; failed?: boolean }>()
   const [joined, setJoined] = useState<{ provider: string; planId?: string }>()
   const ending_ = useRef(false)
   const { flow, active, step } = usePlanFlow(plans, data, (provider, planId) => setJoined({ provider, planId }))
-  const done = errand?.done
+  const done = errand?.done, after = errand?.after ?? ''
   const end = useCallback(async (planId: string) => {
     if (!done || ending_.current) return
     ending_.current = true
-    setEnding(true)
-    try { await done(planId) }
-    catch (error) { setEnding(error instanceof Error && error.message ? error.message : 'That didn’t work.') }
+    setEnding({ said: after })
+    try {
+      const said = await done(planId)
+      if (said) setEnding({ said })
+    } catch (error) { setEnding({ said: error instanceof Error && error.message ? error.message : 'That didn’t work.', failed: true }) }
     finally { ending_.current = false }
-  }, [done])
+  }, [done, after])
   // A plan that was just connected ends the wait by itself, once the list confirms it.
   const joinedPlan = joined && data.plans.find(plan => joined.planId ? plan.id === joined.planId : plan.provider === joined.provider)
   const fits = !errand?.providers || (!!joined && errand.providers.includes(joined.provider))
@@ -330,9 +333,9 @@ export function PlanRows({ plans, data, apps, errand }: { plans: Plans; data: Mo
       <p className="text-base leading-6 text-foreground [overflow-wrap:anywhere]">{errand.said}</p>
       {errand.note && <p className={TEXT + ' text-muted-foreground'}>{errand.note}</p>}
     </div>}
-    <p role="status" className={ending === true ? 'mx-3 text-sm text-foreground' : 'sr-only'}>
-      {ending === true ? errand?.then : joinedPlan ? joinedPlan.displayName + ' is connected.' : ''}</p>
-    {typeof ending === 'string' && <p role="alert" className="mx-3 text-sm text-[color:var(--surface-danger-text)]">{ending}</p>}
+    <p role="status" className={ending && !ending.failed ? 'mx-3 text-sm text-foreground' : 'sr-only'}>
+      {ending && !ending.failed ? ending.said : joinedPlan ? joinedPlan.displayName + ' is connected.' : ''}</p>
+    {ending?.failed && <p role="alert" className="mx-3 text-sm text-[color:var(--surface-danger-text)]">{ending.said}</p>}
     {!!first.length && <ul aria-label="Plans" className={ul}>{first.flatMap(rows)}</ul>}
     {!!used.length && <ul aria-label="API keys" className={ul}>{used.flatMap(rows)}</ul>}
     {!!again.length && <Fold label="Add another account">

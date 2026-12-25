@@ -40,7 +40,7 @@ const apps = {
     ? { succeeded: true, value: null } : { succeeded: false, message: 'That didn’t save. Try again.' },
 }
 const errand = params.has('errand') ? { said: '“Tiny sailing” is waiting for a Claude plan.', note: 'Machinist’s plays can use this plan too.',
-  providers: ['claude-subscription'], then: 'Taking you back to your play…', use: 'Use this plan',
+  providers: ['claude-subscription'], after: 'Taking you back to your play…', use: 'Use this plan',
   done: async id => { await new Promise(r => setTimeout(r, 600)); location.assign('/play?plan=' + id) } } : undefined
 function App() {
   const plans = useModelPlans({ endpoint })

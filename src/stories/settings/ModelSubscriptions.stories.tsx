@@ -35,7 +35,7 @@ export const EachProblem: Story = { args: { cases: { codex: 'no-plan', 'kimi-cod
 /** A play waits for a plan: it comes first, and the page goes back by itself. */
 export const APlayIsWaiting: Story = { args: { bare: true, errand: {
   said: '“Tiny sailing” is waiting for a Claude plan.', note: 'Machinist’s plays can use this plan too.', providers: ['claude-subscription'],
-  then: 'Taking you back to your play…', use: 'Use this plan', done: () => new Promise(resolve => setTimeout(resolve, 2_000)),
+  after: 'Taking you back to your play…', use: 'Use this plan', done: () => new Promise(resolve => setTimeout(resolve, 2_000)),
 } } }
 
 /** Draft-only selection beside a saved profile. Selecting another credential keeps the profile. */
