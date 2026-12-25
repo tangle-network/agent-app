@@ -55,7 +55,7 @@ function ScopedTree({ root, selectedPath, onSelect, onFolderToggle, storageKey, 
 }
 
 /** Every file by path, and each empty folder with a slash at its end so it keeps its row. */
-export function entriesOf(nodes: readonly VaultTreeNode[] = []): { path: string; size?: number }[] {
+function entriesOf(nodes: readonly VaultTreeNode[] = []): { path: string; size?: number }[] {
   return nodes.flatMap((node) => {
     if (node.type === 'file') return [{ path: node.path, size: node.size }]
     return node.children?.length ? entriesOf(node.children) : [{ path: `${node.path.replace(/\/+$/, '')}/` }]
