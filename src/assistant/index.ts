@@ -22,7 +22,12 @@ export { useAssistantModels } from "./useAssistantModels";
 export { useAssistantThreads, type AssistantThreads } from "./useAssistantThreads";
 
 export { AssistantDock, type AssistantDockProps } from "./AssistantDock";
-export { AssistantPanel, type AssistantPanelProps } from "./AssistantPanel";
+export {
+  AssistantPanel,
+  type AssistantIntro,
+  type AssistantPanelProps,
+} from "./AssistantPanel";
+export { confirmedKeyCard } from "./confirmed-key-card";
 export {
   AssistantTranscript,
   type AssistantTranscriptProps,

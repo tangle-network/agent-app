@@ -1593,7 +1593,7 @@
         {
           "name": "AssistantDock",
           "kind": "function",
-          "signature": "({ userId, context, floatingToggle, navigate, balanceUsd, refreshBalance, formatMoney, renderGraph, renderProviderIcon,…",
+          "signature": "({ userId, context, floatingToggle, toggleLabel, intro, navigate, balanceUsd, showBalance, refreshBalance, formatMoney,…",
           "doc": null
         },
         {
@@ -1601,6 +1601,12 @@
           "kind": "interface",
           "signature": "interface AssistantDockProps",
           "doc": null
+        },
+        {
+          "name": "AssistantIntro",
+          "kind": "interface",
+          "signature": "interface AssistantIntro",
+          "doc": "What an empty conversation says and offers."
         },
         {
           "name": "assistantIsThinking",
@@ -1665,7 +1671,7 @@
         {
           "name": "AssistantPanelToggle",
           "kind": "function",
-          "signature": "({ open: openOverride, onToggle, className, style, buttonRef, }: AssistantPanelToggleProps) => Element",
+          "signature": "({ open: openOverride, onToggle, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => Element",
           "doc": null
         },
         {
@@ -1751,6 +1757,12 @@
           "kind": "type",
           "signature": "type ChatRole",
           "doc": "A `tool` message is the inline activity chip for a read-only tool the agent ran during a turn (e.g."
+        },
+        {
+          "name": "confirmedKeyCard",
+          "kind": "function",
+          "signature": "(result: ConfirmedResult) => ReactNode",
+          "doc": "The key card for a `create_api_key` result that carries a secret; null for every other result."
         },
         {
           "name": "ConfirmedResult",
@@ -1853,6 +1865,12 @@
           "kind": "interface",
           "signature": "interface ProposalCardProps",
           "doc": null
+        },
+        {
+          "name": "ProposalDisplay",
+          "kind": "interface",
+          "signature": "interface ProposalDisplay",
+          "doc": "What an approval card says, written by the server from the live resource."
         },
         {
           "name": "ReasoningEventData",
@@ -30046,7 +30064,6 @@
         "hub-approvals",
         "hub-approvals-react",
         "interactions",
-        "journeys",
         "missions",
         "plans",
         "platform",
@@ -34090,7 +34107,6 @@
         "hub-approvals",
         "hub-approvals-react",
         "interactions",
-        "journeys",
         "missions",
         "plans",
         "platform",
@@ -34386,7 +34402,6 @@
         "hub-approvals",
         "hub-approvals-react",
         "interactions",
-        "journeys",
         "missions",
         "plans",
         "platform",
@@ -34434,7 +34449,6 @@
         "hub-approvals",
         "hub-approvals-react",
         "interactions",
-        "journeys",
         "missions",
         "plans",
         "platform",
@@ -34506,7 +34520,6 @@
         "hub-approvals",
         "hub-approvals-react",
         "interactions",
-        "journeys",
         "missions",
         "plans",
         "platform",
@@ -34572,7 +34585,6 @@
         "hub-approvals",
         "hub-approvals-react",
         "interactions",
-        "journeys",
         "missions",
         "plans",
         "platform",
@@ -34632,7 +34644,6 @@
         "hub-approvals",
         "hub-approvals-react",
         "interactions",
-        "journeys",
         "missions",
         "plans",
         "platform",

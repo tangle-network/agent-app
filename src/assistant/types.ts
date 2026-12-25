@@ -38,6 +38,9 @@ export interface ChatRequest {
   turnKey?: string;
   /** The page the user has open; omitted when the host names none. */
   context?: AssistantPageContext;
+  /** The user's IANA time zone, so "yesterday" means their yesterday. The
+   *  client fills it in from the browser. */
+  timeZone?: string;
 }
 
 // --- Server SSE event payloads (one per `event:` name) ----------------------
@@ -135,6 +138,25 @@ export interface ConnectRequirementResult {
   connected: boolean;
 }
 
+/**
+ * What an approval card says, written by the server from the live resource. A
+ * card without one is described from the tool's name and arguments.
+ */
+export interface ProposalDisplay {
+  /** The action, naming what it acts on: "Delete checkout-api". */
+  title: string;
+  /** The approve button: "Delete". */
+  confirmLabel: string;
+  /** What changes, one line each; `before` is what it is now. */
+  rows?: Array<{ label: string; before?: string; value: string }>;
+  /** Text the action saves and later runs, shown whole. */
+  code?: string;
+  /** The action cannot be undone, so the card asks a second time. */
+  destructive?: boolean;
+  /** What the transcript says once it has run: "Deleted checkout-api." */
+  done?: string;
+}
+
 /** Describe the data structure for events proposing tool usage with optional integration requirements */
 export interface ToolProposalEventData {
   /** Null only if the server has no proposal store wired (tools then unusable). */
@@ -142,6 +164,8 @@ export interface ToolProposalEventData {
   callId: string;
   name: string;
   args: unknown;
+  /** The card's words, when the server writes them. */
+  display?: ProposalDisplay;
   /** Present on a workflow-authoring proposal: the integrations it references
    *  and their current connection status. Omitted for non-authoring tools. */
   requirements?: ConnectionRequirement[];
@@ -259,6 +283,8 @@ export interface PendingProposal {
   callId: string;
   name: string;
   args: unknown;
+  /** The card's words, when the server writes them. */
+  display?: ProposalDisplay;
   /** Integration requirements for a workflow-authoring proposal (each provider
    *  + whether it's connected); omitted for non-authoring proposals. */
   requirements?: ConnectionRequirement[];

@@ -80,6 +80,8 @@ export function presentError(code: string, message: string): ErrorView {
 
 interface ProposalField {
   label: string;
+  /** What it is now, when the action changes it. */
+  before?: string;
   value: string;
 }
 
@@ -101,6 +103,10 @@ interface ProposalView {
   fields: ProposalField[];
   /** New skills minted alongside a workflow (author_workflow); omitted otherwise. */
   skills?: ProposalSkill[];
+  /** The approve button; "Confirm" when omitted. */
+  confirmLabel?: string;
+  /** The action cannot be undone, so the card asks a second time. */
+  destructive?: boolean;
 }
 
 function asRecord(args: unknown): Record<string, unknown> {
@@ -141,13 +147,33 @@ function humanizeToolName(name: string): string {
 }
 
 /**
- * Describe a proposed mutating action for its confirmation card. Workflow
- * create/update surface a YAML preview (the issue's required behavior); other
- * actions surface their scalar arguments. Unknown tools fall back to a generic
- * heading plus a JSON dump of the arguments so a newly added mutating tool is
- * never silently un-renderable.
+ * Describe a proposed mutating action for its confirmation card. The server's
+ * own words come first when it sent them. Otherwise workflow create/update
+ * surface a YAML preview (the issue's required behavior); other actions surface
+ * their scalar arguments. Unknown tools fall back to a generic heading plus a
+ * JSON dump of the arguments so a newly added mutating tool is never silently
+ * un-renderable.
  */
 export function describeProposal(proposal: PendingProposal): ProposalView {
+  const { display } = proposal;
+  if (display) {
+    return {
+      title: display.title,
+      preview: display.code
+        ? { label: "Script", content: display.code, kind: "text" }
+        : null,
+      fields: display.rows ?? [],
+      confirmLabel: display.confirmLabel,
+      destructive: display.destructive,
+    };
+  }
+  return {
+    ...describeArguments(proposal),
+    destructive: /^(delete|revoke)_/.test(proposal.name),
+  };
+}
+
+function describeArguments(proposal: PendingProposal): ProposalView {
   const args = asRecord(proposal.args);
   const workflowYaml = nonEmptyStr(args.yaml);
   const workflowPreview = workflowYaml
@@ -355,11 +381,13 @@ interface ConfirmResolution {
  * (see the hub integration invoker); that exact signal maps to an
  * `INTEGRATION_DISCONNECTED` error so the panel can offer a "Connect" step.
  * Other failures surface as `TOOL_FAILED`. Pure so the classification is
- * unit-testable without the hook.
+ * unit-testable without the hook. `done` is the server's own line for a call
+ * that ran ({@link ProposalDisplay.done}).
  */
 export function resolveConfirmation(
   name: string,
   result: ConfirmOutcome,
+  done?: string,
 ): ConfirmResolution {
   if (result.ok) {
     const out = asRecord(result.output);
@@ -394,7 +422,10 @@ export function resolveConfirmation(
         error: { code: "TOOL_FAILED", message: describeFailure(result.output) },
       };
     }
-    return { statusText: describeOutcome(name, result.output), error: null };
+    return {
+      statusText: done ?? describeOutcome(name, result.output),
+      error: null,
+    };
   }
   // A failed confirmation (proposal expired, tool error, network). The
   // not-connected case never arrives here — it is an HTTP-200 success whose
