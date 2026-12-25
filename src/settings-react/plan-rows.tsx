@@ -55,9 +55,10 @@ function runs(models: readonly string[] | undefined) {
   return 'Runs ' + list(more ? [...shown, more + ' more'] : shown)
 }
 
+/** The logo as the model list shows it: 40px, on no tile. */
 function Mark({ provider, connected }: { provider: ModelPlanProvider; connected?: boolean }) {
-  return <span aria-hidden className="relative grid size-11 shrink-0 place-items-center rounded-2xl bg-raised">
-    <ProviderLogo provider={providerMark(provider.id)} size={24}/>
+  return <span aria-hidden className="relative grid size-10 shrink-0 place-items-center">
+    <ProviderLogo provider={providerMark(provider.id)} size={40}/>
     {connected && <span className="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full bg-[var(--surface-success-text)] text-card ring-2 ring-card">
       <Check className="size-3" strokeWidth={3}/>
     </span>}
@@ -190,7 +191,7 @@ function Apps({ plan, apps }: { plan: ModelPlan; apps: PlanApps }) {
   </div>
 }
 
-const ROW = 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 rounded-2xl p-3 outline-none transition-colors motion-reduce:transition-none data-[active=true]:bg-raised data-[active=true]:[&>span:first-child]:bg-card'
+const ROW = 'grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 rounded-xl p-3 outline-none transition-colors motion-reduce:transition-none data-[active=true]:bg-raised'
 
 function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; step: PlanStep; flow: PlanSignInFlow }) {
   const active = step.at !== 'idle' && step.at !== 'connected'
@@ -203,14 +204,14 @@ function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; ste
       {/* One region for the whole wait: a reader hears each line as it changes. */}
       <div role={stopped ? 'alert' : 'status'} className={TEXT + ' text-muted-foreground'}>{line}</div>
     </div>
-    <div className={'flex items-center justify-end gap-1.5' + (active ? ' @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start @max-[34rem]/plans:pl-15' : '')}>
+    <div className={'flex items-center justify-end gap-1.5' + (active ? ' @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start @max-[34rem]/plans:pl-13.5' : '')}>
       <RowActions step={step} provider={provider} flow={flow}/>
     </div>
-    {code && <div className="col-span-full flex min-w-0 items-center gap-2 pl-15">
+    {code && <div className="col-span-full flex min-w-0 items-center gap-2 pl-13.5">
       <code className="min-w-0 font-mono text-2xl tracking-wider text-foreground [overflow-wrap:anywhere]">{code}</code>
       <IconAction name={step.at === 'waiting' && step.copied ? 'Copy again' : 'Copy the code'} icon={<Copy aria-hidden/>} onPress={() => void flow.copyCode()}/>
     </div>}
-    {step.at === 'waiting' && step.field && <div className="col-span-full min-w-0 @min-[34rem]/plans:pl-15">
+    {step.at === 'waiting' && step.field && <div className="col-span-full min-w-0 @min-[34rem]/plans:pl-13.5">
       <PasteField provider={provider} onAnswer={text => void flow.answer(text)}/>
     </div>}
   </li>
@@ -231,14 +232,14 @@ function ConnectedRow({ provider, plan, plans, step, flow, apps, errand, onUse }
         {active ? lineOf(step, provider) : plan.unavailableReason ?? (runs(plan.models ?? (plan.model ? [plan.model] : [])) || 'Connected')}</div>
       {!!plan.limits?.length && !plan.unavailableReason && <Left limits={plan.limits}/>}
     </div>
-    <div className="flex items-center justify-end gap-1.5 @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start @max-[34rem]/plans:pl-15">
+    <div className="flex items-center justify-end gap-1.5 @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start @max-[34rem]/plans:pl-13.5">
       {plan.unavailableReason && !key ? <RowActions step={step} provider={provider} flow={flow} plan={plan}/>
         : errand?.use && <Button type="button" data-plan-first className={TOUCH} onClick={() => onUse(plan.id)}>{errand.use}</Button>}
       {!active && plan.canRevoke && <ConfirmAction title={`Disconnect ${name}?`} consequence="Whatever uses it stops at its next step. You can connect it again."
         confirmLabel="Disconnect" trigger={<Button type="button" variant="ghost" className={TOUCH + ' text-muted-foreground'} aria-label={'Disconnect ' + name}>Disconnect</Button>}
         onConfirm={() => plans.revoke(plan.id)}/>}
     </div>
-    {apps && !key && <div className="col-span-full min-w-0 pl-15"><Apps plan={plan} apps={apps}/></div>}
+    {apps && !key && <div className="col-span-full min-w-0 pl-13.5"><Apps plan={plan} apps={apps}/></div>}
   </li>
 }
 
@@ -357,8 +358,8 @@ function Fold({ label, open, children }: { label: string; open?: boolean; childr
 
 export function PlanRowsLoading() {
   return <div role="status" aria-label="Loading your plans" className="grid gap-1">
-    {[0, 1, 2].map(row => <div key={row} className="flex items-center gap-4 p-3">
-      <Skeleton className="size-11 rounded-2xl"/>
+    {[0, 1, 2].map(row => <div key={row} className="flex items-center gap-3.5 p-3">
+      <Skeleton className="size-10 rounded-xl"/>
       <div className="grid flex-1 gap-2"><Skeleton className="h-4 w-32"/><Skeleton className="h-3 w-24"/></div>
       <Skeleton className="h-9 w-24 rounded-lg"/>
     </div>)}
