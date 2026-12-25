@@ -14,14 +14,14 @@ import { SandboxRecoveryFailedError } from './lifecycle-errors'
 import { serializeSandboxProvisioningError, isSandboxApiSandboxMissingFailure } from './diagnostics'
 import type { SandboxInstance } from '@tangle-network/sandbox'
 import { parseBackendType } from '@tangle-network/sandbox'
-import { resolveWorkspaceSandboxClient, getRunningBox, listRunning, listStopped, deleteBox } from './workspace-boxes'
+import { resolveWorkspaceSandboxClient, getKnownBox, listRunning, listStopped, deleteBox } from './workspace-boxes'
 import {
   DEFAULT_PROVISION_TIMEOUT_MS,
   assertEnvWithinLimits,
   SHELL_PROMPT_BUDGET_HINT,
   assertProvisionPayloadWithinCap,
 } from './payload-limits'
-import { runningBoxIds, forgetBox, trustedBoxes, rememberRunningBox } from './runtime-cache'
+import { knownBoxIds, forgetBox, forgetChecks, trustedBoxes, rememberBox } from './runtime-cache'
 import { resolveWorkspaceRuntimeEnv, prefetchExistingBoxReads, finalizeExistingBox, bootstrapBox } from './existing-box'
 import { refreshRuntimeConnection } from './runtime-connection'
 import { isReusableBox, recoverUnresponsiveBox, resumeStoppedBox } from './box-health'
@@ -76,6 +76,9 @@ async function requestMissingSandboxReplacement(
   )
 }
 
+/** A preview older than this is read again: it was made for a turn that then waited. */
+const PREVIEW_MAX_AGE_MS = 15_000
+
 /**
  * `reuseOnly` stops before any step that creates, resumes, restarts, replaces or
  * deletes a box and returns undefined there; every other step is a read or the
@@ -110,21 +113,29 @@ export async function provisionWorkspaceSandbox(
   const resources = shell.resources ?? DEFAULT_SANDBOX_RESOURCES
   const resumeTimeout = shell.provisionTimeoutMs ?? DEFAULT_PROVISION_TIMEOUT_MS
 
-  // Stage 1 — running-box reuse (skipped on forceNew). The box this isolate used
-  // last is read by id; only when that misses is every running box listed.
+  // Stage 1 — running-box reuse (skipped on forceNew). The box last used under this
+  // name is read by id; only when that misses is every running box listed. A box
+  // that read finds stopped goes straight to its resume: neither list is needed.
   let existing: Outcome<SandboxInstance | null> = ok(null)
-  const knownId = forceNew ? undefined : runningBoxIds.get(name)
+  let knownStopped: SandboxInstance | undefined
+  const started = forceNew ? undefined : options.preview
+  const preview = started && await measure('preview', () => started.catch(() => undefined))
+  const previewed = preview?.name === name && Date.now() - preview.at < PREVIEW_MAX_AGE_MS ? preview : undefined
+  const knownId = forceNew ? undefined : previewed?.box.id ?? knownBoxIds.get(name)
   if (knownId) {
-    const known = await measure('get_running', () => getRunningBox(client, knownId, name))
-    if (known) {
+    const known = previewed?.box ?? await measure('get_running', () => getKnownBox(client, knownId, name))
+    if (known?.status === 'running') {
       existing = ok(known)
+    } else if (known && shell.resumeStopped !== false) {
+      knownStopped = known
+      forgetChecks(knownId)
     } else {
-      runningBoxIds.delete(name)
+      knownBoxIds.delete(name)
       forgetBox(knownId)
     }
   }
   if (reuseOnly && !(existing.succeeded && existing.value)) return undefined
-  if (!(existing.succeeded && existing.value)) {
+  if (!knownStopped && !(existing.succeeded && existing.value)) {
     existing = await measure('list_running', () => listRunning(client, name))
   }
   if (forceNew && existing.succeeded && !existing.value) {
@@ -143,7 +154,7 @@ export async function provisionWorkspaceSandbox(
       // existing sandbox running and intact. Reading the runtime connection
       // restarts nothing, so it runs alongside the mint.
       const runtimeEnvMint = measure('runtime_env', () => resolveWorkspaceRuntimeEnv(shell, scope))
-      const prefetch = prefetchExistingBoxReads(shell, found, runtimeEnvMint, measure)
+      const prefetch = prefetchExistingBoxReads(shell, found, runtimeEnvMint, measure, found === previewed?.box ? previewed.egress : undefined)
       const [envResult, readyResult] = await Promise.allSettled([
         runtimeEnvMint,
         measure('refresh', () => refreshRuntimeConnection(client, found)),
@@ -169,7 +180,7 @@ export async function provisionWorkspaceSandbox(
           if (!trustedBoxes.has(ready)) await gateBeforeUse()
           const finalBox = await measure('finalize', () => finalizeExistingBox(shell, client, ready, 'reused', name, workspaceId, userId, harness, scope, runtimeEnv, prefetch))
           if (trustedBoxes.has(ready)) trustedBoxes.add(finalBox)
-          return rememberRunningBox(name, finalBox)
+          return rememberBox(name, finalBox)
         }
         if (reuseOnly) return undefined
         await gateBeforeUse()
@@ -188,7 +199,7 @@ export async function provisionWorkspaceSandbox(
           runtimeEnv,
           onProgress,
         )
-        return rememberRunningBox(name, await finalizeExistingBox(shell, client, recovered, 'reused', name, workspaceId, userId, harness, scope, runtimeEnv))
+        return rememberBox(name, await finalizeExistingBox(shell, client, recovered, 'reused', name, workspaceId, userId, harness, scope, runtimeEnv))
       } catch (cause) {
         signal?.throwIfAborted()
         if (refusal.refused) throw refusal.error
@@ -225,7 +236,7 @@ export async function provisionWorkspaceSandbox(
   await gate()
   signal?.throwIfAborted()
   if (!replacementRequested && !forceNew && shell.resumeStopped !== false) {
-    const stopped = await measure('list_stopped', () => listStopped(client, name))
+    const stopped = knownStopped ? ok(knownStopped) : await measure('list_stopped', () => listStopped(client, name))
     if (!stopped.succeeded) throw stopped.error
     if (stopped.value) {
       const stoppedBox = stopped.value
@@ -244,7 +255,7 @@ export async function provisionWorkspaceSandbox(
         try {
           const box = await refreshRuntimeConnection(client, resumed.value)
           if ((await isReusableBox(box, shell.livenessProbe, resumeTimeout)).succeeded) {
-            return rememberRunningBox(name, await finalizeExistingBox(shell, client, box, 'resumed', name, workspaceId, userId, harness, scope, runtimeEnv))
+            return rememberBox(name, await finalizeExistingBox(shell, client, box, 'resumed', name, workspaceId, userId, harness, scope, runtimeEnv))
           }
           // The box resumed but is unresponsive: one full stop→resume cycle is
           // the state-preserving recovery; still-dead fails loud. Never delete —
@@ -259,7 +270,7 @@ export async function provisionWorkspaceSandbox(
             runtimeEnv,
             onProgress,
           )
-          return rememberRunningBox(name, await finalizeExistingBox(shell, client, recovered, 'resumed', name, workspaceId, userId, harness, scope, runtimeEnv))
+          return rememberBox(name, await finalizeExistingBox(shell, client, recovered, 'resumed', name, workspaceId, userId, harness, scope, runtimeEnv))
         } catch (cause) {
           signal?.throwIfAborted()
           const error = cause instanceof Error ? cause : new Error(String(cause))
@@ -300,7 +311,7 @@ export async function provisionWorkspaceSandbox(
   }
 
   if (shell.bootstrap) await measure('bootstrap', () => bootstrapBox(shell, box, scope, harness, 'new', name, true))
-  return rememberRunningBox(name, box)
+  return rememberBox(name, box)
 }
 
 async function prepareWorkspacePayload(
@@ -346,7 +357,7 @@ async function prepareWorkspacePayload(
   // Bake the model at create when opted in. childKeyMint overrides the apiKey
   // per-workspace; a typed mint failure falls through to the parent key (logged).
   let model = shell.backendModelAtCreate
-    ? requireTransportableModel(resolveModelSelection(shell.provider), `backendModelAtCreate for ${name}`)
+    ? requireTransportableModel(resolveModelSelection(await shell.providerAtCreate?.() ?? shell.provider), `backendModelAtCreate for ${name}`)
     : undefined
   if (model && shell.childKeyMint && model.provider === 'openai-compat') {
     const minted = await shell.childKeyMint(scope)

@@ -98,6 +98,52 @@ export function createCacheReuseStore(open: () => Promise<ReuseCacheLike>): Reus
   }
 }
 
+/** The slice of a D1 database this store uses; a real `D1Database` satisfies it. */
+export interface ReuseStateD1Like {
+  prepare(query: string): {
+    bind(...values: unknown[]): {
+      first<T = Record<string, unknown>>(): Promise<T | null>
+      run(): Promise<unknown>
+    }
+  }
+}
+
+export const DEFAULT_REUSE_STATE_TABLE = 'sandbox_reuse_state'
+
+/** Paste into a migration. One row per box name; `state` is this module's JSON, `updated_at` epoch milliseconds. */
+export const REUSE_STATE_TABLE_DDL = `CREATE TABLE IF NOT EXISTS ${DEFAULT_REUSE_STATE_TABLE} (
+  name TEXT PRIMARY KEY,
+  state TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+)`
+
+/**
+ * A store over one D1 table, for a product whose boxes sit idle longer than a
+ * cache keeps an entry. Disco's chats come hours apart: the cache had forgotten
+ * the box on 11 of 14 turns (21 to 25 December 2026), and each of those listed
+ * every running box (1.1 s), then every stopped one (0.7 s), to find an id it
+ * had used before. Only the id is trusted for longer: every check still expires
+ * by its own time, and a box read by id must carry the name asked for.
+ */
+export function createD1ReuseStore(db: ReuseStateD1Like, options: { table?: string } = {}): ReuseStateStore {
+  const table = options.table ?? DEFAULT_REUSE_STATE_TABLE
+  // A table name cannot be bound, so it is interpolated: refuse anything but a bare identifier.
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table)) throw new Error(`Invalid reuse state table name: ${JSON.stringify(table)}`)
+  return {
+    async load(name) {
+      const row = await db.prepare(`SELECT state FROM ${table} WHERE name = ?`).bind(name).first<{ state: string }>()
+      return row ? parseState(JSON.parse(row.state)) : null
+    },
+    async save(name, state) {
+      await db.prepare(`INSERT INTO ${table} (name, state, updated_at) VALUES (?1, ?2, ?3)
+        ON CONFLICT(name) DO UPDATE SET state = ?2, updated_at = ?3`).bind(name, JSON.stringify(state), Date.now()).run()
+    },
+    async drop(name) {
+      await db.prepare(`DELETE FROM ${table} WHERE name = ?`).bind(name).run()
+    },
+  }
+}
+
 /** The runtime's own cache when it has one (a Worker does), else null. */
 export function workersReuseStore(): ReuseStateStore | null {
   const storage = (globalThis as { caches?: { open?: (name: string) => Promise<ReuseCacheLike> } }).caches

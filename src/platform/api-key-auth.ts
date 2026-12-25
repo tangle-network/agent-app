@@ -14,7 +14,7 @@ export interface ApiKeyRequestAuthOptions<Key extends RequestApiKey, Identity> {
   requiredScope(request: Request): string | readonly string[] | null
   /** Load the owner from product storage; retain normal workspace and tenant authorization. */
   resolveIdentity(key: Key): Promise<Identity | null>
-  /** Atomically enforce the existing key's request quotas before admitting the request. */
+  /** Atomically enforce the existing key's request quotas before admitting the request. Runs beside `resolveIdentity`. */
   claimRequest(key: Key, requestId: string): Promise<{ allowed: boolean; retryAfterSeconds?: number }>
 }
 
@@ -48,9 +48,13 @@ export function createApiKeyRequestAuth<Key extends RequestApiKey, Identity>(
     if (!Array.isArray(key.scopes) || !requiredScopes.every(scope => key.scopes.includes(scope))) {
       throw denied(403, 'api_key.insufficient_scope', `API key requires scopes: ${requiredScopes.join(', ')}`)
     }
-    const identity = await options.resolveIdentity(key)
+    // Neither needs the other's answer. The owner is judged first, so a refused owner's request is counted and still refused.
+    const [owner, claimed] = await Promise.allSettled([options.resolveIdentity(key), options.claimRequest(key, crypto.randomUUID())])
+    if (owner.status === 'rejected') throw owner.reason
+    const identity = owner.value
     if (!identity) throw denied(401, 'api_key.invalid_owner', 'API key owner is unavailable')
-    const claim = await options.claimRequest(key, crypto.randomUUID())
+    if (claimed.status === 'rejected') throw claimed.reason
+    const claim = claimed.value
     if (claim.allowed !== true) {
       const headers = new Headers()
       if (Number.isFinite(claim.retryAfterSeconds) && claim.retryAfterSeconds! > 0) {

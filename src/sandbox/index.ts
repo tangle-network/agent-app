@@ -2,6 +2,10 @@ export { traceSandboxPromptEvents, type TraceSandboxPromptOptions } from './prom
 
 export {
   createCacheReuseStore,
+  createD1ReuseStore,
+  DEFAULT_REUSE_STATE_TABLE,
+  REUSE_STATE_TABLE_DDL,
+  type ReuseStateD1Like,
   type ReuseCacheLike,
   type ReuseChecks,
   type ReuseStateStore,
@@ -178,7 +182,7 @@ export { HOLDER_BOX_READ_TIMEOUT_MS, readHolderBoxSessions } from './holder-box'
 
 export type { PeekWorkspaceSandboxOutcome } from './workspace-boxes'
 
-export { ensureWorkspaceSandbox, reuseWorkspaceSandbox } from './workspace-claim'
+export { ensureWorkspaceSandbox, previewWorkspaceSandbox, reuseWorkspaceSandbox } from './workspace-claim'
 
 export {
   flattenHistory,
