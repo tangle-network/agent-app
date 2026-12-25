@@ -10,7 +10,9 @@
  * Width and open state persist per user.
  *
  * The dock owns the chat state (via useAssistantChat) so the conversation
- * survives the panel closing. Host-shell concerns (the user, navigation,
+ * survives the panel closing. The panel's own code is loaded when somebody
+ * points at the toggle or opens the assistant; `OpeningPanel` stands in for it
+ * until then. Host-shell concerns (the user, navigation,
  * balance, money formatting, renderers, the page context, and the
  * workflow-mutation signal) are injected.
  *
@@ -21,13 +23,19 @@
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  type RefObject,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 import type { ToolDetailRenderers } from "../web-react";
+import { lazyRoute } from "../web-react/lazy-load-boundary";
 import { ResizeHandle } from "../web-react/resize-handle";
-import { AssistantPanel, type AssistantPanelProps } from "./AssistantPanel";
+import type { AssistantPanelProps } from "./AssistantPanel";
 import { useAssistantLauncher } from "./launcher";
+import { type Caret, OpeningPanel } from "./opening-panel";
 import { ASSISTANT_PANEL_ID, AssistantPanelToggle } from "./panel-toggle";
 import { presentBalance } from "./presentation";
 import type {
@@ -38,6 +46,13 @@ import type {
 } from "./types";
 import { type AssistantChat, useAssistantChat } from "./useAssistantChat";
 import { MIN_PANEL_WIDTH, useMediaQuery } from "./usePanelPrefs";
+
+let panelLoaded = false;
+const AssistantPanel = lazyRoute(async () => {
+  const { AssistantPanel } = await import("./AssistantPanel");
+  panelLoaded = true;
+  return AssistantPanel;
+});
 
 export interface AssistantDockProps {
   /** The signed-in user this conversation belongs to (null when signed out). */
@@ -128,6 +143,47 @@ function initialFocus(panel: HTMLElement): HTMLElement {
   );
 }
 
+/** The panel's code, asked for once somebody wants it. `ready` waits for a
+ *  conversation that is being restored, whose composer takes no typing yet. */
+function usePanelCode(wanted: boolean, restoring: boolean) {
+  const [code, setCode] = useState<"unasked" | "here" | "failed">("unasked");
+  const [ready, setReady] = useState(() => panelLoaded);
+  const load = useCallback(() => {
+    AssistantPanel.preload().then(
+      () => setCode("here"),
+      () => setCode("failed"),
+    );
+  }, []);
+  useEffect(() => {
+    if (wanted) load();
+  }, [wanted, load]);
+  useEffect(() => {
+    if (code === "here" && !restoring) setReady(true);
+  }, [code, restoring]);
+  return { load, ready, failed: code === "failed" };
+}
+
+/** Gives the panel's composer the focus and caret the opening box had. Rendered
+ *  after the panel, so its composer is in place. */
+function TakeOver({
+  caretRef,
+  panelRef,
+}: {
+  caretRef: RefObject<Caret | null>;
+  panelRef: RefObject<HTMLElement | null>;
+}) {
+  useLayoutEffect(() => {
+    const caret = caretRef.current;
+    caretRef.current = null;
+    if (!caret || !panelRef.current) return;
+    const box = initialFocus(panelRef.current);
+    box.focus();
+    if (box instanceof HTMLTextAreaElement)
+      box.setSelectionRange(caret.start, caret.end);
+  }, [caretRef, panelRef]);
+  return null;
+}
+
 /** Keep the credit notice true as money arrives: every new reading of the
  *  balance counts, and coming back to the tab while it shows takes one. Lives
  *  with the dock, so it also works while the panel is closed. */
@@ -214,6 +270,9 @@ export function AssistantDock({
   });
   useCreditNotice(chat, userId, balanceUsd, refreshBalance);
 
+  const code = usePanelCode(open, chat.restoring);
+  const caretRef = useRef<Caret | null>(null);
+
   const panelRef = useRef<HTMLDivElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -297,6 +356,7 @@ export function AssistantDock({
       <AssistantPanelToggle
         buttonRef={toggleRef}
         label={toggleLabel}
+        onPoint={code.load}
         className="fixed"
         style={{
           top: "var(--assistant-toggle-top, 0.75rem)",
@@ -334,28 +394,44 @@ export function AssistantDock({
     }
   };
 
-  const panel = (
-    <AssistantPanel
+  const panel = code.ready ? (
+    <>
+      <AssistantPanel
+        key={userId ?? "anon"}
+        chat={chat}
+        userId={userId}
+        onClose={closeAssistant}
+        layout={layout}
+        context={context}
+        toggleRef={toggleRef}
+        navigate={leaveTo}
+        balanceUsd={balanceUsd}
+        showBalance={showBalance}
+        intro={intro}
+        formatMoney={formatMoney}
+        renderGraph={renderGraph}
+        renderProviderIcon={renderProviderIcon}
+        toolRenderers={toolRenderers}
+        renderConfirmedResult={renderConfirmedResult}
+        composerSeed={seed}
+        onComposerSeedApplied={clearSeed}
+        composerAttachments={composerAttachments}
+        onComposerSend={onComposerSend}
+      />
+      <TakeOver caretRef={caretRef} panelRef={panelRef} />
+    </>
+  ) : (
+    <OpeningPanel
       key={userId ?? "anon"}
       chat={chat}
-      userId={userId}
+      failed={code.failed}
+      onRetry={code.load}
       onClose={closeAssistant}
-      layout={layout}
-      context={context}
-      toggleRef={toggleRef}
-      navigate={leaveTo}
-      balanceUsd={balanceUsd}
-      showBalance={showBalance}
-      intro={intro}
-      formatMoney={formatMoney}
-      renderGraph={renderGraph}
-      renderProviderIcon={renderProviderIcon}
-      toolRenderers={toolRenderers}
-      renderConfirmedResult={renderConfirmedResult}
-      composerSeed={seed}
-      onComposerSeedApplied={clearSeed}
-      composerAttachments={composerAttachments}
-      onComposerSend={onComposerSend}
+      onSend={(message) => {
+        chat.send(message);
+        onComposerSend?.(message);
+      }}
+      caretRef={caretRef}
     />
   );
 
