@@ -222,6 +222,9 @@ it saves at once.
   field, or on Cancel, so Enter never confirms by accident. Below 40rem it is a
   bottom sheet. A refusal stays in the dialog with the server's sentence and
   the `refusalAction` that answers it, such as View plans for `plan_limit`.
+  Code that only needs a yes or no first awaits `useConfirm()` from
+  `web-react/confirm-dialog`, under one `ConfirmProvider` at the app's root;
+  both draw the same `ConfirmDialog`.
 - Values that only make sense together use the page's one `SettingsSaveBar`.
   Its "Saved" fades after two seconds too. Edits the product cannot save yet
   give it `invalid`: a sentence in place of the count that keeps Discard and
