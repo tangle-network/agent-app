@@ -136,7 +136,8 @@ const vendor = createServer(async (request, response) => {
     response.writeHead(200, { 'content-type': 'text/html', 'cross-origin-opener-policy': 'same-origin' })
     return response.end(html(right ? '<h1>Approved. You can close this window.</h1>' : '<h1>Wrong code</h1>'))
   }
-  response.writeHead(200, { 'content-type': 'text/html', 'cross-origin-opener-policy': 'same-origin' })
+  // `held.reachable` is a vendor whose window our page can still close.
+  response.writeHead(200, { 'content-type': 'text/html', ...(!held.reachable && { 'cross-origin-opener-policy': 'same-origin' }) })
   if (id === 'consent') return response.end(html(`<h1>Allow the app?</h1><a href="${origin}/window">Allow</a>`))
   const answer = ['claude-subscription', 'openrouter'].includes(url.searchParams.get('provider')) && held.backend.answerOf(id)
   response.end(html(answer ? `<h1>Vendor</h1><button onclick="navigator.clipboard.writeText('${answer}').then(()=>this.textContent='Copied')">Approve and copy code</button>`
@@ -358,14 +359,16 @@ const cases = [
     await connected(row('codex'), 'ChatGPT')
     assert.deepEqual(backend.requests.filter(line => !line.startsWith('GET')), ['POST /sign-ins', 'POST /sign-ins'])
   }],
-  // A read hangs, the person tries again, and then the old sign-in's answer arrives and says "connected". It connects nothing.
-  ['a late answer', { query: 'deaf', setup: (_, held) => { held.loses = 'GET' } }, async ({ page, row, press, popup, backend, held }) => {
+  // A read hangs, the person tries again, and then the old sign-in's answer arrives and says "connected". It connects nothing,
+  // and the window, where the person is at the vendor for the new one, stays open.
+  ['a late answer', { query: 'deaf', setup: (_, held) => { Object.assign(held, { loses: 'GET', reachable: true }) } }, async ({ page, row, press, popup, backend, held }) => {
     const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
     await press(opened.getByRole('button', { name: 'Try again' }))
     await opened.waitForURL(vendorOrigin + '/**')
     const old = backend.requests.map(line => /^DELETE \/sign-ins\/(\w+)$/.exec(line)?.[1]).find(Boolean), reads = backend.requests.length
     await held.late(JSON.stringify({ id: old, provider: 'codex', state: 'connected', connection: { id: 'plan_late' } }))
     await expect.poll(() => backend.requests.length, { timeout: 10_000 }).toBeGreaterThan(reads + 1)
+    assert.ok(!opened.isClosed(), 'the late answer closed the window of the new sign-in')
     await expect(row('codex')).toContainText('Paste it in the window.')
     await expect(page.getByRole('button', { name: 'Disconnect ChatGPT' })).toHaveCount(0)
     assert.ok(!opened.url().includes(old) && !backend.requests.slice(reads).includes('GET /sign-ins/' + old), 'the old sign-in is followed again')
