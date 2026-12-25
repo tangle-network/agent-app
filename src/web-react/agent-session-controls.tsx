@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   isHarness,
   isModelCompatibleWithHarness,
@@ -12,7 +12,7 @@ import { ChoicePicker, type ChoiceOption, type ChoicePickerProps } from './choic
 import type { EffortLevel, ModelPickerProps, PickerVariant } from './controls'
 import { HarnessGlyph } from './harness-glyphs'
 import { HARNESS_BRAND } from '@tangle-network/sandbox-ui/dashboard'
-import { ComposerAgentTiles, ComposerControls, ComposerModelPicker, thinkingStops, type ComposerChoice, type ComposerThinking, type ThinkingModel } from '@tangle-network/ui/chat'
+import { ComposerAgentTiles, ComposerControls, ComposerModelPicker, thinkingStops, type ComposerChoice, type ComposerMode, type ComposerThinking, type ThinkingModel } from '@tangle-network/ui/chat'
 import { REASONING_EFFORTS } from '@tangle-network/agent-interface/profile'
 import { withAgentPicture } from './agent-profile-choices'
 import { composerModelOptions } from './model-picker'
@@ -20,29 +20,28 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 export { ChoicePicker, type ChoiceOption, type ChoicePickerProps } from './choice-picker'
 
-/** Each harness's name, which the trigger shows, and the qualifier its menu row
- *  adds beneath it. Unknown ids fall back to the raw value so a new backend
- *  still renders a usable label. */
-const HARNESS_LABELS: Partial<Record<Harness, readonly [name: string, description?: string]>> = {
-  opencode: ['OpenCode', 'Any model'],
-  'claude-code': ['Claude Code', 'Anthropic models'],
-  codex: ['Codex', 'OpenAI models'],
-  'kimi-code': ['Kimi', 'Moonshot models'],
-  amp: ['Amp'],
-  'factory-droids': ['Factory Droids'],
-  cursor: ['Cursor'],
-  hermes: ['Hermes'],
-  pi: ['Pi'],
-  openclaw: ['OpenClaw'],
-  acp: ['ACP'],
-  'cli-base': ['CLI'],
+/** Each harness's name. Every harness runs every model through the router, so a name needs no note on models.
+ *  Unknown ids fall back to the raw value so a new backend still renders a usable label. */
+const HARNESS_LABELS: Partial<Record<Harness, string>> = {
+  opencode: 'OpenCode',
+  'claude-code': 'Claude Code',
+  codex: 'Codex',
+  'kimi-code': 'Kimi Code',
+  amp: 'Amp',
+  'factory-droids': 'Factory Droids',
+  cursor: 'Cursor',
+  hermes: 'Hermes',
+  pi: 'Pi',
+  openclaw: 'OpenClaw',
+  acp: 'ACP',
+  'cli-base': 'CLI',
 }
 
 // Older supported versions of the artwork package predate these brands.
 const legacyLabels: Partial<Record<Harness, string>> = {
   prime: 'Prime Agent', exo: 'Exo', nanoclaw: 'NanoClaw', grok: 'Grok', nanocode: 'NanoCode',
 }
-export const harnessLabel = (h: Harness): string => HARNESS_LABELS[h]?.[0] ?? HARNESS_BRAND[h]?.label ?? legacyLabels[h] ?? h
+export const harnessLabel = (h: Harness): string => HARNESS_LABELS[h] ?? HARNESS_BRAND[h]?.label ?? legacyLabels[h] ?? h
 
 export type HarnessPickerProps = Omit<ChoicePickerProps, 'value' | 'onChange' | 'options' | 'placeholder' | 'title'> & {
   /** The selected harness, or `''` for none when {@link HarnessPickerProps.defaultOption} is offered. */
@@ -61,7 +60,7 @@ export function HarnessPicker({ value, onChange, available, optionsOverride, def
   const ids = new Set(available ?? Object.keys(HARNESS_LABELS).filter(isHarness))
   if (value) ids.add(value)
   const options = [...ids].map(id => ({
-    value: id, label: harnessLabel(id), description: HARNESS_LABELS[id]?.[1],
+    value: id, label: harnessLabel(id),
     icon: <HarnessGlyph harness={id} className="h-5 w-5" />, ...optionsOverride?.[id],
   }))
   const selected = options.find(row => row.value === value)
@@ -138,6 +137,22 @@ export interface AgentSessionControlsProps {
    * {@link useCoherentHandlers}.
    */
   harnessLockReason?: string
+  /** Heads the model list, such as how to use a model that is out of capacity here. */
+  modelNote?: string
+  /** What another harness does beyond the change itself, such as "Another agent starts a new chat". The harness list
+   *  opens with it, and a mode of another harness repeats {@link AgentSessionControlsProps.modeMoveNote}. */
+  harnessNote?: string
+  /**
+   * The ways of working a model can run in beside its thinking levels: `harnessModesFor` from
+   * `@tangle-network/agent-interface`, narrowed to the ones the host can turn on. A mode of another harness is offered
+   * with that harness's name, and choosing it moves there through `onHarnessChange`. Omit it to offer none.
+   */
+  modesFor?(modelId: string): readonly SessionMode[]
+  /** The mode that is on, and its setter. A mode that is a thinking level is set through the effort instead. */
+  mode?: string
+  onModeChange?(mode: string | undefined): void
+  /** Said beside a mode that moves to another harness, such as "Starts a new chat". */
+  modeMoveNote?: string
   /** @deprecated The shared composer owns its trigger style. */
   variant?: PickerVariant
   renderProviderBadge?: (provider: string) => ReactNode
@@ -148,6 +163,18 @@ export interface AgentSessionControlsProps {
   /** Called when the model list opens or closes, so a host can load its catalog on first open. */
   onModelPickerOpenChange?: (open: boolean) => void
   className?: string
+}
+
+/** One way of working that a single harness has: a row of `harnessModes` in `@tangle-network/agent-interface`. */
+export interface SessionMode {
+  readonly id: string
+  readonly harness: string
+  readonly label: string
+  readonly description: string
+  /** The mode is this thinking level of its harness. */
+  readonly level?: string
+  /** The harness sets its own thinking while the mode is on. */
+  readonly setsThinking: boolean
 }
 
 /**
@@ -165,27 +192,54 @@ function useCoherentHandlers(props: AgentSessionControlsProps) {
   // A harness switch never lands on a model that cannot be served.
   const canonicalIds = useMemo(() => models.filter(isModelAvailable).map((m) => m.id), [models])
   const harnessLocked = harnessLockReason !== undefined
+  // A mode stays on only while its harness and a model it takes are chosen.
+  const settleMode = (nextHarness: Harness, nextModel: string) => {
+    if (props.mode && !props.modesFor?.(nextModel).some(row => row.id === props.mode && row.harness === nextHarness)) {
+      props.onModeChange?.(undefined)
+    }
+  }
 
   const onModel = (next: string) => {
     onModelChange(next)
-    if (harnessLocked || props.harnessOffer) return
-    const nextHarness = snapHarnessToModel(harness, next)
+    const nextHarness = harnessLocked || props.harnessOffer ? harness : snapHarnessToModel(harness, next)
     if (nextHarness !== harness) onHarnessChange(nextHarness)
+    settleMode(nextHarness, next)
   }
 
   const onHarness = (next: Harness) => {
     if (harnessLocked) return
     if (props.harnessOffer) {
       const option = props.harnessOffer[next]
-      if (option && !option.unavailableReason) onHarnessChange(next)
+      if (option && !option.unavailableReason) {
+        onHarnessChange(next)
+        settleMode(next, model)
+      }
       return
     }
     onHarnessChange(next)
     const snapped = snapModelToHarness(next, model, canonicalIds)
     if (snapped !== model) onModelChange(snapped)
+    settleMode(next, snapped)
   }
 
-  return { onModel, onHarness }
+  // The shared control keeps the wish of a host that keeps none, and would not see a level chosen as a mode.
+  const [ownWish, setOwnWish] = useState<string>()
+  const onWish = (wish: string) => {
+    setOwnWish(wish)
+    props.thinking?.onWishChange?.(wish)
+  }
+
+  const onMode = (row: SessionMode, on: boolean) => {
+    if (on && row.harness !== harness && isHarness(row.harness)) onHarnessChange(row.harness)
+    if (row.level === undefined) props.onModeChange?.(on ? row.id : undefined)
+    else if (on) {
+      onWish(row.level)
+      props.onEffortChange(row.level)
+    }
+  }
+
+  const wish = props.thinking?.wish ?? (props.thinking?.value === undefined ? ownWish : undefined)
+  return { onModel, onHarness, onMode, onWish, wish }
 }
 
 /** The levels the harness and model take, narrowed to the host's own list when it names one. */
@@ -200,16 +254,27 @@ function admittedStops({ effort, effortLevels, harness, harnessOffer }: AgentSes
 
 export function AgentSessionControls(props: AgentSessionControlsProps) {
   const { models, model, harness, harnessOffer, harnessLockReason, agents, thinking } = props
-  const { onModel, onHarness } = useCoherentHandlers(props)
+  const { onModel, onHarness, onMode, onWish, wish } = useCoherentHandlers(props)
   const selected = models.find(row => row.id === model)
   const available = harnessOffer ? Object.keys(harnessOffer).filter(isHarness)
     : (props.availableHarnesses ?? Object.keys(HARNESS_LABELS).filter(isHarness))
       .filter(id => id === harness || isModelCompatibleWithHarness(id, model))
   const harnesses = Array.from(new Set([harness, ...available])).map(value => ({
-    value, label: harnessLabel(value), icon: <HarnessGlyph harness={value} className="h-5 w-5" />,
-    description: harnessLockReason ?? harnessOffer?.[value]?.unavailableReason ?? HARNESS_LABELS[value]?.[1],
-    disabled: harnessLockReason !== undefined || (harnessOffer && !harnessOffer[value]) || !!harnessOffer?.[value]?.unavailableReason,
+    value, label: harnessLabel(value),
+    description: harnessOffer?.[value]?.unavailableReason,
+    disabled: (harnessOffer && !harnessOffer[value]) || !!harnessOffer?.[value]?.unavailableReason,
   }))
+  const modes = (props.modesFor?.(model) ?? []).flatMap((row): ComposerMode[] => {
+    const own = row.harness === harness
+    // Its harness draws a mode that is a thinking level on the scale.
+    if (own ? row.level !== undefined : harnessLockReason !== undefined) return []
+    const target = harnesses.find(option => option.value === row.harness)
+    if (!own && (!target || target.disabled || props.showHarness === false)) return []
+    return [{ id: row.id, label: row.label, on: own && props.mode === row.id, setsThinking: row.setsThinking,
+      description: !own && props.modeMoveNote ? `${row.description}. ${props.modeMoveNote}.` : row.description,
+      agent: own ? undefined : { value: row.harness, label: harnessLabel(row.harness as Harness) },
+      onChange: on => onMode(row, on) }]
+  })
   const options = useMemo(() => composerModelOptions(models, model, props.renderProviderBadge), [models, model, props.renderProviderBadge])
   // An offer resolves account-specific model IDs itself, so the ID says nothing about the harness.
   const thinkingModel = { ...(harnessOffer ? {} : { id: model }), supportsReasoning: selected?.supportsReasoning ?? true, efforts: selected?.reasoningEfforts }
@@ -224,12 +289,12 @@ export function AgentSessionControls(props: AgentSessionControlsProps) {
       modelPicker={hostMenu ? <ModelPicker models={models} value={model} onChange={onModel}
         groups={props.modelGroups} footer={props.modelFooter} loading={props.modelsLoading}
         onOpenChange={props.onModelPickerOpenChange} renderProviderBadge={props.renderProviderBadge} />
-        : <ComposerModelPicker {...options} value={model} onChange={onModel} />}
-      runsOnPicker={props.showHarness === false ? undefined : <ChoicePicker aria-label={`Runs on ${harnessLabel(harness)}`}
-        variant={props.variant ?? 'quiet'} lockReason={harnessLockReason} value={harness} options={harnesses}
-        onChange={value => { if (isHarness(value)) onHarness(value) }} />}
+        : <ComposerModelPicker {...options} value={model} onChange={onModel} note={props.modelNote} />}
+      harness={props.showHarness === false ? undefined : { value: harness, options: harnesses,
+        note: props.harnessNote, lockReason: harnessLockReason, onChange: value => { if (isHarness(value)) onHarness(value) } }}
+      modes={modes}
       thinking={{ defaultWish: props.effort, harness, harnessLabel: harnessLabel(harness),
-        model: thinkingModel, ...thinking, stops: admittedStops(props, thinkingModel),
+        model: thinkingModel, ...thinking, wish, onWishChange: onWish, stops: admittedStops(props, thinkingModel),
         onChange: effective => {
           thinking?.onChange?.(effective)
           if (effective !== undefined && effective !== props.effort) props.onEffortChange(effective)
