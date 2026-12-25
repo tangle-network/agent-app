@@ -643,6 +643,10 @@ export function assistantReducer(
           },
         });
       }
+      const messages = capMessages(action.messages);
+      // Cards wait until the answer is there. Answering one adds a note to this
+      // transcript, which the next restore would overwrite.
+      if (action.answering) return { ...state, messages, status: "streaming" };
       // Restore the transcript AND any unconfirmed proposals — a card is
       // otherwise client-ephemeral, so without this the user loses the ability to
       // confirm a pending action on reload. A restored proposal puts the
@@ -650,13 +654,9 @@ export function assistantReducer(
       // composer stays gated until it's resolved.
       return {
         ...state,
-        messages: capMessages(action.messages),
+        messages,
         pendingProposals: action.proposals,
-        status: action.answering
-          ? "streaming"
-          : action.proposals.length > 0
-            ? "awaiting_confirm"
-            : "idle",
+        status: action.proposals.length > 0 ? "awaiting_confirm" : "idle",
       };
     }
 
@@ -673,13 +673,10 @@ export function assistantReducer(
       // must NOT run against it; it starts a fresh thread instead. Guarded like
       // restore_history so a late failure can't reset a conversation that has
       // since moved on (a started turn / new chat / switched account).
-      if (
-        state.ownerId !== action.ownerId ||
-        state.threadId !== action.threadId ||
-        state.status !== "idle" ||
-        state.messages.length > 0
-      ) {
-        return state;
+      if (!takesServerHistory(state, action)) return state;
+      // A restored question is on screen, so it stays; only the wait ends.
+      if (awaitsRestoredAnswer(state)) {
+        return { ...state, status: "idle", error: action.error };
       }
       return { ...startOver(state), error: action.error };
 

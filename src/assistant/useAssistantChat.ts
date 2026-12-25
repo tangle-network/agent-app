@@ -8,7 +8,7 @@ import type { AssistantStreamEvent } from "./types";
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { AssistantClientInputError } from "./client";
+import { AssistantClientInputError, type CancelResult } from "./client";
 import { useAssistantClient } from "./client-context";
 import {
   clearDrafts,
@@ -107,6 +107,8 @@ function dropReturnedCopy(event: PageTransitionEvent): void {
 
 /** How long to wait before asking again for a reply still being written. */
 const ANSWER_POLL_MS = 2_000;
+/** Failed asks in a row before giving up: 30 s, longer than a deploy's gap. */
+const ANSWER_POLL_MISSES = 15;
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
@@ -328,8 +330,12 @@ export function useAssistantChat(
 
   const startChatStream = useCallback(
     (text: string, deliveryMode: AssistantDeliveryMode | undefined, model: string | undefined,
-      threadId: string | undefined) => startAssistantChatStream(text, deliveryMode, model, threadId,
-      { dispatch, streamSeqRef, abortRef, sendingRef, clientRef, contextRef, refusedRef, payingRef }),
+      threadId: string | undefined) => {
+      // A send overtakes a history that is still loading, which would be ignored.
+      historyAbortRef.current?.abort();
+      startAssistantChatStream(text, deliveryMode, model, threadId,
+        { dispatch, streamSeqRef, abortRef, sendingRef, clientRef, contextRef, refusedRef, payingRef });
+    },
     [],
   );
 
@@ -385,10 +391,12 @@ export function useAssistantChat(
   // user's key.
   useEffect(() => persistAssistantChatSelection({ state, userIdRef, selectedModelRef }), [state.ownerId, state.threadId, state.status]);
 
-  // Abort any in-flight stream on unmount so a closed panel stops billing.
+  // Abort any in-flight stream on unmount so a closed panel stops billing, and
+  // any history load, which can be waiting for an answer.
   useEffect(() => {
     return () => {
       abortActiveStream();
+      historyAbortRef.current?.abort();
       clearPendingQueuedSend();
     };
   }, [abortActiveStream, clearPendingQueuedSend]);
@@ -418,7 +426,8 @@ export function useAssistantChat(
   const confirm = useCallback((proposal: PendingProposal) => confirmAssistantChatProposal(proposal,
     { dispatch, confirmingRef, setConfirmingIds, confirmSeqRef, clientRef, onWorkflowMutationRef, onSettledRef }), []);
 
-  const cancel = useCallback((proposal: PendingProposal) => cancelAssistantChatProposal(proposal, { confirmingRef, clientRef, dispatch }), []);
+  const cancel = useCallback((proposal: PendingProposal) => void cancelAssistantChatProposal(proposal,
+    { dispatch, confirmingRef, setConfirmingIds, confirmSeqRef, clientRef }), []);
 
   const connectRequirement = useCallback(
     (proposal: PendingProposal,
@@ -842,6 +851,7 @@ async function restoreAssistantThreadHistory(client: ReturnType<typeof useAssist
   ownerId: string | null, threadId: string, ac: AbortController,
   dispatch: (action: Parameters<typeof assistantReducer>[1]) => void, onLoadError?: () => void, onSettled?: () => void): Promise<void> {
   let answering = false;
+  let misses = 0;
   do {
     if (answering) await pause(ANSWER_POLL_MS, ac.signal);
     const result = await client.fetchThreadHistory(threadId, ac.signal)
@@ -853,11 +863,16 @@ async function restoreAssistantThreadHistory(client: ReturnType<typeof useAssist
           proposals: result.proposals, answering: result.answering });
       }
       answering = result.answering === true;
+      misses = 0;
     } else if (result.status === "gone") {
       dispatch({ type: "thread_gone", ownerId, threadId });
       answering = false;
     } else if (!answering) {
       onLoadError?.();
+    } else if (++misses === ANSWER_POLL_MISSES) {
+      dispatch({ type: "history_failed", ownerId, threadId, error: { code: "ANSWER_UNREACHABLE",
+        message: "Lost the connection while waiting for that answer. Load the page again to see it." } });
+      answering = false;
     }
     onSettled?.();
   } while (answering);
@@ -963,24 +978,44 @@ function persistAssistantChatSelection({ state, userIdRef,
   }
 
 
-function cancelAssistantChatProposal(proposal: PendingProposal, { confirmingRef, clientRef,
-  dispatch }: { confirmingRef: { current: Set<string> };
-  clientRef: { current: ReturnType<typeof useAssistantClient> }; dispatch: (action: Parameters<typeof assistantReducer>[1]) => void }) {
-    // Once a confirmation is in flight the action is already running server-side
-    // and can't be cancelled — ignore a cancel click that races it, so the
-    // transcript can't show both "cancelled" and the action's success.
-    if (proposal.proposalId && confirmingRef.current.has(proposal.proposalId)) {
-      return;
+async function cancelAssistantChatProposal(proposal: PendingProposal, { dispatch, confirmingRef,
+  setConfirmingIds, confirmSeqRef, clientRef }: { dispatch: (action: Parameters<typeof assistantReducer>[1]) => void;
+  confirmingRef: { current: Set<string> }; setConfirmingIds: (ids: ReadonlySet<string>) => void;
+  confirmSeqRef: { current: number }; clientRef: { current: ReturnType<typeof useAssistantClient> } }) {
+    const pid = proposal.proposalId;
+    // Once an answer is in flight the action may already be running server-side —
+    // ignore a cancel click that races it, so the transcript can't show both
+    // "cancelled" and the action's success.
+    if (pid && confirmingRef.current.has(pid)) return;
+    let result: CancelResult = { ok: true, cancelled: true };
+    if (pid && clientRef.current.cancelProposal) {
+      confirmingRef.current.add(pid);
+      setConfirmingIds(new Set(confirmingRef.current));
+      const seq = confirmSeqRef.current;
+      result = await clientRef.current.cancelProposal(pid).catch(() => ({ ok: false as const }));
+      // Another chat or person has this panel now; the set was cleared with it.
+      if (confirmSeqRef.current !== seq) return;
+      confirmingRef.current.delete(pid);
+      setConfirmingIds(new Set(confirmingRef.current));
     }
-    // Not waited for: nothing runs without a press on the card, so if this fails
-    // the worst is a card that comes back.
-    if (proposal.proposalId) {
-      void clientRef.current.cancelProposal?.(proposal.proposalId).catch(() => {});
+    // The server still holds the card, so it stays here too.
+    if (!result.ok) {
+      dispatch({
+        type: "proposal_retry_failed",
+        callId: proposal.callId,
+        message: "The cancel didn't go through, so this is still open. Try again.",
+      });
+      return;
     }
     dispatch({
       type: "proposal_resolved",
       callId: proposal.callId,
-      status: { ...statusMessage("Cancelled. Nothing changed."), quiet: true },
+      status: {
+        ...statusMessage(result.cancelled
+          ? "Cancelled. Nothing changed."
+          : "This card was already answered, or its time ran out."),
+        quiet: true,
+      },
       error: null,
     });
   }

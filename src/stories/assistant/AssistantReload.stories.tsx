@@ -87,6 +87,7 @@ const outlivingClient: AssistantClient = {
   async cancelProposal() {
     const turn = load()
     if (turn) save({ ...turn, card: false })
+    return { ok: true, cancelled: turn?.card === true }
   },
 }
 

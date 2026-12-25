@@ -548,6 +548,34 @@ describe("fetchThreads", () => {
   });
 });
 
+describe("headers a host has to look up first", () => {
+  it("are waited for, and a failed look-up is a failed request", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ threads: [] }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const signedIn = createAssistantClient({
+      baseUrl: "/api/v1/assistant",
+      headers: async () => ({ "X-Session": "s1" }),
+    });
+    expect(await signedIn.fetchThreads()).toEqual([]);
+    expect(fetchMock.mock.calls[0]![1].headers).toEqual({ "X-Session": "s1" });
+
+    const signedOut = createAssistantClient({
+      baseUrl: "/api/v1/assistant",
+      headers: () => Promise.reject(new Error("Session changed.")),
+    });
+    expect(await signedOut.fetchThreads()).toBeNull();
+    expect(await signedOut.fetchThreadHistory("t1")).toEqual({ status: "error" });
+    expect(await signedOut.cancelProposal!("p1")).toEqual({ ok: false });
+    expect(await signedOut.confirmProposal("p1")).toEqual({
+      ok: false,
+      error: "Session changed.",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("fetchThreadHistory", () => {
   it("restores messages and proposals, dropping malformed requirement elements", async () => {
     vi.stubGlobal(

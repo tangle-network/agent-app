@@ -5,7 +5,7 @@
  * a deletion takes two answers, and what the action returned reaches the person
  * and the page.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistantDock, type AssistantDockProps } from "./AssistantDock";
 import { createAssistantClient } from "./client";
@@ -14,12 +14,12 @@ import { AssistantLauncherProvider } from "./launcher";
 
 const live = createAssistantClient({ baseUrl: "/api/v1/assistant" });
 
-/** Answer the chat with one proposal and every approval with `result`. */
+/** Answer the chat with one proposal, and its approval or cancel with `result`. */
 function serve(proposal: Record<string, unknown>, result: Response) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      if (url.endsWith("/tools/execute")) return result.clone();
+      if (/\/tools\/(execute|cancel)$/.test(url)) return result.clone();
       if (!url.endsWith("/chat")) return new Response("{}", { status: 503 });
       const event = (name: string, data: unknown) =>
         `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -164,19 +164,45 @@ describe("approving what the assistant proposes", () => {
     await waitFor(() => expect(key.type).toBe("text"));
   });
 
-  it("tells the server about a cancelled card, and claims no success", async () => {
+  it.each([
+    {
+      server: "took the cancel",
+      reply: Response.json({ success: true, cancelled: true }),
+      says: "Cancelled. Nothing changed.",
+      open: false,
+    },
+    {
+      server: "had the card answered elsewhere",
+      reply: Response.json({ success: true, cancelled: false }),
+      says: "This card was already answered, or its time ran out.",
+      open: false,
+    },
+    {
+      server: "is too old to know of cancels",
+      reply: new Response("{}", { status: 404 }),
+      says: "Cancelled. Nothing changed.",
+      open: false,
+    },
+    {
+      server: "did not answer",
+      reply: new Response("{}", { status: 503 }),
+      says: "The cancel didn't go through, so this is still open. Try again.",
+      open: true,
+    },
+  ])("cancels a card when the server $server", async ({ reply, says, open }) => {
     serve(
       {
         name: "stop_sandbox",
         args: { id: "sbx_1" },
         display: { title: "Stop checkout-api", confirmLabel: "Stop" },
       },
-      Response.json({ success: true }),
+      reply,
     );
     ask();
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-    const note = await screen.findByText("Cancelled. Nothing changed.");
+    const note = await screen.findByText(says);
     expect(note.className).not.toContain("success");
+    expect(screen.queryAllByRole("button", { name: "Stop" })).toHaveLength(open ? 1 : 0);
     expect(approvals()).toHaveLength(0);
     const cancels = vi
       .mocked(fetch)
@@ -187,13 +213,15 @@ describe("approving what the assistant proposes", () => {
 
 describe("loading the page again while an answer is being written", () => {
   /** A turn whose reply stays unfinished, and a history that answers from
-   *  `turns`, one per request, the last one again and again. */
-  function serveHistory(turns: object[]) {
+   *  `turns`, one per request, the last one again and again. Null is a request
+   *  that fails. */
+  function serveHistory(turns: Array<object | null>) {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
         if (url.endsWith("/messages")) {
-          return Response.json(turns.length > 1 ? turns.shift() : turns[0]);
+          const turn = turns.length > 1 ? turns.shift() : turns[0];
+          return turn ? Response.json(turn) : new Response("{}", { status: 503 });
         }
         if (!url.endsWith("/chat")) return new Response("{}", { status: 503 });
         return new Response(
@@ -213,12 +241,20 @@ describe("loading the page again while an answer is being written", () => {
   const question = { id: "r1:u", role: "user", text: "Do it" };
   const wide = window.innerWidth;
   // On a phone the panel is closed after every load, so each test opens it.
+  // The clock runs by itself and can be moved on over the waits between asks.
   beforeEach(() => {
     window.innerWidth = 390;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
   });
   afterEach(() => {
     window.innerWidth = wide;
+    vi.useRealTimers();
   });
+  const later = (seconds: number) =>
+    act(() => vi.advanceTimersByTimeAsync(seconds * 1_000));
+  const asks = () =>
+    vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith("/messages"))
+      .length;
 
   /** Ask, then load the page again once the browser knows the chat. */
   async function askAndReload() {
@@ -231,19 +267,33 @@ describe("loading the page again while an answer is being written", () => {
     expect(await screen.findByText("Do it")).toBeTruthy();
   }
 
-  it("shows the question at once, then its answer", async () => {
+  it("shows the question at once, then its answer, and an open card with it", async () => {
+    const proposals = [
+      {
+        proposalId: "p1",
+        callId: "c1",
+        name: "stop_sandbox",
+        args: {},
+        display: { title: "Stop checkout-api", confirmLabel: "Stop" },
+      },
+    ];
     serveHistory([
-      { messages: [question], answering: true },
+      { messages: [question], proposals, answering: true },
+      null,
       {
         messages: [question, { id: "r1:a", role: "assistant", text: "It cost $0.98." }],
+        proposals,
         answering: false,
       },
     ]);
     await askAndReload();
-    expect(screen.queryByText("It cost $0.98.")).toBeNull();
-    expect(
-      await screen.findByText("It cost $0.98.", {}, { timeout: 4_000 }),
-    ).toBeTruthy();
+    expect(screen.queryByText("Stop checkout-api")).toBeNull();
+    await later(5);
+    expect(screen.getByText("It cost $0.98.")).toBeTruthy();
+    expect(screen.getByText("Stop checkout-api")).toBeTruthy();
+    expect(asks()).toBe(3);
+    await later(10);
+    expect(asks()).toBe(3);
   });
 
   it("gives the words back when the answer never came", async () => {
@@ -252,10 +302,29 @@ describe("loading the page again while an answer is being written", () => {
       { messages: [], answering: false },
     ]);
     await askAndReload();
-    expect(
-      await screen.findByText(/That answer didn't finish/, {}, { timeout: 4_000 }),
-    ).toBeTruthy();
+    await later(3);
+    expect(screen.getByText(/That answer didn't finish/)).toBeTruthy();
     const box = screen.getByLabelText("Message input") as HTMLTextAreaElement;
     expect(box.value).toBe("Do it");
+  });
+
+  it("stops asking, and says so, when the server stays away", async () => {
+    serveHistory([{ messages: [question], answering: true }, null]);
+    await askAndReload();
+    await later(40);
+    expect(screen.getByText(/Lost the connection while waiting/)).toBeTruthy();
+    expect(screen.getByText("Do it")).toBeTruthy();
+    const before = asks();
+    await later(20);
+    expect(asks()).toBe(before);
+  });
+
+  it("stops asking once the panel is gone", async () => {
+    serveHistory([{ messages: [question], answering: true }]);
+    await askAndReload();
+    cleanup();
+    const before = asks();
+    await later(10);
+    expect(asks()).toBe(before);
   });
 });
