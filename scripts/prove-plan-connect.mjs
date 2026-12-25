@@ -358,8 +358,9 @@ const cases = [
     await shot('row')
   }],
   ['a double click', {}, async ({ page, row, popup, backend }) => {
-    await popup(() => row('codex').getByRole('button', { name: 'Connect ChatGPT' }).dblclick())
-    await expect(row('codex').locator('code')).toBeVisible()
+    // On the third line: the row above moves another tile under the pointer.
+    await popup(() => row('gemini').getByRole('button', { name: 'Connect Gemini' }).dblclick())
+    await expect(row('gemini').locator('code')).toBeVisible()
     assert.deepEqual(backend.requests.filter(line => /^(?:POST|DELETE)/.test(line)), ['POST /sign-ins'], 'the second half of a double click started or ended something')
     await expect(page.locator('[data-active=true]')).toHaveCount(1)
   }],
