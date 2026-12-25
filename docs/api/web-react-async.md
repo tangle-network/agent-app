@@ -4,7 +4,7 @@
 
 Source: `src/web-react/async/index.ts`
 
-35 exports.
+42 exports.
 
 ### `AsyncEmptyAction`
 
@@ -91,7 +91,7 @@ interface AsyncRetryable
 `function` — Renders the branch the state is actually in.
 
 ```ts
-<T>({ state, children, empty, renderLoading, renderError, renderIdle, loadingLabel, retryLabel, className, }: AsyncView…
+<T>({ state, children, empty, renderLoading, renderError, couldNotRead, renderIdle, loadingLabel, retryLabel, className…
 ```
 
 ### `AsyncViewProps`
@@ -100,6 +100,14 @@ interface AsyncRetryable
 
 ```ts
 interface AsyncViewProps
+```
+
+### `canRepairRead`
+
+`function` — Whether reading again without being asked can help.
+
+```ts
+({ status, code }: ReadFailure, tries: number) => boolean
 ```
 
 ### `CONFIRMED_WRITE`
@@ -156,6 +164,22 @@ interface ConfirmedMutation
 
 ```ts
 (value: unknown) => boolean
+```
+
+### `FailedRead`
+
+`function` — The one notice for a read that failed: what could not be read, why, what happens next, and Try again.
+
+```ts
+({ failure, children, retry, repair, place, onTryAgain, reason, repairingLabel, actions, className, }: FailedReadProps)…
+```
+
+### `FailedReadProps`
+
+`interface`
+
+```ts
+interface FailedReadProps
 ```
 
 ### `isConfirmedWrite`
@@ -222,12 +246,44 @@ interface MutationStatusLabels
 interface MutationStatusProps
 ```
 
+### `readFailure`
+
+`function` — Reads the facts off anything a load threw.
+
+```ts
+(cause: unknown, path: string) => ReadFailure
+```
+
+### `ReadFailure`
+
+`interface` — Never holds the answer's own text.
+
+```ts
+interface ReadFailure
+```
+
+### `readFailureReason`
+
+`function` — The reason in plain words, or nothing where the record gives none a person could use.
+
+```ts
+({ status, code }: ReadFailure) => string | undefined
+```
+
 ### `readOkJson`
 
 `function` — `requireOk` + `response.json()`.
 
 ```ts
 { (response: Response): Promise<unknown>; <T>(response: Response, parse: (data: unknown) => T): Promise<T>; }
+```
+
+### `readRepairWait`
+
+`function` — How long to wait before reading again after `tries` failures in a row, or undefined when reading again cannot help.
+
+```ts
+(failure: ReadFailure, tries: number) => number | undefined
 ```
 
 ### `rejectWrite`
