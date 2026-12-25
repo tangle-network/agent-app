@@ -1671,7 +1671,7 @@
         {
           "name": "AssistantPanelToggle",
           "kind": "function",
-          "signature": "({ open: openOverride, onToggle, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => Element",
+          "signature": "({ open: openOverride, onToggle, onPoint, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => E…",
           "doc": null
         },
         {
@@ -22637,7 +22637,7 @@
         {
           "name": "continuePlanWindow",
           "kind": "function",
-          "signature": "(show: (words: string, code?: string | undefined) => void) => () => void",
+          "signature": "(show: (words: string, code?: string | undefined, again?: (() => void) | undefined) => void) => () => void",
           "doc": "For the page an app's own consent returns to, inside the small window: waits for the vendor's address from the page behind it, copies the vendor's code when there is one, and goes there."
         },
         {

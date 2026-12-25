@@ -102,10 +102,19 @@ const server = createServer(async (request, response) => {
       response.writeHead(200, { 'content-type': 'application/json' })
       return response.end(JSON.stringify(await held.backend.apps.read(id)))
     }
-    // A read that is lost on its way: the connection stays open and nothing comes.
-    if (held.losesRead && request.method === 'GET' && rest) { held.losesRead = false; return }
+    if (request.method === 'GET' && rest) {
+      held.reading = (held.reading ?? 0) + 1
+      held.mostReads = Math.max(held.mostReads ?? 0, held.reading)
+      response.on('close', () => { held.reading-- })
+    }
     const answer = await held.backend.handle(rest, { method: request.method, body: text || undefined })
     const sent = await answer.text()
+    // The server did it and its answer is lost on the way: the connection stays open and nothing comes, until `late` sends something.
+    if (held.loses === request.method && rest) {
+      held.loses = undefined
+      held.late = (late = sent) => { response.writeHead(200, { 'content-type': 'application/json' }); response.end(late) }
+      return
+    }
     // A slow network: what was read before an answer arrives after it.
     if (held.slowReads && request.method === 'GET' && rest) await new Promise(resolve => setTimeout(resolve, held.slowReads))
     response.writeHead(answer.status, { 'content-type': 'application/json' })
@@ -305,9 +314,12 @@ const cases = [
     const reads = backend.requests.length
     await expect.poll(() => backend.requests.length, { timeout: 10_000 }).toBeGreaterThan(reads + 1)
     await expect(row('codex').getByRole('button', { name: 'Try again' })).toBeVisible()
+    assert.ok(await opened.evaluate(() => innerWidth) <= 520, 'a phone draws the window as wide as a desk')
+    const hung = backend.requests.map(line => /^GET \/sign-ins\/(\w+)$/.exec(line)?.[1]).find(Boolean), before = backend.requests.length
     await press((width === 1440 ? opened : row('codex')).getByRole('button', { name: 'Try again' }))
-    // The same window goes on, and the one that hung is ended before the next is started.
+    // The same window goes on, and the one that hung is ended before the next is started. Nobody asks for it again.
     await opened.waitForURL(vendorOrigin + '/**')
+    assert.ok(!opened.url().includes(hung) && !backend.requests.slice(before).includes('GET /sign-ins/' + hung), 'the sign-in that hung is still followed')
     assert.equal(context.pages().length, 2, 'a second window was opened')
     assert.deepEqual(backend.requests.filter(line => !line.startsWith('GET')).map(line => line.replace(/signin_\d+/, 'ID')), ['POST /sign-ins', 'DELETE /sign-ins/ID', 'POST /sign-ins'])
     await expect(row('codex')).toContainText('Paste it in the window.')
@@ -322,10 +334,27 @@ const cases = [
     await expect(again).toBeVisible({ timeout: 17_000 })
     await (await popup(() => press(again))).waitForURL(vendorOrigin + '/**')
   }],
-  // One read never comes back. The next one is asked all the same, and nobody has to press anything.
-  ['a read is lost', { setup: (_, held) => { held.losesRead = true } }, async ({ row, press, popup }) => {
+  // One read never comes back. The next one is asked all the same, one at a time, and nobody has to press anything.
+  ['a read is lost', { setup: (_, held) => { held.loses = 'GET' } }, async ({ page, row, press, popup, backend, held }) => {
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
     await opened.waitForURL(vendorOrigin + '/**', { timeout: 15_000 })
+    // Its answer comes after all, and says something else. The row goes by what it asked last.
+    held.late(JSON.stringify({ id: 'signin_late', provider: 'claude-subscription', state: 'connected', connection: { id: 'plan_late' } }))
+    const reads = backend.requests.length
+    await expect.poll(() => backend.requests.length, { timeout: 10_000 }).toBeGreaterThan(reads + 1)
+    await expect(row('claude-subscription')).toContainText('Approve it in the window, then copy the code it shows.')
+    await expect(page.getByRole('button', { name: 'Disconnect Claude' })).toHaveCount(0)
+    assert.equal(held.mostReads, 1, 'reads pile up')
+  }],
+  // The server starts the sign-in and its answer is lost. The next try is answered with the same one, which the late answer must not end.
+  ['a start is lost', { setup: (_, held) => { held.loses = 'POST' } }, async ({ row, press, popup, backend, held }) => {
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await press(opened.getByRole('button', { name: 'Try again' }))
+    await opened.waitForURL(vendorOrigin + '/**')
+    held.late()
+    await approve(opened)
+    await connected(row('codex'), 'ChatGPT')
+    assert.deepEqual(backend.requests.filter(line => !line.startsWith('GET')), ['POST /sign-ins', 'POST /sign-ins'])
   }],
   ['window blocked', { setup: context => context.addInitScript(() => { window.open = () => null }) }, async ({ row, press, shot }) => {
     await press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' }))
