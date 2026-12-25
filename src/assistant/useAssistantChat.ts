@@ -853,7 +853,6 @@ async function restoreAssistantThreadHistory(client: ReturnType<typeof useAssist
   let answering = false;
   let misses = 0;
   do {
-    if (answering) await pause(ANSWER_POLL_MS, ac.signal);
     const result = await client.fetchThreadHistory(threadId, ac.signal)
       .catch(() => ({ status: "error" as const }));
     if (ac.signal.aborted) return;
@@ -875,7 +874,8 @@ async function restoreAssistantThreadHistory(client: ReturnType<typeof useAssist
       answering = false;
     }
     onSettled?.();
-  } while (answering);
+    if (answering) await pause(ANSWER_POLL_MS, ac.signal);
+  } while (answering && !ac.signal.aborted);
 }
 
 
