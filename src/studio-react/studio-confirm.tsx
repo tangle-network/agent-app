@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { ConfirmDialog } from '../vault/ConfirmDialog'
+import { ConfirmDialog } from '../web-react/confirm-dialog'
 
 export interface StudioConfirmDialogProps {
   open: boolean

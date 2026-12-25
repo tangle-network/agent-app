@@ -20,7 +20,7 @@ import { retryVaultTreeRefresh, completeVaultPendingOpen, finishVaultPendingOpen
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { VaultTree } from '@tangle-network/sandbox-ui/vault-tree'
-import { ConfirmDialog } from './ConfirmDialog'
+import { ConfirmDialog } from '../web-react/confirm-dialog'
 import { SourceEditor } from './SourceEditor'
 import { VaultHistoryPanel } from './VaultHistoryPanel'
 import { VaultContentResults } from './VaultContentResults'
