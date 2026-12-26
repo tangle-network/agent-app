@@ -1,4 +1,5 @@
 // A page whose code is lost on the way opens anyway, and nothing typed is lost over it.
+// The page's build names its file twice at first, once to preload it and once to import it, so its first two requests are one try.
 // Run against a static Storybook build: pnpm build-storybook && node tests/browser/lost-file.mjs
 import * as playwright from 'playwright'
 import { spawn } from 'node:child_process'
@@ -38,18 +39,18 @@ try {
     }
     const cases = {
       async 'a file lost once'() {
-        const { later, seen, kept, failed } = await open({ typed: true, lose: (n) => n === 1 && drop })
+        const { later, seen, kept, failed } = await open({ typed: true, lose: (n) => n <= 2 && drop })
         await later.waitFor({ timeout: 10_000 })
         assert.equal(await failed.count(), 0)
         assert.equal(seen.documents, 1)
         await kept()
       },
       async 'a site that refuses for a while'() {
-        const { page, later, seen, kept, failed } = await open({ typed: true, lose: (n) => n <= 3 && refuse })
+        const { page, later, seen, kept, failed } = await open({ typed: true, lose: (n) => n <= 4 && refuse })
         await page.getByText('Still loading…').waitFor({ timeout: 6_000 })
         await later.waitFor({ timeout: 40_000 })
         assert.equal(await failed.count(), 0)
-        assert.deepEqual(seen, { asked: 4, documents: 1 })
+        assert.deepEqual(seen, { asked: 5, documents: 1 })
         await kept()
       },
       async 'a file lost each time, then a try by hand'() {
@@ -86,7 +87,7 @@ try {
         await page.getByText('The page that came later').waitFor()
         await page.waitForTimeout(3_000)
         assert.equal(seen.documents, 2, `${name}: the page loads again once`)
-        if (name !== 'webkit') assert.deepEqual(asks, [1, 2], 'a file that is gone is asked for once by each page')
+        if (name !== 'webkit' || answer === document) assert.deepEqual(asks, [1, 1, 2], 'a file that is gone is tried once')
       }
       cases[`a file ${what}, with words typed`] = async () => {
         const { page, seen, failed, kept } = await open({ typed: true, lose: () => answer })

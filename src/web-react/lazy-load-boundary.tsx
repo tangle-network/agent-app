@@ -33,7 +33,7 @@ const ROUTE_RELOAD_KEY = 'agent-app:route-chunk-reload-at'
 const ROUTE_RELOAD_WINDOW_MS = 60_000
 const ROUTE_RELOAD_PARAM = '__agent_app_route_reload'
 const CHUNK_LOAD_FAILURE =
-  /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|loading chunk .* failed|failed to load module script/i
+  /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|loading chunk .* failed|failed to load module script|is not a valid javascript mime type/i
 
 function failedStylesheet(error: unknown): boolean {
   return error instanceof Error && error.message.startsWith('Unable to preload CSS for ')
@@ -69,7 +69,10 @@ function pause(ms: number): Promise<void> {
 /** Whether the file has left the site, as after a release: the site answers 404, or sends its page in the file's place. An
  * import says only that it failed. Safari does not name the file either, and then the answer is no. */
 async function isGone(error: unknown): Promise<boolean> {
-  const file = /(?:https?:\/)?\/\S+$/.exec(String((error as Error).message))?.[0]
+  const message = String((error as Error).message)
+  // Safari's words for a page in a script's place.
+  if (/mime type/i.test(message)) return true
+  const file = /(?:https?:\/)?\/\S+$/.exec(message)?.[0]
   if (!file) return false
   const answer = await fetch(new URL(file, window.location.href), { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5_000) })
     .catch(() => null)
