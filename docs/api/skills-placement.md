@@ -35,7 +35,7 @@ interface ComposeSkillsForHarnessInput
 `function` — Resolve the cwd-relative skill dir `resources.skills` refs materialize into on `harness` — via the platform's `skillDirForHarness`.
 
 ```ts
-(harness: Harness) => string | null
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `SkillEntry`
@@ -59,7 +59,7 @@ interface SkillSupportFile
 `function` — Inline file mounts placing a skill's support files beside its entry on `harness`: `<skillDir>/<skillId>/<path>`.
 
 ```ts
-(harness: Harness, skillId: string, files: readonly SkillSupportFile[], options?: Pick<SkillSupportFileOptions, "resour…
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `SkillSupportFileOptions`
@@ -75,7 +75,7 @@ interface SkillSupportFileOptions
 `function` — Filter `harnesses` down to those with no mounted skill dir (deduped, first-seen order preserved) — the set that must fall back to `inline` delivery, or that a caller should warn about before offering…
 
 ```ts
-(harnesses: Iterable<Harness>) => Harness[]
+(harnesses: Iterable<"claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "her…
 ```
 
 ### `withSkillSupportFiles`
@@ -83,5 +83,5 @@ interface SkillSupportFileOptions
 `function` — Attach a skill's support files to `profile` for `harness`, idempotently.
 
 ```ts
-<P extends { resources?: AgentProfile["resources"]; }>(profile: P, harness: Harness, skillId: string, files: readonly S…
+<P extends { resources?: AgentProfile["resources"]; }>(profile: P, harness: "claude-code" | "nanoclaw" | "codex" | "ope…
 ```

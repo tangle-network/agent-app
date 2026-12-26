@@ -3,6 +3,7 @@ import { createRouterGeneration } from '../media/router-generation'
 import type { VoiceProvider, VoiceTranscript, VoiceAudio } from './types'
 
 export * from './types'
+export * from './call'
 
 export interface RouterVoiceProviderOptions {
   client: RouterMediaClient

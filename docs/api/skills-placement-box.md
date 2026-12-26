@@ -11,7 +11,7 @@ Source: `src/skills-placement/box.ts`
 `function` — Build the product's skill placer.
 
 ```ts
-(config: ProfileSkillPlacerConfig) => { placeProfileSkillsOnBox: (box: SandboxInstance, harness: Harness, refs: readonl…
+(config: ProfileSkillPlacerConfig) => { placeProfileSkillsOnBox: (box: SandboxInstance, harness: "claude-code" | "nanoc…
 ```
 
 ### `ProfileSkillPlacerConfig`
