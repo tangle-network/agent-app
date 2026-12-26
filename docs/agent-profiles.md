@@ -142,7 +142,7 @@ Where the vendor gives the person a code to bring back, the window says so befor
 
 A phone can stop the page behind the window. The window then asks the sign-in routes itself and goes on alone, also when that page was closed. It asks only while the page says nothing. It repeats the press at most twice, within a minute, and only while nobody has heard of the sign-in the press began, so your `POST /sign-ins` must answer a repeat with the sign-in that is open. It never starts one that was given up or has ended, and it has no address a link could open. With a `request` of your own, pass `windowRequest` with the credentials, mode and headers those routes need. Without it the window waits for the page.
 
-Where a sign-in needs credit, pass `creditHref`. The row and the window then say so with a link there, for `next: 'credit'` or a refusal that names credit or a funded balance.
+Where a sign-in needs credit, pass `creditHref`. The row and the window then say so with a link there, for a problem with `code: 'CREDIT_EXHAUSTED'` or `next: 'credit'`. A refusal without either counts when its sentence names credit or a funded balance.
 
 A sign-in that is still `opening` after 15 seconds says so in its row and in the window, each with a "Try again" button. It ends that sign-in and starts a new one in the same window. On your consent's last page `show(words, code, again)` gets `again` then: draw a button that calls it. A read of an opening sign-in that hangs for 10 seconds is given up and asked again.
 
