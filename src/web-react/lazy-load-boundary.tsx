@@ -94,10 +94,22 @@ async function patiently<T>(attempt: () => Promise<T>, renew: () => void): Promi
   }
 }
 
-/** Load the stylesheets that failed once more. Vite asks for each only once, so the next import would succeed without them. */
+const lostStyles = new Set<HTMLLinkElement>()
+let watching = false
+/** Vite names one stylesheet that failed, so remember each as the browser reports it. */
+function watchStyles(): void {
+  if (watching || typeof window === 'undefined') return
+  watching = true
+  window.addEventListener('error', ({ target }) => {
+    if (target instanceof HTMLLinkElement && target.rel === 'stylesheet') lostStyles.add(target)
+  }, true)
+}
+
+/** Load the lost stylesheets again. Vite asks for each only once, so the next import would succeed without them. */
 async function restyle(): Promise<void> {
-  const failed = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).filter((link) => !link.sheet && !link.disabled)
-  await Promise.all(failed.map((link) => new Promise<void>((resolve, reject) => {
+  const links = Array.from(lostStyles).filter((link) => link.isConnected)
+  lostStyles.clear()
+  await Promise.all(links.map((link) => new Promise<void>((resolve, reject) => {
     const next = link.cloneNode() as HTMLLinkElement
     next.onload = () => resolve()
     next.onerror = () => reject(new Error(`Unable to preload CSS for ${next.href}`))
@@ -231,6 +243,7 @@ export type LazyRoute<P extends object> = ((props: P) => ReactElement) & { prelo
 export function lazyRoute<P extends object>(load: () => Promise<ComponentType<P>>): LazyRoute<P> {
   let loaded: ComponentType<P> | null = null
   let pending: Promise<ComponentType<P>> | null = null
+  watchStyles()
   let unstyled = false
   const once = () => (pending ??= (unstyled ? restyle().then(load) : load()).then(
     (component) => (loaded = component),

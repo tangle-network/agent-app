@@ -21,10 +21,12 @@ try {
       const context = await browser.newContext({ viewport: { width: 1288, height: 755 } })
       const page = await context.newPage()
       const seen = { asked: 0, documents: 0 }
+      let head
       page.on('request', (request) => { if (request.isNavigationRequest()) seen.documents += 1 })
       await page.route(file, (route) => {
         if (route.request().method() === 'GET') seen.asked += 1
-        const how = lose(seen.asked, seen)
+        const how = route.request().method() === 'GET' ? lose(seen.asked, seen) : head
+        if (how) head = how
         return how ? how(route) : route.continue()
       })
       await page.goto(`http://127.0.0.1:${port}/iframe.html?id=chatcontrols-routechunkboundary--opened-later&viewMode=story`)
@@ -77,13 +79,14 @@ try {
     }
     for (const [what, answer] of [['removed', gone], ['answered with the app’s page', document]]) {
       cases[`a file ${what}, with nothing typed`] = async () => {
-        const { page, seen } = await open({ lose: (_, { documents }) => documents === 1 && answer })
+        const asks = []
+        const { page, seen } = await open({ lose: (_, { documents }) => { asks.push(documents); return documents === 1 && answer } })
         await page.waitForEvent('framenavigated', { timeout: 40_000 })
         await page.getByRole('button', { name: 'Open the page' }).click()
         await page.getByText('The page that came later').waitFor()
         await page.waitForTimeout(3_000)
         assert.equal(seen.documents, 2, `${name}: the page loads again once`)
-        if (name !== 'webkit') assert.equal(seen.asked, 2, `${name}: a file that is gone is asked for once`)
+        if (name !== 'webkit') assert.deepEqual(asks, [1, 2], 'a file that is gone is asked for once by each page')
       }
       cases[`a file ${what}, with words typed`] = async () => {
         const { page, seen, failed, kept } = await open({ typed: true, lose: () => answer })
