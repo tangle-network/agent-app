@@ -1,0 +1,5 @@
+---
+"@tangle-network/agent-app": minor
+---
+
+`/reach` asks a person outside the app for files or answers by private link, email, text, WhatsApp, iMessage or call. One approved request goes out, what comes back is checked and filed, the next step starts once, and every step is an event with times, failures and cost. See `docs/reach.md`. `/crypto` now exports `constantTimeEqual` and `base64UrlEncode`, and `noticeEmail` takes a `language`.
