@@ -62,7 +62,10 @@ plugins: [startupRecovery({ retryRoutes: ['/'] }), react()],
 Serve `agent-app-start.js` and `agent-app-start.css` from the same origin at
 the Vite base path. Keep them outside the immutable asset cache. The opening
 screen works with a self-only script policy. If the independent script is also
-unavailable, the HTML tells the reader how to refresh.
+unavailable, the HTML tells the reader how to refresh. Together they add about
+2.7 kB compressed. If the site's policy allows inline scripts and styles, set
+`inline: true` to put them in the page itself and save both requests. A page of the
+build without the root element stays as it is.
 
 An entry script or first stylesheet that fails on the way is asked for again
 after about 1, 4 and 12 seconds, or once the browser is back online, on every

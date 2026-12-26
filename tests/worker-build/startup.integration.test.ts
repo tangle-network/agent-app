@@ -193,6 +193,29 @@ describe('the Vite startup surface', () => {
     } finally { a.dom.window.close() }
   })
 
+  it('can live in the page itself, and leaves pages without the root alone', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'agent-app-start-'))
+    roots.push(root)
+    writeFileSync(join(root, 'main.js'), 'console.log(1)')
+    const page = (body: string) => `<!doctype html><html><head><title>T</title></head><body>${body}<script type="module" src="/main.js"></script></body></html>`
+    writeFileSync(join(root, 'index.html'), page('<div id="root"></div>'))
+    writeFileSync(join(root, 'vault.html'), page('<main id="vault"></main>'))
+    const result = await build({
+      root, configFile: false, logLevel: 'silent', plugins: [startupRecovery({ inline: true })],
+      build: { write: false, rollupOptions: { input: [join(root, 'index.html'), join(root, 'vault.html')] } },
+    }) as Rolldown.RolldownOutput
+    const read = (name: string) => String(result.output.flatMap(x => x.type === 'asset' && x.fileName === name ? [x.source] : [])[0])
+    expect(result.output.some(x => x.fileName.startsWith('agent-app-start'))).toBe(false)
+    expect(read('vault.html')).not.toContain('agent-app')
+    expect(read('index.html').slice(0, 1024)).toMatch(/<meta charset="utf-8">/i)
+    const dom = new JSDOM(read('index.html'), { url: 'https://app.test/', runScripts: 'dangerously' })
+    try {
+      const { document } = dom.window
+      expect(document.documentElement.hasAttribute('data-starting')).toBe(true)
+      expect(document.getElementById('agent-app-opening')?.textContent).toContain('Opening')
+    } finally { dom.window.close() }
+  })
+
   it('rejects unsafe retry destinations and incomplete custom panels', () => {
     for (const path of ['/auth/callback', '/#/guest', '/invite', '/pilot', '/foo/form', '/post', '/app?code=one', '//other']) {
       expect(() => startupRecovery({ retryRoutes: [path] })).toThrow(/read-only/)

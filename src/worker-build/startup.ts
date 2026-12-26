@@ -12,12 +12,15 @@ export interface StartupRecoveryOptions {
    * Only these routes permit one automatic reload once the entry script cannot be had.
    * Normal query strings always require a manual recovery. Defaults to none. */
   retryRoutes?: readonly string[]
+  /** Write the script and its styles into the page, so a first visit makes no extra request. Only for a site whose
+   * content security policy allows inline scripts and styles. Defaults to two small same-origin files. */
+  inline?: boolean
 }
 
 /** Install a small, independent same-origin loading screen in a Vite HTML build.
  * No changes to the Worker, app entry, CSP, or dependency graph are needed. */
 export function startupRecovery(options: StartupRecoveryOptions = {}): Plugin {
-  const { rootId = 'root', openingId, retryId, retryRoutes = [] } = options
+  const { rootId = 'root', openingId, retryId, retryRoutes = [], inline = false } = options
   if (!!openingId !== !!retryId) throw new Error('Provide both openingId and retryId, or omit both.')
   const panel = openingId ?? 'agent-app-opening'
   const slot = retryId ?? 'agent-app-retry'
@@ -37,23 +40,30 @@ export function startupRecovery(options: StartupRecoveryOptions = {}): Plugin {
       if (!base.startsWith('/') || base.startsWith('//')) throw new Error('Startup needs a same-origin absolute Vite base path.')
     },
     buildStart() {
+      if (inline) return
       this.emitFile({ type: 'asset', fileName: 'agent-app-start.js', source: startup })
       if (!openingId) this.emitFile({ type: 'asset', fileName: 'agent-app-start.css', source: openingStyles(rootId) })
     },
     transformIndexHtml: {
       order: 'post',
-      handler(_html, ctx) {
+      handler(html, ctx) {
+        // A build may hold other pages that this app does not take over.
+        if (!new RegExp(`\\sid=["']?${rootId}["'\\s>]`).test(html)) return []
         const entries = Object.values(ctx.bundle ?? {}).flatMap(chunk =>
           chunk.type === 'chunk' && chunk.isEntry ? [base + chunk.fileName] : [])
-        const tags: HtmlTagDescriptor[] = [{
+        // A browser looks for the character set in the first 1024 bytes only, which the script would fill.
+        const tags: HtmlTagDescriptor[] = inline ? [{ tag: 'meta', injectTo: 'head-prepend', attrs: { charset: 'utf-8' } }] : []
+        tags.push({
           tag: 'script', injectTo: 'head-prepend',
           attrs: {
-            src: base + 'agent-app-start.js', 'data-startup': rootId, 'data-panel': panel, 'data-slot': slot,
+            ...(inline ? {} : { src: base + 'agent-app-start.js' }), 'data-startup': rootId, 'data-panel': panel, 'data-slot': slot,
             'data-routes': retryRoutes.join(' '), 'data-entries': entries.join(' '),
           },
-        }]
+          ...(inline ? { children: startup } : {}),
+        })
         if (!openingId) {
-          tags.push({ tag: 'link', injectTo: 'head-prepend', attrs: { rel: 'stylesheet', href: base + 'agent-app-start.css' } })
+          tags.push(inline ? { tag: 'style', injectTo: 'head-prepend', children: openingStyles(rootId) }
+            : { tag: 'link', injectTo: 'head-prepend', attrs: { rel: 'stylesheet', href: base + 'agent-app-start.css' } })
           tags.push({
             tag: 'div', injectTo: 'body', attrs: { id: panel },
             children: [
@@ -262,4 +272,4 @@ const startup = String.raw`(function () {
   if (document.readyState === 'loading') document.addEventListener('readystatechange', ready, { once: true })
   else ready()
 })()
-`
+`.replace(/^ *(\/\/.*\n)?/gm, '')
