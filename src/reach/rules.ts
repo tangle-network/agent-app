@@ -33,7 +33,8 @@ export function reachAddress(channel: ReachChannel, address: string): string | n
     if (/^\+[1-9]\d{6,14}$/.test(phone)) return phone
     if (channel !== 'imessage') return null
   }
-  return /^[^\s@<>",;]{1,64}@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(text) ? text : null
+  const bare = /<([^<>]+)>$/.exec(text)?.[1] ?? text
+  return /^[^\s@<>",;]{1,64}@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(bare) ? bare : null
 }
 
 function finishWords(input: NewReach, words: string): string {

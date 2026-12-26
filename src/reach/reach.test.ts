@@ -347,7 +347,7 @@ describe('the rules proven in the live app', () => {
     expect(t.answers).toMatchObject([{ received: [{ file: { name: 'a.pdf' } }] }])
 
     const honest = await t.send()
-    expect((await t.reach.receive(text('Dana@example.com', 'Attached\n\nOn Tue, Harbor Tax wrote:\n> stop', { ...mail, requestId: honest.id, verified: true }))).outcome).toBe('filed')
+    expect((await t.reach.receive(text('Dana Ruiz <Dana@example.com>', 'Attached\n\nOn Tue, Harbor Tax wrote:\n> stop', { ...mail, requestId: honest.id, verified: true }))).outcome).toBe('filed')
   })
 
   it('7. a repeated delivery, or a second press, saves once', async () => {
@@ -455,7 +455,9 @@ describe('files', () => {
   it('that fail the safety check are kept apart and never answer', async () => {
     let verdict: 'blocked' | 'unavailable' | 'clean' = 'blocked'
     const t = app({ scan: async () => verdict }), request = await t.send()
-    expect((await t.submit(t.url(), { 'ask-return': ['a.pdf', PDF] })).html).toContain('A safety check blocked it. Send another copy.')
+    const { html } = await t.submit(t.url(), { 'ask-return': ['a.pdf', PDF] })
+    expect(html).toContain('A safety check blocked it. Send another copy.')
+    expect(html).not.toContain('Saved.')
     verdict = 'unavailable'
     await t.submit(t.url(), { 'ask-return': ['b.pdf', PDF] })
     expect((await t.state(request)).state).toBe('opened')

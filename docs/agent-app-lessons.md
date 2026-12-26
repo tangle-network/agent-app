@@ -171,7 +171,7 @@ The target is at most 150 lines of lane code per app.
 
 ### People outside the app
 
-From the construction app. Test files named here are in its repository under `src/production/`.
+From the construction app. Test files named here are in its repository under `src/production/`. New work gets most of these from [`/reach`](reach.md), whose own tests cover them.
 
 | Lesson | Taught by | Enforced by |
 | --- | --- | --- |

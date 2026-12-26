@@ -126,7 +126,7 @@ ${unsent.length ? `<p class="note bad" role="alert">${t('What you just sent did 
   }
 
   function result(request: ReachRequest, receipt: ReachReceipt, typed: Record<string, string>) {
-    const es = isSpanish(request.person.language), from = escape(request.from), saved = receipt.received.length > 0 || receipt.outcome === 'duplicate'
+    const es = isSpanish(request.person.language), from = escape(request.from), saved = receipt.received.some((item) => item.file?.scan !== 'blocked') || receipt.outcome === 'duplicate'
     const refused = receipt.refused.map((file) => `<li><b dir="auto">${escape(file.name)}</b>: ${file.reason}</li>`).join('')
     const bad = refused && `<div class="note bad" role="alert">${es ? 'No se guardó:' : 'Not saved:'}<ul>${refused}</ul></div>`
     if (!takesAnswers(request, Date.now())) return html(200, es ? 'es' : 'en', es ? 'Recibido' : 'Received', `<h1>${es ? 'Listo, gracias' : 'Done, thank you'}</h1><p role="status">${es ? `${from} ya lo tiene. Puedes cerrar esta página.` : `${from} has it. You can close this page.`}</p>${bad}`)
