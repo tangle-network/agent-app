@@ -116,7 +116,8 @@ const startup = String.raw`(function () {
       const answer = await fetch(address, { method: 'HEAD', cache: 'no-store' }).catch(() => null)
       if (answer && (answer.status === 404 || answer.status === 410 || /text\/html/.test(answer.headers.get('content-type')))) return giveUp(tag)
     }
-    if (signal.aborted) return
+    // The page has opened, so its script is here.
+    if (signal.aborted && tag instanceof HTMLScriptElement) return
     const wait = new AbortController()
     const next = () => {
       wait.abort()
