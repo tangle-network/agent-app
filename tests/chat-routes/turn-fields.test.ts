@@ -11,11 +11,11 @@ const fields = chatTurnFields({
 })
 
 /** One turn through the route, up to `authorize`, which keeps what it was given and refuses. */
-async function send(body: Record<string, unknown>) {
+async function send(body: Record<string, unknown>, named = true) {
   const seen: Array<{ workspace: string; plan: boolean; names: string[] }> = []
   const logged: string[] = []
   const routes = createChatTurnRoutes({
-    projectId: 'turn-fields', turnStore: createMemoryTurnEventStore(), turnTrace: false, fields,
+    projectId: 'turn-fields', turnStore: createMemoryTurnEventStore(), turnTrace: false, ...(named ? { fields } : {}),
     store: { listMessages: async () => [], appendMessage: async () => ({ id: 'message' }) },
     authorize: async (args) => {
       // @ts-expect-error a field of the app's own is read through `fields`
@@ -42,6 +42,14 @@ it("gives an app its own fields, checked, and leaves out what nobody named", asy
   expect(first.logged[0]).toContain('draftNote')
   expect(first.logged[0]).not.toMatch(/private|odd/)
   expect((await send({ workspaceId: 'w1', draftNote: 'again' })).logged).toEqual([])
+})
+
+it('passes every field on, and names it once, while the app names none', async () => {
+  const sent = await send({ workspaceId: 'w1', caseNote: 'a private note' }, false)
+  expect(sent.seen[0]?.names).toContain('caseNote')
+  expect(sent.logged).toHaveLength(1)
+  expect(sent.logged[0]).toContain('caseNote')
+  expect(sent.logged[0]).not.toMatch(/private|left out/)
 })
 
 it('refuses a turn whose field fails its check before the app sees it', async () => {

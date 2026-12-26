@@ -81,8 +81,9 @@ const routes = createChatTurnRoutes({
 })
 ```
 
-A check that throws refuses the turn with a 400. The route leaves out a field
-nobody named and logs its name once, never its content.
+A check that throws refuses the turn with a 400. The route leaves out every
+other field and logs its name once, never its content. Without `fields`, all of
+them still arrive; the log then lists the names to put there.
 
 ### Stop while a hosted browser turn awaits paid admission
 

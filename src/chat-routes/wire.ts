@@ -222,7 +222,7 @@ export interface ChatTurnFields<TFields extends object> {
 
 /** Name each field an app adds to a turn request, once, with the check that gives it its type. A check gets
  *  `undefined` when the page sent nothing, and throws {@link ChatTurnInputError} to refuse the turn. Pass the result
- *  as the route's `fields` and read them with `fields.of(body)`. The route leaves out every field nobody named. */
+ *  as the route's `fields` and read them with `fields.of(body)`. The route then leaves out every other field. */
 export function chatTurnFields<TFields extends object>(
   checks: { readonly [K in keyof TFields]: (sent: unknown) => TFields[K] },
 ): ChatTurnFields<TFields> {
@@ -236,13 +236,9 @@ export function chatTurnFields<TFields extends object>(
   }
 }
 
-/** A request with only the fields the route and the app know, and the names of the others. */
-export function knownTurnFields(body: Record<string, unknown>, fields?: ChatTurnFields<object>) {
-  const known = (name: string) => Object.hasOwn(TURN_FIELDS, name) || fields?.names.includes(name)
-  return {
-    known: Object.fromEntries(Object.entries(body).filter(([name]) => known(name))),
-    unknown: Object.keys(body).filter((name) => name !== 'message' && !known(name)),
-  }
+/** The names in a request that neither the route nor the app knows. */
+export function unnamedTurnFields(body: Record<string, unknown>, fields?: ChatTurnFields<object>): string[] {
+  return Object.keys(body).filter((name) => name !== 'message' && !Object.hasOwn(TURN_FIELDS, name) && !fields?.names.includes(name))
 }
 
 /** `fetch` init for the turn route — the one place the client wire shape is

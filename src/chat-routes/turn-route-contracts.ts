@@ -595,8 +595,8 @@ export interface CreateChatTurnRoutesOptions<TContext = void, TResource = unknow
    *  product-supplied access step: session auth, thread/workspace access,
    *  seat/balance gates, rate limits all live here. */
   authorize(args: ChatTurnAuthorizeArgs): Promise<ChatTurnAuthorization<TContext>>
-  /** The fields this app adds to a turn request, from {@link chatTurnFields}. Any other field is left out, and its
-   *  name is logged once. */
+  /** The fields this app adds to a turn request, from {@link chatTurnFields}. Any other field is then left out.
+   *  Without this every field arrives, and the name of each unnamed one is logged once. */
   fields?: ChatTurnFields<object>
   /** Let a turn address workspace agents by `@` mention: the composer's
    *  `useFileMentions({ agents })` sends them, this resolves them to the

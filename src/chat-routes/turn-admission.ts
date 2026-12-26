@@ -8,9 +8,9 @@ import type { ChatTurnAuthorization, CreateChatTurnRoutesOptions } from './turn-
 import {
   assertPromptPartsWithinCap,
   ChatTurnInputError,
-  knownTurnFields,
   parseChatTurnParts,
   parseMentions,
+  unnamedTurnFields,
   type ChatTurnFields,
   type ChatTurnFilePartInput,
   type ChatTurnRequestPayload,
@@ -99,10 +99,11 @@ export function validateTurnBody(
   if (retryAttemptId !== undefined && (
     typeof retryAttemptId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(retryAttemptId) || !turnId
   )) throw new ChatTurnInputError('retryAttemptId requires turnId and 1–64 letters, digits, underscores, or hyphens')
-  const { known, unknown } = knownTurnFields(body, fields)
-  reportUnnamed(unknown, log)
+  const unnamed = unnamedTurnFields(body, fields)
+  reportUnnamed(unnamed, Boolean(fields), log)
+  const kept = fields ? Object.fromEntries(Object.entries(body).filter(([name]) => !unnamed.includes(name))) : body
   try {
-    fields?.of(known)
+    fields?.of(kept)
   } catch (err) {
     throw err instanceof ChatTurnInputError ? err : new ChatTurnInputError(err instanceof Error ? err.message : 'Invalid field')
   }
@@ -110,7 +111,7 @@ export function validateTurnBody(
     // The VALIDATED, deduped mention list replaces the raw one on the payload,
     // so every downstream seam (`authorize`, `contextGate`, `beforeTurn`,
     // `produce`) reads checked paths and never the request's own.
-    payload: { ...known, threadId, content, mentions } as ChatTurnRequestPayload,
+    payload: { ...kept, threadId, content, mentions } as ChatTurnRequestPayload,
     content,
     fileParts,
     mentions,
@@ -123,11 +124,11 @@ type TurnLog = (message: string, meta?: Record<string, unknown>) => void
 const reported = new Set<string>()
 
 /** Says once per name that a page sends a field nobody named. The name comes from the request, so only a plain one is written. */
-function reportUnnamed(names: string[], log: TurnLog): void {
+function reportUnnamed(names: string[], leftOut: boolean, log: TurnLog): void {
   const fresh = names.filter((name) => /^\w{1,40}$/.test(name) && !reported.has(name)).slice(0, 100 - reported.size)
   if (fresh.length === 0) return
   for (const name of fresh) reported.add(name)
-  log('[chat-routes] left out turn fields that no `fields` option names', { fields: fresh })
+  log(`[chat-routes] a turn sends fields that \`fields\` does not name${leftOut ? '; they are left out' : ''}`, { fields: fresh })
 }
 
 /** File parts persist onto the user message verbatim — the wire shape is the
