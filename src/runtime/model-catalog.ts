@@ -62,7 +62,7 @@ export interface CatalogModel {
   /** USD for one unit of output, for media models: one image, one second of
    *  video, one minute of audio, or 1,000 characters of speech. */
   outputPrice?: { usd: number; unit: 'image' | 'second' | 'minute' | '1k_chars' }
-  /** Whose plan or key pays for it, when the person's balance doesn't, such as "Your Claude plan" or the
+  /** Whose plan or key pays for it, when the person's balance doesn't, such as "Your plan" or the
    *  name the person gave it. A list says it where the price stands and shows no price. */
   paidBy?: string
   /** An example of the model's output (an image, or a video poster frame). */

@@ -19,7 +19,7 @@ const { models } = buildCatalog([
 ])
 
 /** The person's own plans run two of them, and the app groups its models itself. */
-const payers: Record<string, string> = { anthropic: 'Your Claude plan', google: 'Your Google AI Ultra plan, work' }
+const payers: Record<string, string> = { anthropic: 'Your plan', google: 'Your long-named plan, work' }
 const onPlan = models.map(row => ({ ...row, paidBy: payers[row.provider] }))
 const planGroups: AgentSessionControlsProps['modelGroups'] = [
   { key: 'now', label: 'Runs now', match: row => ['deepseek', 'zai'].includes(row.provider) }, { key: 'plan', label: 'On your own plan', match: row => !!row.paidBy },
