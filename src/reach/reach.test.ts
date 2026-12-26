@@ -413,7 +413,9 @@ describe('replies', () => {
   it('count only for what had arrived, and are never guessed between two', async () => {
     const t = app()
     await t.agree()
-    const one = await t.send(question), two = await t.send({ ...question, title: 'Your address', asks: [{ id: 'address', kind: 'text', label: 'Where do you live?' }] })
+    const one = await t.send(question)
+    t.time.now += 1_000
+    const two = await t.send({ ...question, title: 'Your address', asks: [{ id: 'address', kind: 'text', label: 'Where do you live?' }] })
     expect((await t.reach.receive(text('+12025550142', 'Hello', { at: NOON - HOUR }))).outcome).toBe('held')
     const unsure = await t.reach.receive(text('+12025550142', '12 Elm St'))
     expect(unsure).toMatchObject({ outcome: 'held', choices: [{ requestId: one.id, title: 'Your filing status' }, { requestId: two.id, title: 'Your address' }] })

@@ -194,7 +194,8 @@ const family = (type: string) => /^(audio|video)\//.test(type) ? 'recording' : t
 export function fileType(name: string, bytes: Uint8Array, accept = DEFAULT_REACH_ACCEPT): { type: string } | { refused: 'empty' | 'type' | 'mismatch' } {
   if (!bytes.length) return { refused: 'empty' }
   const { binary, mime } = sniffBinary(bytes), named = sniffMimeFromName(name)
-  let type = binary ? mime : named === 'text/plain' && !/\.(txt|log)$/i.test(name) ? null : named
+  // Text proves nothing about itself, so it is only what a text name says.
+  let type = binary ? mime : family(named) ? 'text/plain' : named === 'text/plain' && !/\.(txt|log)$/i.test(name) ? null : named
   if (family(named) && type !== null && family(type) !== family(named)) return { refused: 'mismatch' }
   if (type === 'video/mp4' && named.startsWith('audio/')) type = 'audio/mp4'
   // An SVG can carry a script, so `image/*` does not include it.

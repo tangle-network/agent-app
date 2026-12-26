@@ -15,6 +15,8 @@ export interface ReachPageOptions {
 }
 
 const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+/** Forms send Windows line ends. */
+const lines = (value: string) => value.replaceAll('\r\n', '\n')
 /** Link previews and mail scanners fetch the page without anyone reading it. */
 const ROBOTS = /bot|crawl|spider|preview|scan|facebookexternalhit|whatsapp|slack/i
 
@@ -114,10 +116,10 @@ ${unsent.length ? `<p class="note bad" role="alert">${t('What you just sent did 
     if (!(Number(http.headers.get('content-length') ?? NaN) <= maxBytes + 100_000)) return page(request, 413, alert(tooLarge(es)))
     const form = await http.formData().catch(() => new FormData()), typed: Record<string, string> = {}, files: ReachUpload[] = []
     for (const ask of request.asks) for (const value of form.getAll(`ask-${ask.id}`)) {
-      if (typeof value === 'string') typed[ask.id] = value
+      if (typeof value === 'string') typed[ask.id] = lines(value)
       else if (value.size || value.name) files.push({ askId: ask.id, name: value.name, bytes: new Uint8Array(await value.arrayBuffer()) })
     }
-    const note = String(form.get('note') ?? ''), kept = { ...typed, '': note }
+    const note = lines(String(form.get('note') ?? '')), kept = { ...typed, '': note }
     if (!files.length && !Object.values(kept).some((text) => text.trim())) return open ? page(request, 422, alert(es ? 'Adjunta un archivo o escribe una respuesta.' : 'Attach a file or write an answer first.')) : closed(request)
     const receipt = await reach.page.answer(token, { submissionId: String(form.get('submission') ?? ''), answers: typed, files, note })
     const now = await reach.page.open(token) ?? request
