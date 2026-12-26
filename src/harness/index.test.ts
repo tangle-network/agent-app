@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   coerceHarness,
   configuredHarness,
+  harnessCapabilities,
   isHarness,
   resolveSessionHarness,
   DEFAULT_HARNESS,
@@ -36,9 +37,6 @@ describe('harness taxonomy + coercion', () => {
   })
 
   it('derives known identities from the canonical enum, not deployment availability', () => {
-    const canonical = new Set<string>(harnessTypeSchema.options)
-    const known = new Set<string>(KNOWN_HARNESSES)
-    expect([...canonical].filter((h) => !known.has(h))).toEqual([])
     for (const harness of harnessTypeSchema.options) {
       expect(isHarness(harness), `${harness} should be a known harness`).toBe(true)
     }
@@ -125,16 +123,14 @@ describe('configured harness', () => {
 })
 
 describe('harnessCapabilities', () => {
-  it('covers every known harness exhaustively', async () => {
-    const { KNOWN_HARNESSES, harnessCapabilities } = await import('./index')
+  it('covers every known harness exhaustively', () => {
     // The last four are newer than the Interface this package is checked against; an app that installs a later one has them.
     for (const harness of [...KNOWN_HARNESSES, 'github-copilot', 'qwen-code', 'deepseek-harness', 'goose'] as Harness[]) {
       expect(() => harnessCapabilities(harness), harness).not.toThrow()
     }
   })
 
-  it('names the platform-verified facts', async () => {
-    const { harnessCapabilities } = await import('./index')
+  it('names the platform-verified facts', () => {
     expect(harnessCapabilities('pi')).toEqual({ subagents: false, mcp: 'extension', toolControls: 'startup', skillsDir: '.pi/skills' })
     expect(harnessCapabilities('opencode').skillsDir).toBe('.opencode/skills')
     expect(harnessCapabilities('hermes').skillsDir).toBeNull()
