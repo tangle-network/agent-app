@@ -265,7 +265,7 @@ export function likelyCopies(appDir: string, imports: readonly AppImport[], befo
   const known = new Set([...before.values()].flatMap(names => [...(names ?? [])]))
   for (const [path, names] of after) for (const name of names ?? []) if (!homes.has(name)) homes.set(name, { path, fresh: !known.has(name) })
   const copies: { text: string; fresh: boolean }[] = []
-  for (const file of appFiles(appDir, path => /\.tsx?$/.test(path) && !/(^|\/)(tests?|e2e|scripts|fixtures)\/|\.(test|spec|d)\.tsx?$/.test(path))) {
+  for (const file of appFiles(appDir, path => /\.tsx?$/.test(path) && !/(^|\/)(tests?|e2e|scripts|fixtures|routes)\/|\.(test|spec|d)\.tsx?$/.test(path))) {
     const text = readFileSync(join(appDir, file), 'utf8')
     for (const match of text.matchAll(/^export (?:async )?(?:function|class) ([\w$]+)/gm)) {
       const home = homes.get(match[1]!)
