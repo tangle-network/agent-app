@@ -1671,7 +1671,7 @@
         {
           "name": "AssistantPanelToggle",
           "kind": "function",
-          "signature": "({ open: openOverride, onToggle, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => Element",
+          "signature": "({ open: openOverride, onToggle, onPoint, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => E…",
           "doc": null
         },
         {
@@ -4701,6 +4701,12 @@
           "doc": "Deliver to one exact Sandbox execution: the session's own run reference for that execution, never another run's."
         },
         {
+          "name": "stopNativeExecution",
+          "kind": "function",
+          "signature": "(session: { interrupt(input: { executionId: string; }): Promise<{ cancelled: boolean; }>; status(): Promise<{ id: strin…",
+          "doc": "Interrupt one exact execution and see that it no longer runs."
+        },
+        {
           "name": "StoredChatAttachments",
           "kind": "interface",
           "signature": "interface StoredChatAttachments",
@@ -4945,6 +4951,12 @@
           "kind": "interface",
           "signature": "interface UploadedChatFile",
           "doc": "One uploaded file, ready for the composer chip and the turn body."
+        },
+        {
+          "name": "USER_STOPPED_ERROR",
+          "kind": "const",
+          "signature": "\"Execution cancelled by the user\"",
+          "doc": "What a turn the person stopped is stored as."
         },
         {
           "name": "validateSandboxMentionPath",
@@ -9713,7 +9725,7 @@
         {
           "name": "HubApprovalPhasePill",
           "kind": "function",
-          "signature": "({ phase, label }: { phase: HubApprovalPhase; label?: string | undefined; }) => Element",
+          "signature": "({ phase, label, wait }: { phase: HubApprovalPhase; label?: string | undefined; wait?: HubApprovalWait | null | undefin…",
           "doc": "A phase as a toned pill: glyph, colour and label."
         },
         {
@@ -22453,6 +22465,12 @@
           "doc": "Display title for a session row — trims, and falls back rather than rendering an empty row the user cannot aim at."
         },
         {
+          "name": "SessionLocalTime",
+          "kind": "type",
+          "signature": "type SessionLocalTime",
+          "doc": "Writes a moment on the reader's clock: `useLocalTime()` from `@tangle-network/ui/hooks`."
+        },
+        {
           "name": "SessionPage",
           "kind": "interface",
           "signature": "interface SessionPage",
@@ -22491,7 +22509,7 @@
         {
           "name": "sessionRowDetails",
           "kind": "function",
-          "signature": "(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>",
+          "signature": "(sessions: readonly SessionSummary[], untitled?: string, localTime?: SessionLocalTime | undefined) => Map<string, strin…",
           "doc": "Distinguish sessions whose titles look alike in a narrow list."
         },
         {
@@ -22637,7 +22655,7 @@
         {
           "name": "continuePlanWindow",
           "kind": "function",
-          "signature": "(show: (words: string, code?: string | undefined) => void) => () => void",
+          "signature": "(show: (words: string, code?: string | undefined, again?: (() => void) | undefined) => void) => () => void",
           "doc": "For the page an app's own consent returns to, inside the small window: waits for the vendor's address from the page behind it, copies the vendor's code when there is one, and goes there."
         },
         {
@@ -22770,13 +22788,13 @@
           "name": "PlanSignInNext",
           "kind": "type",
           "signature": "type PlanSignInNext",
-          "doc": "What the one button after a problem does: start over, open the vendor again, bring the code again, or get a plan."
+          "doc": "What the one button after a problem does: start over, open the vendor again, bring the code again, get a plan, or add credit."
         },
         {
           "name": "PlanSignInState",
           "kind": "type",
           "signature": "type PlanSignInState",
-          "doc": "One person's sign-in to a vendor's plan, from the press to the connected row."
+          "doc": null
         },
         {
           "name": "providerSource",
@@ -22907,7 +22925,7 @@
         {
           "name": "useModelPlans",
           "kind": "function",
-          "signature": "({ endpoint, connectionsPath, enabled, refreshOnFocus, request, load }?: { endpoint?: string | undefined; enabled?: boo…",
+          "signature": "({ endpoint, connectionsPath, enabled, refreshOnFocus, request, windowRequest, creditHref, load }?: { endpoint?: string…",
           "doc": "A model plan selection belongs to the signed-in account."
         },
         {
@@ -31673,6 +31691,12 @@
           "doc": "Secrets must never leave the sidecar answer channel for the visible chat transcript, so a secret-bearing ask cannot be late-answered."
         },
         {
+          "name": "hasUnsentText",
+          "kind": "function",
+          "signature": "() => boolean",
+          "doc": "Whether a reload would lose words a person put on this page and has not sent."
+        },
+        {
           "name": "heredocFiles",
           "kind": "function",
           "signature": "(command: string) => Map<string, string>",
@@ -32043,6 +32067,12 @@
           "kind": "function",
           "signature": "(event: unknown) => event is TurnStepEvent",
           "doc": "True for a {@link TURN_STEP_EVENT} with a numeric step."
+        },
+        {
+          "name": "isUserStopReason",
+          "kind": "function",
+          "signature": "(reason: unknown) => boolean",
+          "doc": "The Sandbox's reason for an execution the person stopped."
         },
         {
           "name": "KeyValueCard",
@@ -33163,14 +33193,20 @@
         {
           "name": "RouteChunkBoundary",
           "kind": "function",
-          "signature": "({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element",
-          "doc": "Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL."
+          "signature": "({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element",
+          "doc": "Wrap a lazy route and its Suspense fallback."
         },
         {
           "name": "RouteChunkBoundaryProps",
           "kind": "interface",
           "signature": "interface RouteChunkBoundaryProps",
           "doc": null
+        },
+        {
+          "name": "RouteLoading",
+          "kind": "function",
+          "signature": "() => Element",
+          "doc": "A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long."
         },
         {
           "name": "RunDrillIn",
@@ -34766,6 +34802,12 @@
       "error": null,
       "exports": [
         {
+          "name": "hasUnsentText",
+          "kind": "function",
+          "signature": "() => boolean",
+          "doc": "Whether a reload would lose words a person put on this page and has not sent."
+        },
+        {
           "name": "LazyLoadBoundary",
           "kind": "class",
           "signature": "class LazyLoadBoundary",
@@ -34792,14 +34834,20 @@
         {
           "name": "RouteChunkBoundary",
           "kind": "function",
-          "signature": "({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element",
-          "doc": "Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL."
+          "signature": "({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element",
+          "doc": "Wrap a lazy route and its Suspense fallback."
         },
         {
           "name": "RouteChunkBoundaryProps",
           "kind": "interface",
           "signature": "interface RouteChunkBoundaryProps",
           "doc": null
+        },
+        {
+          "name": "RouteLoading",
+          "kind": "function",
+          "signature": "() => Element",
+          "doc": "A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long."
         }
       ]
     },

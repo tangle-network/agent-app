@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { ComposerModelPicker, type ComposerChoice, type ComposerChoiceGroup } from '@tangle-network/ui/chat'
+import { ComposerModelPicker, type ChoicePrice, type ComposerChoice, type ComposerChoiceGroup } from '@tangle-network/ui/chat'
 import { isModelAvailable, MAX_RECOMMENDED_MODELS, sortModelsByFreshness, type CatalogModel } from '../runtime/model-catalog'
 import { PickerTrigger, quietPickerTriggerClass, type PickerVariant } from './picker-presentation'
 
@@ -35,9 +35,9 @@ export interface ModelPickerProps {
     label: string
     match: (model: CatalogModel) => boolean
   }
-  /** Labeled sections shown when the picker opens, in order, after `priorityGroup` and before Recommended: a
-   *  product's own grouping of its models, such as one section per connected account. A model shows in the first
-   *  group it matches and nowhere below it. A group lists its models in the order `models` gives them. */
+  /** Labeled sections shown when the picker opens, in order, after `priorityGroup`: a product's own grouping of
+   *  its models, such as one section per connected account. A model shows in the first group it matches and nowhere
+   *  below it. They take the place of the Recommended section: a model that matches none follows under "Other models". */
   groups?: ReadonlyArray<{ key: string; label: string; match: (model: CatalogModel) => boolean }>
   /** One line below the list: how a model is paid, and the product's own link, such as "Add a key". */
   footer?: ReactNode
@@ -85,13 +85,22 @@ export function formatModelPrice(model: Pick<CatalogModel, 'pricing' | 'outputPr
   return formatPrice(model.pricing?.prompt)
 }
 
+/** The price a row shows: both numbers of a model paid by the token, or a media model's price in its own unit. None
+ *  when the person's own plan pays. */
+function rowPrice(row: CatalogModel): string | ChoicePrice | undefined {
+  if (row.paidBy) return undefined
+  const read = Number(row.pricing?.prompt), write = Number(row.pricing?.completion)
+  if (row.outputPrice || !(read > 0)) return formatModelPrice(row)
+  return { in: read * 1_000_000, out: write > 0 ? write * 1_000_000 : undefined }
+}
+
 type Badge = ModelPickerProps['renderProviderBadge']
 
 /** One catalogue model as a row: its maker's logo, its name, one line on its use, and its price. */
 function modelChoice(row: CatalogModel, badge?: Badge): ComposerChoice {
   const maker = row.maker ?? row.provider
   const disabled = !isModelAvailable(row)
-  return { value: row.id, label: row.name, provider: maker, makerLabel: maker, icon: badge?.(maker), price: formatModelPrice(row),
+  return { value: row.id, label: row.name, provider: maker, makerLabel: maker, icon: badge?.(maker), price: rowPrice(row), paidBy: row.paidBy,
     // One line under the name: why a model cannot run, else what it is.
     description: row.statusReason ?? (disabled ? 'Unavailable right now' : row.capability), disabled,
     keywords: [row.provider, row.servedBy, row.capability, row.description].filter(Boolean).join(' ') }
@@ -101,50 +110,44 @@ function modelChoice(row: CatalogModel, badge?: Badge): ComposerChoice {
 const savedChoice = (value: string, listed: boolean): ComposerChoice =>
   ({ value, label: value, disabled: true, description: listed ? 'Not offered here' : undefined })
 
-/** Project the host catalogue into the shared list without rewriting its saved ID. */
-export function composerModelOptions(models: readonly CatalogModel[], value: string, badge?: Badge) {
-  // Models that can run come first; the rest follow with their reasons.
-  const sorted = sortModelsByFreshness(models).sort((a, b) => Number(isModelAvailable(b)) - Number(isModelAvailable(a)))
-  const featured = sorted.filter(row => row.featured).slice(0, MAX_RECOMMENDED_MODELS)
-  const current = new Set((featured.length ? featured : sorted.slice(0, MAX_RECOMMENDED_MODELS)).map(row => row.id))
-  current.add(value)
-  const options = sorted.filter(row => current.has(row.id)).map(row => modelChoice(row, badge))
-  if (value && !options.some(row => row.value === value)) options.unshift(savedChoice(value, models.length > 0))
-  return { options, olderModels: sorted.filter(row => !current.has(row.id)).map(row => modelChoice(row, badge)) }
-}
+const reading = (choice: ComposerChoice) => typeof choice.price === 'object' ? choice.price.in : 0
 
-/** The host's own sections, in its order. A model is in the first one it matches; the rest keep the usual list. */
-function groupedModelOptions({ models, value, priorityGroup, groups = [], recommendedLabel, renderProviderBadge }: ModelPickerProps) {
+/** The host's catalogue as the groups of the one list: a saved model the catalogue lacks, the host's own sections in its
+ *  order, the recommended models by price, highest first, where the host has no groups, then every other one. A model is
+ *  in the first section it matches, and the one in use is never below the recommended ones. The list says once, over the
+ *  first prices, what they are for. */
+export function modelChoiceGroups({ models, value, priorityGroup, groups = [], recommendedLabel, renderProviderBadge }:
+  Pick<ModelPickerProps, 'models' | 'value' | 'priorityGroup' | 'groups' | 'recommendedLabel' | 'renderProviderBadge'>): ComposerChoiceGroup[] {
   const sections = [...priorityGroup ? [{ key: 'priority', ...priorityGroup }] : [], ...groups]
-  const placed = new Map<string, ComposerChoice[]>()
+  const placed = new Map<string, CatalogModel[]>(sections.map(section => [section.key, []]))
   const rest: CatalogModel[] = []
-  for (const row of models) {
-    const section = sections.find(group => group.match(row))
-    if (!section) { rest.push(row); continue }
-    const rows = placed.get(section.key)
-    if (rows) rows.push(modelChoice(row, renderProviderBadge))
-    else placed.set(section.key, [modelChoice(row, renderProviderBadge)])
-  }
-  const listed = models.some(row => row.id === value)
-  const { options, olderModels } = composerModelOptions(rest, listed ? '' : value, renderProviderBadge)
-  const shown: ComposerChoiceGroup[] = sections.map(({ key, label }) => ({ key, label, options: placed.get(key) ?? [] }))
-  // Without a section above it, the usual list needs no heading.
-  if (!recommendedLabel && !placed.size) return { options, olderModels }
-  const saved = listed ? [] : options.filter(row => row.value === value)
-  return { options: saved, olderModels, groups: [...shown,
-    { key: 'recommended', label: recommendedLabel ?? 'Recommended', options: options.filter(row => !saved.includes(row)) }] }
+  for (const row of models) (placed.get(sections.find(section => section.match(row))?.key ?? '') ?? rest).push(row)
+  // Models that can run come first; the rest follow with their reasons.
+  const sorted = sortModelsByFreshness(rest).sort((a, b) => Number(isModelAvailable(b)) - Number(isModelAvailable(a)))
+  const featured = sorted.filter(row => row.featured)
+  // A host that groups its models itself has said which come first.
+  const recommended = new Set(groups.length && !recommendedLabel ? [] : [...sorted.filter(row => row.id === value), ...(featured.length ? featured : sorted).slice(0, MAX_RECOMMENDED_MODELS)])
+  const others = sorted.filter(row => !recommended.has(row))
+  const choices = (rows: Iterable<CatalogModel>) => [...rows].map(row => modelChoice(row, renderProviderBadge))
+  const listed = [
+    ...sections.map(({ key, label }) => ({ key, label, options: choices(placed.get(key)!) })),
+    { key: 'recommended', label: recommendedLabel ?? (sections.length || others.length ? 'Recommended' : 'Models'),
+      options: choices(recommended).sort((a, b) => Number(a.disabled) - Number(b.disabled) || reading(b) - reading(a)) },
+    { key: 'others', label: 'Other models', options: choices(others) },
+  ].filter(group => group.options.length)
+  const priced = listed.find(group => group.options.some(choice => typeof choice.price === 'object'))
+  return [...value && !models.some(row => row.id === value) ? [{ key: 'saved', options: [savedChoice(value, models.length > 0)] }] : [],
+    ...listed.map(group => group === priced ? { ...group, unit: 'per million tokens' } : group)]
 }
 
 /** The shared model list over a host's catalogue: a settings row, a form field or a small button opens it. */
 export function ModelPicker(props: ModelPickerProps) {
   const { models, value, defaultOption, variant, triggerContent, priorityGroup, groups, recommendedLabel, renderProviderBadge } = props
-  const { options, ...list } = useMemo(
-    () => groupedModelOptions({ models, value, onChange: () => {}, priorityGroup, groups, recommendedLabel, renderProviderBadge }),
+  const listed = useMemo(() => modelChoiceGroups({ models, value, priorityGroup, groups, recommendedLabel, renderProviderBadge }),
     [models, value, priorityGroup, groups, recommendedLabel, renderProviderBadge])
   const current = models.find(row => row.id === value)?.name ?? (value || defaultOption?.label || 'Choose a model')
   const own = triggerContent != null || variant === 'chip' || variant === 'quiet'
-  return <ComposerModelPicker {...list} value={value} onChange={props.onChange}
-    options={defaultOption ? [{ value: '', label: defaultOption.label }, ...options] : options}
+  return <ComposerModelPicker value={value} onChange={props.onChange} options={defaultOption && [{ value: '', label: defaultOption.label }]} groups={listed}
     loading={props.loading} error={props.error} onRetry={props.onRetry} disabled={props.disabled} noMatches={props.noMatches}
     footer={props.footer} note={props.note} onOpenChange={props.onOpenChange} appearance={variant === 'field' ? 'field' : 'row'}
     id={props.id} aria-label={props['aria-label']} aria-labelledby={props['aria-labelledby']} aria-describedby={props['aria-describedby']}

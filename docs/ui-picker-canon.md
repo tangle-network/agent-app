@@ -1,8 +1,8 @@
 # Choosing an agent, model and thinking level
 
-A model and a coding agent are chosen from one list everywhere: [`ChoiceList`](https://github.com/tangle-network/brand/blob/main/packages/ui/src/chat/choice-list.tsx) in `@tangle-network/ui/chat`. `ModelPicker` puts a model catalogue into it, `HarnessPicker` the coding agents, and `AgentSessionControls` uses both. A row is a large logo, the name over one line on its use, and the price. Do not draw another list of models.
+A model and a coding agent are chosen from one list everywhere: [`ChoiceList`](https://github.com/tangle-network/brand/blob/main/packages/ui/src/chat/choice-list.tsx) in `@tangle-network/ui/chat`. `ModelPicker` puts a model catalogue into it, `HarnessPicker` the coding agents, and `AgentSessionControls` uses both. A row is a large logo, the name over one line that is true of it and not of every other one, and the price for reading. Say that something is not available, never that it is. Do not draw another list of models.
 
-Use `AgentSessionControls` inside the chat composer. Pass it to `EntryComposer.agent` on a new chat. The display, phone sheet, model search, agent tiles and thinking scale come from `@tangle-network/ui/chat`. Products supply the available choices and route the resulting IDs to the session.
+Use `AgentSessionControls panel` inside the chat composer. It opens one panel over the message box: who answers, the model with the coding agent it works in, and the thinking on one line. A list opens in the panel's own place and a choice closes it. Without `panel` it still opens the older settings, which leave with the next major version. Pass it to `EntryComposer.agent` on a new chat. The display, phone sheet, model search, agent tiles and thinking scale come from `@tangle-network/ui/chat`. Products supply the available choices and route the resulting IDs to the session.
 
 ## Session choices
 
@@ -22,7 +22,7 @@ Some agents have a way of working beside their thinking levels, such as Ultracod
 
 ## Forms and other settings
 
-A form uses `ThinkingPicker` from `@tangle-network/ui/chat`, the composer's thinking control on its own. A form's model is `ModelPicker variant="field"` and its coding agent `HarnessPicker variant="field"`: a field that shows the logo, the name and the price, and opens the same list. Give each an accessible name. `defaultOption` offers no choice of its own as the first row.
+A form uses `ThinkingLine` from `@tangle-network/ui/chat`, the thinking line of the composer's panel on its own. A form's model is `ModelPicker variant="field"` and its coding agent `HarnessPicker variant="field"`: a field that shows the logo, the name and the price, and opens the same list. Give each an accessible name. `defaultOption` offers no choice of its own as the first row.
 
 The host owns the catalogue request. Pass `loading`, `error` and `onRetry` (`modelsLoading`, `modelsError` and `onModelsRetry` on `AgentSessionControls`), and `onOpenChange` to load it on the first open. `groups` puts models under the host's own headings, in its order. `footer` is one line under the list: how a model is paid, and a link to the product's own action. `triggerContent` makes the button the host's own, such as "Switch model". Search matches every word typed and keeps the list's order; `noMatches` (`modelNoMatches` on `AgentSessionControls`) replaces what a miss says.
 

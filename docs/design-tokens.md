@@ -91,8 +91,10 @@ roles for existing Agent App text and solid-control usage. The corresponding
 solid foregrounds are selected from Brand's own ink endpoints and checked for
 AA contrast during generation. `--warning-strong` supplies the warm label on
 subtle approval surfaces; a solid warning chip keeps
-`--warning-foreground`. Primary text and control utilities use Brand's accent
-ink through Agent App's generated channels, with an AA label for solid controls.
+`--warning-foreground`. Primary text and links use Brand's accent ink,
+`--accent-text`. A solid primary control uses Brand's button violet,
+`--btn-primary-bg`, on a light scope and the pale accent ink on a dark one,
+each with an AA label.
 The adapters rebind at each mode and `data-accent` boundary. The Canvas renderer
 receives concrete colors generated from Brand because its bitmap cannot resolve
 CSS variables.

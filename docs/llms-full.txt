@@ -2102,7 +2102,7 @@ interface AssistantPanelProps
 `function`
 
 ```ts
-({ open: openOverride, onToggle, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => Element
+({ open: openOverride, onToggle, onPoint, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => E…
 ```
 
 ### `AssistantPanelToggleProps`
@@ -6068,6 +6068,14 @@ type StaleTurnLockSessionProbeResult
 (session: ChatSteerSandboxSession, input: { executionId: string; message: string; interrupt: boolean; operationId: stri…
 ```
 
+### `stopNativeExecution`
+
+`function` — Interrupt one exact execution and see that it no longer runs.
+
+```ts
+(session: { interrupt(input: { executionId: string; }): Promise<{ cancelled: boolean; }>; status(): Promise<{ id: strin…
+```
+
 ### `StoredChatAttachments`
 
 `interface` — Scoped stored bytes behind the existing chat attachment reader and writer ports.
@@ -6394,6 +6402,14 @@ type UploadAuthorization
 
 ```ts
 interface UploadedChatFile
+```
+
+### `USER_STOPPED_ERROR`
+
+`const` — What a turn the person stopped is stored as.
+
+```ts
+"Execution cancelled by the user"
 ```
 
 ### `validateSandboxMentionPath`
@@ -12512,7 +12528,7 @@ type HubApprovalPermissions
 `function` — A phase as a toned pill: glyph, colour and label.
 
 ```ts
-({ phase, label }: { phase: HubApprovalPhase; label?: string | undefined; }) => Element
+({ phase, label, wait }: { phase: HubApprovalPhase; label?: string | undefined; wait?: HubApprovalWait | null | undefin…
 ```
 
 ### `HubApprovalReceipts`
@@ -29024,6 +29040,14 @@ interface ResolveSessionUnreadOptions
 (session: SessionSummary, untitled?: string) => string
 ```
 
+### `SessionLocalTime`
+
+`type` — Writes a moment on the reader's clock: `useLocalTime()` from `@tangle-network/ui/hooks`.
+
+```ts
+type SessionLocalTime
+```
+
 ### `SessionPage`
 
 `interface` — One fetched page of sessions with an optional continuation cursor.
@@ -29077,7 +29101,7 @@ interface SessionRowActions
 `function` — Distinguish sessions whose titles look alike in a narrow list.
 
 ```ts
-(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>
+(sessions: readonly SessionSummary[], untitled?: string, localTime?: SessionLocalTime | undefined) => Map<string, strin…
 ```
 
 ### `SessionRowStatus`
@@ -29258,7 +29282,7 @@ interface ConnectionSource
 `function` — For the page an app's own consent returns to, inside the small window: waits for the vendor's address from the page behind it, copies the vendor's code when there is one, and goes there.
 
 ```ts
-(show: (words: string, code?: string | undefined) => void) => () => void
+(show: (words: string, code?: string | undefined, again?: (() => void) | undefined) => void) => () => void
 ```
 
 ### `DeleteCount`
@@ -29431,7 +29455,7 @@ interface PlanSignIn
 
 ### `PlanSignInNext`
 
-`type` — What the one button after a problem does: start over, open the vendor again, bring the code again, or get a plan.
+`type` — What the one button after a problem does: start over, open the vendor again, bring the code again, get a plan, or add credit.
 
 ```ts
 type PlanSignInNext
@@ -29439,7 +29463,7 @@ type PlanSignInNext
 
 ### `PlanSignInState`
 
-`type` — One person's sign-in to a vendor's plan, from the press to the connected row.
+`type`
 
 ```ts
 type PlanSignInState
@@ -29618,7 +29642,7 @@ interface TimezonePickerProps
 `function` — A model plan selection belongs to the signed-in account.
 
 ```ts
-({ endpoint, connectionsPath, enabled, refreshOnFocus, request, load }?: { endpoint?: string | undefined; enabled?: boo…
+({ endpoint, connectionsPath, enabled, refreshOnFocus, request, windowRequest, creditHref, load }?: { endpoint?: string…
 ```
 
 ### `useSettingField`
@@ -40909,6 +40933,14 @@ type HarnessPickerProps
 (fields: ({ type: "text"; name: string; label: string; multiline?: boolean | undefined; placeholder?: string | undefine…
 ```
 
+### `hasUnsentText`
+
+`function` — Whether a reload would lose words a person put on this page and has not sent.
+
+```ts
+() => boolean
+```
+
 ### `heredocFiles`
 
 `function` — Files a command writes with a heredoc, by path.
@@ -41403,6 +41435,14 @@ type InteractionSubmitResult
 
 ```ts
 (event: unknown) => event is TurnStepEvent
+```
+
+### `isUserStopReason`
+
+`function` — The Sandbox's reason for an execution the person stopped.
+
+```ts
+(reason: unknown) => boolean
 ```
 
 ### `KeyValueCard`
@@ -42895,10 +42935,10 @@ type ReviewVerdict
 
 ### `RouteChunkBoundary`
 
-`function` — Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL.
+`function` — Wrap a lazy route and its Suspense fallback.
 
 ```ts
-({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element
+({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element
 ```
 
 ### `RouteChunkBoundaryProps`
@@ -42907,6 +42947,14 @@ type ReviewVerdict
 
 ```ts
 interface RouteChunkBoundaryProps
+```
+
+### `RouteLoading`
+
+`function` — A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long.
+
+```ts
+() => Element
 ```
 
 ### `RunDrillIn`
@@ -44859,6 +44907,14 @@ interface AppDocumentProps
 
 Source: `src/web-react/lazy-load-boundary.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
+### `hasUnsentText`
+
+`function` — Whether a reload would lose words a person put on this page and has not sent.
+
+```ts
+() => boolean
+```
+
 ### `LazyLoadBoundary`
 
 `class` — Keep a failed lazy import inside the surface that requested it.
@@ -44893,10 +44949,10 @@ type LazyRoute
 
 ### `RouteChunkBoundary`
 
-`function` — Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL.
+`function` — Wrap a lazy route and its Suspense fallback.
 
 ```ts
-({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element
+({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element
 ```
 
 ### `RouteChunkBoundaryProps`
@@ -44905,6 +44961,14 @@ type LazyRoute
 
 ```ts
 interface RouteChunkBoundaryProps
+```
+
+### `RouteLoading`
+
+`function` — A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long.
+
+```ts
+() => Element
 ```
 
 

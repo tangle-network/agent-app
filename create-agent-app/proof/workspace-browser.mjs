@@ -3,14 +3,14 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
 import { proveStartup } from './startup.mjs'
 
-const [projectArg, evidenceArg, flow] = process.argv.slice(2)
+const [projectArg, evidenceArg] = process.argv.slice(2)
 if (!projectArg || !evidenceArg) throw new Error('Usage: node workspace-browser.mjs <generated-project> <evidence-dir>')
 const project = resolve(projectArg)
 const evidence = resolve(evidenceArg)
@@ -164,75 +164,12 @@ async function assertStyled(page) {
   return actual
 }
 
-// Exercise the generated recorder twice, across an actual Worker restart. Each
-// actor signs in through Better Auth and every action goes through the product.
-async function reviewProof() {
-  markPhase('review-accounts')
-  const reviewerEmail = 'reviewer@example.test'
-  const reviewerPassword = randomBytes(24).toString('hex')
-  sensitiveValues.add(reviewerPassword)
-  async function account(name, email, password) {
-    const result = await fetch(origin + '/api/auth/sign-up/email', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin },
-      body: JSON.stringify({ name, email, password }),
-    })
-    assert.equal(result.status, 200, 'Create local QA identity')
-    const { user } = await result.json()
-    assert.ok(user?.id)
-    return user.id
-  }
-  const reviewerId = await account('Invoice desk', reviewerEmail, reviewerPassword)
-  assert.notEqual(reviewerId, await account('Purchasing', email, password))
-  await stopWorker()
-  writeFileSync(vars, `BETTER_AUTH_SECRET=${authSecret}\nTURN_STREAM_AUTH_SECRET=${turnSecret}\nREVIEWER_USER_ID=${reviewerId}\nREVIEWER_NAME="Invoice desk"\n`, { mode: 0o600 })
-
-  const runId = 'invoice-' + randomBytes(4).toString('hex')
-  const receipts = join(state, 'journey')
-  async function record(args) {
-    await startWorker()
-    const ready = await fetch(origin + '/api/health')
-    assert.equal(ready.status, 200)
-    const runner = spawn(process.execPath, [
-      'journeys/review.mjs', '--case', 'journeys/review.example.json', '--webm', '--run', runId, ...args,
-    ], { cwd: project, stdio: 'inherit', env: {
-      ...process.env, JOURNEYS_BASE_URL: origin, JOURNEYS_OUT: join(evidence, 'review'),
-      JOURNEYS_STATE_DIR: receipts, JOURNEY_AUTHOR_EMAIL: email, JOURNEY_AUTHOR_PASSWORD: password,
-      JOURNEY_REVIEWER_EMAIL: reviewerEmail, JOURNEY_REVIEWER_PASSWORD: reviewerPassword,
-    } })
-    await new Promise((resolve, reject) => {
-      runner.on('error', reject)
-      runner.on('exit', code => code === 0 ? resolve() : reject(new Error('Generated review journey failed: ' + code)))
-    })
-    await stopWorker()
-    return JSON.parse(readFileSync(join(receipts, runId + '.json'), 'utf8'))
-  }
-  markPhase('review-request-changes')
-  const first = await record(['--until', 'changes'])
-  assert.equal(first.checkpoint.completed.at(-1).leg, 'changes')
-  markPhase('review-resume-after-restart')
-  const final = await record(['--resume'])
-  assert.equal(first.thread, final.thread)
-  assert.equal(first.reviewId, final.reviewId)
-  assert.ok(final.download)
-  assert.equal(final.submissions[1], first.submissions[1])
-  assert.equal(final.download, final.submissions[2])
-  const steps = final.checkpoint.completed.map(s => s.leg)
-  assert.deepEqual(steps, ['access', 'turn-1', 'turn-2', 'send', 'changes', 'revise', 'approve', 'download'])
-  writeFileSync(join(evidence, 'review-proof.json'), JSON.stringify({
-    runId, steps, source: 'Recorded sidecar output, local Worker and D1',
-    modelCalls: 0, approvedDownloadSha256: final.download,
-  }, null, 2) + '\n')
-  markPhase('review-complete')
-}
-
 async function runProof() {
   mkdirSync(evidence, { recursive: true, mode: 0o700 })
   markPhase('local-configuration')
   // Only this throwaway generated project's local config is changed. No real
   // account, provider secret, production database, or hosted endpoint is used.
-  if (flow === 'review') copyFileSync(new URL('./review-worker.mjs.in', import.meta.url), join(project, 'review-worker.mjs'))
   writeFileSync(config, readFileSync(join(project, 'wrangler.toml'), 'utf8')
-    .replace('main = "src/worker.ts"', flow === 'review' ? 'main = "review-worker.mjs"' : 'main = "src/worker.ts"')
     .replace('REPLACE_WITH_D1_DATABASE_ID', '00000000-0000-0000-0000-000000000001')
     .replace('http://localhost:8787', origin))
   writeFileSync(vars, `BETTER_AUTH_SECRET=${authSecret}\n`, { mode: 0o600 })
@@ -240,7 +177,6 @@ async function runProof() {
   run(['exec', 'wrangler', 'd1', 'migrations', 'apply', pkg.name, '--local', '--config', config, '--persist-to', state])
   markPhase('initial-worker-start')
   await startWorker()
-  if (flow === 'review') return reviewProof()
   markPhase('missing-chat-key')
   const unavailable = await fetch(`${origin}/api/health`)
   assert.equal(unavailable.status, 503, 'sign-in can work while chat signing is unavailable')
@@ -424,7 +360,6 @@ try {
 } finally {
   await browser?.close()
   await stopWorker()
-  if (flow === 'review') rmSync(join(project, 'review-worker.mjs'), { force: true })
   for (const path of [config, vars, state]) rmSync(path, { recursive: true, force: true })
   if (recordings.length) writeFileSync(join(evidence, 'workspace-videos.json'), JSON.stringify({ recordings }, null, 2) + '\n')
   retainDiagnostics()

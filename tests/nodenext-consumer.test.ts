@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { build } from 'vite'
 import { describe, expect, it } from 'vitest'
 
 const repo = resolve(__dirname, '..')
@@ -9,8 +10,8 @@ const repo = resolve(__dirname, '..')
 // The packed archive is what a NodeNext consumer such as super-agent installs. Every
 // relative specifier in its declarations must name a file, or `export *` exports
 // nothing and named re-exports fail with TS2305.
-describe('packed declarations', () => {
-  it('resolve for an installed NodeNext consumer', () => {
+describe('the packed archive', () => {
+  it('resolves for an installed NodeNext consumer', async () => {
     const scratch = mkdtempSync(join(tmpdir(), 'agent-app-nodenext-'))
     const consumer = join(scratch, 'consumer')
     const installation = join(consumer, 'node_modules', '@tangle-network', 'agent-app')
@@ -43,6 +44,18 @@ describe('packed declarations', () => {
         '// @ts-expect-error a chat segment is not a number',
         'export const segment: ChatMessageSegment = 1',
       ].join('\n'))
+
+      // The subpaths two apps import, in the build that ships them. A path that `exports` does not name stops the build.
+      const paths = ['agent-surfaces', 'assistant', 'catalog', 'channels', 'harness', 'settings-react', 'web-react', 'web-react/async',
+        'web-react/confirm-dialog', 'web-react/lazy-load-boundary', 'worker-build']
+      writeFileSync(join(consumer, 'app.mjs'), paths.map((path, i) => `export * as part${i} from '@tangle-network/agent-app/${path}'`).join('\n'))
+      await build({
+        root: consumer, configFile: false, logLevel: 'silent',
+        build: { write: false, rollupOptions: {
+          input: join(consumer, 'app.mjs'), preserveEntrySignatures: 'strict',
+          external: (id) => !/^(@tangle-network\/agent-app(\/|$)|[./\0])/.test(id),
+        } },
+      })
 
       const result = spawnSync(join(repo, 'node_modules', '.bin', 'tsc'), [
         '--noEmit', '--strict', '--skipLibCheck', '--target', 'ES2022', '--jsx', 'react-jsx',

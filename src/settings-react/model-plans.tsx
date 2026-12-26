@@ -62,29 +62,38 @@ export interface ModelPlansDocument {
 }
 type ModelPlanMutation = 'connect' | 'select' | 'revoke'
 type PlanRequest = (path: string, init: RequestInit) => Promise<Response>
+const SAME_ORIGIN = { credentials: 'same-origin', mode: 'same-origin' } as const
 
 /** A model plan selection belongs to the signed-in account. Reads after every write confirm its persisted value. */
-export function useModelPlans({ endpoint = '/api/model-plans', connectionsPath = '', enabled = true, refreshOnFocus = false, request = fetch, load }: {
+export function useModelPlans({ endpoint = '/api/model-plans', connectionsPath = '', enabled = true, refreshOnFocus = false, request, windowRequest = request ? undefined : SAME_ORIGIN, creditHref, load }: {
   endpoint?: string; enabled?: boolean; refreshOnFocus?: boolean
   /** Where connections live under the endpoint, for a server that keeps them apart from its sign-ins: "/connections". */
   connectionsPath?: string
-  /** A stable, same-origin app transport can enforce the open workspace on reads and writes. */
+  /** A stable, same-origin app transport can enforce the open workspace on reads and writes. It passes the signal on, which ends a read that hangs. */
   request?: PlanRequest
+  /**
+   * How the small window of a sign-in asks these routes by itself, when a phone has stopped the page behind it. An app with
+   * a `request` of its own says so here, where plain credentials are enough for them. Without it the window waits for the page.
+   */
+  windowRequest?: { credentials?: RequestCredentials; mode?: RequestMode; headers?: Record<string, string> }
+  /** Where a person adds credit, for a sign-in that needs some. */
+  creditHref?: string
   /** Reads the document for a server that answers it in parts. Keep it stable. */
   load?: (signal: AbortSignal) => Promise<ModelPlansDocument>
 } = {}) {
+  const send = request ?? fetch
   const [pending, setPending] = useState<ModelPlanMutation | null>(null)
   const [error, setError] = useState('')
   const read = useMemo(() => async (signal: AbortSignal) => {
     if (load) return load(signal)
-    const response = await request(endpoint, {
+    const response = await send(endpoint, {
       signal, credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
     })
     if (!response.ok) throw new Error('Your plans didn’t load.')
     const data = await response.json() as ModelPlansDocument
     if (!Array.isArray(data.plans) || !Array.isArray(data.providers)) throw new Error('Your plans couldn’t be read.')
     return data
-  }, [endpoint, request, load])
+  }, [endpoint, send, load])
   const state = useAsyncResource<ModelPlansDocument>({ enabled, deps: [read], isEmpty: () => false, load: ({ signal }) => read(signal) })
   useEffect(() => {
     if (!enabled || !refreshOnFocus) return
@@ -96,7 +105,7 @@ export function useModelPlans({ endpoint = '/api/model-plans', connectionsPath =
     setError('')
     try {
       // A credential must never follow a redirect or leave the application's origin.
-      const result = await confirmSettingResponse(request(endpoint + path, {
+      const result = await confirmSettingResponse(send(endpoint + path, {
         method, credentials: 'same-origin', mode: 'same-origin', redirect: 'error',
         ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
       }))
@@ -106,14 +115,15 @@ export function useModelPlans({ endpoint = '/api/model-plans', connectionsPath =
       return result
     } finally { setPending(null) }
   }
-  const signIn = useMemo(() => signInClient(endpoint, request), [endpoint, request])
+  const signIn = useMemo(() => signInClient(endpoint, send), [endpoint, send])
   // A read after a write keeps the last list on screen instead of blanking it. Another account's list never stays.
   const kept = useRef<{ read: typeof read; value: ModelPlansDocument } | null>(null)
   if (state.status === 'ready') kept.current = { read, value: state.value }
   else if (state.status !== 'loading') kept.current = null
   const data = state.status === 'ready' ? state.value : kept.current?.read === read ? kept.current.value : null
   return {
-    state, data, selected: data?.plans.find(plan => plan.id === data.selectedPlanId), pending, error, read, signIn,
+    state, data, selected: data?.plans.find(plan => plan.id === data.selectedPlanId), pending, error, read, signIn, creditHref,
+    windowAsk: windowRequest && typeof window !== 'undefined' ? { url: new URL(endpoint + '/sign-ins', window.location.href).href, init: windowRequest } : undefined,
     /** With `connection` the key takes the place of that saved plan's, which keeps its id. */
     connect: (provider: string, displayName: string, key: string, model?: string, connection?: string) =>
       mutate('connect', 'POST', connectionsPath, { provider, displayName, key, ...(model ? { model } : {}), ...(connection ? { connection } : {}) }),

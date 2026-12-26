@@ -30,32 +30,33 @@ export function hostOf(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url }
 }
 
-const CHIP = 'inline-block min-w-0 max-w-full truncate rounded-[var(--radius-sm)] border border-border bg-[var(--md3-surface-container)] px-1.5 align-middle leading-5'
+/** In the sentence's own size and on its baseline (`clip` keeps the baseline that `hidden` would drop). */
+const CHIP = 'max-w-full overflow-clip text-ellipsis whitespace-nowrap rounded-[var(--radius-sm)] border border-border bg-[var(--md3-surface-container)] px-1.5 leading-snug'
 
 /** The object a row names. Titles and queries read in quotes; files, commands and ids in mono; a URL with its
  *  favicon. Text is masked before it renders. The chip truncates; its title attribute carries the masked whole. */
 export function ObjectChip({ object, labels = DEFAULT_MASK_LABELS }: { object: ObjectRef; labels?: MaskLabels }) {
   switch (object.kind) {
     case 'text':
-      return <span className="min-w-0 truncate font-medium text-foreground">{maskInline(object.text, labels)}</span>
+      return <span className="font-medium text-foreground">{maskInline(object.text, labels)}</span>
     case 'title':
     case 'query': {
       const text = maskInline(object.text, labels)
-      return <span title={text} className={`${CHIP} text-[13px] text-foreground`}>“{text}”</span>
+      return <span title={text} className={`${CHIP} inline-block text-muted-foreground`}>“{text}”</span>
     }
     case 'file':
-      return <span title={maskInline(object.path, labels)} className={`${CHIP} font-mono text-xs text-foreground`}>{maskInline(baseName(object.path), labels)}</span>
+      return <span title={maskInline(object.path, labels)} className={`${CHIP} inline-block font-mono text-foreground`}>{maskInline(baseName(object.path), labels)}</span>
     case 'command':
     case 'id': {
       const text = maskInline(object.text.split('\n')[0] ?? '', labels)
-      return <span title={text} className={`${CHIP} font-mono text-xs text-foreground`}>{text}</span>
+      return <span title={text} className={`${CHIP} inline-block font-mono text-foreground`}>{text}</span>
     }
     case 'url': {
       const host = hostOf(object.url)
       let path = ''
       try { path = new URL(object.url).pathname.replace(/\/$/, '') } catch { /* not a URL: host is the text */ }
       return (
-        <span title={maskInline(object.url, labels)} className={`${CHIP} inline-flex items-center gap-1 text-[13px] text-foreground`}>
+        <span title={maskInline(object.url, labels)} className={`${CHIP} inline-flex items-baseline gap-1 text-foreground`}>
           <Favicon host={host} />
           <span className="truncate">{host}<span className="text-muted-foreground">{maskInline(path, labels)}</span></span>
         </span>
@@ -69,7 +70,7 @@ export function Favicon({ host, size = 'sm' }: { host: string; size?: 'sm' | 'md
   const letter = (host.replace(/^www\./, '')[0] ?? '?').toUpperCase()
   const box = size === 'md' ? 'size-5 text-[11px]' : 'size-3.5 text-[9px]'
   return (
-    <span aria-hidden className={`inline-flex ${box} shrink-0 items-center justify-center rounded-[3px] bg-muted font-semibold leading-none text-muted-foreground`}>
+    <span aria-hidden className={`inline-flex ${box} shrink-0 self-center items-center justify-center rounded-[3px] bg-muted font-semibold leading-none text-muted-foreground`}>
       {letter}
     </span>
   )

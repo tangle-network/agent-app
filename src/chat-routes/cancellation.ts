@@ -26,12 +26,17 @@ export interface ChatTurnCancelSource {
   session(id: string): {
     interrupt(input: { executionId: string }): Promise<{ cancelled: boolean }>
     status(): Promise<{ id: string; status?: string; activeExecutionId?: string | null } | null>
+    /** The computer's record of every execution of this session. With it, a Stop is confirmed by its own execution only. */
+    runs?(): Promise<ReadonlyArray<{ executionId: string; status: string }>>
   }
 }
 
 /** Acknowledges durable intent only; the execution owner still reconciles actual completion and side effects. */
 export interface ChatTurnCancelControlResult {
   requested: boolean
+  /** Whether the computer confirmed that it stopped, from a control that also asks it. False is told to the person,
+   * who may press Stop again; absent leaves the answer to the execution owner. */
+  interrupted?: boolean
 }
 
 /** Application fields are projected once; the shared owner never infers OAuth or source-key authority. */
@@ -73,6 +78,26 @@ const stateChanged = () => Response.json({
 }, { status: 409 })
 const success = (sandboxInterrupted: boolean) => Response.json({ succeeded: true, sandboxInterrupted })
 
+/** Interrupt one exact execution and see that it no longer runs. True when this call cancelled it. Throws while nothing
+ * confirms that it stopped, as when the computer has not taken the turn up yet: its session then still shows the turn before
+ * it, ended, which is no word about this one. Without `runs`, that session's state is all there is to go by. */
+export async function stopNativeExecution(session: ReturnType<ChatTurnCancelSource['session']>, sessionId: string, executionId: string): Promise<boolean> {
+  if ((await session.interrupt({ executionId })).cancelled) return true
+  if (session.runs) {
+    const run = (await session.runs()).find(item => item.executionId === executionId)
+    if (!run || run.status === 'active') throw new Error('The targeted native execution has not been confirmed stopped')
+    return false
+  }
+  const current = await session.status()
+  const anotherExecution = typeof current?.activeExecutionId === 'string'
+    && current.activeExecutionId.length > 0 && current.activeExecutionId !== executionId
+  const terminal = current && ['completed', 'failed', 'cancelled'].includes(current.status ?? '')
+  if (!current || current.id !== sessionId || current.activeExecutionId === executionId || (!anotherExecution && !terminal)) {
+    throw new Error('The targeted native execution has not been confirmed stopped')
+  }
+  return false
+}
+
 /** Existing product Stop, composed with the same authorization and storage owner as chat. */
 export async function cancelChatTurn<TContext>(request: Request, options: {
   authorize: CreateChatTurnRoutesOptions<TContext>['authorize']
@@ -107,7 +132,12 @@ export async function cancelChatTurn<TContext>(request: Request, options: {
     if (target.status === 'stopped' || target.status === 'answered') return success(false)
     if (target.control) {
       const intent = await target.control.request(target.capturedMetadata)
-      return intent.requested ? Response.json({ succeeded: true, sandboxInterrupted: false, cancellationRequested: true }) : targetChanged()
+      if (!intent.requested) return targetChanged()
+      if (intent.interrupted === false) return Response.json({
+        error: 'The computer has not confirmed that it stopped, so the reply may still be running. Press Stop again.',
+        code: 'NATIVE_CANCEL_UNCONFIRMED', cancellationRequested: true,
+      }, { status: 502 })
+      return Response.json({ succeeded: true, sandboxInterrupted: intent.interrupted ?? false, cancellationRequested: true })
     }
     const markStopped = async () => await target.markStopped(target.capturedMetadata, new Date().toISOString())
       ? null : stateChanged()
@@ -124,19 +154,8 @@ export async function cancelChatTurn<TContext>(request: Request, options: {
       return Response.json({ error: 'The turn was not marked stopped because its original sandbox is unavailable.' }, { status: 503 })
     }
     try {
-      const session = source.session(native.sessionId)
-      const interrupted = await session.interrupt({ executionId: native.executionId })
-      if (!interrupted.cancelled) {
-        const current = await session.status()
-        const anotherExecution = typeof current?.activeExecutionId === 'string'
-          && current.activeExecutionId.length > 0 && current.activeExecutionId !== native.executionId
-        const terminal = current && ['completed', 'failed', 'cancelled'].includes(current.status ?? '')
-        if (!current || current.id !== native.sessionId || current.activeExecutionId === native.executionId
-          || (!anotherExecution && !terminal)) {
-          throw new Error('The targeted native execution has not been confirmed stopped')
-        }
-      }
-      return await markStopped() ?? success(interrupted.cancelled)
+      const interrupted = await stopNativeExecution(source.session(native.sessionId), native.sessionId, native.executionId)
+      return await markStopped() ?? success(interrupted)
     } catch (error) {
       log('[chat-routes] native cancellation failed', { error: redactErrorMessage(error) })
       return Response.json({ error: 'The turn was not marked stopped because its native execution could not be confirmed interrupted.' }, { status: 502 })

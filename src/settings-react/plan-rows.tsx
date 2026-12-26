@@ -19,7 +19,7 @@ import { useAsyncResource } from '../web-react/async/use-async-resource'
 import type { MutationOutcome } from '../web-react/async'
 import { ConfirmAction } from './confirm-action'
 import { providerMark } from './connection-editor'
-import { PlanSignInFlow, type PlanFlowProvider, type PlanStep } from './plan-sign-in'
+import { PlanSignInFlow, vendorOf, type PlanFlowProvider, type PlanStep } from './plan-sign-in'
 import type { ModelPlan, ModelPlanProvider, ModelPlansDocument, useModelPlans } from './model-plans'
 
 type Plans = ReturnType<typeof useModelPlans>
@@ -98,44 +98,49 @@ function lineOf(step: PlanStep, provider: ModelPlanProvider): string {
   switch (step.at) {
     case 'idle': return provider.first?.said ?? provider.account ?? ''
     case 'account': return step.blocked ? 'Your browser blocked the window.' : step.back ? 'Not finished yet.' : 'Allow it in the window that opened.'
-    case 'opening': return 'Opening the sign-in…'
+    case 'opening': return step.slow ? 'This is taking longer than usual.' : 'Opening the sign-in…'
     case 'checking': return 'Checking your plan…'
     case 'connected': return 'Connected'
     case 'stopped': return step.said
     case 'waiting': {
-      if (step.blocked) return 'Your browser blocked the window.'
       if (step.note) return step.note
-      if (step.field) return 'Your browser keeps the clipboard closed. Paste it here.'
-      if (step.code) return (step.back ? 'Not finished yet. ' : '') + (step.copied ? 'Code copied. Paste it in the window.' : 'Type this code in the window.')
-      if (step.wantsAnswer && provider.how !== 'sign-in') return provider.keyHint ? provider.keyHint + '. Copy it.'
+      const code = step.code ? (step.copied ? 'Code copied. ' + vendorOf(provider) + ' asks for it' : vendorOf(provider) + ' asks for this code') + ' after you sign in.'
+        : step.wantsAnswer && provider.how === 'sign-in' ? vendorOf(provider) + ' shows you a code. Copy it and paste it here.' : ''
+      if (step.blocked) return ('Your browser blocked the window. ' + code).trim()
+      if (code) return (step.back ? 'Not finished yet. ' : '') + code
+      if (step.wantsAnswer) return provider.keyHint ? provider.keyHint + '. Copy it.'
         : step.opens ? 'Make a key in the window and copy it.' : `Copy your ${provider.label} key.`
-      if (step.wantsAnswer) return 'Approve it in the window, then copy the code it shows.'
       return step.back ? 'Not finished yet.' : 'Approve it in the window.'
     }
   }
 }
 
-function PasteField({ provider, onAnswer }: { provider: ModelPlanProvider; onAnswer: (text: string) => void }) {
-  const id = useId()
+/** The code or the key: read from the clipboard by the button, or brought to the field by hand. What is typed is kept nowhere. */
+function PasteField({ provider, step, flow }: { provider: ModelPlanProvider; step: Extract<PlanStep, { at: 'waiting' }>; flow: PlanSignInFlow }) {
+  const id = useId(), field = useRef<HTMLInputElement>(null), signsIn = provider.how === 'sign-in'
+  const [typed, setTyped] = useState(false), byHand = typed || step.field
+  // The browser refused the clipboard.
+  useEffect(() => { if (step.field) field.current?.focus() }, [step.field])
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const field = event.currentTarget.elements.namedItem('answer') as HTMLInputElement
-    const text = field.value
-    field.value = ''
-    if (text.trim()) onAnswer(text)
+    const text = field.current!.value
+    if (!text.trim()) return step.field ? field.current!.focus() : void flow.paste()
+    field.current!.value = ''
+    setTyped(false)
+    void flow.answer(text)
   }
   return <form method="post" autoComplete="off" onSubmit={submit} className="flex min-w-0 gap-2">
-    <label htmlFor={id} className="sr-only">{provider.how === 'sign-in' ? 'Code from ' + provider.label : provider.label + ' key'}</label>
-    <Input id={id} name="answer" type="password" autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={8192}
-      placeholder="Paste" className="min-w-0 flex-1"
+    <label htmlFor={id} className="sr-only">{signsIn ? 'Code from ' + provider.label : provider.label + ' key'}</label>
+    <Input ref={field} id={id} name="answer" type="password" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={8192}
+      placeholder={signsIn ? 'Paste the code' : 'Paste the key'} className="min-w-0 flex-1" onInput={event => setTyped(!!event.currentTarget.value)}
       // A paste is the whole answer, so it needs no second press.
       onPaste={event => {
         const text = event.clipboardData.getData('text')
         if (!text.trim()) return
         event.preventDefault()
-        onAnswer(text)
+        void flow.answer(text)
       }}/>
-    <Button type="submit" className={TOUCH}>Finish</Button>
+    <Button type="submit" data-plan-first className={TOUCH + ' shrink-0'} variant={step.blocked ? 'outline' : 'default'}>{byHand ? 'Finish' : 'Paste and finish'}</Button>
   </form>
 }
 
@@ -154,9 +159,7 @@ function StepBody({ step, provider, flow, plan }: { step: PlanStep; provider: Mo
       <code className="min-w-0 font-mono text-2xl tracking-wider text-foreground [overflow-wrap:anywhere]">{wait.code}</code>
       <IconAction name={wait.copied ? 'Copy again' : 'Copy the code'} icon={<Copy aria-hidden/>} onClick={() => void flow.copyCode()}/>
     </div>}
-    {wait?.field && <div className={'col-span-full min-w-0' + INSET}>
-      <PasteField provider={provider} onAnswer={text => void flow.answer(text)}/>
-    </div>}
+    {wait?.wantsAnswer && <div className={'col-span-full min-w-0' + INSET}><PasteField provider={provider} step={wait} flow={flow}/></div>}
     {provider.how === 'sign-in' && provider.keyPage && <div className={'col-span-full' + INSET}>
       <Button type="button" variant="link" size="sm" className={TOUCH + ' px-0 text-muted-foreground'} onClick={() => flow.connect({ ...provider, how: 'key' }, plan?.id)}>Use a key instead</Button>
     </div>}
@@ -171,22 +174,25 @@ function RowActions({ step, provider, flow, plan }: { step: PlanStep; provider: 
   // The mark says it, until the list's next read puts the plan here.
   if (step.at === 'connected') return null
   const blocked = step.at === 'waiting' || step.at === 'account' ? step.blocked : undefined
-  const away = blocked ?? (step.at === 'stopped' && step.fix === 'plan' ? step.url : undefined)
+  // The button beside the field comes first then.
+  const answers = step.at === 'waiting' && !!step.wantsAnswer
+  const credit = step.at === 'stopped' && step.fix === 'credit'
+  const away = blocked ?? (step.at === 'stopped' && (step.fix === 'plan' || credit) ? step.url : undefined)
   const first: { label: string; quiet?: boolean; press?: () => void } =
     step.at === 'idle' ? { label: plan ? 'Reconnect' : 'Connect', press: () => flow.connect(provider, plan?.id) }
-      : step.at === 'stopped' ? { label: { again: 'Try again', open: 'Open again', answer: 'Paste and finish', check: 'Check again', plan: 'Try again' }[step.fix], press: flow.fix }
-      : step.at === 'waiting' && step.wantsAnswer ? { label: 'Paste and finish', press: () => void flow.paste() }
-      : step.at === 'waiting' ? { label: 'Open again', quiet: !step.back, press: flow.openAgain }
+      : step.at === 'stopped' ? { label: { again: 'Try again', open: 'Open again', answer: 'Paste and finish', check: 'Check again', plan: 'Try again', credit: 'Try again' }[step.fix], press: flow.fix }
+      : step.at === 'waiting' ? { label: 'Open again', quiet: answers || !step.back, press: flow.openAgain }
       : step.at === 'account' && step.back ? { label: 'Try again', press: flow.again }
+      : step.at === 'opening' && step.slow ? { label: 'Try again', press: flow.retry }
       : { label: step.at === 'checking' ? 'Checking…' : 'Opening…', quiet: true }
   const name = first.label + (step.at === 'idle' ? ' ' + (plan?.displayName || provider.label) : '')
   return <>
     {away ? <Button asChild className={PRESS}><a data-plan-first href={away} target="_blank" rel="noreferrer">
-      {blocked ? 'Open ' + provider.label : 'See plans'}<ArrowUpRight aria-hidden/></a></Button>
-      : !(step.at === 'waiting' && step.field) && <Button type="button" data-plan-first className={PRESS} variant={first.quiet ? 'outline' : 'default'} aria-label={name}
+      {blocked ? 'Open ' + provider.label : credit ? 'Add credit' : 'See plans'}<ArrowUpRight aria-hidden/></a></Button>
+      // Another element once the field is what comes first, so focus goes there and not to a second look at the vendor's page.
+      : (!answers || step.opens) && <Button key={answers ? 'again' : 'first'} type="button" data-plan-first={!answers || undefined} className={PRESS} variant={first.quiet ? 'outline' : 'default'} aria-label={name}
         aria-disabled={!first.press || undefined} onClick={first.press}>{first.label}</Button>}
-    {step.at === 'waiting' && step.wantsAnswer && step.opens && !blocked &&
-      <IconAction name="Open the window again" icon={<ArrowUpRight aria-hidden/>} onClick={flow.openAgain}/>}
+    {credit && away && <Button type="button" className={PRESS} variant="outline" onClick={flow.fix}>Try again</Button>}
     {step.at !== 'idle' && <IconAction name="Cancel" icon={<X aria-hidden/>} onClick={flow.cancel}/>}
   </>
 }
@@ -245,6 +251,8 @@ const ROW = 'grid min-w-0 scroll-my-20 grid-cols-[auto_minmax(0,1fr)_auto] items
 /** Below the words on a phone, from the logo's edge: beside them, the name and the buttons would both be cut. */
 const BELOW = ' flex-wrap @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start'
 const INSET = ' @min-[34rem]/plans:pl-[54px]'
+/** There, the code or its field comes before the buttons that open the page again and give up. */
+const below = (step: PlanStep) => BELOW + (step.at === 'waiting' && (step.code || step.wantsAnswer) ? ' @max-[34rem]/plans:order-last' : '')
 
 /** A plan that is not connected. The whole tile is the button. On a phone the name is below the logo: beside it, a name of one
  *  long word would break in two. */
@@ -281,7 +289,7 @@ function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; ste
       <StepLine step={step} provider={provider}/>
       {step.at !== 'connected' && [provider.runs, provider.note].map(line => line && <p key={line} className={TEXT + ' text-muted-foreground'}>{line}</p>)}
     </div>
-    <div className={'flex items-center justify-end gap-1.5' + (active ? BELOW : '')}>
+    <div className={'flex items-center justify-end gap-1.5' + (active ? below(step) : '')}>
       <RowActions step={step} provider={provider} flow={flow}/>
     </div>
     <StepBody step={step} provider={provider} flow={flow}/>
@@ -309,7 +317,7 @@ function ConnectedRow({ provider, plan, plans, step, flow, apps, errand, onUse, 
       {active && provider.note && <p className={TEXT + ' text-muted-foreground'}>{provider.note}</p>}
       {!!plan.limits?.length && works && <Left limits={plan.limits}/>}
     </div>
-    <div className={'flex items-center justify-end gap-1.5' + (press ? BELOW : '')}>
+    <div className={'flex items-center justify-end gap-1.5' + (press ? below(step) : '')}>
       {press}
       {!active && plan.canRevoke && <ConfirmAction title={`Disconnect ${name}?`} consequence="Whatever uses it stops at its next step. You can connect it again."
         confirmLabel="Disconnect" trigger={<IconAction name="Disconnect" aria-label={'Disconnect ' + name} icon={<Unplug aria-hidden/>}/>}
@@ -345,6 +353,7 @@ function usePlanFlow(plans: Plans, data: ModelPlansDocument, onConnected: (provi
       },
     } }),
     onConnected(provider: string, planId?: string) { plans.state.retry(); onConnected(provider, planId) },
+    ask: plans.windowAsk, creditHref: plans.creditHref,
   }
   const [flow] = useState(() => new PlanSignInFlow(options))
   flow.options = options
@@ -453,7 +462,8 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
     renew={plan.unavailableReason || (only && !joinedId) ? plan.reconnect : undefined}
     errand={errand && (!errand.providers || isWanted(plan.provider)) ? errand : undefined} onUse={id => void end(id)}/>
   const connect = <PlanTiles label="Connect a plan" providers={tiles} flow={flow}/>
-  return <TooltipProvider><div ref={root} tabIndex={-1} className="@container/plans grid min-w-0 gap-3 outline-none">
+  // The line for a screen reader stands inside this box. Measured against the page, it made a phone scroll the whole screen.
+  return <TooltipProvider><div ref={root} tabIndex={-1} className="@container/plans relative grid min-w-0 gap-3 outline-none">
     {(errand?.said || errand?.note) && <div role="note" className="grid gap-0.5">
       {errand.said && <p className="text-base leading-6 text-foreground [overflow-wrap:anywhere]">{errand.said}</p>}
       {errand.note && <p className={TEXT + ' text-muted-foreground'}>{errand.note}</p>}

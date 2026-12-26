@@ -4,7 +4,15 @@
 
 Source: `src/web-react/lazy-load-boundary.tsx`
 
-6 exports.
+8 exports.
+
+### `hasUnsentText`
+
+`function` — Whether a reload would lose words a person put on this page and has not sent.
+
+```ts
+() => boolean
+```
 
 ### `LazyLoadBoundary`
 
@@ -40,10 +48,10 @@ type LazyRoute
 
 ### `RouteChunkBoundary`
 
-`function` — Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL.
+`function` — Wrap a lazy route and its Suspense fallback.
 
 ```ts
-({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element
+({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element
 ```
 
 ### `RouteChunkBoundaryProps`
@@ -52,4 +60,12 @@ type LazyRoute
 
 ```ts
 interface RouteChunkBoundaryProps
+```
+
+### `RouteLoading`
+
+`function` — A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long.
+
+```ts
+() => Element
 ```

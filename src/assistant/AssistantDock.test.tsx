@@ -7,9 +7,9 @@
  * enough for the docked layout, except where a test narrows it to a phone. The
  * refused-send tests run the real client over a stubbed `fetch`.
  */
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { type ReactNode, useEffect } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistantDock, type AssistantDockProps } from "./AssistantDock";
 import { type AssistantClient, createAssistantClient } from "./client";
 import { AssistantClientProvider } from "./client-context";
@@ -72,6 +72,14 @@ beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
 });
+
+// These tests are about the panel itself, so its code is loaded before them.
+// tests/browser/assistant-opens-at-once.mjs covers the moment it is on its way.
+beforeAll(async () => {
+  renderOpenDock();
+  await screen.findByRole("button", { name: /Claude Sonnet/ }, { timeout: 30_000 });
+  cleanup();
+}, 40_000);
 
 describe("AssistantDock", () => {
   it("opens the composer model picker inside the panel and applies a selection", async () => {

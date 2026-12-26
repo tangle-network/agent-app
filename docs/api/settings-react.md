@@ -131,7 +131,7 @@ interface ConnectionSource
 `function` — For the page an app's own consent returns to, inside the small window: waits for the vendor's address from the page behind it, copies the vendor's code when there is one, and goes there.
 
 ```ts
-(show: (words: string, code?: string | undefined) => void) => () => void
+(show: (words: string, code?: string | undefined, again?: (() => void) | undefined) => void) => () => void
 ```
 
 ### `DeleteCount`
@@ -304,7 +304,7 @@ interface PlanSignIn
 
 ### `PlanSignInNext`
 
-`type` — What the one button after a problem does: start over, open the vendor again, bring the code again, or get a plan.
+`type` — What the one button after a problem does: start over, open the vendor again, bring the code again, get a plan, or add credit.
 
 ```ts
 type PlanSignInNext
@@ -312,7 +312,7 @@ type PlanSignInNext
 
 ### `PlanSignInState`
 
-`type` — One person's sign-in to a vendor's plan, from the press to the connected row.
+`type`
 
 ```ts
 type PlanSignInState
@@ -491,7 +491,7 @@ interface TimezonePickerProps
 `function` — A model plan selection belongs to the signed-in account.
 
 ```ts
-({ endpoint, connectionsPath, enabled, refreshOnFocus, request, load }?: { endpoint?: string | undefined; enabled?: boo…
+({ endpoint, connectionsPath, enabled, refreshOnFocus, request, windowRequest, creditHref, load }?: { endpoint?: string…
 ```
 
 ### `useSettingField`

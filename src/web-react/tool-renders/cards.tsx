@@ -225,7 +225,7 @@ export function FileGrid({ files, more }: { files: Array<{ path: string; size?: 
 export function RefusalQuote({ who, text, note }: { who: string; text: string; note?: ReactNode }) {
   return (
     <CardBody>
-      <blockquote className="border-l-2 border-[var(--surface-danger-border)] pl-3">
+      <blockquote className="rounded-[var(--radius-lg)] bg-[var(--surface-danger-bg)] px-3 py-2">
         <p className="text-xs text-muted-foreground">{who}</p>
         <p className="mt-0.5 break-words text-foreground">“{m(text)}”</p>
       </blockquote>

@@ -171,7 +171,7 @@ interface AssistantPanelProps
 `function`
 
 ```ts
-({ open: openOverride, onToggle, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => Element
+({ open: openOverride, onToggle, onPoint, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => E…
 ```
 
 ### `AssistantPanelToggleProps`

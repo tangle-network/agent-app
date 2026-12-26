@@ -1,5 +1,77 @@
 # Changelog
 
+## 4.0.251
+
+- Stop the reply that was named, find its computer by id, and say when nothing confirms it (#1893)
+
+## 4.0.250
+
+- Use ui 12.0.65 (#1891)
+
+## 4.0.249
+
+- Show Add credit when the server says a sign-in needs credit (#1890)
+
+## 4.0.248
+
+- Walk one generated app through the browser, not two (#1889)
+- Open the app when its first file was refused for a moment (#1884)
+- Choose the agent, model and thinking in one panel (#1888)
+
+## 4.0.247
+
+- Keep a plan's sign-in when the page is left while it starts (#1886)
+
+## 4.0.246
+
+- Show a step in one text size, with no line starting with a dot (#1887)
+
+## 4.0.245
+
+- Say what a plan's code is for, and go on when a phone stops the page (#1885)
+
+## 4.0.244
+
+- Open a page whose code was lost on the way, and keep what was typed (#1883)
+
+## 4.0.243
+
+- Say when a plan's sign-in takes long, and offer to try again (#1881)
+
+## 4.0.242
+
+- Accept sandbox-ui 13 (#1875)
+
+## 4.0.241
+
+- fix: keep four assistant helpers inside their files (#1882)
+
+## 4.0.240
+
+- Use brand's button violet for main buttons, and grey card edges (#1869)
+
+## 4.0.239
+
+- Mark what waits for approval with the raised hand instead of amber (#1868)
+
+## 4.0.238
+
+- test: check a turn outlives its browser in seconds, not 40 (#1879)
+
+## 4.0.237
+
+- Show chat list times on the reader's own clock (#1877)
+- Quote a refusal without a coloured strip (#1876)
+
+## 4.0.236
+
+- Load the assistant's panel when somebody wants it, with a message box at once (#1871)
+- Line the assistant's cards up with its text (#1874)
+
+## 4.0.235
+
+- Let a turn claim its box, and send its prompt, sooner (#1870)
+
 ## 4.0.234
 
 - Use the shared corner scale (#1872)

@@ -37,7 +37,7 @@ export function RunDrillIn({ run, onClose }: RunDrillInProps) {
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
         <span
           className={`h-2 w-2 shrink-0 rounded-full ${
-            run.status === 'running' ? 'bg-warning' : run.status === 'error' ? 'bg-destructive' : 'bg-success'
+            run.status === 'running' ? 'bg-[var(--surface-info-text)]' : run.status === 'error' ? 'bg-destructive' : 'bg-success'
           }`}
         />
         <div className="min-w-0 flex-1">

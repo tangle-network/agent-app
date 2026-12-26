@@ -211,8 +211,11 @@ const GENERIC_NATIVE_FAILURE = 'Native Sandbox execution failed before producing
 const BOOT_FAILED = 'The Sandbox could not start the agent runtime.'
 
 /** A terminal receipt is public; runtime stderr stays in the native record. */
+/** What a turn the person stopped is stored as. `isUserStopReason` reads it back. */
+export const USER_STOPPED_ERROR = 'Execution cancelled by the user'
+
 function terminalFailureMessage(error: string, provenUserStop: boolean): string {
-  if (provenUserStop) return 'Execution cancelled by the user'
+  if (provenUserStop) return USER_STOPPED_ERROR
   if (error === DISK_FULL || /\bENOSPC\b|no space left on device/i.test(error)) {
     return DISK_FULL
   }
@@ -373,6 +376,9 @@ export async function observeNativeCompletion(
   // A refused dispatch created no execution, so nothing can still be running: its refusal is the receipt. The
   // person reads a fixed sentence; the refusal's own reason stays in `error`.
   if (admission.dispatchRefusal !== undefined) {
+    // The person stopped the turn before its prompt left. It reads as any other stopped turn, never as a fault to try again.
+    if (isUserStopReason(admission.dispatchRefusal)) return terminal(aggregateNativeCompletionReceipts([
+      { turnId: options.turnId, state: 'failed', text: '', usage: {}, parts: [], error: USER_STOPPED_ERROR }]))
     const error = `${NATIVE_DISPATCH_REFUSED_ERROR}: ${admission.dispatchRefusal}`
     const view = nativeFailureView(error)
     return terminal(aggregateNativeCompletionReceipts([{ turnId: options.turnId, state: 'failed', text: '', usage: {},

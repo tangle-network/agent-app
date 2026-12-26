@@ -9,8 +9,8 @@ import type { ModelPlan, ModelPlanProvider, ModelPlansDocument } from '../../set
 import type { PlanSignIn } from '../../settings-react/plan-sign-in'
 import { confirmWrite } from '../../web-react/async'
 
-/** How a vendor behaves: it works, or it ends in one of the ways the row must explain. */
-type VendorCase = 'works' | 'no-plan' | 'signed-out' | 'expires' | 'refused' | 'lost'
+/** How a vendor behaves: it works, or it ends in one of the ways the row must explain. `stuck` never opens until it is started again. */
+type VendorCase = 'works' | 'no-plan' | 'no-credit' | 'no-credit-code' | 'signed-out' | 'expires' | 'refused' | 'lost' | 'stuck'
 
 export interface PlansBackendOptions {
   /** The vendor's page for a sign-in. Without one, the vendor approves by itself after a while. */
@@ -27,7 +27,7 @@ export interface PlansBackendOptions {
 }
 
 /** `renews` is the saved plan whose login it replaces. */
-interface Open { signIn: PlanSignIn; at: number; approvedAt?: number; answer: string; renews?: string }
+interface Open { signIn: PlanSignIn; at: number; approvedAt?: number; answer: string; renews?: string; stuck?: boolean }
 
 /** In the order a server might keep them. The list puts the ones most people have first. */
 const providers: ModelPlanProvider[] = [
@@ -65,6 +65,8 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 export function createPlansBackend(options: PlansBackendOptions = {}) {
   const { cases = {}, startMs = 900 } = options
   const open = new Map<string, Open>()
+  /** The vendors that had a sign-in here. */
+  const started = new Set<string>()
   const grants = new Map<string, Map<string, boolean>>()
   /** Every request, without what it carried: the proof counts them and checks nothing private is in a path. */
   const requests: string[] = []
@@ -99,7 +101,9 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
   /** Moves a sign-in to where its clock and its vendor have brought it. */
   function settle(item: Open): PlanSignIn {
     const { signIn } = item, { provider } = signIn, how = cases[provider] ?? 'works', now = Date.now()
-    if (signIn.state === 'opening' && now - item.at >= startMs) {
+    if (signIn.state === 'opening' && (how === 'no-credit' || how === 'no-credit-code') && now - item.at >= startMs)
+      Object.assign(signIn, { state: 'failed', problem: { ...(how === 'no-credit' ? { said: 'Connecting Claude needs credit, because it opens a small sandbox.' } : { said: 'Claude can’t be connected yet.', code: 'CREDIT_EXHAUSTED' }), next: 'plan', url: 'https://example.com/billing' } })
+    if (signIn.state === 'opening' && !item.stuck && now - item.at >= startMs) {
       signIn.state = 'waiting'
       const code = NEEDS_CODE.has(provider) ? 'WDJB-' + String(1000 + open.size) : undefined
       signIn.open = { url: options.vendorPage?.(signIn.id, provider) ?? 'https://example.com/', ...(code && { code }), ...(HANDS_CODE.has(provider) && { wantsAnswer: true }) }
@@ -138,7 +142,8 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
       const held = [...open.values()].find(item => item.signIn.provider === provider && item.renews === renews && !['connected', 'failed', 'expired'].includes(item.signIn.state))
       if (held) return json(settle(held))
       const signIn: PlanSignIn = { id: 'signin_' + ++count, provider, state: 'opening' }
-      open.set(signIn.id, { signIn, at: Date.now(), answer: 'claude-' + count + '#proof', renews })
+      open.set(signIn.id, { signIn, at: Date.now(), answer: 'claude-' + count + '#proof', renews, stuck: cases[provider] === 'stuck' && !started.has(provider) })
+      started.add(provider)
       return json(signIn, 201)
     }
     if (id) {
