@@ -8907,19 +8907,19 @@
         {
           "name": "assertHarnessModelCompatible",
           "kind": "function",
-          "signature": "(harness: Harness, selection: string | HarnessModelSelection) => void",
+          "signature": "(harness: \"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini\" | \"hermes\" | \"ope…",
           "doc": "Fail-loud server guard: throw when a harness is asked to run a model it can't."
         },
         {
           "name": "coerceHarness",
           "kind": "function",
-          "signature": "(value: unknown, fallback?: Harness) => Harness",
+          "signature": "(value: unknown, fallback?: \"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini\"…",
           "doc": "Display/config convenience only."
         },
         {
           "name": "configuredHarness",
           "kind": "function",
-          "signature": "(config: HarnessConfig, workspaceId?: string | undefined) => Harness",
+          "signature": "(config: HarnessConfig, workspaceId?: string | undefined) => \"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-…",
           "doc": "The harness a workspace's new sessions start on: its own choice, else the app default, else {@link DEFAULT_HARNESS}."
         },
         {
@@ -8931,7 +8931,7 @@
         {
           "name": "DEFAULT_HARNESS",
           "kind": "const",
-          "signature": "Harness",
+          "signature": "\"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini\" | \"hermes\" | \"openclaw\" | \"…",
           "doc": "Default for an absent choice; never a replacement for an invalid explicit ID."
         },
         {
@@ -8949,7 +8949,7 @@
         {
           "name": "harnessCapabilities",
           "kind": "function",
-          "signature": "(harness: Harness) => HarnessCapabilities",
+          "signature": "(harness: \"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini\" | \"hermes\" | \"ope…",
           "doc": "Profile-support facts, independent of whether this deployment enables the harness."
         },
         {
@@ -8979,19 +8979,19 @@
         {
           "name": "isHarness",
           "kind": "function",
-          "signature": "(value: unknown) => value is Harness",
+          "signature": "(value: unknown) => value is \"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini…",
           "doc": "Determine whether a value is a recognized identity, independently of availability."
         },
         {
           "name": "isModelCompatibleWithHarness",
           "kind": "function",
-          "signature": "(harness: Harness, modelId: string) => boolean",
+          "signature": "(harness: \"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini\" | \"hermes\" | \"ope…",
           "doc": "Provider-less ids (sentinels like \"default\", or a session's own config) are compatible everywhere — every harness honors its own configuration."
         },
         {
           "name": "KNOWN_HARNESSES",
           "kind": "const",
-          "signature": "readonly Harness[]",
+          "signature": "readonly (\"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini\" | \"hermes\" | \"ope…",
           "doc": "Recognized backend identities for new sessions."
         },
         {
@@ -9039,13 +9039,13 @@
         {
           "name": "snapHarnessToModel",
           "kind": "function",
-          "signature": "(harness: Harness, modelId: string) => Harness",
+          "signature": "(harness: \"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini\" | \"hermes\" | \"ope…",
           "doc": "Keep the harness when it can run `modelId`; else the model's native harness (anthropic → claude-code, openai → codex, moonshot → kimi-code), falling back to opencode."
         },
         {
           "name": "snapModelToHarness",
           "kind": "function",
-          "signature": "(harness: Harness, modelId: string, canonicalIds: readonly string[]) => string",
+          "signature": "(harness: \"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini\" | \"hermes\" | \"ope…",
           "doc": "Keep `modelId` when the harness can run it; else the harness's best compatible catalog id (preferred patterns in order, highest version)."
         },
         {
@@ -18826,7 +18826,7 @@
         {
           "name": "attachReasoningEffort",
           "kind": "function",
-          "signature": "(profile: AgentProfile, _harness: Harness, effort: \"none\" | \"auto\" | \"minimal\" | \"low\" | \"medium\" | \"high\" | \"xhigh\" |…",
+          "signature": "(profile: AgentProfile, _harness: \"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"g…",
           "doc": "Attach explicit effort through the portable model contract consumed by providers."
         },
         {
@@ -23879,7 +23879,7 @@
         {
           "name": "resolveSkillDir",
           "kind": "function",
-          "signature": "(harness: Harness) => string | null",
+          "signature": "(harness: \"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini\" | \"hermes\" | \"ope…",
           "doc": "Resolve the cwd-relative skill dir `resources.skills` refs materialize into on `harness` — via the platform's `skillDirForHarness`."
         },
         {
@@ -23897,7 +23897,7 @@
         {
           "name": "skillSupportFileMounts",
           "kind": "function",
-          "signature": "(harness: Harness, skillId: string, files: readonly SkillSupportFile[], options?: Pick<SkillSupportFileOptions, \"resour…",
+          "signature": "(harness: \"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini\" | \"hermes\" | \"ope…",
           "doc": "Inline file mounts placing a skill's support files beside its entry on `harness`: `<skillDir>/<skillId>/<path>`."
         },
         {
@@ -23909,13 +23909,13 @@
         {
           "name": "unsupportedSkillHarnesses",
           "kind": "function",
-          "signature": "(harnesses: Iterable<Harness>) => Harness[]",
+          "signature": "(harnesses: Iterable<\"claude-code\" | \"nanoclaw\" | \"codex\" | \"opencode\" | \"kimi-code\" | \"pi\" | \"prime\" | \"gemini\" | \"her…",
           "doc": "Filter `harnesses` down to those with no mounted skill dir (deduped, first-seen order preserved) — the set that must fall back to `inline` delivery, or that a caller should warn about before offering…"
         },
         {
           "name": "withSkillSupportFiles",
           "kind": "function",
-          "signature": "<P extends { resources?: AgentProfile[\"resources\"]; }>(profile: P, harness: Harness, skillId: string, files: readonly S…",
+          "signature": "<P extends { resources?: AgentProfile[\"resources\"]; }>(profile: P, harness: \"claude-code\" | \"nanoclaw\" | \"codex\" | \"ope…",
           "doc": "Attach a skill's support files to `profile` for `harness`, idempotently."
         }
       ]
@@ -23934,7 +23934,7 @@
         {
           "name": "createProfileSkillPlacer",
           "kind": "function",
-          "signature": "(config: ProfileSkillPlacerConfig) => { placeProfileSkillsOnBox: (box: SandboxInstance, harness: Harness, refs: readonl…",
+          "signature": "(config: ProfileSkillPlacerConfig) => { placeProfileSkillsOnBox: (box: SandboxInstance, harness: \"claude-code\" | \"nanoc…",
           "doc": "Build the product's skill placer."
         },
         {
@@ -29742,6 +29742,48 @@
       "error": null,
       "exports": [
         {
+          "name": "CallFollowUpStore",
+          "kind": "interface",
+          "signature": "interface CallFollowUpStore",
+          "doc": "Where the app remembers which calls have had their message."
+        },
+        {
+          "name": "CallModel",
+          "kind": "type",
+          "signature": "type CallModel",
+          "doc": "The app's own model call."
+        },
+        {
+          "name": "CallNextStep",
+          "kind": "interface",
+          "signature": "interface CallNextStep",
+          "doc": null
+        },
+        {
+          "name": "CallPoint",
+          "kind": "interface",
+          "signature": "interface CallPoint",
+          "doc": null
+        },
+        {
+          "name": "CallSummary",
+          "kind": "interface",
+          "signature": "interface CallSummary",
+          "doc": null
+        },
+        {
+          "name": "callSummaryText",
+          "kind": "function",
+          "signature": "(summary: CallSummary, options?: { call?: EndedCall | undefined; link?: string | undefined; limit?: number | undefined;…",
+          "doc": "The summary as plain text for SMS, WhatsApp or iMessage, at most `limit` characters (1,500 unless set)."
+        },
+        {
+          "name": "CallTurn",
+          "kind": "interface",
+          "signature": "interface CallTurn",
+          "doc": "One thing said on the call, in order."
+        },
+        {
           "name": "createConfiguredRouterVoiceProvider",
           "kind": "function",
           "signature": "(options: Omit<RouterVoiceProviderOptions, \"client\"> & { baseUrl: () => string; headers?: ((headers: Record<string, str…",
@@ -29754,10 +29796,28 @@
           "doc": null
         },
         {
+          "name": "EndedCall",
+          "kind": "interface",
+          "signature": "interface EndedCall",
+          "doc": "A finished phone call, in the app's own terms rather than a provider's."
+        },
+        {
+          "name": "followUpCall",
+          "kind": "function",
+          "signature": "(input: { call: EndedCall; store: CallFollowUpStore; complete: CallModel; deliver: (message: { text: string; summary: C…",
+          "doc": "Sends the owner one message about a finished call."
+        },
+        {
           "name": "RouterVoiceProviderOptions",
           "kind": "interface",
           "signature": "interface RouterVoiceProviderOptions",
           "doc": null
+        },
+        {
+          "name": "summarizeCall",
+          "kind": "function",
+          "signature": "(input: { call: EndedCall; complete: CallModel; language?: string | undefined; }) => Promise<CallSummary & { partial?:…",
+          "doc": "Turns a finished call into its result, facts and next steps."
         },
         {
           "name": "VoiceAudio",

@@ -10,7 +10,7 @@ const { JSDOM } = createRequire(import.meta.url)('jsdom')
 const roots: string[] = []
 afterAll(() => { for (const root of roots) rmSync(root, { recursive: true, force: true }) })
 
-async function app(custom = false, content = '') {
+async function app(custom = false, content = '', retryRoutes: string[] = []) {
   const root = mkdtempSync(join(tmpdir(), 'agent-app-start-'))
   roots.push(root)
   const status = custom ? '<aside id="opening"><p role="status">Loading</p><div id="retry">Refresh</div></aside>' : ''
@@ -18,7 +18,7 @@ async function app(custom = false, content = '') {
     <html><head><title>Test workspace</title></head>
     <body><div id="root">${content}</div>${status}<script type="module" src="/main.js"></script></body></html>`)
   writeFileSync(join(root, 'main.js'), "document.getElementById('root').textContent = 'Ready'")
-  const plugin = startupRecovery(custom ? { openingId: 'opening', retryId: 'retry' } : undefined)
+  const plugin = startupRecovery({ retryRoutes, ...(custom && { openingId: 'opening', retryId: 'retry' }) })
   const result = await build({
     root, configFile: false, logLevel: 'silent', base: '/site/', plugins: [plugin], build: { write: false },
   }) as Rolldown.RolldownOutput
@@ -128,6 +128,23 @@ describe('the Vite startup surface', () => {
       entry().dispatchEvent(new a.dom.window.Event('load'))
       await Promise.resolve()
       expect(a.panel.isConnected).toBe(false)
+    } finally { a.dom.window.close() }
+  })
+
+  it('opens the page again once when every file is there and the browser still holds on to a failure', async () => {
+    const a = await app(false, '', ['/site/'])
+    try {
+      const timer = vi.spyOn(a.dom.window, 'setTimeout')
+      a.site.status = 429
+      a.start()
+      await a.fail()
+      ;(timer.mock.calls.at(-1)![0] as () => void)()
+      expect(a.dom.window.sessionStorage.length).toBe(0)
+      a.site.status = 200
+      a.site.type = 'text/javascript'
+      await a.fail()
+      // jsdom cannot open a page. The note that it was opened once is made just before.
+      expect(a.dom.window.sessionStorage.length).toBe(1)
     } finally { a.dom.window.close() }
   })
 

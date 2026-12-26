@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.256
+
+- Open a page again by itself after a release in more cases (#1903)
+
+## 4.0.255
+
+- Send one text after a phone call: what was settled and what happens next (#1904)
+
 ## 4.0.254
 
 - Know every harness, and say when an answer was cut off or rules do not apply (#1898)

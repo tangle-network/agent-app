@@ -148,7 +148,7 @@ _164 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./vault/lazy`](api/vault-lazy.md) | 3 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
 | [`./vault/server`](api/vault-server.md) | 8 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
 | [`./vault/store`](api/vault-store.md) | 151 | `crypto`, `sandbox`, `store`, `web` |
-| [`./voice`](api/voice.md) | 11 | `media` |
+| [`./voice`](api/voice.md) | 21 | `media` |
 | [`./voice/react`](api/voice-react.md) | 2 | `media` |
 | [`./web`](api/web.md) | 59 | — |
 | [`./web-react`](api/web-react.md) | 672 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
@@ -1491,11 +1491,11 @@ Depends on: `crypto`, `sandbox`, `store`, `web`
 
 ## `./voice`
 
-Source: `src/voice/index.ts` · 11 exports
+Source: `src/voice/index.ts` · 21 exports
 
 Depends on: `media`
 
-`createConfiguredRouterVoiceProvider`, `createRouterVoiceProvider`, `RouterVoiceProviderOptions`, `VoiceAudio`, `VoiceCapabilities`, `VoiceProvider`, `VoiceSynthesisRequest`, `VoiceTranscript`, `VoiceTranscriptionInputKind`, `VoiceTranscriptionRequest`, `VoiceTranscriptSegment`
+`CallFollowUpStore`, `CallModel`, `CallNextStep`, `CallPoint`, `CallSummary`, `callSummaryText`, `CallTurn`, `createConfiguredRouterVoiceProvider`, `createRouterVoiceProvider`, `EndedCall`, `followUpCall`, `RouterVoiceProviderOptions`, `summarizeCall`, `VoiceAudio`, `VoiceCapabilities`, `VoiceProvider`, `VoiceSynthesisRequest`, `VoiceTranscript`, `VoiceTranscriptionInputKind`, `VoiceTranscriptionRequest`, `VoiceTranscriptSegment`
 
 [Full API →](api/voice.md)
 

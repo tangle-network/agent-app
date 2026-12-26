@@ -27,7 +27,7 @@ interface AppliedSessionPreset
 `function` — Fail-loud server guard: throw when a harness is asked to run a model it can't.
 
 ```ts
-(harness: Harness, selection: string | HarnessModelSelection) => void
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `coerceHarness`
@@ -35,7 +35,7 @@ interface AppliedSessionPreset
 `function` — Display/config convenience only.
 
 ```ts
-(value: unknown, fallback?: Harness) => Harness
+(value: unknown, fallback?: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini"…
 ```
 
 ### `configuredHarness`
@@ -43,7 +43,7 @@ interface AppliedSessionPreset
 `function` — The harness a workspace's new sessions start on: its own choice, else the app default, else {@link DEFAULT_HARNESS}.
 
 ```ts
-(config: HarnessConfig, workspaceId?: string | undefined) => Harness
+(config: HarnessConfig, workspaceId?: string | undefined) => "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-…
 ```
 
 ### `createInMemorySessionPresetStore`
@@ -59,7 +59,7 @@ interface AppliedSessionPreset
 `const` — Default for an absent choice; never a replacement for an invalid explicit ID.
 
 ```ts
-Harness
+"claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "openclaw" | "…
 ```
 
 ### `Harness`
@@ -83,7 +83,7 @@ type HarnessAvailability
 `function` — Profile-support facts, independent of whether this deployment enables the harness.
 
 ```ts
-(harness: Harness) => HarnessCapabilities
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `HarnessCapabilities`
@@ -123,7 +123,7 @@ class HarnessSelectionError
 `function` — Determine whether a value is a recognized identity, independently of availability.
 
 ```ts
-(value: unknown) => value is Harness
+(value: unknown) => value is "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini…
 ```
 
 ### `isModelCompatibleWithHarness`
@@ -131,7 +131,7 @@ class HarnessSelectionError
 `function` — Provider-less ids (sentinels like "default", or a session's own config) are compatible everywhere — every harness honors its own configuration.
 
 ```ts
-(harness: Harness, modelId: string) => boolean
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `KNOWN_HARNESSES`
@@ -139,7 +139,7 @@ class HarnessSelectionError
 `const` — Recognized backend identities for new sessions.
 
 ```ts
-readonly Harness[]
+readonly ("claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `modelProvider`
@@ -203,7 +203,7 @@ interface SessionPresetStore
 `function` — Keep the harness when it can run `modelId`; else the model's native harness (anthropic → claude-code, openai → codex, moonshot → kimi-code), falling back to opencode.
 
 ```ts
-(harness: Harness, modelId: string) => Harness
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `snapModelToHarness`
@@ -211,7 +211,7 @@ interface SessionPresetStore
 `function` — Keep `modelId` when the harness can run it; else the harness's best compatible catalog id (preferred patterns in order, highest version).
 
 ```ts
-(harness: Harness, modelId: string, canonicalIds: readonly string[]) => string
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `validateSessionPreset`
