@@ -176,10 +176,11 @@ function RowActions({ step, provider, flow, plan }: { step: PlanStep; provider: 
   const blocked = step.at === 'waiting' || step.at === 'account' ? step.blocked : undefined
   // The button beside the field comes first then.
   const answers = step.at === 'waiting' && !!step.wantsAnswer
-  const away = blocked ?? (step.at === 'stopped' && step.fix === 'plan' ? step.url : undefined)
+  const credit = step.at === 'stopped' && step.fix === 'credit'
+  const away = blocked ?? (step.at === 'stopped' && (step.fix === 'plan' || credit) ? step.url : undefined)
   const first: { label: string; quiet?: boolean; press?: () => void } =
     step.at === 'idle' ? { label: plan ? 'Reconnect' : 'Connect', press: () => flow.connect(provider, plan?.id) }
-      : step.at === 'stopped' ? { label: { again: 'Try again', open: 'Open again', answer: 'Paste and finish', check: 'Check again', plan: 'Try again' }[step.fix], press: flow.fix }
+      : step.at === 'stopped' ? { label: { again: 'Try again', open: 'Open again', answer: 'Paste and finish', check: 'Check again', plan: 'Try again', credit: 'Try again' }[step.fix], press: flow.fix }
       : step.at === 'waiting' ? { label: 'Open again', quiet: answers || !step.back, press: flow.openAgain }
       : step.at === 'account' && step.back ? { label: 'Try again', press: flow.again }
       : step.at === 'opening' && step.slow ? { label: 'Try again', press: flow.retry }
@@ -187,9 +188,11 @@ function RowActions({ step, provider, flow, plan }: { step: PlanStep; provider: 
   const name = first.label + (step.at === 'idle' ? ' ' + (plan?.displayName || provider.label) : '')
   return <>
     {away ? <Button asChild className={PRESS}><a data-plan-first href={away} target="_blank" rel="noreferrer">
-      {blocked ? 'Open ' + provider.label : 'See plans'}<ArrowUpRight aria-hidden/></a></Button>
-      : (!answers || step.opens) && <Button type="button" data-plan-first={!answers || undefined} className={PRESS} variant={first.quiet ? 'outline' : 'default'} aria-label={name}
+      {blocked ? 'Open ' + provider.label : credit ? 'Add credit' : 'See plans'}<ArrowUpRight aria-hidden/></a></Button>
+      // Another element once the field is what comes first, so focus goes there and not to a second look at the vendor's page.
+      : (!answers || step.opens) && <Button key={answers ? 'again' : 'first'} type="button" data-plan-first={!answers || undefined} className={PRESS} variant={first.quiet ? 'outline' : 'default'} aria-label={name}
         aria-disabled={!first.press || undefined} onClick={first.press}>{first.label}</Button>}
+    {credit && away && <Button type="button" className={PRESS} variant="outline" onClick={flow.fix}>Try again</Button>}
     {step.at !== 'idle' && <IconAction name="Cancel" icon={<X aria-hidden/>} onClick={flow.cancel}/>}
   </>
 }
@@ -350,6 +353,7 @@ function usePlanFlow(plans: Plans, data: ModelPlansDocument, onConnected: (provi
       },
     } }),
     onConnected(provider: string, planId?: string) { plans.state.retry(); onConnected(provider, planId) },
+    ask: plans.windowAsk, creditHref: plans.creditHref,
   }
   const [flow] = useState(() => new PlanSignInFlow(options))
   flow.options = options

@@ -10,7 +10,7 @@ import type { PlanSignIn } from '../../settings-react/plan-sign-in'
 import { confirmWrite } from '../../web-react/async'
 
 /** How a vendor behaves: it works, or it ends in one of the ways the row must explain. `stuck` never opens until it is started again. */
-type VendorCase = 'works' | 'no-plan' | 'signed-out' | 'expires' | 'refused' | 'lost' | 'stuck'
+type VendorCase = 'works' | 'no-plan' | 'no-credit' | 'signed-out' | 'expires' | 'refused' | 'lost' | 'stuck'
 
 export interface PlansBackendOptions {
   /** The vendor's page for a sign-in. Without one, the vendor approves by itself after a while. */
@@ -101,6 +101,8 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
   /** Moves a sign-in to where its clock and its vendor have brought it. */
   function settle(item: Open): PlanSignIn {
     const { signIn } = item, { provider } = signIn, how = cases[provider] ?? 'works', now = Date.now()
+    if (signIn.state === 'opening' && how === 'no-credit' && now - item.at >= startMs)
+      Object.assign(signIn, { state: 'failed', problem: { said: 'This account does not have enough credit to start a sandbox. Add credits or upgrade your plan.', next: 'again' } })
     if (signIn.state === 'opening' && !item.stuck && now - item.at >= startMs) {
       signIn.state = 'waiting'
       const code = NEEDS_CODE.has(provider) ? 'WDJB-' + String(1000 + open.size) : undefined
