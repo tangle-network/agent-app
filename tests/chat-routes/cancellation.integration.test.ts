@@ -12,7 +12,7 @@ const cases = [
   { mode: 'cancel', status: 200, stopped: true },
   { mode: 'terminal', status: 200, stopped: true },
   { mode: 'another-execution', status: 200, stopped: true },
-  { mode: 'ambiguous', status: 502, stopped: false },
+  { mode: 'not-taken-up', status: 502, stopped: false },
   { mode: 'still-active', status: 502, stopped: false },
   { mode: 'wrong-session', status: 502, stopped: false },
   { mode: 'null-status', status: 502, stopped: false },
@@ -60,12 +60,16 @@ it.each(cases)('cancels the exact dispatch and fails closed for $mode', async ({
         if (mode === 'receipt-race') await store.patchMessageMetadata('user-row', { receipt: 'arrived' })
         return json({ success: ['cancel', 'retry-race', 'receipt-race'].includes(mode) }, ['cancel', 'retry-race', 'receipt-race'].includes(mode) ? 200 : 404)
       }
-      if (path.endsWith('/runtime/agents/sessions/session-original')) {
+      if (path.endsWith('/runtime/agents/sessions/session-original/runs')) {
         if (mode === 'null-status') return json({ error: 'not found' }, 404)
-        return json({ id: mode === 'wrong-session' ? 'another-session' : 'session-original',
-          status: mode === 'terminal' || mode === 'wrong-session' ? 'completed' : 'running',
-          ...(mode === 'still-active' ? { activeExecutionId: 'execution-original' } : {}),
-          ...(mode === 'another-execution' ? { activeExecutionId: 'another-execution' } : {}) })
+        const run = (executionId: string, active: boolean) => ({ executionId, status: active ? 'active' : 'completed',
+          sessionId: mode === 'wrong-session' ? 'another-session' : 'session-original', startedAt: 1, eventCount: 1, lastEventId: 'last',
+          ...(active ? {} : { completedAt: 2 }) })
+        return json({ success: true, executions: [
+          ...(mode === 'another-execution' ? [run('another-execution', true)] : []),
+          // Pressed right after sending: the computer has not taken the turn up, and the one before it has ended.
+          mode === 'not-taken-up' ? run('execution-before', false) : run('execution-original', mode === 'still-active'),
+        ] })
       }
       return json({ error: 'unexpected request' }, 500)
     })().catch(error => { response.writeHead(500); response.end(String(error)) }) })

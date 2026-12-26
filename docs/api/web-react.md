@@ -4,7 +4,7 @@
 
 Source: `src/web-react/index.tsx`
 
-669 exports.
+672 exports.
 
 ### `acceptRejectionReason`
 
@@ -1966,6 +1966,14 @@ type HarnessPickerProps
 (fields: ({ type: "text"; name: string; label: string; multiline?: boolean | undefined; placeholder?: string | undefine…
 ```
 
+### `hasUnsentText`
+
+`function` — Whether a reload would lose words a person put on this page and has not sent.
+
+```ts
+() => boolean
+```
+
 ### `heredocFiles`
 
 `function` — Files a command writes with a heredoc, by path.
@@ -2460,6 +2468,14 @@ type InteractionSubmitResult
 
 ```ts
 (event: unknown) => event is TurnStepEvent
+```
+
+### `isUserStopReason`
+
+`function` — The Sandbox's reason for an execution the person stopped.
+
+```ts
+(reason: unknown) => boolean
 ```
 
 ### `KeyValueCard`
@@ -3952,10 +3968,10 @@ type ReviewVerdict
 
 ### `RouteChunkBoundary`
 
-`function` — Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL.
+`function` — Wrap a lazy route and its Suspense fallback.
 
 ```ts
-({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element
+({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element
 ```
 
 ### `RouteChunkBoundaryProps`
@@ -3964,6 +3980,14 @@ type ReviewVerdict
 
 ```ts
 interface RouteChunkBoundaryProps
+```
+
+### `RouteLoading`
+
+`function` — A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long.
+
+```ts
+() => Element
 ```
 
 ### `RunDrillIn`
