@@ -27,8 +27,8 @@ async function app(custom = false) {
   const dom: { window: Window & typeof globalThis } = new JSDOM(html, { url: 'https://app.test/site/', runScripts: 'dangerously' })
   const { document } = dom.window
   /** What the site answers when asked whether the entry is still there. */
-  const site = { status: 404 }
-  dom.window.fetch = (async () => ({ status: site.status, headers: new Headers() })) as unknown as typeof fetch
+  const site = { status: 404, type: 'text/plain' }
+  dom.window.fetch = (async () => ({ status: site.status, ok: site.status < 400, headers: new Headers({ 'content-type': site.type }) })) as unknown as typeof fetch
   const helper = document.querySelector<HTMLScriptElement>('script[data-startup]')
   const entry = document.querySelector<HTMLScriptElement>('script[type="module"]')!
   expect(helper).toBeTruthy()
@@ -79,6 +79,7 @@ describe('the Vite startup surface', () => {
     try {
       const timer = vi.spyOn(a.dom.window, 'setTimeout')
       a.site.status = 429
+      a.site.type = 'text/html'
       a.start()
       for (const gap of [1_000, 4_000, 12_000]) {
         const refused = a.document.querySelector('script[type="module"]')!
@@ -93,6 +94,36 @@ describe('the Vite startup surface', () => {
       }
       await a.fail()
       expect(a.panel.querySelector('button')?.textContent).toBe('Try again')
+    } finally { a.dom.window.close() }
+  })
+
+  it('keeps asking for its own stylesheet after the app has opened, and leaves a later page its own', async () => {
+    const a = await app()
+    try {
+      const timer = vi.spyOn(a.dom.window, 'setTimeout')
+      a.site.status = 429
+      a.start()
+      a.mount.textContent = 'Ready'
+      await Promise.resolve()
+      const style = () => a.document.querySelector<HTMLLinkElement>('link[rel="stylesheet"]')!
+      const lose = async (link: HTMLLinkElement) => {
+        link.dispatchEvent(new a.dom.window.Event('error'))
+        await new Promise((resolve) => setTimeout(resolve))
+      }
+      for (let tries = 0; tries < 2; tries++) {
+        const lost = style()
+        await lose(lost)
+        ;(timer.mock.calls.at(-1)![0] as () => void)()
+        expect(style()).not.toBe(lost)
+        expect(style().href).toBe(lost.href)
+      }
+      const asked = timer.mock.calls.length
+      const later = a.document.createElement('link')
+      later.rel = 'stylesheet'
+      later.href = '/site/assets/later.css'
+      a.document.head.append(later)
+      await lose(later)
+      expect(timer.mock.calls).toHaveLength(asked)
     } finally { a.dom.window.close() }
   })
 

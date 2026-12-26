@@ -99,6 +99,8 @@ const startup = String.raw`(function () {
   let opened = false
   let show = () => {}
   const tries = new Map()
+  // The page's own stylesheets. The ones a later page brings are that page's to ask for again.
+  let styles
   function giveUp(tag) {
     if (tag instanceof HTMLLinkElement) return
     failed = true
@@ -114,7 +116,7 @@ const startup = String.raw`(function () {
     if (!gap) return giveUp(tag)
     if (!tried) {
       const answer = await fetch(address, { method: 'HEAD', cache: 'no-store' }).catch(() => null)
-      if (answer && (answer.status === 404 || answer.status === 410 || /text\/html/.test(answer.headers.get('content-type')))) return giveUp(tag)
+      if (answer && (answer.status === 404 || answer.status === 410 || (answer.ok && /text\/html/.test(answer.headers.get('content-type'))))) return giveUp(tag)
     }
     // The page has opened, so its script is here.
     if (signal.aborted && tag instanceof HTMLScriptElement) return
@@ -134,11 +136,12 @@ const startup = String.raw`(function () {
     const style = tag instanceof HTMLLinkElement && tag.rel === 'stylesheet'
     if (!style && !(tag instanceof HTMLScriptElement && tag.type === 'module' && tag.src)) return
     const url = new URL(tag.src || tag.href)
-    if (url.origin !== location.origin || (!style && !entries.has(url.pathname))) return
+    if (url.origin !== location.origin || (style ? styles && !styles.has(tag.href) : signal.aborted || !entries.has(url.pathname))) return
     again(tag)
-  }, { capture: true, signal })
+  }, true)
 
   function ready() {
+    styles = new Set(Array.from(document.querySelectorAll('link[rel=stylesheet]'), link => link.href))
     const root = document.getElementById(data.startup)
     const panel = document.getElementById(data.panel)
     const slot = document.getElementById(data.slot)
