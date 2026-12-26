@@ -131,7 +131,7 @@ interface ConnectionSource
 `function` — For the page an app's own consent returns to, inside the small window: waits for the vendor's address from the page behind it, copies the vendor's code when there is one, and goes there.
 
 ```ts
-(show: (words: string, code?: string | undefined) => void) => () => void
+(show: (words: string, code?: string | undefined, again?: (() => void) | undefined) => void) => () => void
 ```
 
 ### `DeleteCount`
