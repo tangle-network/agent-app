@@ -64,7 +64,7 @@ export function planPage(address: string | undefined): string | null {
 
 /** Whether a sign-in stopped for want of credit. A server without a word for it says so in its sentence. */
 export function needsCredit(problem: { said: string; next?: PlanSignInNext } | undefined): boolean {
-  return problem?.next === 'credit' || /\badd credits?\b|\benough credits?\b/i.test(problem?.said ?? '')
+  return problem?.next === 'credit' || /\b(?:add|enough) credits?\b|\bfunded balance\b/i.test(problem?.said ?? '')
 }
 
 type Target = Window & { planWindow?: PlanWindow }

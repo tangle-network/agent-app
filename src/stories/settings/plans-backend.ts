@@ -102,7 +102,7 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
   function settle(item: Open): PlanSignIn {
     const { signIn } = item, { provider } = signIn, how = cases[provider] ?? 'works', now = Date.now()
     if (signIn.state === 'opening' && how === 'no-credit' && now - item.at >= startMs)
-      Object.assign(signIn, { state: 'failed', problem: { said: 'This account does not have enough credit to start a sandbox. Add credits or upgrade your plan.', next: 'again' } })
+      Object.assign(signIn, { state: 'failed', problem: { said: 'This account has no paid seat or funded balance, so it cannot start compute.', next: 'again' } })
     if (signIn.state === 'opening' && !item.stuck && now - item.at >= startMs) {
       signIn.state = 'waiting'
       const code = NEEDS_CODE.has(provider) ? 'WDJB-' + String(1000 + open.size) : undefined
