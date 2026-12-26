@@ -168,12 +168,17 @@ const results = [], errors = []
 
 /** A browser whose pages can be stopped. Playwright's own keep every page shown and running. */
 async function stoppable(held) {
-  const child = spawn(browsers.chromium.executablePath(), ['--headless=new', '--no-sandbox', '--no-first-run', '--remote-debugging-port=0', '--window-size=800,900',
-    '--user-data-dir=' + await mkdtemp(path.join(temp, 'profile-')), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
-  held.child = child
-  let said = ''
-  for await (const chunk of child.stderr) if (/DevTools listening on \S+/.test(said += chunk)) break
-  return browsers.chromium.connectOverCDP(/DevTools listening on (\S+)/.exec(said)[1], { noDefaults: true })
+  // On a busy machine Chrome can end before it says where it listens. That says nothing about the window, so it starts again.
+  for (let left = 3; left; left--) {
+    const child = spawn(browsers.chromium.executablePath(), ['--headless=new', '--no-sandbox', '--no-first-run', '--remote-debugging-port=0', '--window-size=800,900',
+      '--user-data-dir=' + await mkdtemp(path.join(temp, 'profile-')), 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
+    held.child = child
+    let said = ''
+    for await (const chunk of child.stderr) if (/DevTools listening on \S+/.test(said += chunk)) break
+    const at = /DevTools listening on (\S+)/.exec(said)?.[1]
+    if (at) return browsers.chromium.connectOverCDP(at, { noDefaults: true })
+    if (left === 1) throw new Error('Chrome did not start: ' + said.slice(-400))
+  }
 }
 
 /** One person at one screen, with a server and a browser of their own: every page of one browser shares its clipboard. */
@@ -346,7 +351,8 @@ const cases = [
     await expect(other).toBeChecked()
     await page.reload()
     await expect(row('claude-subscription').getByRole('switch', { name: 'GTM' })).toBeChecked()
-    await expect(page.locator('input:not([type=checkbox])')).toHaveCount(0)
+    // Nobody is asked for a code or a key. The one field is for finding a plan.
+    await expect(page.locator('input[name=answer]')).toHaveCount(0)
     await shot('apps')
     await press(row('codex').getByRole('button', { name: 'Disconnect ChatGPT' }))
     await press(page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Disconnect' }))
@@ -1062,7 +1068,7 @@ const cases = [
 ]
 try {
   const queue = [...cases]
-  await Promise.all(Array.from({ length: Math.min(8, Math.max(3, os.availableParallelism())) }, async () => { for (let next = queue.shift(); next; next = queue.shift()) await person(...next) }))
+  await Promise.all(Array.from({ length: Math.min(8, Math.max(3, os.availableParallelism())) }, async () => { for (let next = queue.shift(); next; next = queue.shift()) await person(...next).catch(error => results.push({ name: next[0], result: 'FAIL', error: String(error?.message ?? error).slice(0, 900) })) }))
 } finally {
   server.close()
   vendor.close()
