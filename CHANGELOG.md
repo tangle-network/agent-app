@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.248
+
+- Walk one generated app through the browser, not two (#1889)
+- Open the app when its first file was refused for a moment (#1884)
+- Choose the agent, model and thinking in one panel (#1888)
+
 ## 4.0.247
 
 - Keep a plan's sign-in when the page is left while it starts (#1886)
