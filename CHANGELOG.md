@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.243
+
+- Say when a plan's sign-in takes long, and offer to try again (#1881)
+
 ## 4.0.242
 
 - Accept sandbox-ui 13 (#1875)
