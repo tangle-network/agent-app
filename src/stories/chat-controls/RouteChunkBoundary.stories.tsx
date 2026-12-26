@@ -1,6 +1,22 @@
 import type { Meta, StoryObj } from '@storybook/react'
+import { Suspense, useState } from 'react'
 
-import { RouteChunkBoundary } from '../../web-react'
+import { RouteChunkBoundary, RouteLoading, hasUnsentText, lazyRoute } from '../../web-react'
+
+const LaterPage = lazyRoute(async () => (await import('./LaterPage')).LaterPage)
+
+function OpensLater() {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="space-y-4 text-foreground">
+      <label className="block text-sm">Message<textarea className="mt-1 block w-full rounded-md border border-border bg-background p-2" /></label>
+      <button type="button" className="min-h-11 rounded-md border border-border px-3 text-sm" onClick={() => setOpen(true)}>Open the page</button>
+      {open && <RouteChunkBoundary loadFailuresOnly autoReloadOnChunkError={() => !hasUnsentText()}>
+        <Suspense fallback={<RouteLoading />}><LaterPage /></Suspense>
+      </RouteChunkBoundary>}
+    </div>
+  )
+}
 
 function FailedRoute(): never {
   throw new TypeError('Failed to fetch dynamically imported module: https://app.example/assets/WorkspaceAppsView-oldhash.js')
@@ -33,3 +49,6 @@ export const MissingStyles: Story = {
 export const Loaded: Story = {
   render: () => <RouteChunkBoundary><div className="rounded-xl border border-border bg-card p-5">Route loaded</div></RouteChunkBoundary>,
 }
+
+/** Lose the page's file with the browser's own tools to see each way back. `tests/browser/lost-file.mjs` does. */
+export const OpenedLater: Story = { render: () => <OpensLater /> }
