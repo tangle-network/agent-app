@@ -123,15 +123,15 @@ async function restyle(): Promise<void> {
 const FIELDS = 'textarea, [contenteditable], input:not([type=hidden], [type=button], [type=submit], [type=reset], [type=checkbox], [type=radio], [type=range], [type=color])'
 
 /** Whether a reload would lose words a person put on this page and has not sent. A field that came filled in counts: nothing
- * here can say who filled it. What the address repeats, such as a search, comes back with the page. A page inside this one
- * counts while somebody uses it, for only that page knows what they did there. */
+ * here can say who filled it. A search that the address repeats comes back with the page. A page inside this one counts
+ * while somebody uses it, for only that page knows what they did there. */
 export function hasUnsentText(): boolean {
   const kept = new Set(new URLSearchParams(window.location.search).values())
   return document.activeElement instanceof HTMLIFrameElement || Array.from(document.querySelectorAll(FIELDS)).some((field) => {
     const text = (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement
       ? field.readOnly || field.disabled ? '' : field.value
       : (field as HTMLElement).isContentEditable ? field.textContent ?? '' : '').trim()
-    return !!text && !kept.has(text)
+    return !!text && !(field.matches('[type=search], [role=searchbox]') && kept.has(text))
   })
 }
 
