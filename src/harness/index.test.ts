@@ -11,6 +11,7 @@ import {
   snapModelToHarness,
   snapHarnessToModel,
   assertHarnessModelCompatible,
+  type Harness,
 } from './index'
 
 describe('harness taxonomy + coercion', () => {
