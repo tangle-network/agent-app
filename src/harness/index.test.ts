@@ -37,10 +37,8 @@ describe('harness taxonomy + coercion', () => {
   it('derives known identities from the canonical enum, not deployment availability', () => {
     const canonical = new Set<string>(harnessTypeSchema.options)
     const known = new Set<string>(KNOWN_HARNESSES)
-    expect([...canonical].filter((h) => !known.has(h))).toEqual(['gemini'])
-    expect(isHarness('gemini')).toBe(false)
+    expect([...canonical].filter((h) => !known.has(h))).toEqual([])
     for (const harness of harnessTypeSchema.options) {
-      if (harness === 'gemini') continue
       expect(isHarness(harness), `${harness} should be a known harness`).toBe(true)
     }
   })
@@ -128,8 +126,9 @@ describe('configured harness', () => {
 describe('harnessCapabilities', () => {
   it('covers every known harness exhaustively', async () => {
     const { KNOWN_HARNESSES, harnessCapabilities } = await import('./index')
-    for (const harness of KNOWN_HARNESSES) {
-      expect(() => harnessCapabilities(harness)).not.toThrow()
+    // The last four are newer than the Interface this package is checked against; an app that installs a later one has them.
+    for (const harness of [...KNOWN_HARNESSES, 'github-copilot', 'qwen-code', 'deepseek-harness', 'goose'] as Harness[]) {
+      expect(() => harnessCapabilities(harness), harness).not.toThrow()
     }
   })
 
