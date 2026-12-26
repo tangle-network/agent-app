@@ -1,7 +1,7 @@
 import { Sandbox } from '@tangle-network/sandbox/core'
 import { type Outcome, ok, fail } from './outcome'
 import type { SandboxInstance } from '@tangle-network/sandbox'
-import { forgetBox, getClientFromCreds } from './runtime-cache'
+import { forgetBox, getClientFromCreds, hydrateReuseState, knownBoxIds } from './runtime-cache'
 import type { SandboxRuntimeConfig, SandboxScope } from './configuration'
 
 export async function listRunning(
@@ -106,9 +106,10 @@ export type PeekWorkspaceSandboxOutcome =
  *
  * Matching is on BOTH the box key and the display name, IN THAT ORDER.
  * `client.get(id)` is a direct read by the platform's opaque sandbox id, not by
- * the deterministic key a product derives from a workspace, so a lookup that
- * has not seen the box before has to list and match (`ensureWorkspaceSandbox`
- * reads a box it has seen by id).
+ * the deterministic key a product derives from a workspace, so only a box that
+ * `ensureWorkspaceSandbox` recorded is read that way. Anything but a running,
+ * ready box under the same key lists and matches: a list of every box is over a
+ * second for an account with many, and a person pressing Stop waits for this.
  * Provisioning here always stamps `name` with the box key, so the key is the
  * authoritative match; the display-name pass exists only to adopt boxes on a
  * host that predates that convention. The order matters: a single unordered
@@ -116,7 +117,7 @@ export type PeekWorkspaceSandboxOutcome =
  * display-name box could shadow a running box-key one and report
  * `not-running` for a live workspace.
  *
- * Unlike `ensure`, this lists ALL statuses in one call: distinguishing "no box"
+ * Unlike `ensure`, the list has ALL statuses in one call: distinguishing "no box"
  * from "box is stopped" is the whole point, and a status-filtered list cannot.
  *
  * A `client.list()` rejection propagates RAW, unlike the `Outcome`-wrapping
@@ -131,7 +132,11 @@ export async function peekWorkspaceSandbox(
   options: { workspaceId: string; userId?: string; signal?: AbortSignal },
 ): Promise<PeekWorkspaceSandboxOutcome> {
   options.signal?.throwIfAborted()
-  const { client, name } = await resolveWorkspaceSandboxClient(shell, options.workspaceId, options.userId, options.signal)
+  const [{ client, name }] = await Promise.all([
+    resolveWorkspaceSandboxClient(shell, options.workspaceId, options.userId, options.signal), hydrateReuseState(shell, options)])
+  const knownId = knownBoxIds.get(name)
+  const known = knownId === undefined ? null : await getKnownBox(client, knownId, name)
+  if (known?.status === 'running' && known.filesystemIncarnationReadiness === 'ready') return { status: 'running', box: known }
   const displayName = shell.name(options.workspaceId)
   const boxes = await client.list()
   const match = boxes.find((box) => box.name === name) ?? boxes.find((box) => box.name === displayName)

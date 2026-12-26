@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.0.254
+
+- Know every harness, and say when an answer was cut off or rules do not apply (#1898)
+
+## 4.0.253
+
+- Give apps the framed sidebar, and say when the chat is still answering (#1880)
+
+## 4.0.252
+
+- Show every plan and key that can be added, with none behind a fold (#1902)
+
+## 4.0.251
+
+- Stop the reply that was named, find its computer by id, and say when nothing confirms it (#1893)
+
 ## 4.0.250
 
 - Use ui 12.0.65 (#1891)

@@ -25,7 +25,7 @@ function sampleChats(): SessionSummary[] {
   ]
 }
 
-export function ChatWorkspace({ empty = false, compact = false, folders = false, singleLineSessionTitles = false } = {}) {
+export function ChatWorkspace({ empty = false, compact = false, framed = false, folders = false, singleLineSessionTitles = false } = {}) {
   const [open, onOpenChange] = useState(true)
   const [chats, setChats] = useState(sampleChats)
   const [collapsed, setCollapsed] = useState(compact)
@@ -46,6 +46,7 @@ export function ChatWorkspace({ empty = false, compact = false, folders = false,
   return <AgentWorkspaceLayout
     product={{ name: 'Observatory', mark: <Orbit aria-hidden />, href: '#' }}
     railCollapsed={collapsed} onRailCollapsedChange={setCollapsed}
+    framed={framed}
     singleLineSessionTitles={singleLineSessionTitles}
     navItems={[{ variant: 'primary', id: 'new', label: 'New chat', href: '#new', icon: SquarePen },
       { id: 'projects', label: 'Projects', icon: Layers, href: '#projects', ...(folders && {
@@ -99,6 +100,7 @@ export default {
 
 type Story = StoryObj<typeof ChatWorkspace>
 export const Workspace: Story = {}
+export const Framed: Story = { args: { framed: true } }
 export const Empty: Story = { args: { empty: true } }
 export const ControlledSection: Story = { args: { folders: true } }
 export const Compact: Story = { args: { compact: true } }

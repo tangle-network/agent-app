@@ -37,6 +37,7 @@ const PAID = 'Paid access required. Inference requires verified paid access. Ope
 const BUDGET = "This assistant's spending budget is used up. Raise its cap or wait for it to reset, then send again."
 const BALANCE = 'Insufficient credits to cover this request. Add funds, then send again.'
 const POLICY = "That model isn't available here. Choose another model and send again."
+const BUSY = 'The chat is still answering an earlier message. Send yours again when that answer is done.'
 const QUOTA = "The model provider's usage limit for this model is used up. Choose another model or wait for the limit to reset, then send again."
 /** A refusal's sentence after the lead line a client recognizes a stored failure by. */
 const led = (sentence: string) => `The sandbox agent returned an error before producing a visible answer.\n\nError: ${sentence}`
@@ -54,7 +55,7 @@ const REPAIR_PART = { type: 'tool', id: 'call-1', tool: 'invalid', state: { stat
 
 const tables = createChatTables({ workspaceTable: workspacesTable })
 
-type WireEvent = { type: string; turnId?: string; text?: string; noticeKind?: string; data?: { message?: string; code?: string; details?: unknown } }
+type WireEvent = { type: string; turnId?: string; text?: string; noticeKind?: string; data?: { message?: string; code?: string; details?: unknown; retryable?: boolean } }
 
 const textPart = (text: string) => ({ type: 'message.part.updated', data: { part: { type: 'text', id: 't1', text }, delta: text } })
 const terminalError = { type: 'error', data: { code: 'AGENT_EXECUTION_FAILED', message: HARNESS_FAILURE } }
@@ -182,6 +183,17 @@ describe('a failed turn never shows the person the raw failure reason', () => {
     expectNoRawReason(result)
   })
 
+  it('says where a person must mend their own rules file, and nothing of what it holds', async () => {
+    const message = '~/.claude/settings.json is not valid JSON at line 3, column 14, near "Read(~/taxes)", so the deny and ask rules in it do not apply.'
+    const result = await turn([{ type: 'warning', data: { code: 'OWN_RULES_NOT_APPLIED', message } },
+      textPart('Done.'), { type: 'result', data: { finalText: 'Done.' } }])
+
+    expect(result.streamed.filter((event) => event.type === 'notice').map((event) => event.text)).toEqual([
+      'The rules in your ~/.claude/settings.json are inactive for this session. Look at line 3, column 14.',
+    ])
+    expectNoRawReason(result, ['taxes'])
+  })
+
   it('drops a harness warning from the wire and the stored row, logged as a harness warning, while the terminal error reads the plain sentence', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
@@ -207,6 +219,7 @@ describe('a failed turn never shows the person the raw failure reason', () => {
   it.each([
     ['empty_visible_output_retry', 'The model returned no visible answer, so it is trying once more.'],
     ['OPENCODE_STEP_TRUNCATED', 'A step of this answer was cut short, so the answer may be incomplete.'],
+    ['MAX_TOKENS', 'A step of this answer was cut short, so the answer may be incomplete.'],
     ['CODEX_UNEXPECTED_APPROVAL', 'The agent asked for an approval it does not need here, and it was declined.'],
     ['FILE_DENIED', 'The agent was refused access to a file.'],
   ])('shows an allowed %s warning as the sentence written for it, never its own text', async (code, sentence) => {
@@ -406,6 +419,19 @@ describe('a failed turn never shows the person the raw failure reason', () => {
     expect(result.text).toBe(led(shown))
     expect(result.row?.content).toBe(led(shown))
     expectNoRawReason(result, ['Payment required'])
+  })
+
+  // The Sandbox refuses the message before it runs, so the SDK throws; a stream already open names it in an error event.
+  it.each(['thrown refusal', 'error event'] as const)('says the chat is still answering, and offers Try again (%s)', async (carrier) => {
+    const raw = 'Session s1 is still answering. A message with another thinking level starts after that answer.'
+    const result = carrier === 'error event'
+      ? await turn([{ type: 'error', data: { code: 'SESSION_BUSY', message: raw } }])
+      : await turn([], { severed: Object.assign(new Error(raw), { status: 409, code: 'SESSION_BUSY' }) })
+
+    expect(result.error).toMatchObject({ message: BUSY, code: 'SESSION_BUSY', retryable: true })
+    expect(result.text).toBe(BUSY)
+    expect(result.row?.content).toBe(BUSY)
+    expectNoRawReason(result, ['Session s1', 'thinking level'])
   })
 
   it.each([

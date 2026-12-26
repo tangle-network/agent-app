@@ -1,6 +1,6 @@
 import { assistantRowIdForTurn, createAssistantDraftWriter } from '../chat-routes/draft-persistence'
 import {
-  nativeCompletionTranscriptParts, observeNativeCompletion, type NativeCompletionAdmissionStore, type NativeCompletionReceipt,
+  nativeCompletionTranscriptParts, observeNativeCompletion, USER_STOPPED_ERROR, type NativeCompletionAdmissionStore, type NativeCompletionReceipt,
   type NativeCompletionSessionSource,
 } from '../chat-routes/native-completion'
 import type { NativeCompletionHandoffOptions } from '../chat-routes/native-turn-timing'
@@ -9,6 +9,7 @@ import type { ChatTurnMessageStore } from '../chat-routes/turn-route-contracts'
 import type { ValueRedactor } from '../chat-routes/redact-values'
 import { createTurnTrace, type TurnTrace, type TurnTraceSink, type TurnSpan, type TurnTraceSnapshot } from '../turn-trace/index'
 import { createD1TurnEventStore, DEFAULT_RUNNING_TURN_RENEW_INTERVAL_MS } from '../stream/turn-buffer'
+import { TurnCancellationRequestedError } from '../turn-stream/cancellation'
 import { releaseDurableTurnLock, type TurnStreamNamespaceLike, type TurnStreamAuth } from '../turn-stream/adapters'
 import { ensureCloudflareWorkflowInstance, type CloudflareWorkflowBindingLike } from './workflow-instance'
 import {
@@ -228,7 +229,8 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
       async refused(error: unknown) {
         await stopProjecting()
         const { nativeExecutionId } = input.payload
-        const reason = (error instanceof Error ? error.message : String(error)).slice(0, 2_000)
+        const reason = error instanceof TurnCancellationRequestedError ? USER_STOPPED_ERROR
+          : (error instanceof Error ? error.message : String(error)).slice(0, 2_000)
         if (!await store.refuse(executionId, nativeExecutionId, reason)) return
         try {
           const row = await store.read(executionId)

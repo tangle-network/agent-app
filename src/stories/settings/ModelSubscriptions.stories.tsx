@@ -35,8 +35,8 @@ export const WithApiKeys: Story = { args: { connected: ['codex'], keys: true } }
  *  the row and the window say it takes long, and Try again opens it. */
 export const EachProblem: Story = { args: { cases: { codex: 'no-plan', 'kimi-code': 'expires', grok: 'refused', 'github-copilot': 'signed-out', gemini: 'stuck' } } }
 /** For a dialog over a list of what is connected: ChatGPT is, so it is only another account here. Claude says on its tile what it can't run.
- *  Grok has a sentence to read, on pointing and after the press. */
-export const OnlyWhatCanBeAdded: Story = { args: { adding: true, connected: ['codex'], keys: true,
+ *  Grok has a sentence to read, on pointing and after the press. One plan can't be connected here yet, and says so. */
+export const OnlyWhatCanBeAdded: Story = { args: { adding: true, connected: ['codex'], keys: true, off: 'Not here yet',
   says: { 'claude-subscription': { runs: 'Runs your plays. Not chats yet.' }, grok: { note: 'Uses the same limits as the vendor’s own app.' } } } }
 /** A play waits for a plan: it comes first, and the page goes back by itself. */
 export const APlayIsWaiting: Story = { args: { bare: true, errand: {

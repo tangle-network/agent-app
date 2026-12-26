@@ -4,7 +4,7 @@
 
 Source: `src/chat-routes/index.ts`
 
-362 exports.
+364 exports.
 
 ### `AbortAttachmentWriteFn`
 
@@ -2526,6 +2526,14 @@ type StaleTurnLockSessionProbeResult
 (session: ChatSteerSandboxSession, input: { executionId: string; message: string; interrupt: boolean; operationId: stri…
 ```
 
+### `stopNativeExecution`
+
+`function` — Interrupt one exact execution and see that it no longer runs.
+
+```ts
+(session: { interrupt(input: { executionId: string; }): Promise<{ cancelled: boolean; }>; status(): Promise<{ id: strin…
+```
+
 ### `StoredChatAttachments`
 
 `interface` — Scoped stored bytes behind the existing chat attachment reader and writer ports.
@@ -2852,6 +2860,14 @@ type UploadAuthorization
 
 ```ts
 interface UploadedChatFile
+```
+
+### `USER_STOPPED_ERROR`
+
+`const` — What a turn the person stopped is stored as.
+
+```ts
+"Execution cancelled by the user"
 ```
 
 ### `validateSandboxMentionPath`
