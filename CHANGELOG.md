@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.250
+
+- Use ui 12.0.65 (#1891)
+
 ## 4.0.249
 
 - Show Add credit when the server says a sign-in needs credit (#1890)
