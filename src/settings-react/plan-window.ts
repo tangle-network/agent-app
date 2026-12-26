@@ -8,7 +8,7 @@
  * The window has no address, so no link can open it: a sign-in starts only from a press in the app.
  */
 
-import type { PlanSignIn, PlanSignInNext } from './plan-sign-in'
+import type { PlanSignIn } from './plan-sign-in'
 
 export interface PlanWindowSetup {
   /** The one line to begin with. Alone, it is all the window does. */
@@ -64,9 +64,9 @@ export function planPage(address: string | undefined): string | null {
   return url.protocol === 'https:' || (url.protocol === 'http:' && loopback) ? url.href : null
 }
 
-/** Whether a sign-in stopped for want of credit. A server without a word for it says so in its sentence. */
-export function needsCredit(problem: { said: string; next?: PlanSignInNext } | undefined): boolean {
-  return problem?.next === 'credit' || /\b(?:add|enough) credits?\b|\bfunded balance\b/i.test(problem?.said ?? '')
+/** Whether a sign-in stopped for want of credit. An older server without a code for it says so in its sentence alone. */
+export function needsCredit(problem: PlanSignIn['problem']): boolean {
+  return problem?.next === 'credit' || problem?.code === 'CREDIT_EXHAUSTED' || /\b(?:add|enough|needs) credits?\b|\bfunded balance\b/i.test(problem?.said ?? '')
 }
 
 type Target = Window & { planWindow?: PlanWindow }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.249
+
+- Show Add credit when the server says a sign-in needs credit (#1890)
+
 ## 4.0.248
 
 - Walk one generated app through the browser, not two (#1889)
