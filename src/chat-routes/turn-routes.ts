@@ -98,13 +98,17 @@ import { startTurnIntentLine } from './turn-intent'
 
 export * from './turn-route-contracts'
 
-async function parseTurn(request: Request, trace: TurnTrace): Promise<ParsedTurnBody | Response> {
+const logToConsole: NonNullable<CreateChatTurnRoutesOptions['log']> = (message, meta) => console.error(message, meta ?? '')
+
+async function parseTurn(
+  request: Request, trace: TurnTrace, { fields, log = logToConsole }: Pick<CreateChatTurnRoutesOptions, 'fields' | 'log'>,
+): Promise<ParsedTurnBody | Response> {
   const parse = trace.start('admission.parse', 'admission')
   const [rawBody, badBody] = await parseJsonObjectBody(request)
   if (badBody) return badBody
   let parsed: ParsedTurnBody
   try {
-    parsed = validateTurnBody(rawBody)
+    parsed = validateTurnBody(rawBody, fields, log)
   } catch (err) {
     if (err instanceof ChatTurnInputError) return errorResponse(err)
     throw err
@@ -118,7 +122,7 @@ async function admitTurn<TContext, TResource>(
   request: Request, trace: TurnTrace, options: CreateChatTurnRoutesOptions<TContext, TResource>,
   waitUntil: ChatTurnRequestContext['waitUntil'], parsedBody?: ParsedTurnBody,
 ): Promise<({ ok: true } & AdmittedTurn<TContext>) | { ok: false; response: Response }> {
-  const parsed = parsedBody ?? await parseTurn(request, trace)
+  const parsed = parsedBody ?? await parseTurn(request, trace, options)
   if (parsed instanceof Response) return { ok: false, response: parsed }
   const prefetch = options.prefetch && startTurnPrefetch(options.prefetch, { request, body: parsed.payload, trace })
   let handedOff = false
@@ -151,7 +155,7 @@ export function createChatTurnRoutes<TContext = void, TResource = unknown>(
   const options: ResolvedChatTurnRoutesOptions<TContext, TResource> = {
     ...input, ...resolveTurnStorage(input), produce: backend ?? produce as ResolvedChatTurnRoutesOptions<TContext, TResource>['produce'],
   }
-  const log = options.log ?? ((message, meta) => console.error(message, meta ?? ''))
+  const log = options.log ?? logToConsole
 
   // A patch-capable store always keeps durable in-flight history on the shared cadence.
   const draftStore: AssistantDraftStore = options.store
@@ -203,7 +207,7 @@ export function createChatTurnRoutes<TContext = void, TResource = unknown>(
       if (!options.authorizeHostControl) {
         return Response.json({ error: 'Early hosted control is unavailable.', code: 'turn_control_unavailable' }, { status: 503 })
       }
-      const parsed = await parseTurn(request, trace)
+      const parsed = await parseTurn(request, trace, options)
       if (parsed instanceof Response) return parsed
       const identity = await options.authorizeHostControl({ request, body: parsed.payload })
       if (!identity.ok) return identity.response

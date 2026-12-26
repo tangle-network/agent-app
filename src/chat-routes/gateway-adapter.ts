@@ -5,7 +5,7 @@ import { chatTurnRequestInit, type ChatTurnRequestPayload } from './wire'
 export interface StreamChatRouteAsSandboxOptions {
   routes: ChatTurnRoutes
   request: Request
-  payload: ChatTurnRequestPayload
+  payload: ChatTurnRequestPayload | (ChatTurnRequestPayload & Record<string, unknown>)
   waitUntil?: (promise: Promise<unknown>) => void
   /** Stop forwarding when the API client disconnects. The persisted turn continues. */
   signal?: AbortSignal

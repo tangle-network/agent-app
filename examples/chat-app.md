@@ -58,6 +58,32 @@ producers keep the lock until backend termination is observed; lost observation
 never permits another dispatch. `turnLock: false` is the explicit opt-out.
 The buffer serves live reconnect; message storage serves durable history.
 
+### Fields of your own on a turn request
+
+Name each field your page sends beside the message once, with its check:
+
+```ts
+const fields = chatTurnFields({
+  workspaceId: (sent) => {
+    if (typeof sent !== 'string') throw new ChatTurnInputError('Missing workspaceId')
+    return sent
+  },
+  planMode: (sent) => sent === true,
+})
+
+const routes = createChatTurnRoutes({
+  fields,
+  authorize: async ({ request, body }) => {
+    const { workspaceId } = fields.of(body)
+    // …
+  },
+  // …
+})
+```
+
+A check that throws refuses the turn with a 400. The route leaves out a field
+nobody named and logs its name once, never its content.
+
 ### Stop while a hosted browser turn awaits paid admission
 
 Opt in through the browser-safe `TURN_HOST_CONTROL_HEADER`/`TURN_HOST_CONTROL_FIRST`

@@ -17,7 +17,7 @@ import type { TurnSpan, TurnSpanAttrs, TurnTrace, TurnTraceSink, TurnTraceSummar
 import type { TurnTraceReader } from '../turn-trace/otel'
 import type { TurnHostControlTarget, TurnRoutePhase } from './turn-progress'
 import type { AgentProfile } from '@tangle-network/agent-interface'
-import type { AgentMention, ChatTurnPartInput, ChatTurnRequestPayload } from './wire'
+import type { AgentMention, ChatTurnFields, ChatTurnPartInput, ChatTurnRequestPayload } from './wire'
 import type { RouterTurnProducerOptions } from './router-producer'
 import type { HybridTurnProducerOptions } from './hybrid-producer'
 import type { SandboxChatProducerOptions } from './sandbox-producer'
@@ -595,6 +595,9 @@ export interface CreateChatTurnRoutesOptions<TContext = void, TResource = unknow
    *  product-supplied access step: session auth, thread/workspace access,
    *  seat/balance gates, rate limits all live here. */
   authorize(args: ChatTurnAuthorizeArgs): Promise<ChatTurnAuthorization<TContext>>
+  /** The fields this app adds to a turn request, from {@link chatTurnFields}. Any other field is left out, and its
+   *  name is logged once. */
+  fields?: ChatTurnFields<object>
   /** Let a turn address workspace agents by `@` mention: the composer's
    *  `useFileMentions({ agents })` sends them, this resolves them to the
    *  profiles they run as, and `produce` answers once per responder. Omit →

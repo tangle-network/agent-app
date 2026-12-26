@@ -29,6 +29,7 @@ import {
   createChatTurnRoutes,
   createUploadRoute,
   type ChatTurnAuthorization,
+  type ChatTurnAuthorizeArgs,
   type ChatTurnRoutes,
   type CreateChatTurnRoutesOptions,
   type SandboxUploadSink,
@@ -113,12 +114,7 @@ export function buildChatApp(env: AppEnv, overrides: ChatAppOverrides = {}): Cha
   /** The one product-supplied access step for turn + replay. Identity comes
    *  from the SESSION, never from the request body — a client cannot forge
    *  `userId`/`workspaceId`. */
-  async function authorize(args: {
-    request: Request
-    intent: 'turn' | 'replay' | 'running' | 'cancel' | 'steer'
-    body?: Record<string, unknown>
-    threadId?: string
-  }): Promise<ChatTurnAuthorization<void>> {
+  async function authorize(args: ChatTurnAuthorizeArgs): Promise<ChatTurnAuthorization<void>> {
     const session = await requireUser(args.request)
     if (!session.ok) return session
     const { user } = session.value

@@ -178,8 +178,8 @@ export interface ChatAttachmentInput {
 }
 
 /** POST body for the turn route. `content` may be empty when `parts` carry the
- *  message (an image-only send). Product routing fields (workspaceId etc.) ride
- *  alongside and are read by the product's `authorize` seam. */
+ *  message (an image-only send). An app's own fields ride alongside: it names
+ *  them with {@link chatTurnFields}. */
 export interface ChatTurnRequestPayload {
   threadId: string
   content?: string
@@ -206,14 +206,50 @@ export interface ChatTurnRequestPayload {
   turnId?: string
   /** New token for a deliberate retry; reuse it for transport retries of that attempt. */
   retryAttemptId?: string
-  [key: string]: unknown
+}
+
+const TURN_FIELDS = {
+  threadId: true, content: true, parts: true, mentions: true, attachments: true, model: true, effort: true,
+  harness: true, turnId: true, retryAttemptId: true,
+} satisfies Record<keyof ChatTurnRequestPayload, true>
+
+/** The fields an app adds to a turn request. */
+export interface ChatTurnFields<TFields extends object> {
+  readonly names: readonly string[]
+  /** The app's fields of one request, checked. */
+  of(body: object | undefined): TFields
+}
+
+/** Name each field an app adds to a turn request, once, with the check that gives it its type. A check gets
+ *  `undefined` when the page sent nothing, and throws {@link ChatTurnInputError} to refuse the turn. Pass the result
+ *  as the route's `fields` and read them with `fields.of(body)`. The route leaves out every field nobody named. */
+export function chatTurnFields<TFields extends object>(
+  checks: { readonly [K in keyof TFields]: (sent: unknown) => TFields[K] },
+): ChatTurnFields<TFields> {
+  const names = Object.keys(checks) as Array<string & keyof TFields>
+  const taken = names.find((name) => Object.hasOwn(TURN_FIELDS, name))
+  if (taken) throw new Error(`Every turn request already has "${taken}". Give the app's field another name.`)
+  return {
+    names,
+    of: (body = {}) => Object.fromEntries(names.map((name) =>
+      [name, checks[name](Object.hasOwn(body, name) ? (body as Record<string, unknown>)[name] : undefined)])) as TFields,
+  }
+}
+
+/** A request with only the fields the route and the app know, and the names of the others. */
+export function knownTurnFields(body: Record<string, unknown>, fields?: ChatTurnFields<object>) {
+  const known = (name: string) => Object.hasOwn(TURN_FIELDS, name) || fields?.names.includes(name)
+  return {
+    known: Object.fromEntries(Object.entries(body).filter(([name]) => known(name))),
+    unknown: Object.keys(body).filter((name) => name !== 'message' && !known(name)),
+  }
 }
 
 /** `fetch` init for the turn route — the one place the client wire shape is
  *  serialized, so composer glue and products never drift from the server's
  *  parser. */
-export function chatTurnRequestInit(
-  payload: ChatTurnRequestPayload,
+export function chatTurnRequestInit<TPayload extends ChatTurnRequestPayload>(
+  payload: TPayload,
   options: { progressFirst?: boolean } = {},
 ): RequestInit {
   return {

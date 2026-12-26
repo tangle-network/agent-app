@@ -8,8 +8,10 @@ import type { ChatTurnAuthorization, CreateChatTurnRoutesOptions } from './turn-
 import {
   assertPromptPartsWithinCap,
   ChatTurnInputError,
+  knownTurnFields,
   parseChatTurnParts,
   parseMentions,
+  type ChatTurnFields,
   type ChatTurnFilePartInput,
   type ChatTurnRequestPayload,
   type ChatMention,
@@ -67,7 +69,9 @@ export async function namedModelRefusal(
   return decision.allowed ? null : Response.json({ code: 'model_policy_denied', error: decision.reason }, { status: 403 })
 }
 
-export function validateTurnBody(body: Record<string, unknown>): ParsedTurnBody {
+export function validateTurnBody(
+  body: Record<string, unknown>, fields: ChatTurnFields<object> | undefined, log: TurnLog,
+): ParsedTurnBody {
   const threadId = typeof body.threadId === 'string' ? body.threadId.trim() : ''
   if (!threadId) throw new ChatTurnInputError('Missing threadId')
   const rawContent = body.content ?? body.message ?? ''
@@ -95,16 +99,35 @@ export function validateTurnBody(body: Record<string, unknown>): ParsedTurnBody 
   if (retryAttemptId !== undefined && (
     typeof retryAttemptId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(retryAttemptId) || !turnId
   )) throw new ChatTurnInputError('retryAttemptId requires turnId and 1–64 letters, digits, underscores, or hyphens')
+  const { known, unknown } = knownTurnFields(body, fields)
+  reportUnnamed(unknown, log)
+  try {
+    fields?.of(known)
+  } catch (err) {
+    throw err instanceof ChatTurnInputError ? err : new ChatTurnInputError(err instanceof Error ? err.message : 'Invalid field')
+  }
   return {
     // The VALIDATED, deduped mention list replaces the raw one on the payload,
     // so every downstream seam (`authorize`, `contextGate`, `beforeTurn`,
     // `produce`) reads checked paths and never the request's own.
-    payload: { ...body, threadId, content, mentions } as ChatTurnRequestPayload,
+    payload: { ...known, threadId, content, mentions } as ChatTurnRequestPayload,
     content,
     fileParts,
     mentions,
     turnId,
   }
+}
+
+type TurnLog = (message: string, meta?: Record<string, unknown>) => void
+
+const reported = new Set<string>()
+
+/** Says once per name that a page sends a field nobody named. The name comes from the request, so only a plain one is written. */
+function reportUnnamed(names: string[], log: TurnLog): void {
+  const fresh = names.filter((name) => /^\w{1,40}$/.test(name) && !reported.has(name)).slice(0, 100 - reported.size)
+  if (fresh.length === 0) return
+  for (const name of fresh) reported.add(name)
+  log('[chat-routes] left out turn fields that no `fields` option names', { fields: fresh })
 }
 
 /** File parts persist onto the user message verbatim — the wire shape is the
