@@ -32,6 +32,14 @@ export class LazyLoadBoundary extends Component<LazyLoadBoundaryProps, { failed:
 const ROUTE_RELOAD_KEY = 'agent-app:route-chunk-reload-at'
 const ROUTE_RELOAD_WINDOW_MS = 60_000
 const ROUTE_RELOAD_PARAM = '__agent_app_route_reload'
+// Taken out as this file loads, before a router reads the address and writes it back later.
+if (typeof window !== 'undefined') {
+  const url = new URL(window.location.href)
+  if (url.searchParams.has(ROUTE_RELOAD_PARAM)) {
+    url.searchParams.delete(ROUTE_RELOAD_PARAM)
+    window.history.replaceState(window.history.state, '', url)
+  }
+}
 const CHUNK_LOAD_FAILURE =
   /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|loading chunk .* failed|failed to load module script|is not a valid javascript mime type/i
 
@@ -196,8 +204,6 @@ async function loadFreshDocument(allows?: () => boolean): Promise<void> {
 
 function RouteLoadFailure({ error, again, autoReloadOnChunkError }: { error: unknown; again: () => void; autoReloadOnChunkError: boolean | (() => boolean) }) {
   const allows = typeof autoReloadOnChunkError === 'function' ? autoReloadOnChunkError : () => autoReloadOnChunkError
-  // Asked on the first render, while the failed route is still in the document with whatever was typed there.
-  const [reload] = useState(allows)
   const load = typeof error === 'object' && error !== null ? givenUp.get(error) : undefined
   const mayReturn = !!load && load.file !== 'gone'
   useEffect(() => {
@@ -206,7 +212,8 @@ function RouteLoadFailure({ error, again, autoReloadOnChunkError }: { error: unk
     if (!isChunkLoadFailure(error)) return
     window.addEventListener('online', again)
     // A site that refuses one file would be asked for all of them, and a page that works would be gone.
-    if (reload && load?.file !== 'refused') void loadFreshDocument(() => {
+    // Asked now that the failed route has left the document: what was typed there is gone either way.
+    if (load?.file !== 'refused' && allows()) void loadFreshDocument(() => {
       if (!allows()) return false
       try {
         const elapsed = Date.now() - Number(window.sessionStorage.getItem(ROUTE_RELOAD_KEY) ?? 0)
@@ -218,7 +225,7 @@ function RouteLoadFailure({ error, again, autoReloadOnChunkError }: { error: unk
       }
     })
     return () => window.removeEventListener('online', again)
-  }, [error, reload])
+  }, [error])
 
   const button = 'min-h-11 rounded-md px-3 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ring'
   const main = `${button} bg-primary text-primary-foreground`
@@ -237,8 +244,8 @@ function RouteLoadFailure({ error, again, autoReloadOnChunkError }: { error: unk
 export interface RouteChunkBoundaryProps {
   children: ReactNode
   /** Load the page again by itself when its file has left the site, or when nobody can tell. A file that was only refused never
-   * does that. Enable only where a reload cannot discard unsaved work. A function is asked when the route fails, before it leaves
-   * the document, and again just before the reload, so it can look for unsent words. Default: false. */
+   * does that. Enable only where a reload cannot discard unsaved work. A function is asked once the failed route has left the
+   * document, and again just before the reload, so it can look for unsent words around it. Default: false. */
   autoReloadOnChunkError?: boolean | (() => boolean)
   /** Leave every other error to the boundary above, for an app that shows and reports its own crashes. Default: false. */
   loadFailuresOnly?: boolean
@@ -250,12 +257,6 @@ export interface RouteChunkBoundaryProps {
  * open page says so. A file that has left the site then loads the page again where that loses nothing. One that was only refused
  * leaves the page alone, says what to do, and is asked for again once the browser is back online. */
 export function RouteChunkBoundary({ children, autoReloadOnChunkError = false, loadFailuresOnly = false, resetKey }: RouteChunkBoundaryProps) {
-  useEffect(() => {
-    const url = new URL(window.location.href)
-    if (!url.searchParams.has(ROUTE_RELOAD_PARAM)) return
-    url.searchParams.delete(ROUTE_RELOAD_PARAM)
-    window.history.replaceState(window.history.state, '', url)
-  }, [])
   return (
     <>
       <OpeningSign />
