@@ -152,6 +152,8 @@ interface Run {
   /** This browser refused the clipboard once, so nothing asks it again. */
   field?: boolean
   left: boolean
+  /** The person gave it up. Leaving the page is not that: they may still be at the vendor. */
+  over?: boolean
   returnedAt?: number
   /** The app's consent was in the window, which cut our handle to it. Its last page listens for where to go. */
   consented?: boolean
@@ -334,6 +336,7 @@ export class PlanSignInFlow {
       },
       copied: () => { const mine = now(); if (mine) this.patch(mine, { copied: true }) },
       retry: () => { const mine = now(); if (mine) this.restart(mine) },
+      late: signIn => this.drop(run, signIn),
     })
   }
 
@@ -489,6 +492,7 @@ export class PlanSignInFlow {
     const run = this.run
     if (!run) return
     const { signIn } = run
+    run.over = true
     this.leave()
     closeWindow(run)
     if (signIn && !ended(signIn)) void this.options.client.cancel(signIn.id).catch(() => undefined)
@@ -527,12 +531,11 @@ export class PlanSignInFlow {
       // Not ended with the run: what the server starts for a person who gave up is known only by its answer.
       const signIn = await this.options.client.start(run.provider.id, AbortSignal.timeout(REQUEST_MS), run.connection)
       if (signal.aborted) {
-        // Cancelled while the server was starting it. A new try for the same plan is answered with this very one, so it stays.
-        const now = this.run
-        if (now?.provider.id !== run.provider.id || now.connection !== run.connection) void this.options.client.cancel(signIn.id).catch(() => undefined)
+        if (run.over) this.drop(run, signIn)
         return
       }
-      this.apply(run, signIn)
+      // The window asked too, and what it was answered is newer.
+      if (!run.signIn) this.apply(run, signIn)
       await this.follow(run)
     } catch (error) {
       if (signal.aborted) return
@@ -544,6 +547,11 @@ export class PlanSignInFlow {
       this.tellWindow(run, { over: true })
       this.stop(run, problem)
     }
+  }
+
+  /** Given up while the server was starting it. A new try for the same plan is answered with this very one, so it stays then. */
+  private drop({ provider, connection }: Run, signIn: PlanSignIn) {
+    if (this.run?.provider.id !== provider.id || this.run.connection !== connection) void this.options.client.cancel(signIn.id).catch(() => undefined)
   }
 
   /** Still opening: the row says so, as the window does by itself, and a press in either starts it again. */

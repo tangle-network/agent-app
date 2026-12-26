@@ -42,6 +42,8 @@ export interface PlanWindowPage {
   heard(signIn: PlanSignIn): void
   copied(): void
   retry(): void
+  /** The window's own press was answered after the person gave it up. The page ends it, unless their next press goes on with it. */
+  late(signIn: PlanSignIn): void
 }
 
 export interface PlanWindow {
@@ -189,8 +191,7 @@ function planWindow(target: Window, { words, look, signIn: asks }: PlanWindowSet
     return ask('POST', '', { provider: asks!.provider, ...(asks!.connection ? { connection: asks!.connection } : {}) }).then(({ ok, status, answer }) => {
       const signIn = answer as PlanSignIn | null
       if (ok && signIn?.id) {
-        // Given up meanwhile: what this repeat may have started ends with it.
-        if (over) return void ask('DELETE', '/' + encodeURIComponent(signIn.id)).catch(() => undefined)
+        if (over) return own.page?.late(signIn)
         // The page behind was faster, or it knows a newer one.
         if (!known) heard(signIn)
         return

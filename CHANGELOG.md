@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.247
+
+- Keep a plan's sign-in when the page is left while it starts (#1886)
+
+## 4.0.246
+
+- Show a step in one text size, with no line starting with a dot (#1887)
+
 ## 4.0.245
 
 - Say what a plan's code is for, and go on when a phone stops the page (#1885)
