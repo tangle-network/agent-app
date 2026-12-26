@@ -20,6 +20,8 @@ export interface PlansBackendOptions {
   /** The app's own consent has to come first. */
   consent?: string
   keys?: boolean
+  /** Why one more plan, "Mystery Plan", can't be connected here. */
+  off?: string
   /** What some vendors say before they are connected, or need first. */
   says?: Record<string, Pick<ModelPlanProvider, 'note' | 'runs' | 'first' | 'keyHint' | 'keyPage'>>
   /** Milliseconds the server takes to start a vendor's command. */
@@ -122,7 +124,7 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
 
   const page = (): ModelPlansDocument => ({
     // Who may sign in to a vendor is known only once the account is linked. Until then the server lists a key.
-    plans, providers: [...providers.map(item => ({ ...item, ...(!consented && { how: 'key' as const }), ...options.says?.[item.id] })), ...options.keys ? apiKeys : []], selectedPlanId: selected,
+    plans, providers: [...providers.map(item => ({ ...item, ...(!consented && { how: 'key' as const }), ...options.says?.[item.id] })), ...options.keys ? apiKeys : [], ...options.off ? [{ id: 'mystery', label: 'Mystery Plan', off: options.off }] : []], selectedPlanId: selected,
     ...(options.consent && { personalSandbox: { connected: consented, connectHref: options.consent, connectFields: { returnTo: 'plan' } } }),
   })
 
