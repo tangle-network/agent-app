@@ -27,7 +27,8 @@ export interface PlanSignIn {
   state: PlanSignInState
   open?: { url: string; code?: string; wantsAnswer?: boolean }
   connection?: { id: string }
-  problem?: { said: string; next?: PlanSignInNext; url?: string }
+  /** `label` names the link to `url` where it does not sell the vendor's plan, such as "Add credit". */
+  problem?: { said: string; next?: PlanSignInNext; url?: string; label?: string }
   expiresAt?: string
 }
 
@@ -75,7 +76,7 @@ export type PlanStep =
   }
   | { at: 'checking' }
   | { at: 'connected' }
-  | { at: 'stopped'; said: string; fix: PlanFix; url?: string }
+  | { at: 'stopped'; said: string; fix: PlanFix; url?: string; label?: string }
 
 /** `connection` is the saved plan whose login is being renewed. `how` is the way taken, where the vendor has two. */
 interface PlanFlowSnapshot { provider: string | null; connection?: string; how?: PlanFlowProvider['how']; step: PlanStep }
@@ -603,14 +604,14 @@ export class PlanSignInFlow {
     if (state === 'failed' || state === 'expired') {
       closeWindow(run)
       this.show(run, { at: 'stopped', said: problem?.said || (state === 'expired' ? TIMED_OUT : 'That sign-in didn’t work.'),
-        fix: problem?.next ?? 'again', url: planPage(problem?.url) ?? undefined })
+        fix: problem?.next ?? 'again', url: planPage(problem?.url) ?? undefined, label: problem?.label })
       return
     }
     // The vendor refused something and still waits, such as for the right code. Said once: the person may be past it.
     if (problem && run.told !== problem.said) {
       run.told = problem.said
       if (problem.next === 'answer') return this.askAgain(run, problem.said)
-      return this.show(run, { at: 'stopped', said: problem.said, fix: problem.next ?? 'open', url: planPage(problem.url) ?? undefined })
+      return this.show(run, { at: 'stopped', said: problem.said, fix: problem.next ?? 'open', url: planPage(problem.url) ?? undefined, label: problem.label })
     }
     if (problem || run.sending) return
     run.told = undefined

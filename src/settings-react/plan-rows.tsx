@@ -183,7 +183,7 @@ function RowActions({ step, provider, flow, plan }: { step: PlanStep; provider: 
   const name = first.label + (step.at === 'idle' ? ' ' + (plan?.displayName || provider.label) : '')
   return <>
     {away ? <Button asChild className={PRESS}><a data-plan-first href={away} target="_blank" rel="noreferrer">
-      {blocked ? 'Open ' + provider.label : 'See plans'}<ArrowUpRight aria-hidden/></a></Button>
+      {blocked ? 'Open ' + provider.label : (step.at === 'stopped' && step.label) || 'See plans'}<ArrowUpRight aria-hidden/></a></Button>
       : !(step.at === 'waiting' && step.field) && <Button type="button" data-plan-first className={PRESS} variant={first.quiet ? 'outline' : 'default'} aria-label={name}
         aria-disabled={!first.press || undefined} onClick={first.press}>{first.label}</Button>}
     {step.at === 'waiting' && step.wantsAnswer && step.opens && !blocked &&

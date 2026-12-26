@@ -253,7 +253,7 @@ const problem = (id, name, cases, said, button, prepare) => ['problem ' + cases[
   const opened = await popup(() => press(row(id).getByRole('button', { name: 'Connect ' + name })))
   if (prepare) await prepare(opened, { row, press })
   await expect(row(id).getByRole('alert')).toHaveText(said, { timeout: 20_000 })
-  await expect(row(id).getByRole(button === 'See plans' ? 'link' : 'button', { name: button })).toBeVisible()
+  await expect(row(id).getByRole(['See plans', 'Add credit'].includes(button) ? 'link' : 'button', { name: button })).toBeVisible()
   await shot('said')
   // The one button goes on from there, in the same press.
   if (['Try again', 'Open again'].includes(button)) assert.ok(await popup(() => press(row(id).getByRole('button', { name: button }))))
@@ -298,6 +298,7 @@ const cases = [
     await expect(page.getByRole('heading', { name: 'Tiny sailing is ready to start' })).toBeVisible({ timeout: 10_000 })
   }]),
   problem('codex', 'ChatGPT', { codex: 'no-plan' }, 'That account has no paid plan.', 'See plans', approve),
+  problem('claude-subscription', 'Claude', { 'claude-subscription': 'no-credit' }, 'Connecting Claude needs credit, because it opens a small sandbox.', 'Add credit'),
   problem('github-copilot', 'GitHub Copilot', { 'github-copilot': 'signed-out' }, 'You were signed out there.', 'Open again', approve),
   problem('kimi-code', 'Kimi Code', { 'kimi-code': 'expires' }, 'The code ran out before it was used.', 'Try again'),
   problem('grok', 'Grok', { grok: 'refused' }, 'This sign-in can’t start right now.', 'Try again'),
