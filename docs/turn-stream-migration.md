@@ -56,6 +56,7 @@ Use `createChatTurnRoutes`' existing `cancel` target for the public endpoint: re
 `control: { request(capturedMetadata) }` capability bound to the server-captured exact owner.
 The shared cancellation owner performs authorization and dispatch-token validation before invoking it.
 The capability returns `{ requested }`; a stale target receives the existing conflict response, while acceptance reports `cancellationRequested: true`.
+A capability that also asks the computer to stop returns `interrupted`: `false` answers 502 with `NATIVE_CANCEL_UNCONFIRMED`, and the person can press Stop again.
 Acceptance never invokes native interruption or `markStopped`; the existing execution/child completion owner confirms the outcome after reconciliation.
 Turns with an acquired durable control connection use that signal and skip the legacy metadata polling observer.
 The DO persists cancellation before broadcasting it, and an owner that connects later receives the retained request.

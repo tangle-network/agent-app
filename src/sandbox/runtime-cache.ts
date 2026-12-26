@@ -161,7 +161,7 @@ export function rememberBox(name: string, box: SandboxInstance): SandboxInstance
   return box
 }
 
-function boxNameFor(shell: SandboxRuntimeConfig, options: EnsureWorkspaceSandboxOptions): string {
+function boxNameFor(shell: SandboxRuntimeConfig, options: SandboxScope): string {
   const scope: SandboxScope = { workspaceId: options.workspaceId, ...(options.userId ? { userId: options.userId } : {}) }
   return shell.boxKey ? shell.boxKey(scope) : shell.name(options.workspaceId)
 }
@@ -181,7 +181,7 @@ function reuseStoreOf(shell: SandboxRuntimeConfig): ReuseStateStore | null {
 }
 
 /** Load what another isolate recorded about this workspace's box, unless this isolate already knows it. */
-export async function hydrateReuseState(shell: SandboxRuntimeConfig, options: EnsureWorkspaceSandboxOptions): Promise<void> {
+export async function hydrateReuseState(shell: SandboxRuntimeConfig, options: SandboxScope & { forceNew?: boolean }): Promise<void> {
   if (options.forceNew) return
   const store = reuseStoreOf(shell)
   activeReuseStore = store

@@ -32,6 +32,9 @@ export interface ChatTurnCancelSource {
 /** Acknowledges durable intent only; the execution owner still reconciles actual completion and side effects. */
 export interface ChatTurnCancelControlResult {
   requested: boolean
+  /** Whether the computer confirmed that it stopped, from a control that also asks it. False is told to the person,
+   * who may press Stop again; absent leaves the answer to the execution owner. */
+  interrupted?: boolean
 }
 
 /** Application fields are projected once; the shared owner never infers OAuth or source-key authority. */
@@ -107,7 +110,12 @@ export async function cancelChatTurn<TContext>(request: Request, options: {
     if (target.status === 'stopped' || target.status === 'answered') return success(false)
     if (target.control) {
       const intent = await target.control.request(target.capturedMetadata)
-      return intent.requested ? Response.json({ succeeded: true, sandboxInterrupted: false, cancellationRequested: true }) : targetChanged()
+      if (!intent.requested) return targetChanged()
+      if (intent.interrupted === false) return Response.json({
+        error: 'The computer has not confirmed that it stopped, so the reply may still be running. Press Stop again.',
+        code: 'NATIVE_CANCEL_UNCONFIRMED', cancellationRequested: true,
+      }, { status: 502 })
+      return Response.json({ succeeded: true, sandboxInterrupted: intent.interrupted ?? false, cancellationRequested: true })
     }
     const markStopped = async () => await target.markStopped(target.capturedMetadata, new Date().toISOString())
       ? null : stateChanged()
