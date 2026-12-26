@@ -103,6 +103,7 @@ Make a lazy route with `lazyRoute` and place `RouteChunkBoundary` outside its `S
 A file that fails on the way is asked for again after about 1, 4 and 12 seconds, or as soon as the browser is back online.
 A file that a release removed is not: the page loads again once by itself, or offers to when a reload would lose something.
 Set `autoReloadOnChunkError` only where a full page reload cannot discard unsaved work, or pass a function that looks for some, such as `hasUnsentText`.
+The function is asked once the page that failed has left the screen, so it finds what stands around that page, such as a message box in the frame.
 The page reloads by itself at most once in 60 seconds, and in the same history entry, so `history.state` still says what was open.
 
 ```tsx

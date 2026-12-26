@@ -9,7 +9,8 @@ export interface StartupRecoveryOptions {
   openingId?: string
   retryId?: string
   /** Exact, read-only entry routes, including any base and hash route.
-   * Only these routes permit one automatic reload once the entry script cannot be had.
+   * Only these routes permit one automatic reload once the entry script cannot be had, or once its files are back and the
+   * browser does not ask for them again.
    * Normal query strings always require a manual recovery. Defaults to none. */
   retryRoutes?: readonly string[]
   /** Write the script and its styles into the page, so a first visit makes no extra request. Only for a site whose
@@ -111,7 +112,8 @@ const startup = String.raw`(function () {
   const signal = listeners.signal
   let failed = false
   let ran = false
-  let gone = false
+  // Only opening the page again can help.
+  let lost = false
   let opened = false
   let show = () => {}
   const tries = new Map()
@@ -122,18 +124,29 @@ const startup = String.raw`(function () {
     failed = true
     show()
   }
+  // Safari keeps the failure of a file that the entry imports for as long as the page is open, so the entry fails again without
+  // a request. The build lists those files in the page.
+  function held(tag) {
+    const files = Array.from(document.querySelectorAll('link[rel=modulepreload]'), link => link.href)
+    return Promise.all([tag.src, ...files].map(file => fetch(file, { method: 'HEAD', cache: 'no-store' })))
+      .then(answers => answers.every(answer => answer.ok), () => false)
+  }
   // A site that refuses for a few seconds, or a connection that drops, answers one of these. A browser fetches a file
   // that failed again for a new tag. A file that has left the site is not asked for again.
   async function again(tag) {
     const address = tag.src || tag.href
     const tried = tries.get(address) || 0
     tries.set(address, tried + 1)
+    if (tried && tag instanceof HTMLScriptElement && await held(tag)) {
+      lost = true
+      return giveUp(tag)
+    }
     const gap = [1000, 4000, 12000][tried]
     if (!gap) return giveUp(tag)
     if (!tried) {
       const answer = await fetch(address, { method: 'HEAD', cache: 'no-store' }).catch(() => null)
       if (answer && (answer.status === 404 || answer.status === 410 || (answer.ok && /text\/html/.test(answer.headers.get('content-type'))))) {
-        gone = true
+        lost = true
         return giveUp(tag)
       }
     }
@@ -250,7 +263,7 @@ const startup = String.raw`(function () {
     function reserveRetry() {
       const [hash, query] = location.hash.split('?')
       const fields = Array.from(new URLSearchParams(query).keys())
-      if (made || !gone || !navigator.onLine || address !== location.href || location.search ||
+      if (made || !lost || !navigator.onLine || address !== location.href || location.search ||
           !data.routes.split(' ').includes(location.pathname + hash) ||
           fields.some(name => /auth|token|code|state|invite|guest|pilot|callback|redirect|form|post/i.test(name)) ||
           document.querySelector('form,input,textarea,[contenteditable]')) return false

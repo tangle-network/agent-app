@@ -70,6 +70,8 @@ build without the root element stays as it is.
 An entry script or first stylesheet that fails on the way is asked for again
 after about 1, 4 and 12 seconds, or once the browser is back online, on every
 route. A site that answers 429 for a few seconds then opens without a reload.
+Safari does not ask again for a file that the entry imports. Once the entry and the
+files listed with it answer, such a page counts as one whose script has left the site.
 
 A page that arrives ready to read stays in view while its script is asked for
 again, and never reloads itself. If the script stays away, a line at the foot of
