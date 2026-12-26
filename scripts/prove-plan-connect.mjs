@@ -64,7 +64,12 @@ if (location.pathname === '/window') continuePlanWindow((words, code = '', again
   document.body.textContent = words + ' ' + code
   if (again) document.body.append(Object.assign(document.createElement('button'), { textContent: 'Try again', onclick: again }))
 })
-else createRoot(document.getElementById('root')).render(<App/>)`
+else {
+  const shown = createRoot(document.getElementById('root'))
+  shown.render(<App/>)
+  // The person goes to another part of the app.
+  window.goElsewhere = () => shown.unmount()
+}`
 
 const built = {
   name: 'built-package',
@@ -545,6 +550,29 @@ const cases = [
     await connected(row('codex'), 'ChatGPT')
     if (saved[0]) assert.deepEqual(await page.locator('[data-connection]').evaluateAll(rows => rows.map(item => item.dataset.connection)), saved, 'the renewed plan is not the same plan')
   }]),
+  ['page left for another while the sign-in starts', { width: 390, setup: (_, held) => { held.loses = 'POST' } }, async ({ page, row, press, popup, backend, held }) => {
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await expect.poll(() => !!held.late).toBe(true)
+    await page.evaluate(() => window.goElsewhere())
+    await held.late()
+    await go(opened)
+    assert.ok(!backend.requests.some(line => line.startsWith('DELETE')), 'leaving the page ended the sign-in: ' + backend.requests)
+  }],
+  ['page stopped, a new try in the window', { stops: true, backend: { cases: { codex: 'stuck' } }, setup: (_, held) => { held.loses = 'POST' } }, async ({ page, row, press, popup, backend, held, freeze }) => {
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await expect.poll(() => !!held.late).toBe(true)
+    const { wake } = await freeze()
+    await opened.getByRole('button', { name: 'Try again' }).click({ timeout: 25_000 })
+    await expect(opened.getByRole('link', { name: 'Copy code and continue' })).toBeVisible({ timeout: 12_000 })
+    await wake()
+    // The first press is answered only now, with the sign-in that was given up in the window.
+    await held.late()
+    const code = await opened.locator('strong').innerText()
+    await expect(row('codex').locator('code')).toHaveText(code, { timeout: 12_000 })
+    const before = backend.requests.length, first = JSON.parse(held.lost).id
+    await expect.poll(() => backend.requests.length, { timeout: 12_000 }).toBeGreaterThan(before + 1)
+    assert.ok(!backend.requests.slice(before).some(line => line.includes(first)), 'the row went back to the first sign-in')
+  }],
   // The page behind is closed altogether.
   ...[['claude-subscription', 'Claude'], ['grok', 'Grok']].map(([id, name]) => ['page closed, ' + name, { width: 390, backend: { startMs: 2_000 } }, async ({ page, context, row, press, popup, backend, held }) => {
     const opened = await popup(() => press(row(id).getByRole('button', { name: 'Connect ' + name })))
