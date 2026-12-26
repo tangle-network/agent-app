@@ -26,6 +26,9 @@ async function app(custom = false) {
   const html = String(assets.find(f => f.fileName === 'index.html')?.source)
   const dom: { window: Window & typeof globalThis } = new JSDOM(html, { url: 'https://app.test/site/', runScripts: 'dangerously' })
   const { document } = dom.window
+  /** What the site answers when asked whether the entry is still there. */
+  const site = { status: 404 }
+  dom.window.fetch = (async () => ({ status: site.status, headers: new Headers() })) as unknown as typeof fetch
   const helper = document.querySelector<HTMLScriptElement>('script[data-startup]')
   const entry = document.querySelector<HTMLScriptElement>('script[type="module"]')!
   expect(helper).toBeTruthy()
@@ -40,10 +43,13 @@ async function app(custom = false) {
     helper!.replaceWith(script)
     document.dispatchEvent(new dom.window.Event('readystatechange'))
   }
-  const fail = () => entry.dispatchEvent(new dom.window.Event('error'))
+  const fail = async () => {
+    document.querySelector('script[type="module"]')!.dispatchEvent(new dom.window.Event('error'))
+    await new Promise((resolve) => setTimeout(resolve))
+  }
   const mount = document.getElementById('root')!
   const panel = document.querySelector<HTMLElement>('[role=status]')!.parentElement!
-  return { dom, document, entry, panel, mount, start, fail }
+  return { dom, document, entry, panel, mount, start, fail, site }
 }
 
 describe('the Vite startup surface', () => {
@@ -57,14 +63,36 @@ describe('the Vite startup surface', () => {
       a.document.body.append(image)
       image.dispatchEvent(new a.dom.window.Event('error'))
       expect(a.document.querySelector('button')).toBeNull()
-      a.fail()
+      await a.fail()
       expect(a.panel.querySelector('button')?.type).toBe('button')
       expect(a.document.documentElement.hasAttribute('data-starting')).toBe(false)
       a.mount.append(a.document.createElement('textarea'))
       await Promise.resolve()
       expect(a.panel.isConnected).toBe(false)
-      a.fail()
+      await a.fail()
       expect(a.document.querySelector('button')).toBeNull()
+    } finally { a.dom.window.close() }
+  })
+
+  it('asks again for an entry the site refused, before it offers anything', async () => {
+    const a = await app()
+    try {
+      const timer = vi.spyOn(a.dom.window, 'setTimeout')
+      a.site.status = 429
+      a.start()
+      for (const gap of [1_000, 4_000, 12_000]) {
+        const refused = a.document.querySelector('script[type="module"]')!
+        await a.fail()
+        expect(a.document.querySelector('button')).toBeNull()
+        const [next, delay] = timer.mock.calls.at(-1)!
+        expect(delay).toBeGreaterThanOrEqual(gap)
+        ;(next as () => void)()
+        const asked = a.document.querySelector<HTMLScriptElement>('script[type="module"]')!
+        expect(asked).not.toBe(refused)
+        expect(asked.src).toBe(a.entry.src)
+      }
+      await a.fail()
+      expect(a.panel.querySelector('button')?.textContent).toBe('Try again')
     } finally { a.dom.window.close() }
   })
 
@@ -89,7 +117,7 @@ describe('the Vite startup surface', () => {
     try {
       Object.defineProperty(a.dom.window.navigator, 'onLine', { value: false, configurable: true })
       a.start()
-      a.fail()
+      await a.fail()
       expect(a.panel.textContent).toContain('offline')
       const button = a.panel.querySelector('button')!
       expect(button.disabled).toBe(true)
@@ -129,7 +157,7 @@ describe('the Vite startup surface', () => {
       a.mount.textContent = 'Saved'
       a.mount.replaceChildren()
       await Promise.resolve()
-      a.fail()
+      await a.fail()
       expect(a.panel.isConnected).toBe(false)
       expect(a.document.documentElement.hasAttribute('data-starting')).toBe(false)
       expect(a.document.querySelector('button')).toBeNull()

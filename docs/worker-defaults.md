@@ -63,9 +63,13 @@ the Vite base path. Keep them outside the immutable asset cache. The opening
 screen works with a self-only script policy. If the independent script is also
 unavailable, the HTML tells the reader how to refresh.
 
+An entry script or first stylesheet that fails on the way is asked for again
+after about 1, 4 and 12 seconds, or once the browser is back online, on every
+route. A site that answers 429 for a few seconds then opens without a reload.
+
 Only list routes where requesting a new document is safe and read-only.
-On a matching route, a failed entry script gets one fresh GET before the user
-has to retry. Omit `retryRoutes` for manual recovery only. Query strings,
+On a matching route, an entry script that has left the site, or that still
+fails after those tries, gets one fresh document before the user has to retry. Omit `retryRoutes` for manual recovery only. Query strings,
 forms, offline browsers, and unavailable session storage suppress automatic
 navigation. Hash routes match their exact path, such as `/#/chat`. Manual
 retry preserves the current URL. A slow page never reloads itself. After 30

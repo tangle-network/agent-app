@@ -9,7 +9,7 @@ export interface StartupRecoveryOptions {
   openingId?: string
   retryId?: string
   /** Exact, read-only entry routes, including any base and hash route.
-   * Only these routes permit one automatic retry of a failed entry script.
+   * Only these routes permit one automatic reload once the entry script cannot be had.
    * Normal query strings always require a manual recovery. Defaults to none. */
   retryRoutes?: readonly string[]
 }
@@ -98,13 +98,43 @@ const startup = String.raw`(function () {
   let failed = false
   let opened = false
   let show = () => {}
-  window.addEventListener('error', event => {
-    const tag = event.target
-    if (!(tag instanceof HTMLScriptElement) || tag.type !== 'module' || !tag.src) return
-    const url = new URL(tag.src)
-    if (url.origin !== location.origin || !entries.has(url.pathname)) return
+  const tries = new Map()
+  function giveUp(tag) {
+    if (tag instanceof HTMLLinkElement) return
     failed = true
     show()
+  }
+  // A site that refuses for a few seconds, or a connection that drops, answers one of these. A browser fetches a file
+  // that failed again for a new tag. A file that has left the site is not asked for again.
+  async function again(tag) {
+    const address = tag.src || tag.href
+    const tried = tries.get(address) || 0
+    tries.set(address, tried + 1)
+    const gap = [1000, 4000, 12000][tried]
+    if (!gap) return giveUp(tag)
+    if (!tried) {
+      const answer = await fetch(address, { method: 'HEAD', cache: 'no-store' }).catch(() => null)
+      if (answer && (answer.status === 404 || answer.status === 410 || /text\/html/.test(answer.headers.get('content-type')))) return giveUp(tag)
+    }
+    if (signal.aborted) return
+    const wait = new AbortController()
+    const next = () => {
+      wait.abort()
+      clearTimeout(timer)
+      const copy = document.createElement(tag.localName)
+      for (const { name, value } of tag.attributes) copy.setAttribute(name, value)
+      tag.replaceWith(copy)
+    }
+    const timer = setTimeout(next, gap * (1 + Math.random() / 2))
+    window.addEventListener('online', next, { signal: wait.signal })
+  }
+  window.addEventListener('error', event => {
+    const tag = event.target
+    const style = tag instanceof HTMLLinkElement && tag.rel === 'stylesheet'
+    if (!style && !(tag instanceof HTMLScriptElement && tag.type === 'module' && tag.src)) return
+    const url = new URL(tag.src || tag.href)
+    if (url.origin !== location.origin || (!style && !entries.has(url.pathname))) return
+    again(tag)
   }, { capture: true, signal })
 
   function ready() {
