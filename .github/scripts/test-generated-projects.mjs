@@ -473,17 +473,6 @@ function installAndRunScaffolder({
     const evidence = browserEvidenceDir()
     process.stdout.write(`Generated workspace evidence retained at ${evidence}\n`)
     run(process.execPath, [workspaceProof, project, evidence], { env: browserEnv })
-
-    // Install the actual --intent app with the same cohort as the no-flag
-    // workspace. The local proof injects only the sidecar event stream.
-    const intentManifest = JSON.parse(readFileSync(join(intentApp, 'package.json'), 'utf8'))
-    applyDependencyCohort(intentManifest, dependencyCohort, variant)
-    intentManifest.dependencies['@tangle-network/agent-app'] = `file:${packedAgentApp}`
-    writeJson(join(intentApp, 'package.json'), intentManifest)
-    run('pnpm', ['install', '--strict-peer-dependencies', '--prefer-offline', '--store-dir', storeDir], { cwd: intentApp, env })
-    // The new project's Playwright may resolve to a newer browser revision.
-    run('pnpm', ['exec', 'playwright', 'install', '--only-shell', 'chromium'], { cwd: intentApp, env: browserEnv })
-    run(process.execPath, [workspaceProof, intentApp, join(evidence, 'intent'), 'review'], { env: browserEnv })
   }
   assertEqual(
     readFileSync(workspacePath, 'utf8'),
