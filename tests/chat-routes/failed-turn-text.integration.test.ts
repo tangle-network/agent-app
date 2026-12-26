@@ -182,6 +182,17 @@ describe('a failed turn never shows the person the raw failure reason', () => {
     expectNoRawReason(result)
   })
 
+  it('says where a person must mend their own rules file, and nothing of what it holds', async () => {
+    const message = '~/.claude/settings.json is not valid JSON at line 3, column 14, near "Read(~/taxes)", so the deny and ask rules in it do not apply.'
+    const result = await turn([{ type: 'warning', data: { code: 'OWN_RULES_NOT_APPLIED', message } },
+      textPart('Done.'), { type: 'result', data: { finalText: 'Done.' } }])
+
+    expect(result.streamed.filter((event) => event.type === 'notice').map((event) => event.text)).toEqual([
+      'The rules in your ~/.claude/settings.json are inactive for this session. Look at line 3, column 14.',
+    ])
+    expectNoRawReason(result, ['taxes'])
+  })
+
   it('drops a harness warning from the wire and the stored row, logged as a harness warning, while the terminal error reads the plain sentence', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
@@ -207,6 +218,7 @@ describe('a failed turn never shows the person the raw failure reason', () => {
   it.each([
     ['empty_visible_output_retry', 'The model returned no visible answer, so it is trying once more.'],
     ['OPENCODE_STEP_TRUNCATED', 'A step of this answer was cut short, so the answer may be incomplete.'],
+    ['MAX_TOKENS', 'A step of this answer was cut short, so the answer may be incomplete.'],
     ['CODEX_UNEXPECTED_APPROVAL', 'The agent asked for an approval it does not need here, and it was declined.'],
     ['FILE_DENIED', 'The agent was refused access to a file.'],
   ])('shows an allowed %s warning as the sentence written for it, never its own text', async (code, sentence) => {
