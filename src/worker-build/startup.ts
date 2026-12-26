@@ -1,7 +1,7 @@
 import type { HtmlTagDescriptor, Plugin } from 'vite'
 
 export interface StartupRecoveryOptions {
-  /** Empty DOM mount that the application takes over. Defaults to root. */
+  /** DOM mount that the application takes over. Defaults to root. It may arrive with a page to read already in it. */
   rootId?: string
   /** Reuse the app's static status container and its retry slot, by DOM id.
    * Hide the slot with visibility:hidden under html[data-starting].
@@ -69,10 +69,12 @@ export function startupRecovery(options: StartupRecoveryOptions = {}): Plugin {
 }
 
 function openingStyles(rootId: string) {
-  return `#${rootId}:not(:empty) ~ #agent-app-opening { display:none }
+  return `#${rootId}:not(:empty) ~ #agent-app-opening:not([data-shown]) { display:none }
 #agent-app-opening { position:fixed; inset:0; display:grid; place-content:center; justify-items:center;
   gap:1rem; padding:1rem; font:500 1rem/1.5 var(--font-sans,system-ui,sans-serif); text-align:center;
   color:hsl(var(--foreground,0 0% 15%)); background:hsl(var(--background,0 0% 100%)) }
+#agent-app-opening[data-shown=beside] { inset:auto 0 0; grid-auto-flow:column; align-items:center;
+  border-top:1px solid hsl(var(--border,0 0% 85%)) }
 #agent-app-opening p { margin:0 }
 #agent-app-retry { min-height:3rem; display:grid; place-items:center }
 html[data-starting] #agent-app-retry { visibility:hidden }
@@ -96,6 +98,7 @@ const startup = String.raw`(function () {
   const listeners = new AbortController()
   const signal = listeners.signal
   let failed = false
+  let ran = false
   let gone = false
   let opened = false
   let show = () => {}
@@ -144,6 +147,14 @@ const startup = String.raw`(function () {
     again(tag)
   }, true)
 
+  // A module's load event comes once it has run. It reaches the document, not the window.
+  document.addEventListener('load', event => {
+    const tag = event.target
+    if (!(tag instanceof HTMLScriptElement && tag.src && entries.has(new URL(tag.src).pathname))) return
+    ran = true
+    show()
+  }, { capture: true, signal })
+
   function ready() {
     styles = new Set(Array.from(document.querySelectorAll('link[rel=stylesheet]'), link => link.href))
     const root = document.getElementById(data.startup)
@@ -154,10 +165,15 @@ const startup = String.raw`(function () {
       return listeners.abort()
     }
     const status = panel.querySelector('[role=status],p')
-    const mounted = () => root.firstElementChild || root.textContent.trim()
+    // Words for search engines and for readers without scripts are not a page to read.
+    const mounted = () => Array.from(root.childNodes).some(node => node.nodeType === 3 ? node.textContent.trim() :
+      node.nodeType === 1 && !/^(noscript|script|style|template)$/.test(node.localName) && getComputedStyle(node).display !== 'none')
+    // A page that came ready to read is open once its script has run. Until then nothing covers it.
+    const made = !!mounted()
+    const taken = () => opened || (made ? ran : mounted())
     let timer
     const observer = new MutationObserver(records => {
-      if (mounted() || records.some(r => r.target === root && Array.from(r.addedNodes).some(n =>
+      if (taken() || !made && records.some(r => r.target === root && Array.from(r.addedNodes).some(n =>
         n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim())))) return stop()
       if (panel.hasAttribute('data-failed')) show()
     })
@@ -170,7 +186,11 @@ const startup = String.raw`(function () {
       panel.remove()
       try { sessionStorage.removeItem(key) } catch {}
     }
-    if (mounted()) return stop()
+    if (taken()) return stop()
+    if (made) {
+      panel.remove()
+      html.removeAttribute('data-starting')
+    } else panel.dataset.shown = ''
     observer.observe(root, { childList: true })
     observer.observe(panel, { attributes: true, attributeFilter: ['data-failed'] })
 
@@ -182,7 +202,7 @@ const startup = String.raw`(function () {
       button.disabled = !navigator.onLine
     }
     function navigate() {
-      if (opened || mounted()) return
+      if (taken()) return
       const destination = location.href
       if (!navigator.onLine) return connectivity()
       // Force a new GET even for a hash route, without resubmitting a form,
@@ -197,10 +217,14 @@ const startup = String.raw`(function () {
       }
     }
     function offer(slow) {
-      if (opened || mounted()) return
+      if (taken()) return
       clearTimeout(timer)
+      if (made) {
+        panel.dataset.shown = 'beside'
+        document.body.append(panel)
+      }
       if (status && !panel.hasAttribute('data-failed')) {
-        status.textContent = slow ? 'Still opening…' : 'This page couldn’t open.'
+        status.textContent = slow ? 'Still opening…' : made ? 'Some of this page didn’t load.' : 'This page couldn’t open.'
       }
       const button = slot.querySelector('button') || document.createElement('button')
       button.type = 'button'
@@ -214,7 +238,7 @@ const startup = String.raw`(function () {
     function reserveRetry() {
       const [hash, query] = location.hash.split('?')
       const fields = Array.from(new URLSearchParams(query).keys())
-      if (!gone || !navigator.onLine || address !== location.href || location.search ||
+      if (made || !gone || !navigator.onLine || address !== location.href || location.search ||
           !data.routes.split(' ').includes(location.pathname + hash) ||
           fields.some(name => /auth|token|code|state|invite|guest|pilot|callback|redirect|form|post/i.test(name)) ||
           document.querySelector('form,input,textarea,[contenteditable]')) return false
@@ -225,14 +249,15 @@ const startup = String.raw`(function () {
       } catch { return false }
     }
     show = () => {
-      if (opened || mounted()) return
+      if (taken()) return stop()
+      if (!failed && !panel.hasAttribute('data-failed')) return
       if (reserveRetry()) navigate()
       else offer(false)
     }
     window.addEventListener('online', connectivity, { signal })
     window.addEventListener('offline', connectivity, { signal })
-    timer = setTimeout(() => offer(true), 30000)
-    if (failed || panel.hasAttribute('data-failed')) show()
+    if (!made) timer = setTimeout(() => offer(true), 30000)
+    show()
   }
   if (document.readyState === 'loading') document.addEventListener('readystatechange', ready, { once: true })
   else ready()

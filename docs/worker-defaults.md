@@ -50,7 +50,8 @@ After a build, `build/server` holds `.map` files and `build/client` holds none.
 ## Recover a failed browser entry
 
 The generated chat starter uses `startupRecovery` in its client build. An existing
-Vite app with an empty `#root` mount can use the same plugin.
+Vite app can use the same plugin. Its `#root` may be empty, hold hidden words for
+search engines, or arrive with a page to read.
 
 ```ts
 import { startupRecovery } from '@tangle-network/agent-app/worker-build'
@@ -67,6 +68,12 @@ An entry script or first stylesheet that fails on the way is asked for again
 after about 1, 4 and 12 seconds, or once the browser is back online, on every
 route. A site that answers 429 for a few seconds then opens without a reload.
 
+A page that arrives ready to read stays in view while its script is asked for
+again, and never reloads itself. If the script stays away, a line at the foot of
+the page offers “Try again”. A static panel of your own gets
+`data-shown="beside"` then. A build step that fills `#root` must keep the opening
+panel that follows it.
+
 Only list routes where requesting a new document is safe and read-only.
 On a matching route, an entry script that has left the site gets one fresh
 document before the user has to retry. One that still fails after those tries
@@ -74,8 +81,9 @@ goes straight to “Try again”. Omit `retryRoutes` for manual recovery only. Q
 forms, offline browsers, and unavailable session storage suppress automatic
 navigation. Hash routes match their exact path, such as `/#/chat`. Manual
 retry preserves the current URL. A slow page never reloads itself. After 30
-seconds with an empty mount the user can choose to reload. The first rendered
-content ends recovery permanently for that document.
+seconds with an empty mount the user can choose to reload. Recovery
+ends for good once the app has drawn its first content, or, on a page that arrived
+ready to read, once its script has run.
 
 To reuse a static opening screen, supply `openingId` for its container and
 `retryId` for a nested slot with plain refresh instructions. Include a

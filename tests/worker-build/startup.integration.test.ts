@@ -10,13 +10,13 @@ const { JSDOM } = createRequire(import.meta.url)('jsdom')
 const roots: string[] = []
 afterAll(() => { for (const root of roots) rmSync(root, { recursive: true, force: true }) })
 
-async function app(custom = false) {
+async function app(custom = false, content = '') {
   const root = mkdtempSync(join(tmpdir(), 'agent-app-start-'))
   roots.push(root)
   const status = custom ? '<aside id="opening"><p role="status">Loading</p><div id="retry">Refresh</div></aside>' : ''
   writeFileSync(join(root, 'index.html'), `<!doctype html>
     <html><head><title>Test workspace</title></head>
-    <body><div id="root"></div>${status}<script type="module" src="/main.js"></script></body></html>`)
+    <body><div id="root">${content}</div>${status}<script type="module" src="/main.js"></script></body></html>`)
   writeFileSync(join(root, 'main.js'), "document.getElementById('root').textContent = 'Ready'")
   const plugin = startupRecovery(custom ? { openingId: 'opening', retryId: 'retry' } : undefined)
   const result = await build({
@@ -94,6 +94,40 @@ describe('the Vite startup surface', () => {
       }
       await a.fail()
       expect(a.panel.querySelector('button')?.textContent).toBe('Try again')
+    } finally { a.dom.window.close() }
+  })
+
+  it.each([
+    ['nothing', ''],
+    ['only words for search engines', '<!-- page --><noscript><p>Turn on scripts.</p></noscript><div style="display:none"><h1>Product</h1></div>'],
+    ['a page to read', '<main><h1>Pricing</h1><form><input></form></main>'],
+  ])('asks again for a refused entry when the page arrives with %s', async (name, content) => {
+    const a = await app(false, content)
+    const made = name === 'a page to read'
+    const entry = () => a.document.querySelector<HTMLScriptElement>('script[type="module"]')!
+    try {
+      const timer = vi.spyOn(a.dom.window, 'setTimeout')
+      a.site.status = 429
+      a.start()
+      expect(a.panel.isConnected).toBe(!made)
+      expect(a.dom.window.getComputedStyle(a.panel).display).not.toBe('none')
+      for (let tries = 0; tries < 3; tries++) {
+        const refused = entry()
+        await a.fail()
+        expect(a.document.querySelector('button')).toBeNull()
+        ;(timer.mock.calls.at(-1)![0] as () => void)()
+        expect(entry()).not.toBe(refused)
+      }
+      await a.fail()
+      expect(a.panel.isConnected).toBe(true)
+      expect(a.panel.querySelector('button')?.textContent).toBe('Try again')
+      expect(a.panel.textContent).toContain(made ? 'Some of this page didn’t load.' : 'This page couldn’t open.')
+      expect(a.mount.innerHTML).toContain(content)
+      // The app draws its page, then the browser reports that its script has run.
+      a.mount.innerHTML = '<main>App</main>'
+      entry().dispatchEvent(new a.dom.window.Event('load'))
+      await Promise.resolve()
+      expect(a.panel.isConnected).toBe(false)
     } finally { a.dom.window.close() }
   })
 
