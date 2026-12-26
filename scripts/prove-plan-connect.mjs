@@ -573,6 +573,28 @@ const cases = [
     await expect.poll(() => backend.requests.length, { timeout: 12_000 }).toBeGreaterThan(before + 1)
     assert.ok(!backend.requests.slice(before).some(line => line.includes(first)), 'the row went back to the first sign-in')
   }],
+  // The window pressed too, and the person gives up before either press is answered. The next press goes on with that sign-in; without one it ends.
+  ...['and starts again', 'for good'].map(what => ['given up while the window asks, ' + what, { width: 390, setup: (_, held) => { held.loses = 'POST' } }, async ({ row, press, popup, backend, held }) => {
+    const connect = () => popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await connect()
+    await expect.poll(() => !!held.late).toBe(true)
+    held.late = undefined
+    held.loses = 'POST'
+    await expect.poll(() => !!held.late, { timeout: 8_000 }).toBe(true)
+    await press(row('codex').getByRole('button', { name: 'Cancel' }))
+    const ends = () => backend.requests.filter(line => line.startsWith('DELETE')).length
+    if (what === 'for good') {
+      await held.late()
+      return expect.poll(ends).toBe(1)
+    }
+    const next = await connect()
+    await expect(next.getByRole('link', { name: 'Copy code and continue' })).toBeVisible()
+    await held.late()
+    await new Promise(resolve => setTimeout(resolve, 2_000))
+    assert.equal(ends(), 0, 'the window that was given up ended the next sign-in')
+    await approve(next)
+    await connected(row('codex'), 'ChatGPT')
+  }]),
   // The page behind is closed altogether.
   ...[['claude-subscription', 'Claude'], ['grok', 'Grok']].map(([id, name]) => ['page closed, ' + name, { width: 390, backend: { startMs: 2_000 } }, async ({ page, context, row, press, popup, backend, held }) => {
     const opened = await popup(() => press(row(id).getByRole('button', { name: 'Connect ' + name })))
