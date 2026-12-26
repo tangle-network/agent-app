@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.245
+
+- Say what a plan's code is for, and go on when a phone stops the page (#1885)
+
 ## 4.0.244
 
 - Open a page whose code was lost on the way, and keep what was typed (#1883)
