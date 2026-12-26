@@ -92,6 +92,7 @@ export default defineConfig({
     'plans/index': 'src/plans/index.ts',
     'missions/index': 'src/missions/index.ts',
     'tasks/index': 'src/tasks/index.ts',
+    'reach/index': 'src/reach/index.ts',
     'platform/index': 'src/platform/index.ts',
     'operator/index': 'src/operator/index.ts',
     'agent-access/index': 'src/agent-access/index.ts',

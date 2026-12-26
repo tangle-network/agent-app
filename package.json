@@ -395,6 +395,11 @@
       "import": "./dist/tasks/index.js",
       "default": "./dist/tasks/index.js"
     },
+    "./reach": {
+      "types": "./dist/reach/index.d.ts",
+      "import": "./dist/reach/index.js",
+      "default": "./dist/reach/index.js"
+    },
     "./session-shell": {
       "types": "./dist/session-shell/index.d.ts",
       "import": "./dist/session-shell/index.js",
