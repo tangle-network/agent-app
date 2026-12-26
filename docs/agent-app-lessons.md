@@ -52,6 +52,20 @@ The stance throughout is the one that worked here: configure the maintained prim
 21. **Every number names its sample; every cause follows a measurement.** State the selection rule, size and window; read the box's log before naming a cause; reproduce the exact call from the owner's credential rather than inferring from outside.
 22. **Record an upstream defect with its evidence in the PR that found it, and hand it to its owner.** The proxy-secret and observer defects are Sandbox's and agent-app's; they are named with timestamps and box logs in Disco #234 and #245, not fixed where they were found.
 
+### Money, documents and people outside the app
+
+The construction app taught these between 2026-11-18 and 2026-12-26, over about 240 merged changes. Part II has [the incidents](#people-outside-the-app).
+
+23. **The model copies; code decides.** A model may read a figure off a page, pick a tool or draft a sentence. Code adds, compares, dates and routes, and a person settles what code cannot confirm. Asked to do the sum itself, the model called an invoice right that was $450 too high, 4 times out of 4.
+24. **"I could not read this" is a result, and it never looks like "all clear".** Report what was read, what was not, and what is still open. One review failed to read its sheets and then told the contractor it had found no conflicts; five were known.
+25. **Test with the real model you will ship, on inputs with known answers, before a release that changes what it reads or says.** Invented model replies kept every check green while the real model changed `$228.62` to `$22862`, looped on "null" and made figures up from a blurred photo. This is a run a person starts, never CI.
+26. **The other person has no account, no training and one minute.** Subcontractors, guests, clients and architects get one private page or one message that says who is asking, for what, and takes the answer there. Any step they must do for our benefit, we do instead: making a person send us a code became one tap on a message we send first.
+27. **Say it cannot go before anyone approves it.** Check channel, address, consent, hours and closed work when the draft is made, again at approval, and again at the send. An "Approve and send" that then fails costs more trust than a missing button.
+28. **One shared account serves many companies, so every list and every write behind it is filtered by company.** Test with a second company signed in. Two routes showed any signed-in owner the accounts and numbers of all of them.
+29. **Everything received shows up where work is shown.** Today, Chat, the brief and the queue count with one query. Files sat in a queue while Today and Chat both said there was nothing to do.
+30. **Nothing ends without a written result and a next step.** A call, a review or a visit sends the person who started it what was settled, what is open and who does what next. Use `followUpCall` from `./voice` for calls.
+31. **Go live with the first real customer's first real task, then fix what they hit.** The first real email, the first real spreadsheet and the first real call each found faults in minutes that over a thousand green tests had not. Attack money, consent and company boundaries first; leave rare wording for real use.
+
 ## Part II: the incidents that taught them
 
 ### Data and load
@@ -154,6 +168,70 @@ The target is at most 150 lines of lane code per app.
 | **Run-origin tags on test traffic.** Every eval, canary and agent-test request carries its run origin. Test leads and test turns run every step but count in no customer metric and notify no one. | Agent test turns emailed Drew 42 approval requests. Test submissions counted as leads. | GTM `tests/inbound-leads.test.ts` ([#1450](https://github.com/tangle-network/gtm-agent/pull/1450)); hosted-runner origin header ([#1491](https://github.com/tangle-network/gtm-agent/pull/1491)). |
 | **No prompt-text tests.** Test behavior and safety, not the wording of a prompt, skill or page. Fix a habit-type failure with a runtime capability, not another prompt edit. | [#1436](https://github.com/tangle-network/gtm-agent/pull/1436) deleted copy and prompt-text tests that asserted wording, not behavior. After two prompt-edit rounds, only 3 of 30 research runs cut at 20 calls left a deliverable. | GTM `eslint-rules/no-prompt-text-assertions.js` ([#1519](https://github.com/tangle-network/gtm-agent/pull/1519)), run by `pnpm lint` in ship verify. Calibrated on GTM's 550 test files: 43 hits, 4 of them false positives (two command names, a label and a template carrying fixture data); a per-file baseline fails any new wording assertion while the existing ones are rewritten. |
 | **A Worker's chunks must not import each other.** Cloudflare evaluates chunks in import order, so a chunk in a cycle can run before the chunk it reads. The Worker then crashes at startup or survives only because of load order. | GTM crashed at Cloudflare startup on 10-26 (`Cannot read properties of undefined (reading 'optional')`), and its bundle still had one cycle (`dist` and `supervisor`) afterwards. A 450 KB chunk size limit had split agent-interface into 7 chunks that cycled. | `workerChunkGraph()` from `@tangle-network/agent-app/worker-build` ([#1424](https://github.com/tangle-network/agent-app/pull/1424)): one agent-interface chunk, and a build error on any static chunk cycle. Every app that builds its Worker with `@cloudflare/vite-plugin` adds it ([worker-defaults](worker-defaults.md#keep-the-workers-chunks-out-of-cycles)). |
+
+### People outside the app
+
+From the construction app. Test files named here are in its repository under `src/production/`.
+
+| Lesson | Taught by | Enforced by |
+| --- | --- | --- |
+| **We write first, and one tap is enough.** After a person agrees on their own page, send one approved message with a Yes button. Accept a typed yes too. Keep "message us" only as the fallback when ours cannot go. | The first design asked people to send a code from their phone. The owner tried it and called it high friction; the replacement went live on 2026-12-25. | `texts/first.test.mjs` |
+| **Consent belongs to one phone, one company and exact words.** Store the words shown, the time and the language, and never edit the record. STOP ends every agreement for that phone. START lets the phone hear from us and is not a new yes. | Attacking the code before texting was on found that a person who sent STOP, then START for one company, could be texted by another. "Stop texts" on a page with two saved numbers ended only the last. | `texts/texts.test.mjs`, `texts/whatsapp.test.mjs`, `texts/first.test.mjs` |
+| **Hold a message for quiet hours in the app, not at the provider.** Check consent, contact, words and open work again at the moment of sending. | A text approved at 21:30 went to the phone line, which held it until 08:00. Stopping in between changed nothing. | `texts/line-events.test.mjs` |
+| **A reply is matched to what the person has read.** With one open question, file it. With two, ask which. With none, keep it under the contact. Never file a reply against a question that has not reached them, and wait for a burst of messages to end before answering. | A quick "Done" could settle the wrong question. An architect's answer about walls also closed the question about the roof. Several messages in a row each got a thank-you. | `texts/whatsapp.test.mjs`, `texts/line-events.test.mjs` |
+| **A send with an unknown result is a question for a person.** Never send again automatically. A repeated delivery files once; a changed copy under the same id is refused. | Lost responses from the phone line during tests of a night's wait. | `texts/line-events.test.mjs`, `texts/first.test.mjs` |
+| **Asking someone else closes the old link.** The page says so, and the new person sees only what was sent to them. | A replaced architect's link worked for up to a day, and the next architect could read the first one's answers. | `shares/shares.test.mjs`, `pay-applications/pay-applications.test.mjs` |
+| **Read the mail service's own verdict on a sender, first entry only.** A passing signature counts when its domain matches the visible address, even with no DMARC policy. | The first real email reply was called unverified, as mail from most small firms would be. Separately, a sender who added their own copy of a header could hide a virus verdict. | `inbound-email.test.mjs` |
+| **Accept what people really send.** iPhone HEIC photos, Excel by email, voice notes, scans and very large PDFs. Say plainly which file was not saved and why. | HEIC, files over 25 MB, voice notes and emailed workbooks were each refused in turn. | `files.test.mjs`, `voice-memo.test.mjs`, `inbound-email.test.mjs` |
+| **Tell the model when a file arrived, never its name.** The sender chooses the name, so it is a stranger's text. | A file named as an instruction got past a filter for suspicious phrases, so the name is no longer sent at all. | `guest-queue.test.mjs` |
+| **Email the person who can act, once.** Wait ten minutes, group everything waiting into one email, send at most one an hour and only in working hours. Approving stays in the app. | Work ran for days and then waited silently for a person who had closed the page. | `alerts/alerts.test.mjs` |
+
+### Phone calls
+
+One real call so far (2026-12-26, 114 seconds). It worked, and these came from its trace.
+
+| Lesson | Taught by | Enforced by |
+| --- | --- | --- |
+| **Trace every call and fix its slowest part.** Record when the person stopped, when the first word was ready and when sound began. | Answers took 2.1 to 3.6 s. The voice took about 2.1 s of that to start; another voice started in about 0.45 s. Two models tried were about as fast as each other, so changing the model would not have helped. | The call service's session record. No automatic limit yet. |
+| **One owner says goodbye.** The tool that ends the call speaks the farewell, and the prompt says so. | The agent said goodbye, then the hang-up tool said it again, with gaps of 1.8 and 2.7 s. | *planned* in the call service |
+| **Rehearse the exact settings without dialing.** A check of keys and routes is not a check of the call. | Three refusals in a row came from an approved-number list, a voice account out of credit and a default model that was unavailable. A rehearsal found the last two before anyone's phone rang. | A rehearsal run before each new configuration |
+| **Follow every call with a written summary, once, to the person who placed it.** | The owner's request after the first call: "Here's everything you did, submitted, or talked about." | `followUpCall` and `summarizeCall` in `./voice` ([#1904](https://github.com/tangle-network/agent-app/pull/1904)) |
+
+### Documents and money
+
+| Lesson | Taught by | Enforced by |
+| --- | --- | --- |
+| **Look twice, and let code compare.** The second look reads the picture without being shown the first result. A figure the page does not print is a question for a person. | "Confirmed" once meant only that the model agreed with text it had been given. | `pay-applications/doubts.test.mjs`, `pay-applications/readings.test.mjs` |
+| **Never offer "write null if blank" as the easy way out.** | On one clear photo, 3 of 10 second looks came back empty. With its own wording, 60 of 60 listed every amount. | Repeated runs with the real model; a test covers an empty second look |
+| **Give the model exact arithmetic as a tool.** | See principle 23. | The app's `add_up` tool |
+| **Hidden thinking uses the reply's limit. Think first, and ask once more without thinking only if nothing was written.** | Thinking on: a bill failed three times live with an empty reply. Thinking off everywhere: checks got worse. The retry then missed requests over 32 KB, because those bodies were compressed. | `think-again.test.ts`, `router-empty.test.mjs` |
+| **A model that cannot read pictures must never be sent one, and the backup must be able to finish the turn.** Test the switch in the middle of tool calls. | The first model refused 54 of 54 pictures, and each cost a call. The backup could not continue after a tool call until its calls were signed. | `model-routes.test.ts`, `tool-signatures.test.mjs` |
+| **The turn's instructions name every tool the turn has.** Build the list from the tools. | A bill asked for in chat was made 6 times out of 11, because the bill tool was missing from a handwritten list. | `shares/shares.test.mjs` |
+| **A lookup says when a better match is elsewhere.** | Asked when the pantry ships, the assistant missed the invoice about 1 time in 5: once because a to-do had already matched, once because it had named the wrong file. After both fixes, 23 of 23. | `document-index.test.mjs` |
+| **A claim of success comes from the saved record.** Never from the model's sentence, and never call a request finished work. | Notes said "lien waiver attached" with nothing attached, a saved draft was reported as unverified, and a request was accepted as proof that work was done. | `shares/shares.test.mjs`, `draft-turn.test.mjs` |
+
+### The first minute and the company
+
+| Lesson | Taught by | Enforced by |
+| --- | --- | --- |
+| **People who belong together land in the same company.** Test the invited person who already has an account and a company, on a phone, from the emailed link, which opens a new tab. | Invited partners could land in a company of their own. | `join.test.mjs`, `join-scope.test.mjs`, `e2e/production-join.e2e.ts` |
+| **An invitation is sent, not just made.** If the app only makes a link, the button says so. | The app made links that people assumed had been emailed. | *open* |
+| **Anyone can rename their company, where they look for it.** | "How do I change the name of the company?" The name was stored in two places and could be edited in neither. | `company-name.test.mjs` |
+| **One day's limit for each company.** Say when it starts again. Background work resumes by itself. | One company could spend every other company's AI budget. | `allowance.test.mjs` |
+| **Show the real product, filmed.** No invented sample page. One short film of a whole job, then a clip for each feature. | The sample page was called "old and legacy … not even useful" by the owner. | The `film-tour` skill |
+
+### Shipping a product with one owner
+
+| Lesson | Taught by | Enforced by |
+| --- | --- | --- |
+| **Read the check's own result, not the script's exit code.** Give each command its own line; `a && b` inside an `if` hides a failure. | A build with 11 failing unit tests was reported as passed. It was caught by reading the log. | The app's `scripts/release-check.sh` |
+| **Waiting for machines costs more than tests.** Split the check into parts that run side by side, choose their own ports and run anywhere. | Browser tests took 25 of 35 minutes in one line. On one night the tests took minutes and the queues about 3.5 hours. | Release parts in `scripts/release-check.sh` |
+| **Keep only tests that can stop a bad release.** | 21 files that checked practice material held one release about two hours over the app's old name. | They now run only when that material changes |
+| **Serve the commit you built from.** | Nobody could tell which version was live. | `/revision.txt`, checked at deploy |
+| **Only one branch can name the live address.** | The default branch held an older app whose settings still claimed it. | The older branch's release script refuses |
+| **A missing production setting fails the build.** | One missing voice setting would have shipped with dictation broken. | The app's release check |
+| **A test that starts from a changed role or record opens the page first, as a person does.** | A test saved with an old version number and was refused, holding a release for hours. | `company-name.test.mjs` |
+| **Review by attack, once, then ship.** Send one independent person or agent to break money, consent and boundaries. Stop when what is left is rare and visible to a person. | One attack found 17 failing cases in a photo change that had passed every check, including an old $36,000 bill that could have been signed off. Later rounds found ever rarer cases while the first real test waited. | Judgment |
 
 ### Measurement
 
