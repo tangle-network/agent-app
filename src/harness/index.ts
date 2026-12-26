@@ -29,23 +29,14 @@ import {
 
 export { HarnessSelectionError } from './session-selection'
 
-/** Canonical identities that have no direct Sandbox backend. */
-const NON_BACKEND_HARNESSES = ['gemini'] as const satisfies readonly HarnessType[]
-const nonBackendHarnesses = new Set<string>(NON_BACKEND_HARNESSES)
-
 /** A recognized coding-agent backend, not a promise that it is installed. */
-export type Harness = Exclude<HarnessType, (typeof NON_BACKEND_HARNESSES)[number]>
+export type Harness = HarnessType
 
 /**
  * Recognized backend identities for new sessions.
  * Use deployment availability, not membership here, to offer or admit new runs.
  */
-export const KNOWN_HARNESSES: readonly Harness[] = [
-  ...harnessTypeSchema.options.filter(
-    (harness): harness is Exclude<HarnessType, (typeof NON_BACKEND_HARNESSES)[number]> =>
-      !nonBackendHarnesses.has(harness),
-  ),
-]
+export const KNOWN_HARNESSES: readonly Harness[] = harnessTypeSchema.options
 
 /** Default for an absent choice; never a replacement for an invalid explicit ID. */
 export const DEFAULT_HARNESS: Harness = 'opencode'
@@ -203,7 +194,8 @@ export interface HarnessCapabilities {
   skillsDir: string | null
 }
 
-const HARNESS_CAPABILITIES: Record<Harness, HarnessCapabilities> = {
+// An app can install a newer Interface than the one this file is checked against, so an id newer than it is allowed here.
+const HARNESS_CAPABILITIES: Record<Harness, HarnessCapabilities> & Record<string, HarnessCapabilities> = {
   'claude-code': { subagents: true, mcp: 'native', toolControls: 'runtime', skillsDir: '.claude/skills' },
   nanoclaw: { subagents: true, mcp: 'native', toolControls: 'runtime', skillsDir: '.claude/skills' },
   opencode: { subagents: true, mcp: 'config-file', toolControls: 'runtime', skillsDir: '.opencode/skills' },
@@ -220,6 +212,11 @@ const HARNESS_CAPABILITIES: Record<Harness, HarnessCapabilities> = {
   nanocode: { subagents: false, mcp: 'native', toolControls: 'runtime', skillsDir: null },
   exo: { subagents: false, mcp: 'native', toolControls: 'runtime', skillsDir: null },
   cursor: { subagents: false, mcp: 'native', toolControls: 'runtime', skillsDir: null },
+  gemini: { subagents: true, mcp: 'config-file', toolControls: 'runtime', skillsDir: '.gemini/skills' },
+  'github-copilot': { subagents: true, mcp: 'config-file', toolControls: 'runtime', skillsDir: '.github/skills' },
+  'qwen-code': { subagents: true, mcp: 'native', toolControls: 'runtime', skillsDir: '.qwen/skills' },
+  'deepseek-harness': { subagents: true, mcp: 'native', toolControls: 'runtime', skillsDir: '.agents/skills' },
+  goose: { subagents: true, mcp: 'native', toolControls: 'runtime', skillsDir: '.agents/skills' },
   'cli-base': { subagents: false, mcp: 'native', toolControls: 'runtime', skillsDir: null },
 }
 
