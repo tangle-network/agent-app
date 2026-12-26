@@ -2,7 +2,7 @@
   "generator": "agent-docs",
   "title": "@tangle-network/agent-app",
   "source": "tsup.config `entry`",
-  "slug": "tangle-network/agent-app",
+  "slug": null,
   "entries": [
     {
       "id": "./agent-access",
@@ -22776,13 +22776,13 @@
           "name": "PlanSignInNext",
           "kind": "type",
           "signature": "type PlanSignInNext",
-          "doc": "What the one button after a problem does: start over, open the vendor again, bring the code again, or get a plan."
+          "doc": "What the one button after a problem does: start over, open the vendor again, bring the code again, get a plan, or add credit."
         },
         {
           "name": "PlanSignInState",
           "kind": "type",
           "signature": "type PlanSignInState",
-          "doc": "One person's sign-in to a vendor's plan, from the press to the connected row."
+          "doc": null
         },
         {
           "name": "providerSource",
@@ -22913,7 +22913,7 @@
         {
           "name": "useModelPlans",
           "kind": "function",
-          "signature": "({ endpoint, connectionsPath, enabled, refreshOnFocus, request, load }?: { endpoint?: string | undefined; enabled?: boo…",
+          "signature": "({ endpoint, connectionsPath, enabled, refreshOnFocus, request, windowRequest, creditHref, load }?: { endpoint?: string…",
           "doc": "A model plan selection belongs to the signed-in account."
         },
         {
