@@ -31,7 +31,7 @@ const sources = {
       const { pathname } = useLocation(), navigate = useNavigate()
       return h(Frame, { path: pathname, go: (page) => navigate('/shared/' + page) }, h(Outlet))
     }
-    const Page = ({ of }) => { const [query, search] = useSearchParams(); return h(of, { query, search }) }
+    const Page = ({ of }) => { const [query, change] = useSearchParams(); return h(of, { query, search: (next) => change(next, { replace: true }) }) }
     // The app's own router keeps the address it read first, as a store does.
     let at = new URL(location.href)
     const listeners = new Set()
