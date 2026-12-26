@@ -6068,6 +6068,14 @@ type StaleTurnLockSessionProbeResult
 (session: ChatSteerSandboxSession, input: { executionId: string; message: string; interrupt: boolean; operationId: stri…
 ```
 
+### `stopNativeExecution`
+
+`function` — Interrupt one exact execution and see that it no longer runs.
+
+```ts
+(session: { interrupt(input: { executionId: string; }): Promise<{ cancelled: boolean; }>; status(): Promise<{ id: strin…
+```
+
 ### `StoredChatAttachments`
 
 `interface` — Scoped stored bytes behind the existing chat attachment reader and writer ports.
@@ -6394,6 +6402,14 @@ type UploadAuthorization
 
 ```ts
 interface UploadedChatFile
+```
+
+### `USER_STOPPED_ERROR`
+
+`const` — What a turn the person stopped is stored as.
+
+```ts
+"Execution cancelled by the user"
 ```
 
 ### `validateSandboxMentionPath`
@@ -40917,6 +40933,14 @@ type HarnessPickerProps
 (fields: ({ type: "text"; name: string; label: string; multiline?: boolean | undefined; placeholder?: string | undefine…
 ```
 
+### `hasUnsentText`
+
+`function` — Whether a reload would lose words a person put on this page and has not sent.
+
+```ts
+() => boolean
+```
+
 ### `heredocFiles`
 
 `function` — Files a command writes with a heredoc, by path.
@@ -41411,6 +41435,14 @@ type InteractionSubmitResult
 
 ```ts
 (event: unknown) => event is TurnStepEvent
+```
+
+### `isUserStopReason`
+
+`function` — The Sandbox's reason for an execution the person stopped.
+
+```ts
+(reason: unknown) => boolean
 ```
 
 ### `KeyValueCard`
@@ -42903,10 +42935,10 @@ type ReviewVerdict
 
 ### `RouteChunkBoundary`
 
-`function` — Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL.
+`function` — Wrap a lazy route and its Suspense fallback.
 
 ```ts
-({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element
+({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element
 ```
 
 ### `RouteChunkBoundaryProps`
@@ -42915,6 +42947,14 @@ type ReviewVerdict
 
 ```ts
 interface RouteChunkBoundaryProps
+```
+
+### `RouteLoading`
+
+`function` — A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long.
+
+```ts
+() => Element
 ```
 
 ### `RunDrillIn`
@@ -44867,6 +44907,14 @@ interface AppDocumentProps
 
 Source: `src/web-react/lazy-load-boundary.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
+### `hasUnsentText`
+
+`function` — Whether a reload would lose words a person put on this page and has not sent.
+
+```ts
+() => boolean
+```
+
 ### `LazyLoadBoundary`
 
 `class` — Keep a failed lazy import inside the surface that requested it.
@@ -44901,10 +44949,10 @@ type LazyRoute
 
 ### `RouteChunkBoundary`
 
-`function` — Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL.
+`function` — Wrap a lazy route and its Suspense fallback.
 
 ```ts
-({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element
+({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element
 ```
 
 ### `RouteChunkBoundaryProps`
@@ -44913,6 +44961,14 @@ type LazyRoute
 
 ```ts
 interface RouteChunkBoundaryProps
+```
+
+### `RouteLoading`
+
+`function` — A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long.
+
+```ts
+() => Element
 ```
 
 
