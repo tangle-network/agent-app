@@ -29,7 +29,8 @@ export interface PlanSignIn {
   state: PlanSignInState
   open?: { url: string; code?: string; wantsAnswer?: boolean }
   connection?: { id: string }
-  problem?: { said: string; next?: PlanSignInNext; url?: string }
+  /** `code` is the server's own word for why, such as `CREDIT_EXHAUSTED`. The row goes by it, whatever `said` says. */
+  problem?: { said: string; next?: PlanSignInNext; url?: string; code?: string }
   expiresAt?: string
 }
 

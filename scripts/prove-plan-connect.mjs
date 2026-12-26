@@ -648,8 +648,8 @@ const cases = [
     await opened.waitForTimeout(5_000)
     assert.equal(backend.requests.filter(line => line === 'POST /sign-ins').length, 1, 'a sign-in that is over was started again')
   }],
-  // Both places say what is missing and where to get it.
-  ...[false, true].map(stopped => ['no credit' + (stopped ? ', page stopped' : ''), { ...(stopped ? { stops: true } : { width: 390 }), backend: { cases: { 'claude-subscription': 'no-credit' } } }, async ({ row, press, popup, shot, windowShot, freeze }) => {
+  // Both places say what is missing and where to get it, by the server's code or by its sentence alone.
+  ...[false, true].map(stopped => ['no credit' + (stopped ? ', page stopped' : ''), { ...(stopped ? { stops: true } : { width: 390 }), backend: { cases: { 'claude-subscription': stopped ? 'no-credit' : 'no-credit-code' } } }, async ({ row, press, popup, shot, windowShot, freeze }) => {
     const said = 'Connecting Claude needs credit, because it opens a small sandbox.', mine = row('claude-subscription')
     const opened = await popup(() => press(mine.getByRole('button', { name: 'Connect Claude' }))), woken = stopped && await freeze()
     await expect(opened.getByRole('status')).toHaveText(said, { timeout: 12_000 })
