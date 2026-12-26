@@ -184,10 +184,12 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
     assert.deepEqual(drawn.broken, [], 'a name is broken inside a word in ' + label)
     if (drawn.edge) assert.ok(drawn.starts.every(start => Math.abs(start - drawn.edge[0]) <= 1), `not at one edge in ${label}: ${drawn.edge} ${drawn.starts}`)
   }
+  /** The small window, which is as large as the screen on a phone. */
+  const windowShot = (opened, label) => opened.screenshot({ path: path.join(output, `${tag}-window-${label}.jpg`), type: 'jpeg', quality: 80 })
   try {
     await page.goto(`${origin}/?key=${key}&theme=${theme}${query && '&' + query}`)
     await expect(page.locator('[data-plan]').first()).toBeVisible()
-    await run({ page, context, backend: held.backend, held, row, press, shot, popup: action => Promise.all([context.waitForEvent('page'), action()]).then(([opened]) => opened) })
+    await run({ page, context, backend: held.backend, held, row, press, shot, windowShot, popup: action => Promise.all([context.waitForEvent('page'), action()]).then(([opened]) => opened) })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the page scrolls sideways')
     assert.ok(!held.backend.requests.some(line => /claude-|WDJB|sk-/.test(line)), 'a code or an answer reached an address')
     results.push({ name: tag, result: 'PASS', clicks, seconds: Math.round((Date.now() - started) / 100) / 10 })
@@ -208,15 +210,29 @@ const watchRow = (page, id) => page.evaluate(id => {
   new MutationObserver(() => { if (!document.querySelector(`[data-plan="${id}"]:is([data-step], [data-connection])`)) window.gone++ }).observe(document.body, { subtree: true, childList: true })
 }, id)
 const stayed = async page => assert.equal(await page.evaluate(() => window.gone), 0, 'the row went away on its way to connected')
+/** On from our own words to the vendor's page. */
+const go = async opened => { await opened.getByRole('link', { name: /^(?:Continue to|Copy code and continue)/ }).click(); await opened.waitForURL(vendorOrigin + '/**') }
+const shows = 'Claude shows you a code. Copy it and paste it here.', asks = 'ChatGPT asks for it after you sign in.'
 const tiles = page =>page.getByRole('list', { name: 'Connect a plan', exact: true }).getByRole('button')
-const claude = async ({ page, row, press, shot, popup, backend }) => {
+const claude = async ({ page, row, press, shot, windowShot, popup, backend }) => {
   // Sixteen, and the ones most people have first.
   assert.deepEqual((await tiles(page).allInnerTexts()).slice(0, 8), ['Claude', 'ChatGPT', 'Kimi Code', 'Grok', 'GLM Coding Plan', 'GitHub Copilot', 'Gemini', 'Cursor'])
   await expect(tiles(page)).toHaveCount(16)
   await shot('1-list')
   const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
-  await expect(row('claude-subscription')).toContainText('Approve it in the window, then copy the code it shows.')
-  await opened.waitForURL(vendorOrigin + '/**')
+  // The sentence is there before the vendor's page is, and does not move when the button comes.
+  const sentence = opened.getByRole('status'), next = opened.getByRole('link', { name: 'Continue to Claude' })
+  await expect(sentence).toHaveText('Claude shows you a code. Copy it and come back here.')
+  await expect(next).toHaveCount(0)
+  const stands = (await sentence.boundingBox()).y
+  await windowShot(opened, '1-opening')
+  await expect(next).toBeFocused()
+  assert.ok(Math.abs((await sentence.boundingBox()).y - stands) < 1, 'the sentence moved under the reader')
+  await windowShot(opened, '2-continue')
+  assert.equal(opened.url(), 'about:blank', 'the window left before the person did')
+  await expect(row('claude-subscription')).toContainText(shows)
+  await expect(row('claude-subscription').getByLabel('Code from Claude')).toBeVisible()
+  await go(opened)
   await shot('2-waiting')
   await press(opened.getByRole('button', { name: 'Approve and copy code' }))
   await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()
@@ -235,11 +251,18 @@ const claude = async ({ page, row, press, shot, popup, backend }) => {
   await shot('3-connected')
   assert.equal(backend.requests.filter(line => line === 'POST /sign-ins').length, 1)
 }
-const codex = async ({ page, row, press, shot, popup }) => {
+const codex = async ({ page, row, press, shot, windowShot, popup }) => {
   const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
-  await expect(row('codex')).toContainText('Code copied. Paste it in the window.')
+  await expect(opened.getByRole('status')).toHaveText('ChatGPT asks for this code after you sign in.')
   const code = await row('codex').locator('code').innerText()
-  await opened.waitForURL(vendorOrigin + '/**')
+  await expect(opened.getByText(code, { exact: true })).toBeVisible()
+  await windowShot(opened, '1-code')
+  // It stays until the person goes on, and the press copies it.
+  await page.evaluate(() => navigator.clipboard.writeText('something else'))
+  assert.equal(opened.url(), 'about:blank', 'the window left before the person did')
+  await go(opened)
+  await expect(row('codex')).toContainText('Code copied. ' + asks)
+  await expect(row('codex').locator('code')).toHaveText(code)
   await shot('1-code')
   // The person pastes. Nothing is typed.
   await opened.getByLabel('Code').focus()
@@ -259,7 +282,7 @@ const problem = (id, name, cases, said, button, prepare) => ['problem ' + cases[
   if (['Try again', 'Open again'].includes(button)) assert.ok(await popup(() => press(row(id).getByRole('button', { name: button }))))
   assert.ok(context.pages().length >= 1)
 }]
-const approve = async opened => { await opened.waitForURL(vendorOrigin + '/**'); await opened.getByLabel('Code').focus().catch(() => undefined); await opened.keyboard.press('ControlOrMeta+v'); await opened.getByRole('button', { name: 'Approve' }).click() }
+const approve = async opened => { if (opened.url() === 'about:blank') await go(opened); await opened.waitForURL(vendorOrigin + '/**'); await opened.getByLabel('Code').focus().catch(() => undefined); await opened.keyboard.press('ControlOrMeta+v'); await opened.getByRole('button', { name: 'Approve' }).click() }
 
 /** The app's consent, on its own server and then on another origin. The window posts at once: no page of the app's own asks the person to go on. */
 const consent = (context, held, key) => context.route(`${origin}/${key}-consent`, route => {
@@ -288,7 +311,7 @@ const cases = [
     await expect(row('codex')).toHaveCount(0)
     await shot('1-waiting')
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
-    await opened.waitForURL(vendorOrigin + '/**')
+    await go(opened)
     await press(opened.getByRole('button', { name: 'Approve and copy code' }))
     await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()
     await opened.close()
@@ -320,11 +343,11 @@ const cases = [
     const hung = backend.requests.map(line => /^GET \/sign-ins\/(\w+)$/.exec(line)?.[1]).find(Boolean), before = backend.requests.length
     await press((width === 1440 ? opened : row('codex')).getByRole('button', { name: 'Try again' }))
     // The same window goes on, and the one that hung is ended before the next is started. Nobody asks for it again.
-    await opened.waitForURL(vendorOrigin + '/**')
+    await go(opened)
     assert.ok(!opened.url().includes(hung) && !backend.requests.slice(before).includes('GET /sign-ins/' + hung), 'the sign-in that hung is still followed')
     assert.equal(context.pages().length, 2, 'a second window was opened')
     assert.deepEqual(backend.requests.filter(line => !line.startsWith('GET')).map(line => line.replace(/signin_\d+/, 'ID')), ['POST /sign-ins', 'DELETE /sign-ins/ID', 'POST /sign-ins'])
-    await expect(row('codex')).toContainText('Paste it in the window.')
+    await expect(row('codex')).toContainText('after you sign in.')
     await approve(opened)
     await connected(row('codex'), 'ChatGPT')
   }]),
@@ -334,17 +357,17 @@ const cases = [
     await page.bringToFront()
     const again = row('claude-subscription').getByRole('button', { name: 'Try again' })
     await expect(again).toBeVisible({ timeout: 17_000 })
-    await (await popup(() => press(again))).waitForURL(vendorOrigin + '/**')
+    await go(await popup(() => press(again)))
   }],
   // One read never comes back. The next one is asked all the same, one at a time, and nobody has to press anything.
   ['a read is lost', { setup: (_, held) => { held.loses = 'GET' } }, async ({ page, row, press, popup, backend, held }) => {
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
-    await opened.waitForURL(vendorOrigin + '/**', { timeout: 15_000 })
+    await go(opened)
     // Its answer comes after all, and says something else. The row goes by what it asked last.
     held.late(JSON.stringify({ id: 'signin_late', provider: 'claude-subscription', state: 'connected', connection: { id: 'plan_late' } }))
     const reads = backend.requests.length
     await expect.poll(() => backend.requests.length, { timeout: 10_000 }).toBeGreaterThan(reads + 1)
-    await expect(row('claude-subscription')).toContainText('Approve it in the window, then copy the code it shows.')
+    await expect(row('claude-subscription')).toContainText(shows)
     await expect(page.getByRole('button', { name: 'Disconnect Claude' })).toHaveCount(0)
     assert.equal(held.mostReads, 1, 'reads pile up')
   }],
@@ -352,7 +375,7 @@ const cases = [
   ['a start is lost', { query: 'deaf', setup: (_, held) => { held.loses = 'POST' } }, async ({ row, press, popup, backend, held }) => {
     const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
     await press(opened.getByRole('button', { name: 'Try again' }))
-    await opened.waitForURL(vendorOrigin + '/**')
+    await go(opened)
     await held.late()
     await approve(opened)
     await connected(row('codex'), 'ChatGPT')
@@ -367,10 +390,10 @@ const cases = [
     await expect.poll(() => old = backend.requests.map(line => /^DELETE \/sign-ins\/(\w+)$/.exec(line)?.[1]).find(Boolean)).toBeTruthy()
     assert.equal(opened.url(), 'about:blank', 'the answer comes too late to do harm')
     await held.late(JSON.stringify({ id: old, provider: 'codex', state: 'connected', connection: { id: 'plan_late' } }))
-    await opened.waitForURL(vendorOrigin + '/**').catch(error => { throw opened.isClosed() ? new Error('the late answer closed the window of the new sign-in') : error })
+    await go(opened).catch(error => { throw opened.isClosed() ? new Error('the late answer closed the window of the new sign-in') : error })
     const reads = backend.requests.length
     await expect.poll(() => backend.requests.length, { timeout: 10_000 }).toBeGreaterThan(reads + 1)
-    await expect(row('codex')).toContainText('Paste it in the window.')
+    await expect(row('codex')).toContainText('after you sign in.')
     await expect(page.getByRole('button', { name: 'Disconnect ChatGPT' })).toHaveCount(0)
     assert.ok(!opened.url().includes(old) && !backend.requests.slice(reads).includes('GET /sign-ins/' + old), 'the old sign-in is followed again')
     await approve(opened)
@@ -384,11 +407,14 @@ const cases = [
   }],
   ['clipboard refused', { width: 390, clipboard: false }, async ({ page, row, press, shot, popup, backend }) => {
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
-    await opened.waitForURL(vendorOrigin + '/**')
+    await go(opened)
     await opened.close()
-    await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
     const field = row('claude-subscription').getByLabel('Code from Claude')
+    await expect(field).toBeVisible()
+    await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
     await expect(field).toBeFocused()
+    await expect(row('claude-subscription')).toContainText(shows)
+    await expect(row('claude-subscription').getByRole('button', { name: 'Finish', exact: true })).toBeVisible()
     await shot('field')
     // A wrong code is refused in the vendor's words, and the next one still works.
     await field.fill('not-the-code')
@@ -407,9 +433,37 @@ const cases = [
     await page.keyboard.press('Enter')
     await connected(row('claude-subscription'), 'Claude')
   }],
+  // The browser copies nothing. The window says so and keeps the code, and the next press goes on.
+  ['code not copied', { width: 390, clipboard: false, setup: context => context.addInitScript(() => { Clipboard.prototype.writeText = Clipboard.prototype.write = async () => { throw new Error('refused') } }) }, async ({ row, press, windowShot, popup }) => {
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' }))), code = await row('codex').locator('code').innerText()
+    await opened.evaluate(() => { Clipboard.prototype.writeText = async () => { throw new Error('refused') } })
+    await press(opened.getByRole('link', { name: 'Copy code and continue' }))
+    await expect(opened.getByRole('status')).toHaveText('The code wasn’t copied. ChatGPT asks for this code after you sign in.')
+    await expect(opened.getByText(code, { exact: true })).toBeVisible()
+    await windowShot(opened, 'said')
+    await go(opened)
+    await expect(row('codex')).toContainText('ChatGPT asks for this code after you sign in.')
+    await opened.getByLabel('Code').fill(code)
+    await press(opened.getByRole('button', { name: 'Approve' }))
+    await connected(row('codex'), 'ChatGPT')
+  }],
+  // A phone stopped the page while its read was open, and nothing comes back. The person returns, and it asks again at once.
+  ['back from sleep', { width: 390, setup: (_, held) => { held.loses = 'GET' } }, async ({ page, row, press, popup, held }) => {
+    const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
+    await expect.poll(() => !!held.late, { timeout: 10_000 }).toBe(true)
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await page.waitForTimeout(2_100)
+    await expect(opened.getByRole('link')).toHaveCount(0)
+    const back = Date.now()
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(opened.getByRole('link', { name: 'Continue to Claude' })).toBeVisible()
+    assert.ok(Date.now() - back < 1_400, 'the page waited for its next look: ' + (Date.now() - back) + ' ms')
+    assert.equal(held.mostReads, 1, 'reads pile up')
+    await go(opened)
+  }],
   ['part of the code', {}, async ({ page, row, press, popup, backend }) => {
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
-    await opened.waitForURL(vendorOrigin + '/**')
+    await go(opened)
     await opened.close()
     await page.bringToFront()
     const id = backend.requests.map(line => /sign-ins\/([\w]+)/.exec(line)?.[1]).find(Boolean), bring = text => page.evaluate(value => navigator.clipboard.writeText(value), text)
@@ -489,6 +543,7 @@ const cases = [
     }, id)
     const once = async name => assert.deepEqual(await page.evaluate(() => window.places), [], name + ' stood in two places, or in none')
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
+    await go(opened)
     await press(opened.getByRole('button', { name: 'Approve and copy code' }))
     await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()
     await opened.close()
@@ -521,7 +576,7 @@ const cases = [
     await expect(tiles(page).filter({ hasText: 'ChatGPT' })).toHaveCount(0)
     await shot('1-stopped')
     const opened = await popup(() => press(mine.getByRole('button', { name: 'Reconnect ChatGPT' })))
-    await expect(mine).toContainText('Code copied. Paste it in the window.')
+    await expect(mine).toContainText('asks for')
     await expect(mine.locator('code')).toBeVisible()
     // The other account at the same vendor keeps its own row and its own button.
     await expect(other).toContainText('You were signed out at ChatGPT.')
@@ -571,7 +626,7 @@ const cases = [
     await expect(page.locator('[data-connection]')).toHaveCount(1)
     await shot('1-stopped')
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Reconnect Claude' })))
-    await opened.waitForURL(vendorOrigin + '/**')
+    await go(opened)
     await press(opened.getByRole('button', { name: 'Approve and copy code' }))
     await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()
     await opened.close()
@@ -639,7 +694,7 @@ const cases = [
   }],
   ['a late reply', { slowReads: 1_800 }, async ({ page, row, press, popup, backend }) => {
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
-    await opened.waitForURL(vendorOrigin + '/**', { timeout: 15_000 })
+    await go(opened)
     await press(opened.getByRole('button', { name: 'Approve and copy code' }))
     await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()
     await opened.close()
@@ -652,7 +707,7 @@ const cases = [
       .observe(document.body, { subtree: true, childList: true, characterData: true }))
     await press(row('claude-subscription').getByRole('button', { name: 'Paste and finish' }))
     await connected(row('claude-subscription'), 'Claude')
-    assert.ok(!said.slice(said.indexOf('Checking your plan…')).some(line => line.startsWith('Approve')), 'an old reply took the row back: ' + said.join(' | '))
+    assert.ok(!said.slice(said.indexOf('Checking your plan…')).some(line => line.startsWith('Claude shows')), 'an old reply took the row back: ' + said.join(' | '))
   }],
   ['one at a time', {}, async ({ row, press, popup, backend, context }) => {
     await popup(() => press(row('kimi-code').getByRole('button', { name: 'Connect Kimi Code' })))
@@ -670,16 +725,16 @@ const cases = [
   }],
   ['reload in the middle', {}, async ({ page, row, press, popup, backend }) => {
     const first = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
-    await first.waitForURL(vendorOrigin + '/**')
+    await go(first)
     await page.reload()
     const second = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
-    await second.waitForURL(vendorOrigin + '/**')
+    await go(second)
     assert.equal(second.url(), first.url(), 'a second press started a second sign-in')
     assert.ok(!backend.requests.some(line => line.startsWith('DELETE')))
   }],
   ['ended elsewhere', {}, async ({ row, press, popup, backend }) => {
     const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
-    await opened.waitForURL(vendorOrigin + '/**')
+    await go(opened)
     const id = backend.requests.map(line => /sign-ins\/([\w]+)/.exec(line)?.[1]).find(Boolean)
     await backend.handle('/sign-ins/' + id, { method: 'DELETE' })
     await expect(row('codex').getByRole('alert')).toHaveText('That sign-in is over.', { timeout: 15_000 })
@@ -714,11 +769,11 @@ const cases = [
     await press(row('claude-subscription').getByRole('button', { name: 'Cancel' }))
     // Another plan, right after: it goes straight to its vendor.
     const next = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
-    await next.waitForURL(vendorOrigin + '/**provider=codex', { timeout: 15_000 })
+    await go(next)
   }],
   ...[1440, 390].map(width => ['a key instead', { width }, async ({ page, row, press, shot, popup, backend }) => {
     await popup(() => press(row('openrouter').getByRole('button', { name: 'Connect OpenRouter' })))
-    await expect(row('openrouter')).toContainText('Approve it in the window, then copy the code it shows.')
+    await expect(row('openrouter')).toContainText('OpenRouter shows you a code. Copy it and paste it here.')
     await shot('1-sign-in')
     const keys = await popup(() => press(row('openrouter').getByRole('button', { name: 'Use a key instead' })))
     await keys.waitForURL(vendorOrigin + '/keys?for=proof#new')
@@ -736,7 +791,7 @@ const cases = [
     const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
     await press(opened.getByRole('link', { name: 'Allow' }))
     await opened.waitForURL(vendorOrigin + '/**provider=codex', { timeout: 15_000 })
-    await expect(row('codex')).toContainText('Code copied. Paste it in the window.')
+    await expect(row('codex')).toContainText('Code copied. ' + asks)
     await opened.getByLabel('Code').focus()
     await opened.keyboard.press('ControlOrMeta+v')
     await press(opened.getByRole('button', { name: 'Approve' }))
@@ -767,6 +822,8 @@ const cases = [
     await page.keyboard.press('Tab')
     await expect(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })).toBeFocused()
     const opened = await popup(() => page.keyboard.press('Enter'))
+    await expect(opened.getByRole('link', { name: 'Continue to Claude' })).toBeFocused()
+    await opened.keyboard.press('Enter')
     await opened.waitForURL(vendorOrigin + '/**')
     await opened.getByRole('button', { name: 'Approve and copy code' }).press('Enter')
     await expect(opened.getByRole('button', { name: 'Copied' })).toBeVisible()

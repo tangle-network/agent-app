@@ -68,9 +68,9 @@ export type PlanStep =
     blocked?: string
     /** The person is back here and the sign-in is not finished. */
     back?: boolean
-    /** The browser refused the clipboard, so the person pastes into a field. */
+    /** The browser refused the clipboard, so the button sends what is in the field. */
     field?: boolean
-    /** What a press on "Paste and finish" found instead of a code. */
+    /** What a press on "Paste and finish" found instead of a code, or why it was refused. */
     note?: string
   }
   | { at: 'checking' }
@@ -102,7 +102,7 @@ const CHANNEL = 'tangle-plan-window'
 const POLL_MS = 1_500
 /** The consent's last page says when it is there. This is for a browser that cannot hear it. */
 const CONSENT_MS = 4_000
-/** Long enough to read one line and a code before the vendor's page takes its place. */
+/** Long enough to read one line and a code before the vendor's page takes its place, after an app's consent. */
 const READ_MS = 1_400
 /** A vendor's page can close some seconds before its command line has the login. */
 const BACK_MS = 6_000
@@ -111,6 +111,8 @@ const LOST_AFTER = 5
 const SLOW_MS = 15_000
 /** A read of a sign-in that is opening answers at once. One that hangs must not hold up the next. */
 const OPENING_READ_MS = 10_000
+/** A phone stops a page behind another, and the read it had open may never answer. One this old when the person comes back is asked again. */
+const STALE_MS = 2_000
 /** The server may work inside any other request, so it gets longer than its own limits. */
 const REQUEST_MS = 45_000
 /** How long a new sign-in waits for the one before it to end. */
@@ -136,13 +138,11 @@ interface Run {
   sentTo?: string
   /** Odd while an answer is on its way. A reply asked for before or during one is out of date. */
   turn: number
-  /** The code is being copied and the window sent on. The row waits for the outcome. */
-  sending?: boolean
   slow?: boolean
   following?: boolean
   /** The problem already on the row, so a later reply repeating it does not undo what the person did next. */
   told?: string
-  /** This browser refused the clipboard once, so the person pastes into the field each time. */
+  /** This browser refused the clipboard once, so nothing asks it again. */
   field?: boolean
   left: boolean
   returnedAt?: number
@@ -162,19 +162,34 @@ function planPage(address: string | undefined): string | null {
 }
 
 /** Opens the small window. Only inside a press. Null when the browser refused it. */
-function openWindow(words: string): Window | null {
+function openWindow(...held: [words: string, held?: Held]): Window | null {
   const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - WINDOW.width) / 2))
   const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - WINDOW.height) / 2))
   const opened = window.open('about:blank', '_blank', `popup=yes,width=${WINDOW.width},height=${WINDOW.height},left=${left},top=${top}`)
   if (!opened) return null
   try { opened.opener = null } catch { /* the vendor's page gets no way back to this one either way */ }
-  hold(opened, words)
+  hold(opened, ...held)
   return opened
 }
 
-/** One line in the app's colours while the window is still ours, and a button when there is something to press. The vendor's page replaces it. */
-function hold(target: Window | null, words: string, code?: string, again?: () => void) {
-  if (!target) return
+/** The vendor's name without the plan's: "Claude Pro or Max" is Claude. */
+export const vendorOf = ({ label }: { label: string }) => label.replace(/ (?:Pro|Plus|Max)\b.*$/, '')
+
+/** Whose page hands the person a code, so the window can say so while that page is still opening. The server's `wantsAnswer` decides. */
+const HANDS_CODE = /^claude/
+const bringCode = (provider: PlanFlowProvider) => `${vendorOf(provider)} shows you a code. Copy it and come back here.`
+
+interface Held {
+  code?: string
+  /** What is still going on, where the button will be. */
+  busy?: string
+  /** `href` makes it a link, which works while the page behind is stopped. */
+  button?: { label: string; href?: string; press?: (event: Event) => void }
+}
+
+/** What the window says in the app's colours while it is still ours, and what there is to press. False once a vendor's page is there. */
+function hold(target: Window | null, words: string, { code, busy, button }: Held = {}): boolean {
+  if (!target) return false
   try {
     const page = target.document
     const look = getComputedStyle(document.body)
@@ -195,7 +210,7 @@ function hold(target: Window | null, words: string, code?: string, again?: () =>
     })
     const line = page.createElement('p')
     line.setAttribute('role', 'status')
-    line.style.margin = '0'
+    Object.assign(line.style, { margin: '0', maxWidth: '20em', textWrap: 'balance' })
     line.textContent = words
     const shown: HTMLElement[] = [line]
     if (code) {
@@ -204,17 +219,29 @@ function hold(target: Window | null, words: string, code?: string, again?: () =>
       Object.assign(text.style, { fontFamily: 'ui-monospace, monospace', fontSize: '30px', letterSpacing: '.06em' })
       shown.push(text)
     }
-    if (again) {
-      const button = page.createElement('button')
-      button.type = 'button'
-      button.textContent = 'Try again'
-      Object.assign(button.style, { font: 'inherit', color: 'inherit', background: 'transparent', border: '1px solid', cursor: 'pointer',
-        borderRadius: root.getPropertyValue('--radius-md') || '10px', minHeight: '44px', padding: '0 20px' })
-      button.addEventListener('click', again)
-      shown.push(button)
+    // One height for both, so the words above stay where they are while the person reads them.
+    const slot = { display: 'grid', placeItems: 'center', minHeight: '44px', boxSizing: 'border-box' }
+    if (busy) {
+      const wait = page.createElement('span')
+      wait.textContent = busy
+      Object.assign(wait.style, slot, { opacity: '.7' })
+      shown.push(wait)
+    }
+    if (button) {
+      const { label, href, press } = button, item = page.createElement(href ? 'a' : 'button')
+      if (item.localName === 'a') Object.assign(item, { href, rel: 'noreferrer' })
+      else Object.assign(item, { type: 'button' })
+      item.textContent = label
+      Object.assign(item.style, slot, { font: 'inherit', fontWeight: '500', border: '1px solid', cursor: 'pointer', textDecoration: 'none', padding: '0 20px',
+        borderRadius: root.getPropertyValue('--radius-md') || '10px',
+        color: href ? solid ?? 'Canvas' : 'inherit', background: href ? look.color || 'CanvasText' : 'transparent', borderColor: look.color || 'CanvasText' })
+      if (press) item.addEventListener('click', press)
+      shown.push(item)
     }
     page.body.replaceChildren(...shown)
-  } catch { /* the vendor's page is already there */ }
+    if (button) shown.at(-1)!.focus()
+    return true
+  } catch { return false }
 }
 
 /** The consent as a link, for a browser that refused the window. */
@@ -280,7 +307,11 @@ const codeLine = (copied: boolean) => copied ? 'Code copied. Paste it on the nex
 /** What the page behind tells a window it cannot reach: where to go and the code to copy, that it takes long, or that it is not needed. */
 interface WindowNews { go?: string; code?: string; slow?: string; over?: true }
 
-const openingWords = ({ label }: PlanFlowProvider) => `Opening ${label}…`
+/** What the window says until the vendor's page is known. Read by then, a sentence costs the person no time. */
+const opening = (provider: PlanFlowProvider): [string, Held?] => {
+  const words = `Opening ${vendorOf(provider)}…`
+  return provider.how === 'sign-in' && HANDS_CODE.test(provider.id) ? [bringCode(provider), { busy: words }] : [words]
+}
 const within = (ms: number, signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(ms)])
 const refusal = (error: unknown) => error instanceof PlanSignInError && error.message ? error.message : UNREACHED
 
@@ -331,7 +362,7 @@ export class PlanSignInFlow {
       code: signsIn || account ? copyLater() : { copied: Promise.resolve(false), give() {}, none() {} },
     }
     this.run = run
-    if (signsIn || account || planPage(provider.keyPage)) run.window = openWindow(account ? 'One moment…' : openingWords(provider))
+    if (signsIn || account || planPage(provider.keyPage)) run.window = openWindow(...account ? ['One moment…'] as [string] : opening(provider))
     if (!account) return this.begin(run)
     if (run.window) askConsent(run.window, account)
     this.show(run, { at: 'account', ...(!run.window && { blocked: consentLink(account) }) })
@@ -356,12 +387,12 @@ export class PlanSignInFlow {
     const run = this.run
     // Once the vendor's page is known, the window goes there.
     if (!run?.slow || run.sentTo) return
-    const { provider, connection, consented, code, left, signIn } = run, words = openingWords(provider)
-    const held = consented || (run.window && !run.window.closed) ? run.window : openWindow(words)
+    const { provider, connection, consented, code, left, signIn } = run, held = opening(provider)
+    const target = consented || (run.window && !run.window.closed) ? run.window : openWindow(...held)
     run.controller.abort()
-    const next: Run = { provider, connection, consented, code, left, window: held, controller: new AbortController(), turn: 0 }
+    const next: Run = { provider, connection, consented, code, left, window: target, controller: new AbortController(), turn: 0 }
     this.run = next
-    hold(held, words)
+    hold(target, ...held)
     this.show(next, { at: 'opening' })
     void this.start(next, signIn)
   }
@@ -372,7 +403,7 @@ export class PlanSignInFlow {
     const page = planPage(open?.url ?? run?.provider.keyPage)
     if (!run || !page) return
     const copying = open?.code ? copyFrom(window, open.code) : null
-    const opened = openWindow(openingWords(run.provider))
+    const opened = openWindow(...opening(run.provider))
     run.left = false
     run.returnedAt = undefined
     if (opened) { run.window = opened; opened.location.replace(page) }
@@ -387,7 +418,7 @@ export class PlanSignInFlow {
     if (run && code && await copyFrom(window, code)) this.patch(run, { copied: true })
   }
 
-  /** Reads what the person copied at the vendor. A browser that refuses gets a field instead. */
+  /** Reads what the person copied at the vendor. In a browser that refuses, the field beside the button takes it. */
   readonly paste = async () => {
     const run = this.run
     if (!run) return
@@ -433,7 +464,7 @@ export class PlanSignInFlow {
 
   /** What the person brought was not it, such as part of the code. The sign-in still waits for the right one. */
   private askAgain(run: Run, said: string) {
-    this.show(run, run.field ? { ...this.waiting(run, false), field: true, note: said } : { at: 'stopped', said, fix: 'answer' })
+    this.show(run, { ...this.waiting(run, false), wantsAnswer: true, field: run.field, note: said })
   }
 
   /** The person gave up. The server stops the vendor's command too. */
@@ -540,11 +571,11 @@ export class PlanSignInFlow {
 
   /** Still opening: the row and the window both say so, and a press in either starts it again. */
   private saySlow(run: Run) {
-    if (this.run !== run || run.sending || this.snapshot.step.at !== 'opening') return
+    if (this.run !== run || this.snapshot.step.at !== 'opening') return
     run.slow = true
     this.show(run, { at: 'opening', slow: true })
-    const words = `${run.provider.label} is taking longer than usual.`
-    hold(run.window, words, undefined, this.retry)
+    const words = `${vendorOf(run.provider)} is taking longer than usual.`
+    hold(run.window, words, { button: { label: 'Try again', press: this.retry } })
     this.tellWindow(run, { slow: words })
   }
 
@@ -566,19 +597,21 @@ export class PlanSignInFlow {
 
   private async watch(run: Run) {
     const { signal } = run.controller
-    let misses = 0
+    let misses = 0, stale: AbortController | undefined
     while (!signal.aborted && run.signIn && !ended(run.signIn)) {
-      await this.tick(run)
+      if (!stale?.signal.aborted) await this.tick(run)
       if (signal.aborted) return
-      const { turn } = run
+      const { turn } = run, look = stale = new AbortController(), asked = Date.now()
+      const wake = this.wake = () => { if (Date.now() - asked > STALE_MS) look.abort() }
       try {
-        const next = await this.options.client.read(run.signIn.id, within(run.signIn.state === 'opening' ? OPENING_READ_MS : REQUEST_MS, signal))
+        const next = await this.options.client.read(run.signIn.id, within(run.signIn.state === 'opening' ? OPENING_READ_MS : REQUEST_MS, AbortSignal.any([signal, look.signal])))
         misses = 0
         if (turn !== run.turn || turn % 2) continue
         this.apply(run, next)
         this.noticeReturn(run)
       } catch (error) {
         if (signal.aborted) return
+        if (look.signal.aborted) continue
         if (gone(error)) {
           run.signIn = { ...run.signIn, state: 'expired' }
           this.show(run, { at: 'stopped', said: OVER, fix: 'again' })
@@ -586,6 +619,8 @@ export class PlanSignInFlow {
           this.show(run, { at: 'stopped', said: LOST, fix: 'check' })
           return
         }
+      } finally {
+        if (this.wake === wake) this.wake = null
       }
     }
   }
@@ -612,7 +647,7 @@ export class PlanSignInFlow {
       if (problem.next === 'answer') return this.askAgain(run, problem.said)
       return this.show(run, { at: 'stopped', said: problem.said, fix: problem.next ?? 'open', url: planPage(problem.url) ?? undefined })
     }
-    if (problem || run.sending) return
+    if (problem) return
     run.told = undefined
     if (state === 'checking') return this.show(run, { at: 'checking' })
     if (state !== 'waiting' || !open) return this.show(run, { at: 'opening', slow: run.slow })
@@ -621,32 +656,37 @@ export class PlanSignInFlow {
       closeWindow(run)
       return this.show(run, { at: 'stopped', said: 'The sign-in page didn’t open.', fix: 'again' })
     }
-    if (run.sentTo !== page) return void this.send(run, page, open)
+    if (run.sentTo !== page) return this.send(run, page, open)
     const { step } = this.snapshot
-    // The server says "waiting" while the person fetches the right code. The row keeps why it was refused.
-    if (step.at === 'stopped' && step.fix === 'answer') return
-    // Keep what the row already says: a copied code, the paste field, a note.
+    // Keep what the row already says: a copied code, or why one was refused while the person fetches the right one.
     if (step.at !== 'waiting' || before?.open?.code !== open.code) this.show(run, this.waiting(run, false))
   }
 
-  /** Copies the code if there is one, then sends the window to the vendor. */
-  private async send(run: Run, page: string, open: NonNullable<PlanSignIn['open']>) {
+  /** Sends the window to the vendor. With a code to take along or to bring back, the person goes there by a press, once they have read it. */
+  private send(run: Run, page: string, open: NonNullable<PlanSignIn['open']>) {
     run.sentTo = page
-    run.sending = true
-    const { signal } = run.controller
-    let copied = false
-    if (open.code) {
-      run.code.give(open.code)
-      copied = await Promise.race([run.code.copied, pause(500, signal).then(() => false)]) || await copyFrom(run.window, open.code)
-      if (signal.aborted) return
-      hold(run.window, codeLine(copied), open.code)
-    } else run.code.none()
-    run.sending = false
-    this.show(run, { ...this.waiting(run, copied), ...(!run.window && !run.consented && { blocked: page }) })
+    if (open.code) run.code.give(open.code)
+    else run.code.none()
+    this.show(run, { ...this.waiting(run, false), ...(!run.window && !run.consented && { blocked: page }) })
+    void run.code.copied.then(copied => { if (copied) this.patch(run, { copied }) })
     this.tellWindow(run, { go: page, code: open.code })
-    if (open.code) await pause(READ_MS, signal)
-    if (signal.aborted) return
+    if (this.offer(run, page, open)) return
     try { run.window?.location.replace(page) } catch { /* cut by the page that was there; the row's button opens it */ }
+  }
+
+  /** The vendor's page as a press in the window. False when there is nothing to say first, or the window is no longer ours. */
+  private offer(run: Run, href: string, { code, wantsAnswer }: NonNullable<PlanSignIn['open']>): boolean {
+    const { window: target, provider } = run, label = 'Continue to ' + vendorOf(provider)
+    if (!code) return !!wantsAnswer && hold(target, bringCode(provider), { button: { label, href } })
+    const asks = `${vendorOf(provider)} asks for this code after you sign in.`
+    return hold(target, asks, { code, button: { label: 'Copy code and continue', href, press: event => {
+      event.preventDefault()
+      void copyFrom(target, code).then(copied => {
+        if (copied) this.patch(run, { copied })
+        // The browser refused. The person reads the code before they go on.
+        if (copied || !hold(target, 'The code wasn’t copied. ' + asks, { code, button: { label, href } })) target?.location.replace(href)
+      })
+    } } })
   }
 
   /** Reaches the window the app's consent ended in, through `continuePlanWindow` on its last page. */
