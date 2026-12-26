@@ -21,7 +21,12 @@ const SCALE = new Map([['hundred', 100], ['thousand', 1000], ['k', 1000], ['mil'
 /** Number words that usually mean something else: "that one", "a second", "once it ships". */
 const LOOSE = new Set(['one', 'first', 'second', 'once', 'uno'])
 
-interface SpokenNumber { digits: string; loose: boolean }
+interface SpokenNumber {
+  digits: string
+  loose: boolean
+  /** Number words said straight after another, as in "one fifty": 150 was said and 50 was not. */
+  bound: boolean
+}
 
 /** Numbers grouped as spoken together, so "555-0142" and "three thirty" stay one run. */
 function numberRuns(text: string): SpokenNumber[][] {
@@ -31,12 +36,14 @@ function numberRuns(text: string): SpokenNumber[][] {
   let group: number | null = null
   let literal: string | null = null
   let loose = false
+  let bound = false
   const flush = () => {
-    if (group !== null || total > 0) run.push({ digits: literal ?? String(total + (group ?? 0)), loose })
+    if (group !== null || total > 0) run.push({ digits: literal ?? String(total + (group ?? 0)), loose, bound })
     total = 0
     group = null
     literal = null
     loose = false
+    bound = false
   }
   const endRun = () => {
     flush()
@@ -56,9 +63,15 @@ function numberRuns(text: string): SpokenNumber[][] {
     } else if (small !== undefined) {
       const joins: boolean = group !== null && literal === null
         && ((small < 10 && group % 10 === 0 && group % 100 >= 20) || (small < 100 && group >= 100 && group % 100 === 0))
-      if (group !== null && !joins) flush()
+      if (group !== null && !joins) {
+        const spelled = literal === null
+        flush()
+        bound = spelled
+      }
       loose = group === null && total === 0 && LOOSE.has(token)
       group = joins ? group! + small : small
+      // "the twelfth seven thirty" is a day and then a time.
+      if (/(?:st|nd|rd|th)$/.test(token)) endRun()
     } else if (scale !== undefined && (token !== 'k' || group !== null)) {
       loose = false
       literal = null
@@ -87,7 +100,10 @@ function spokenNumbers(text: string): Set<string> {
   const spoken = new Set<string>()
   for (const run of numberRuns(text)) {
     for (let from = 0; from < run.length; from += 1) {
-      for (let to = from + 1; to <= Math.min(run.length, from + 16); to += 1) spoken.add(digitsOf(run.slice(from, to)))
+      if (run[from]!.bound) continue
+      for (let to = from + 1; to <= Math.min(run.length, from + 16); to += 1) {
+        if (!run[to]?.bound) spoken.add(digitsOf(run.slice(from, to)))
+      }
     }
   }
   return spoken

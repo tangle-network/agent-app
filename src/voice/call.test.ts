@@ -75,6 +75,7 @@ https://app.example.com/calls/1`)
     const dropped = [
       { text: 'The order is 24 windows.', turn: 1 },
       { text: 'The total is $450.', turn: 3 },
+      { text: 'The crane adds $50.', turn: 3 },
       { text: 'Delivery is Wednesday.', turn: 5 },
       { text: 'Delivery is February 12.', turn: 5 },
       { text: 'The line is 555-0143.', turn: 7 },
