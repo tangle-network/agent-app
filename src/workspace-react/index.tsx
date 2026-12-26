@@ -181,7 +181,7 @@ export interface AgentWorkspaceLayoutProps
   hideBelow?: SidebarLayoutProps['hideBelow']
   /** Show labels beside rail icons. Defaults to `true`. */
   railLabels?: SidebarLayoutProps['railLabels']
-  /** Disco's sidebar, with the page as one rounded sheet beside it on a wide window. */
+  /** Show the page as a rounded sheet beside the sidebar on wide screens. */
   framed?: boolean
   /**
    * Warm the open workspace: the shell posts to the product's prewarm route
