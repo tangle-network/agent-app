@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
-import { AgentSessionControls } from '../../web-react/agent-session-controls'
+import { AgentSessionControls, type AgentSessionControlsProps } from '../../web-react/agent-session-controls'
 import { ModelPicker } from '../../web-react/model-picker'
 import { ChatComposer } from '../../web-react/chat-composer'
 import { buildCatalog } from '../../runtime/model-catalog'
@@ -18,15 +18,22 @@ const { models } = buildCatalog([
   priced('openai/gpt-6.1-sol', 'OpenAI: GPT-6.1 Sol', 'openai', 10, 40, { availability: { status: 'unavailable', reason: 'provider_quota_exhausted' } }),
 ])
 
+/** The person's own Claude plan runs one of them, and the app groups its models itself. */
+const onPlan = models.map(row => row.provider === 'anthropic' ? { ...row, paidBy: 'Your Claude plan' } : row)
+const planGroups: AgentSessionControlsProps['modelGroups'] = [
+  { key: 'now', label: 'Runs now', match: row => ['deepseek', 'zai'].includes(row.provider) }, { key: 'plan', label: 'On your own plan', match: row => !!row.paidBy },
+  { key: 'more', label: 'More models', match: row => row.status !== 'unavailable' }, { key: 'refused', label: 'Not available right now', match: () => true },
+]
+
 /** The Sandbox app's composer: a new chat has it in the middle of the page, an open one at the foot. */
-function SandboxApp({ middle = false, agents = false }: { middle?: boolean; agents?: boolean }) {
+function SandboxApp({ middle = false, agents = false, plan = false }: { middle?: boolean; agents?: boolean; plan?: boolean }) {
   const [model, setModel] = useState('deepseek/deepseek-v4.1-flash')
   const [harness, setHarness] = useState<Harness>('opencode')
   const [effort, setEffort] = useState('medium')
   const [agent, setAgent] = useState('builder')
   return <main className={`flex min-h-dvh flex-col bg-[var(--chat-panel)] px-3 pb-4 sm:px-8 ${middle ? 'justify-center' : 'justify-end'}`}>
     <div className="mx-auto w-full max-w-[760px]">
-      <ChatComposer twoRows placeholder="Ask the agent to build something…" onSend={() => {}} controls={<AgentSessionControls panel models={models} model={model} onModelChange={setModel}
+      <ChatComposer twoRows placeholder="Ask the agent to build something…" onSend={() => {}} controls={<AgentSessionControls panel models={plan ? onPlan : models} modelGroups={plan ? planGroups : undefined} model={model} onModelChange={setModel}
         harness={harness} onHarnessChange={setHarness} availableHarnesses={['opencode', 'claude-code', 'codex', 'kimi-code', 'pi']} harnessNote="Another program starts a new chat. This one stays as it is."
         effort={effort} onEffortChange={setEffort} agents={agents ? { value: agent, onChange: setAgent, onNew: () => {}, options: [
           { value: 'builder', label: 'Builder', description: 'Builds and runs apps' }, { value: 'reviewer', label: 'Code reviewer', description: 'Reads a change before it lands' }] } : undefined} />} />
@@ -36,6 +43,7 @@ function SandboxApp({ middle = false, agents = false }: { middle?: boolean; agen
 export const InTheSandboxApp: Story = { render: () => <SandboxApp /> }
 export const InANewSandboxChat: Story = { render: () => <SandboxApp middle /> }
 export const WithAgents: Story = { render: () => <SandboxApp agents /> }
+export const OnYourOwnPlan: Story = { render: () => <SandboxApp plan /> }
 
 /** Platform's workflow editor: a form field in the settings of a step, and the model on the step itself. */
 function Platform() {

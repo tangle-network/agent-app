@@ -35,9 +35,9 @@ export interface ModelPickerProps {
     label: string
     match: (model: CatalogModel) => boolean
   }
-  /** Labeled sections shown when the picker opens, in order, after `priorityGroup` and before Recommended: a
-   *  product's own grouping of its models, such as one section per connected account. A model shows in the first
-   *  group it matches and nowhere below it. A group lists its models in the order `models` gives them. */
+  /** Labeled sections shown when the picker opens, in order, after `priorityGroup`: a product's own grouping of
+   *  its models, such as one section per connected account. A model shows in the first group it matches and nowhere
+   *  below it. They take the place of the Recommended section: a model that matches none follows under "Other models". */
   groups?: ReadonlyArray<{ key: string; label: string; match: (model: CatalogModel) => boolean }>
   /** One line below the list: how a model is paid, and the product's own link, such as "Add a key". */
   footer?: ReactNode
@@ -85,8 +85,10 @@ export function formatModelPrice(model: Pick<CatalogModel, 'pricing' | 'outputPr
   return formatPrice(model.pricing?.prompt)
 }
 
-/** The price a row shows: both numbers of a model paid by the token, or a media model's price in its own unit. */
+/** Where a row's price stands: who pays when the balance doesn't, else both numbers of a model paid by the token, or a
+ *  media model's price in its own unit. */
 function rowPrice(row: CatalogModel): string | ChoicePrice | undefined {
+  if (row.paidBy) return row.paidBy
   const read = Number(row.pricing?.prompt), write = Number(row.pricing?.completion)
   if (row.outputPrice || !(read > 0)) return formatModelPrice(row)
   return { in: read * 1_000_000, out: write > 0 ? write * 1_000_000 : undefined }
@@ -111,8 +113,9 @@ const savedChoice = (value: string, listed: boolean): ComposerChoice =>
 const reading = (choice: ComposerChoice) => typeof choice.price === 'object' ? choice.price.in : 0
 
 /** The host's catalogue as the groups of the one list: a saved model the catalogue lacks, the host's own sections in its
- *  order, the recommended models by price, highest first, then every other one. A model is in the first section it
- *  matches, and the one in use is never among the others. The list says once, over the first prices, what they are for. */
+ *  order, the recommended models by price, highest first, where the host has no groups, then every other one. A model is
+ *  in the first section it matches, and the one in use is never below the recommended ones. The list says once, over the
+ *  first prices, what they are for. */
 export function modelChoiceGroups({ models, value, priorityGroup, groups = [], recommendedLabel, renderProviderBadge }:
   Pick<ModelPickerProps, 'models' | 'value' | 'priorityGroup' | 'groups' | 'recommendedLabel' | 'renderProviderBadge'>): ComposerChoiceGroup[] {
   const sections = [...priorityGroup ? [{ key: 'priority', ...priorityGroup }] : [], ...groups]
@@ -122,7 +125,8 @@ export function modelChoiceGroups({ models, value, priorityGroup, groups = [], r
   // Models that can run come first; the rest follow with their reasons.
   const sorted = sortModelsByFreshness(rest).sort((a, b) => Number(isModelAvailable(b)) - Number(isModelAvailable(a)))
   const featured = sorted.filter(row => row.featured)
-  const recommended = new Set([...sorted.filter(row => row.id === value), ...(featured.length ? featured : sorted).slice(0, MAX_RECOMMENDED_MODELS)])
+  // A host that groups its models itself has said which come first.
+  const recommended = new Set(groups.length && !recommendedLabel ? [] : [...sorted.filter(row => row.id === value), ...(featured.length ? featured : sorted).slice(0, MAX_RECOMMENDED_MODELS)])
   const others = sorted.filter(row => !recommended.has(row))
   const choices = (rows: Iterable<CatalogModel>) => [...rows].map(row => modelChoice(row, renderProviderBadge))
   const listed = [

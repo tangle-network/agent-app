@@ -37,9 +37,29 @@ it('keeps the host’s groups in order, each model in the first it matches', () 
     models={['a', 'b', 'c'].map(id => model({ id, name: 'Model ' + id }))} />)
   fireEvent.click(screen.getByRole('button', { name: 'Model saved/gone' }))
   expect(screen.getAllByRole('group').map(group => within(group).getAllByRole('option').map(row => row.textContent).join())).toEqual(['Model cTogether AI', 'Model aTogether AI', 'Model bTogether AI'])
-  expect(['Yours', 'Latest', 'Recommended'].map(name => screen.getByRole('group', { name }).querySelector('.tc-choice-name')?.textContent)).toEqual(['Model c', 'Model a', 'Model b'])
+  expect(['Yours', 'Latest', 'Other models'].map(name => screen.getByRole('group', { name }).querySelector('.tc-choice-name')?.textContent)).toEqual(['Model c', 'Model a', 'Model b'])
   // The saved model the catalogue lost is shown, and cannot be chosen again.
   expect(screen.getByRole('option', { name: /saved\/gone/ }).textContent).toContain('Not offered here')
+})
+
+it('keeps a host’s own groups, says whose plan pays in place of a price, and never lets a refused model be chosen', () => {
+  const onChange = vi.fn(), pricing = { prompt: '0.000005', completion: '0.000025' }
+  const groups = [{ key: 'now', label: 'Runs now', match: (row: CatalogModel) => row.id === 'now' }, { key: 'plan', label: 'On your own plan', match: (row: CatalogModel) => !!row.paidBy },
+    { key: 'more', label: 'More models', match: (row: CatalogModel) => row.status !== 'unavailable' }, { key: 'refused', label: 'Not available right now', match: () => true }]
+  render(<ModelPicker value="now" onChange={onChange} groups={groups} models={[
+    model({ id: 'refused', name: 'Model refused', featured: true, pricing, status: 'unavailable', statusReason: 'Out of capacity' }),
+    model({ id: 'more', name: 'Model more', featured: true, pricing }), model({ id: 'plan', name: 'Model plan', pricing, paidBy: 'Your Claude plan' }), model({ id: 'now', name: 'Model now' })]} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Model Model now' }))
+  expect(screen.getAllByRole('group').map(group => group.getAttribute('aria-label'))).toEqual(groups.map(({ label }) => label))
+  expect(names()).toEqual(['Model now', 'Model plan', 'Model more', 'Model refused'])
+  const refused = screen.getByRole('option', { name: /refused/ }), plan = screen.getByRole('option', { name: /Model plan/ })
+  expect(refused.textContent).toContain('Out of capacity')
+  fireEvent.click(refused)
+  expect(onChange).not.toHaveBeenCalled()
+  expect(plan.querySelector('.tc-choice-price')?.textContent).toBe('Your Claude plan')
+  expect(plan.textContent).not.toContain('$')
+  fireEvent.click(plan)
+  expect(onChange).toHaveBeenCalledWith('plan')
 })
 
 it('is the list in a form too, with a default, and in the session’s controls when the catalogue failed', () => {
