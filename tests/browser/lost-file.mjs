@@ -62,6 +62,14 @@ try {
         await later.waitFor({ timeout: 10_000 })
         await kept()
       },
+      async 'a page refused for good, with nothing typed'() {
+        const { page, failed, seen } = await open({ lose: () => refuse })
+        await failed.waitFor({ timeout: 40_000 })
+        await page.waitForTimeout(3_000)
+        // Safari does not name the file it lost, so nobody can tell, and the page may load again once.
+        if (name !== 'webkit') assert.equal(seen.documents, 1, `${name}: a page that works is not loaded again`)
+        assert.equal(await page.getByRole('button', { name: 'Try again' }).count(), 1)
+      },
       async 'a page opened offline'() {
         const { context, later, failed, seen, kept } = await open({ typed: true, lose: () => undefined, before: (context) => context.setOffline(true) })
         await failed.waitFor({ timeout: 40_000 })

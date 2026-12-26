@@ -47,8 +47,11 @@ function isChunkLoadFailure(error: unknown): boolean {
     (typeof candidate.message === 'string' && CHUNK_LOAD_FAILURE.test(candidate.message))
 }
 
+/** `gone`: the site no longer has it. `refused`: the site or the connection would not hand it over. */
+type LostFile = 'gone' | 'refused' | 'unknown'
+
 /** What `lazyRoute` knows about a load it gave up on. */
-const givenUp = new WeakMap<object, { gone: boolean; renew: () => void }>()
+const givenUp = new WeakMap<object, { file: LostFile; renew: () => void }>()
 
 /** Growing, so a site that refuses requests for ten seconds has answered again by the last of them. */
 const GAPS_MS = [1_000, 4_000, 12_000]
@@ -66,17 +69,18 @@ function pause(ms: number): Promise<void> {
   })
 }
 
-/** Whether the file has left the site, as after a release: the site answers 404, or sends its page in the file's place. An
- * import says only that it failed. Safari does not name the file either, and then the answer is no. */
-async function isGone(error: unknown): Promise<boolean> {
+/** Ask the site about the file, for an import says only that it failed. After a release the site answers 404, or sends its page
+ * in the file's place. Safari does not name the file, and then nobody can tell. */
+async function askAbout(error: unknown): Promise<LostFile> {
   const message = String((error as Error).message)
   // Safari's words for a page in a script's place.
-  if (/mime type/i.test(message)) return true
+  if (/mime type/i.test(message)) return 'gone'
   const file = /(?:https?:\/)?\/\S+$/.exec(message)?.[0]
-  if (!file) return false
+  if (!file) return 'unknown'
   const answer = await fetch(new URL(file, window.location.href), { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5_000) })
     .catch(() => null)
-  return !!answer && (answer.status === 404 || answer.status === 410 || (answer.ok && /text\/html/.test(answer.headers.get('content-type') ?? '')))
+  return answer && (answer.status === 404 || answer.status === 410 || (answer.ok && /text\/html/.test(answer.headers.get('content-type') ?? '')))
+    ? 'gone' : 'refused'
 }
 
 /** The pages being asked for again, and the places that can say so. */
@@ -122,10 +126,11 @@ async function patiently<T>(attempt: () => Promise<T>, renew: () => void): Promi
       } catch (error) {
         if (!isChunkLoadFailure(error)) throw error
         over ??= hold(waits, wait)
-        const gone = tries === 0 && await isGone(error)
         const gap = GAPS_MS[tries]
-        if (gone || gap === undefined) {
-          givenUp.set(error as object, { gone, renew })
+        // Asked again at the end: a release may have come meanwhile.
+        const file = tries === 0 || gap === undefined ? await askAbout(error) : 'refused'
+        if (file === 'gone' || gap === undefined) {
+          givenUp.set(error as object, { file, renew })
           throw error
         }
         await pause(gap)
@@ -194,12 +199,14 @@ function RouteLoadFailure({ error, again, autoReloadOnChunkError }: { error: unk
   // Asked on the first render, while the failed route is still in the document with whatever was typed there.
   const [reload] = useState(allows)
   const load = typeof error === 'object' && error !== null ? givenUp.get(error) : undefined
+  const mayReturn = !!load && load.file !== 'gone'
   useEffect(() => {
     // From here on, showing the route again asks for its file again.
     load?.renew()
     if (!isChunkLoadFailure(error)) return
     window.addEventListener('online', again)
-    if (reload) void loadFreshDocument(() => {
+    // A site that refuses one file would be asked for all of them, and a page that works would be gone.
+    if (reload && load?.file !== 'refused') void loadFreshDocument(() => {
       if (!allows()) return false
       try {
         const elapsed = Date.now() - Number(window.sessionStorage.getItem(ROUTE_RELOAD_KEY) ?? 0)
@@ -218,10 +225,10 @@ function RouteLoadFailure({ error, again, autoReloadOnChunkError }: { error: unk
   return (
     <div role="alert" className="rounded-xl border border-border bg-card p-5 text-foreground">
       <p className="font-medium">This page couldn’t load.</p>
-      <p className="mt-1 text-sm text-muted-foreground">{load && !load.gone ? 'Check your connection, then try again.' : 'Reload to try again.'}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{mayReturn ? 'Check your connection, then try again.' : 'Reload to try again.'}</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        {load && !load.gone && <button type="button" className={main} onClick={again}>Try again</button>}
-        <button type="button" className={load && !load.gone ? `${button} border border-border` : main} onClick={() => void loadFreshDocument()}>Reload page</button>
+        {mayReturn && <button type="button" className={main} onClick={again}>Try again</button>}
+        <button type="button" className={mayReturn ? `${button} border border-border` : main} onClick={() => void loadFreshDocument()}>Reload page</button>
       </div>
     </div>
   )
@@ -229,7 +236,8 @@ function RouteLoadFailure({ error, again, autoReloadOnChunkError }: { error: unk
 
 export interface RouteChunkBoundaryProps {
   children: ReactNode
-  /** Enable only where a reload cannot discard unsaved work. A function is asked when the route fails, before it leaves
+  /** Load the page again by itself when its file has left the site, or when nobody can tell. A file that was only refused never
+   * does that. Enable only where a reload cannot discard unsaved work. A function is asked when the route fails, before it leaves
    * the document, and again just before the reload, so it can look for unsent words. Default: false. */
   autoReloadOnChunkError?: boolean | (() => boolean)
   /** Leave every other error to the boundary above, for an app that shows and reports its own crashes. Default: false. */
@@ -239,7 +247,8 @@ export interface RouteChunkBoundaryProps {
 }
 
 /** Wrap a lazy route and its Suspense fallback. While a route made with `lazyRoute` asks again for its file, a line over the
- * open page says so. If the file stays away, the page then loads again by itself where that loses nothing, tries again once the browser is back online, or says what to do. */
+ * open page says so. A file that has left the site then loads the page again where that loses nothing. One that was only refused
+ * leaves the page alone, says what to do, and is asked for again once the browser is back online. */
 export function RouteChunkBoundary({ children, autoReloadOnChunkError = false, loadFailuresOnly = false, resetKey }: RouteChunkBoundaryProps) {
   useEffect(() => {
     const url = new URL(window.location.href)
