@@ -11481,7 +11481,7 @@ interface AppliedSessionPreset
 `function` — Fail-loud server guard: throw when a harness is asked to run a model it can't.
 
 ```ts
-(harness: Harness, selection: string | HarnessModelSelection) => void
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `coerceHarness`
@@ -11489,7 +11489,7 @@ interface AppliedSessionPreset
 `function` — Display/config convenience only.
 
 ```ts
-(value: unknown, fallback?: Harness) => Harness
+(value: unknown, fallback?: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini"…
 ```
 
 ### `configuredHarness`
@@ -11497,7 +11497,7 @@ interface AppliedSessionPreset
 `function` — The harness a workspace's new sessions start on: its own choice, else the app default, else {@link DEFAULT_HARNESS}.
 
 ```ts
-(config: HarnessConfig, workspaceId?: string | undefined) => Harness
+(config: HarnessConfig, workspaceId?: string | undefined) => "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-…
 ```
 
 ### `createInMemorySessionPresetStore`
@@ -11513,7 +11513,7 @@ interface AppliedSessionPreset
 `const` — Default for an absent choice; never a replacement for an invalid explicit ID.
 
 ```ts
-Harness
+"claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "openclaw" | "…
 ```
 
 ### `Harness`
@@ -11537,7 +11537,7 @@ type HarnessAvailability
 `function` — Profile-support facts, independent of whether this deployment enables the harness.
 
 ```ts
-(harness: Harness) => HarnessCapabilities
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `HarnessCapabilities`
@@ -11577,7 +11577,7 @@ class HarnessSelectionError
 `function` — Determine whether a value is a recognized identity, independently of availability.
 
 ```ts
-(value: unknown) => value is Harness
+(value: unknown) => value is "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini…
 ```
 
 ### `isModelCompatibleWithHarness`
@@ -11585,7 +11585,7 @@ class HarnessSelectionError
 `function` — Provider-less ids (sentinels like "default", or a session's own config) are compatible everywhere — every harness honors its own configuration.
 
 ```ts
-(harness: Harness, modelId: string) => boolean
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `KNOWN_HARNESSES`
@@ -11593,7 +11593,7 @@ class HarnessSelectionError
 `const` — Recognized backend identities for new sessions.
 
 ```ts
-readonly Harness[]
+readonly ("claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `modelProvider`
@@ -11657,7 +11657,7 @@ interface SessionPresetStore
 `function` — Keep the harness when it can run `modelId`; else the model's native harness (anthropic → claude-code, openai → codex, moonshot → kimi-code), falling back to opencode.
 
 ```ts
-(harness: Harness, modelId: string) => Harness
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `snapModelToHarness`
@@ -11665,7 +11665,7 @@ interface SessionPresetStore
 `function` — Keep `modelId` when the harness can run it; else the harness's best compatible catalog id (preferred patterns in order, highest version).
 
 ```ts
-(harness: Harness, modelId: string, canonicalIds: readonly string[]) => string
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `validateSessionPreset`
@@ -24225,7 +24225,7 @@ interface AppToolDescriptor
 `function` — Attach explicit effort through the portable model contract consumed by providers.
 
 ```ts
-(profile: AgentProfile, _harness: Harness, effort: "none" | "auto" | "minimal" | "low" | "medium" | "high" | "xhigh" |…
+(profile: AgentProfile, _harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "g…
 ```
 
 ### `backendModelFields`
@@ -30865,7 +30865,7 @@ interface ComposeSkillsForHarnessInput
 `function` — Resolve the cwd-relative skill dir `resources.skills` refs materialize into on `harness` — via the platform's `skillDirForHarness`.
 
 ```ts
-(harness: Harness) => string | null
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `SkillEntry`
@@ -30889,7 +30889,7 @@ interface SkillSupportFile
 `function` — Inline file mounts placing a skill's support files beside its entry on `harness`: `<skillDir>/<skillId>/<path>`.
 
 ```ts
-(harness: Harness, skillId: string, files: readonly SkillSupportFile[], options?: Pick<SkillSupportFileOptions, "resour…
+(harness: "claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "hermes" | "ope…
 ```
 
 ### `SkillSupportFileOptions`
@@ -30905,7 +30905,7 @@ interface SkillSupportFileOptions
 `function` — Filter `harnesses` down to those with no mounted skill dir (deduped, first-seen order preserved) — the set that must fall back to `inline` delivery, or that a caller should warn about before offering…
 
 ```ts
-(harnesses: Iterable<Harness>) => Harness[]
+(harnesses: Iterable<"claude-code" | "nanoclaw" | "codex" | "opencode" | "kimi-code" | "pi" | "prime" | "gemini" | "her…
 ```
 
 ### `withSkillSupportFiles`
@@ -30913,7 +30913,7 @@ interface SkillSupportFileOptions
 `function` — Attach a skill's support files to `profile` for `harness`, idempotently.
 
 ```ts
-<P extends { resources?: AgentProfile["resources"]; }>(profile: P, harness: Harness, skillId: string, files: readonly S…
+<P extends { resources?: AgentProfile["resources"]; }>(profile: P, harness: "claude-code" | "nanoclaw" | "codex" | "ope…
 ```
 
 
@@ -30926,7 +30926,7 @@ Source: `src/skills-placement/box.ts` · depends on `crypto`, `harness`, `sandbo
 `function` — Build the product's skill placer.
 
 ```ts
-(config: ProfileSkillPlacerConfig) => { placeProfileSkillsOnBox: (box: SandboxInstance, harness: Harness, refs: readonl…
+(config: ProfileSkillPlacerConfig) => { placeProfileSkillsOnBox: (box: SandboxInstance, harness: "claude-code" | "nanoc…
 ```
 
 ### `ProfileSkillPlacerConfig`
@@ -38382,6 +38382,62 @@ type VaultWriterKind
 
 Source: `src/voice/index.ts` · depends on `media`
 
+### `CallFollowUpStore`
+
+`interface` — Where the app remembers which calls have had their message.
+
+```ts
+interface CallFollowUpStore
+```
+
+### `CallModel`
+
+`type` — The app's own model call.
+
+```ts
+type CallModel
+```
+
+### `CallNextStep`
+
+`interface`
+
+```ts
+interface CallNextStep
+```
+
+### `CallPoint`
+
+`interface`
+
+```ts
+interface CallPoint
+```
+
+### `CallSummary`
+
+`interface`
+
+```ts
+interface CallSummary
+```
+
+### `callSummaryText`
+
+`function` — The summary as plain text for SMS, WhatsApp or iMessage, at most `limit` characters (1,500 unless set).
+
+```ts
+(summary: CallSummary, options?: { call?: EndedCall | undefined; link?: string | undefined; limit?: number | undefined;…
+```
+
+### `CallTurn`
+
+`interface` — One thing said on the call, in order.
+
+```ts
+interface CallTurn
+```
+
 ### `createConfiguredRouterVoiceProvider`
 
 `function`
@@ -38398,12 +38454,36 @@ Source: `src/voice/index.ts` · depends on `media`
 (options: RouterVoiceProviderOptions) => VoiceProvider
 ```
 
+### `EndedCall`
+
+`interface` — A finished phone call, in the app's own terms rather than a provider's.
+
+```ts
+interface EndedCall
+```
+
+### `followUpCall`
+
+`function` — Sends the owner one message about a finished call.
+
+```ts
+(input: { call: EndedCall; store: CallFollowUpStore; complete: CallModel; deliver: (message: { text: string; summary: C…
+```
+
 ### `RouterVoiceProviderOptions`
 
 `interface`
 
 ```ts
 interface RouterVoiceProviderOptions
+```
+
+### `summarizeCall`
+
+`function` — Turns a finished call into its result, facts and next steps.
+
+```ts
+(input: { call: EndedCall; complete: CallModel; language?: string | undefined; }) => Promise<CallSummary & { partial?:…
 ```
 
 ### `VoiceAudio`

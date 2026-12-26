@@ -4,7 +4,63 @@
 
 Source: `src/voice/index.ts`
 
-11 exports.
+21 exports.
+
+### `CallFollowUpStore`
+
+`interface` — Where the app remembers which calls have had their message.
+
+```ts
+interface CallFollowUpStore
+```
+
+### `CallModel`
+
+`type` — The app's own model call.
+
+```ts
+type CallModel
+```
+
+### `CallNextStep`
+
+`interface`
+
+```ts
+interface CallNextStep
+```
+
+### `CallPoint`
+
+`interface`
+
+```ts
+interface CallPoint
+```
+
+### `CallSummary`
+
+`interface`
+
+```ts
+interface CallSummary
+```
+
+### `callSummaryText`
+
+`function` — The summary as plain text for SMS, WhatsApp or iMessage, at most `limit` characters (1,500 unless set).
+
+```ts
+(summary: CallSummary, options?: { call?: EndedCall | undefined; link?: string | undefined; limit?: number | undefined;…
+```
+
+### `CallTurn`
+
+`interface` — One thing said on the call, in order.
+
+```ts
+interface CallTurn
+```
 
 ### `createConfiguredRouterVoiceProvider`
 
@@ -22,12 +78,36 @@ Source: `src/voice/index.ts`
 (options: RouterVoiceProviderOptions) => VoiceProvider
 ```
 
+### `EndedCall`
+
+`interface` — A finished phone call, in the app's own terms rather than a provider's.
+
+```ts
+interface EndedCall
+```
+
+### `followUpCall`
+
+`function` — Sends the owner one message about a finished call.
+
+```ts
+(input: { call: EndedCall; store: CallFollowUpStore; complete: CallModel; deliver: (message: { text: string; summary: C…
+```
+
 ### `RouterVoiceProviderOptions`
 
 `interface`
 
 ```ts
 interface RouterVoiceProviderOptions
+```
+
+### `summarizeCall`
+
+`function` — Turns a finished call into its result, facts and next steps.
+
+```ts
+(input: { call: EndedCall; complete: CallModel; language?: string | undefined; }) => Promise<CallSummary & { partial?:…
 ```
 
 ### `VoiceAudio`
