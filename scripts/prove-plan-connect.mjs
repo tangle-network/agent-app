@@ -116,11 +116,13 @@ const server = createServer(async (request, response) => {
       held.mostReads = Math.max(held.mostReads ?? 0, held.reading)
       response.on('close', () => { held.reading-- })
     }
+    if (request.method === 'POST' && rest === '/sign-ins') (held.presses ??= []).push(text)
     const answer = await held.backend.handle(rest, { method: request.method, body: text || undefined })
     const sent = await answer.text()
     // The server did it and its answer is lost on the way: the connection stays open and nothing comes, until `late` sends something.
     if (held.loses === request.method && rest) {
       held.loses = undefined
+      held.lost = sent
       held.late = (late = sent) => new Promise(done => { response.writeHead(200, { 'content-type': 'application/json' }); response.end(late, done) })
       return
     }
@@ -520,6 +522,28 @@ const cases = [
     else await opened.getByRole('button', { name: 'Approve' }).click()
     await connected(row(id), name)
     console.log(`     ${name}: at the vendor ${held.took} ms after the page behind was stopped`)
+  }]),
+  // The press reached the server, its answer never came, and the page is stopped. The window's repeat is the same press to the letter, for a
+  // new plan and for a saved one: a server takes any other for another sign-in, and ends the first.
+  ...[['a new plan', {}], ['a saved plan', { connected: ['codex'] }]].map(([what, backend]) => ['page stopped, the press repeated for ' + what, { stops: true, backend,
+    setup: (_, held) => { held.loses = 'POST'; if (backend.connected) held.backend.end('codex', 'You were signed out at ChatGPT.') } }, async ({ page, row, press, popup, backend, held, freeze }) => {
+    const saved = await page.locator('[data-connection]').evaluateAll(rows => rows.map(item => item.dataset.connection))
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: /^(?:Reconnect|Connect) ChatGPT$/ })))
+    await expect.poll(() => !!held.late).toBe(true)
+    const { wake } = await freeze()
+    await expect(opened.getByRole('link', { name: 'Copy code and continue' })).toBeVisible({ timeout: 12_000 })
+    assert.equal(held.presses.length, 2)
+    assert.equal(held.presses[1], held.presses[0], 'the repeat is another press')
+    assert.deepEqual(JSON.parse(held.presses[1]), { provider: 'codex', ...(saved[0] && { connection: saved[0] }) })
+    await go(opened)
+    assert.ok(opened.url().includes('/' + JSON.parse(held.lost).id + '?') && !backend.requests.some(line => line.startsWith('DELETE')), 'the repeat began a second sign-in: ' + opened.url())
+    await opened.getByLabel('Code').focus()
+    await opened.keyboard.press('ControlOrMeta+v')
+    await wake()
+    await page.bringToFront()
+    await opened.getByRole('button', { name: 'Approve' }).click()
+    await connected(row('codex'), 'ChatGPT')
+    if (saved[0]) assert.deepEqual(await page.locator('[data-connection]').evaluateAll(rows => rows.map(item => item.dataset.connection)), saved, 'the renewed plan is not the same plan')
   }]),
   // The page behind is closed altogether.
   ...[['claude-subscription', 'Claude'], ['grok', 'Grok']].map(([id, name]) => ['page closed, ' + name, { width: 390, backend: { startMs: 2_000 } }, async ({ page, context, row, press, popup, backend, held }) => {
