@@ -254,10 +254,10 @@ const stayed = async page => assert.equal(await page.evaluate(() => window.gone)
 /** On from our own words to the vendor's page. */
 const go = async opened => { await opened.getByRole('link', { name: /^(?:Continue to|Copy code and continue)/ }).click(); await opened.waitForURL(vendorOrigin + '/**') }
 const shows = 'Claude shows you a code. Copy it and paste it here.', asks = 'ChatGPT asks for it after you sign in.'
-const tiles = page =>page.getByRole('list', { name: 'Connect a plan', exact: true }).getByRole('button')
+const tiles = page => page.locator('li[data-plan] > button')
 const claude = async ({ page, row, press, shot, windowShot, popup, backend, held, askedBy }) => {
-  // Sixteen, and the ones most people have first.
-  assert.deepEqual((await tiles(page).allInnerTexts()).slice(0, 8), ['Claude', 'ChatGPT', 'Kimi Code', 'Grok', 'GLM Coding Plan', 'GitHub Copilot', 'Gemini', 'Cursor'])
+  // Sixteen, all in sight: those with a sign-in first, and in each part the ones most people have.
+  assert.deepEqual((await tiles(page).allInnerTexts()).slice(0, 8), ['Claude', 'ChatGPT', 'Kimi Code', 'Grok', 'GitHub Copilot', 'Gemini', 'OpenRouter', 'GLM Coding Plan'])
   await expect(tiles(page)).toHaveCount(16)
   await shot('1-list')
   const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
@@ -289,7 +289,9 @@ const claude = async ({ page, row, press, shot, windowShot, popup, backend, held
   await connected(row('claude-subscription'), 'Claude')
   await stayed(page)
   assert.ok(Math.abs((await row('claude-subscription').boundingBox()).y - at) < 2, 'the row moved when its plan was connected')
-  await expect(tiles(page)).toHaveCount(15)
+  // Nothing moved up: its tile is there for one more account.
+  await expect(tiles(page)).toHaveCount(16)
+  await expect(tiles(page).first()).toHaveAccessibleName('Add another Claude')
   await expect(row('claude-subscription')).toContainText('Runs Opus, Sonnet, and Haiku')
   await expect(page.getByText('Claude is connected.')).toBeAttached()
   await shot('3-connected')
@@ -696,9 +698,19 @@ const cases = [
     await connected(row('claude-subscription'), 'Claude')
   }],
   ...[1440, 390].map(width => ['only what can be added', { width, theme: width === 390 ? 'dark' : 'light', query: 'adding&bare',
-    backend: { connected: ['codex'], keys: true, says: { 'claude-subscription': { runs: 'Runs your plays. Not chats yet.' }, grok: { note: 'Uses the same limits as the vendor’s own app.' }, 'zai-coding-plan': { keyHint: 'The key under API keys' }, 'kimi-code': { first: { said: 'Your sign-in has ended.', label: 'Sign in again', href: 'https://example.com/' } } } } }, async ({ page, row, press, shot, popup }) => {
-    // Connected already, so it is not in the list. It is there as another account.
-    await expect(row('codex')).toHaveCount(0)
+    backend: { connected: ['codex'], keys: true, off: 'Not here yet', says: { 'claude-subscription': { runs: 'Runs your plays. Not chats yet.' }, grok: { note: 'Uses the same limits as the vendor’s own app.' }, 'zai-coding-plan': { keyHint: 'The key under API keys' }, 'kimi-code': { first: { said: 'Your sign-in has ended.', label: 'Sign in again', href: 'https://example.com/' } } } } }, async ({ page, row, press, shot, popup }) => {
+    // Connected already, so it is there as another account. What can't be connected here is named, with the reason, and can't be pressed.
+    const more = page.getByRole('list', { name: 'Sign in' }).getByRole('button', { name: 'Add another ChatGPT' })
+    await expect(more).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Not here yet' }).getByRole('listitem')).toHaveText(['Mystery Plan'])
+    await expect(page.getByRole('list', { name: 'Not here yet' }).getByRole('button')).toHaveCount(0)
+    const find = page.getByRole('textbox', { name: 'Find a plan or key' })
+    await find.fill('deep')
+    await expect(tiles(page)).toHaveText(['DeepSeek', 'DeepSeek'])
+    await find.fill('nobody')
+    await expect(page.getByText('Nothing here is called “nobody”.')).toBeVisible()
+    await find.press('Escape')
+    await expect(find).toHaveValue('')
     await expect(page.getByRole('button', { name: /^Disconnect/ })).toHaveCount(0)
     await expect(row('kimi-code').getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', 'https://example.com/')
     // What a plan can't do here is known before the press, to an eye and to a screen reader, and stays while it is connected.
@@ -732,8 +744,7 @@ const cases = [
     await expect(page.getByRole('tooltip')).toHaveCount(0)
     await press(row('zai-coding-plan').getByRole('button', { name: 'Connect GLM Coding Plan' }))
     await expect(row('zai-coding-plan')).toContainText('The key under API keys. Copy it.')
-    await press(page.getByRole('button', { name: 'Add another account' }))
-    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    const opened = await popup(() => press(more))
     await approve(opened)
     await expect(row('codex')).toContainText('Connected', { timeout: 15_000 })
     await expect(row('codex').getByRole('button')).toHaveCount(0)
@@ -743,9 +754,7 @@ const cases = [
     assert.notEqual(await page.title(), 'Added plan_0001')
     await expect(page.getByText('Added.', { exact: true })).toBeVisible()
     // Then its row goes, and one more can be added.
-    await expect(row('codex')).toHaveCount(0)
-    await press(page.getByRole('button', { name: 'Add another account' }))
-    await expect(page.getByRole('list', { name: 'Add another account' }).getByRole('button', { name: 'Connect ChatGPT' })).toBeVisible()
+    await expect(more).toBeVisible()
   }]),
   // A page whose own list shows what is connected. Each plan stands in one place at every moment, and nothing is left between two.
   ...[1440, 390].map(width => ['another list shows it', { width, theme: width === 390 ? 'dark' : 'light', query: 'adding&bare&listed' }, async ({ page, row, press, shot, popup }) => {
@@ -789,7 +798,7 @@ const cases = [
     const ids = () => page.locator('[data-connection]').evaluateAll(rows => rows.map(item => item.dataset.connection)), saved = await ids()
     const mine = page.locator(`[data-connection="${saved[2]}"]`), other = page.locator(`[data-connection="${saved[1]}"]`)
     await expect(mine).toContainText('You were signed out at ChatGPT.')
-    await expect(tiles(page).filter({ hasText: 'ChatGPT' })).toHaveCount(0)
+    await expect(tiles(page).filter({ hasText: 'ChatGPT' })).toHaveAccessibleName('Add another ChatGPT')
     await shot('1-stopped')
     const opened = await popup(() => press(mine.getByRole('button', { name: 'Reconnect ChatGPT' })))
     await expect(mine).toContainText('asks for')
@@ -876,7 +885,7 @@ const cases = [
     await shot('row')
   }],
   ['a double click', {}, async ({ page, row, popup, backend }) => {
-    // On the third line: the row above moves another tile under the pointer before the second half of the press.
+    // On the second line: the row above moves another tile under the pointer before the second half of the press.
     const tile = await row('gemini').getByRole('button', { name: 'Connect Gemini' }).boundingBox(), at = [tile.x + tile.width / 2, tile.y + tile.height / 2]
     await popup(() => page.mouse.click(...at))
     await expect(page.locator('[data-active=true]')).toHaveCount(1)
@@ -888,7 +897,6 @@ const cases = [
     await expect(page.locator('[data-active=true]')).toHaveCount(1)
   }],
   ['a key needs no consent', { backend: { consent: true, keys: true } }, async ({ page, context, row, press }) => {
-    await press(page.getByRole('button', { name: 'Use an API key' }))
     await press(row('key/openai').getByRole('button', { name: 'Connect OpenAI' }))
     await expect(row('key/openai')).toContainText('Copy your OpenAI key.')
     assert.equal(context.pages().length, 1, 'a window opened for an API key')
@@ -1023,7 +1031,6 @@ const cases = [
     await connected(row('zai-coding-plan'), 'GLM Coding Plan')
   }],
   ['keys', { width: 390, backend: { keys: true } }, async ({ page, row, press, shot }) => {
-    await press(page.getByRole('button', { name: 'Use an API key' }))
     await press(row('key/openai').getByRole('button', { name: 'Connect OpenAI' }))
     await expect(row('key/openai')).toContainText('Copy your OpenAI key.')
     await page.evaluate(() => navigator.clipboard.writeText('short'))
