@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { startTransition, Suspense, useState } from 'react'
+import { createBrowserRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { hasUnsentText, lazyRoute, RouteChunkBoundary, RouteLoading } from './lazy-load-boundary'
 
@@ -56,4 +57,49 @@ it.each([
   await act(() => vi.advanceTimersByTimeAsync(30_000))
   expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(buttons)
   expect(asked.mock.calls.filter(([address]) => address.searchParams.has('__agent_app_route_reload'))).toHaveLength(loads)
+})
+
+it.each([
+  ['a router that keeps the open page meanwhile', startTransition],
+  ['a router that does not', (change: () => void) => change()],
+])('holds a reload back for words outside the lost page, not for a search on the page before it: %s', async (_, navigate) => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  window.history.replaceState(null, '', '/deals?q=checkout')
+  const asked = vi.fn(async (address: URL) => new Response(null, { status: address.pathname === '/next.js' ? 404 : 503 }))
+  vi.stubGlobal('fetch', asked)
+  const reloads = () => asked.mock.calls.filter(([address]) => address.searchParams.has('__agent_app_route_reload')).length
+  let go = (_: boolean) => {}
+  function App({ message }: { message: string }) {
+    const [Next] = useState(() => lazyRoute<object>(async () => {
+      throw new TypeError(`Failed to fetch dynamically imported module: ${window.location.origin}/next.js`)
+    }))
+    const [next, setNext] = useState(false)
+    go = setNext
+    return <><textarea defaultValue={message} /><RouteChunkBoundary autoReloadOnChunkError={() => !hasUnsentText()}>
+      <Suspense fallback={<RouteLoading />}>{next ? <Next /> : <input type="search" defaultValue="checkout" />}</Suspense>
+    </RouteChunkBoundary></>
+  }
+  for (const [message, count] of [['', 1], ['Half a sentence', 0]] as const) {
+    asked.mockClear()
+    window.history.replaceState(null, '', '/deals?q=checkout')
+    const { unmount } = render(<App message={message} />)
+    await act(async () => {
+      window.history.replaceState(null, '', '/next')
+      navigate(() => go(true))
+    })
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(reloads()).toBe(count)
+    unmount()
+  }
+})
+
+it('takes its mark out of the address before a router reads it', async () => {
+  window.history.replaceState({ open: 'notes' }, '', '/deals?q=1&__agent_app_route_reload=x#top')
+  vi.resetModules()
+  await import('./lazy-load-boundary')
+  const router = createBrowserRouter([{ path: '*', element: null }])
+  expect(router.state.location).toMatchObject({ pathname: '/deals', search: '?q=1', hash: '#top' })
+  expect(window.history.state).toMatchObject({ open: 'notes' })
+  router.dispose()
 })
