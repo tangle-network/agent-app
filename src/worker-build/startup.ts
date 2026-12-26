@@ -80,10 +80,12 @@ export function startupRecovery(options: StartupRecoveryOptions = {}): Plugin {
 
 function openingStyles(rootId: string) {
   return `#${rootId}:not(:empty) ~ #agent-app-opening:not([data-shown]) { display:none }
-#agent-app-opening { position:fixed; inset:0; display:grid; place-content:center; justify-items:center;
+#agent-app-opening { animation:agent-app-opening .6s step-end; position:fixed; inset:0; display:grid; place-content:center; justify-items:center;
   gap:1rem; padding:1rem; font:500 1rem/1.5 var(--font-sans,system-ui,sans-serif); text-align:center;
   color:hsl(var(--foreground,0 0% 15%)); background:hsl(var(--background,0 0% 100%)) }
-#agent-app-opening[data-shown=beside] { inset:auto 0 0; grid-auto-flow:column; align-items:center;
+/* A page that opens at once shows no notice on the way. */
+@keyframes agent-app-opening { from { visibility:hidden } }
+#agent-app-opening[data-shown=beside] { animation:none; inset:auto 0 0; grid-auto-flow:column; align-items:center;
   border-top:1px solid hsl(var(--border,0 0% 85%)) }
 #agent-app-opening p { margin:0 }
 #agent-app-retry { min-height:3rem; display:grid; place-items:center }
