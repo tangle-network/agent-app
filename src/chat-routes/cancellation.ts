@@ -26,6 +26,8 @@ export interface ChatTurnCancelSource {
   session(id: string): {
     interrupt(input: { executionId: string }): Promise<{ cancelled: boolean }>
     status(): Promise<{ id: string; status?: string; activeExecutionId?: string | null } | null>
+    /** The computer's record of every execution of this session. With it, a Stop is confirmed by its own execution only. */
+    runs?(): Promise<ReadonlyArray<{ executionId: string; status: string }>>
   }
 }
 
@@ -76,11 +78,16 @@ const stateChanged = () => Response.json({
 }, { status: 409 })
 const success = (sandboxInterrupted: boolean) => Response.json({ succeeded: true, sandboxInterrupted })
 
-/** Interrupt one exact execution and see that it no longer runs: it was cancelled, its session has ended, or the session
- * runs another. True when this call cancelled it. Throws while nothing confirms that it stopped, as when the computer has
- * not taken the turn up yet. */
+/** Interrupt one exact execution and see that it no longer runs. True when this call cancelled it. Throws while nothing
+ * confirms that it stopped, as when the computer has not taken the turn up yet: its session then still shows the turn before
+ * it, ended, which is no word about this one. Without `runs`, that session's state is all there is to go by. */
 export async function stopNativeExecution(session: ReturnType<ChatTurnCancelSource['session']>, sessionId: string, executionId: string): Promise<boolean> {
   if ((await session.interrupt({ executionId })).cancelled) return true
+  if (session.runs) {
+    const run = (await session.runs()).find(item => item.executionId === executionId)
+    if (!run || run.status === 'active') throw new Error('The targeted native execution has not been confirmed stopped')
+    return false
+  }
   const current = await session.status()
   const anotherExecution = typeof current?.activeExecutionId === 'string'
     && current.activeExecutionId.length > 0 && current.activeExecutionId !== executionId
