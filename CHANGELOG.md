@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.257
+
+- Write down what the construction app taught every agent app (#1905)
+
 ## 4.0.256
 
 - Open a page again by itself after a release in more cases (#1903)
