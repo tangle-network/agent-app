@@ -96,6 +96,7 @@ const startup = String.raw`(function () {
   const listeners = new AbortController()
   const signal = listeners.signal
   let failed = false
+  let gone = false
   let opened = false
   let show = () => {}
   const tries = new Map()
@@ -116,7 +117,10 @@ const startup = String.raw`(function () {
     if (!gap) return giveUp(tag)
     if (!tried) {
       const answer = await fetch(address, { method: 'HEAD', cache: 'no-store' }).catch(() => null)
-      if (answer && (answer.status === 404 || answer.status === 410 || (answer.ok && /text\/html/.test(answer.headers.get('content-type'))))) return giveUp(tag)
+      if (answer && (answer.status === 404 || answer.status === 410 || (answer.ok && /text\/html/.test(answer.headers.get('content-type'))))) {
+        gone = true
+        return giveUp(tag)
+      }
     }
     // The page has opened, so its script is here.
     if (signal.aborted && tag instanceof HTMLScriptElement) return
@@ -210,7 +214,7 @@ const startup = String.raw`(function () {
     function reserveRetry() {
       const [hash, query] = location.hash.split('?')
       const fields = Array.from(new URLSearchParams(query).keys())
-      if (!failed || !navigator.onLine || address !== location.href || location.search ||
+      if (!gone || !navigator.onLine || address !== location.href || location.search ||
           !data.routes.split(' ').includes(location.pathname + hash) ||
           fields.some(name => /auth|token|code|state|invite|guest|pilot|callback|redirect|form|post/i.test(name)) ||
           document.querySelector('form,input,textarea,[contenteditable]')) return false

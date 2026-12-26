@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 
-// Exercise the browser's real failing module path. Do not intercept the
+// Exercise the browser's real failing module path: a release that removed the file the page names. Do not intercept the
 // document, provide a replacement module, or manufacture a signed-in session.
 export async function proveStartup(page, origin, evidence) {
   const documents = []
@@ -11,8 +11,8 @@ export async function proveStartup(page, origin, evidence) {
   const entry = url => url.origin === origin && /^\/assets\/index-[\w-]+\.js$/.test(url.pathname)
   let drops = 0
   const outage = route => {
-    drops++
-    return route.abort('failed')
+    if (route.request().method() === 'GET') drops++
+    return route.fulfill({ status: 404, body: 'Not found' })
   }
   page.on('request', visits)
   await page.route(entry, outage)
@@ -22,7 +22,7 @@ export async function proveStartup(page, origin, evidence) {
     await retry.waitFor()
     const path = ['GET', origin + '/']
     await page.screenshot({ path: join(evidence, 'workspace-startup-retry.png') })
-    assert.equal(drops, 2, 'Retry the failed entry once before offering manual recovery')
+    assert.equal(drops, 2, 'Open the page afresh once before offering manual recovery')
     assert.deepEqual(documents, [path, path])
     await page.unroute(entry, outage)
     await retry.click()
