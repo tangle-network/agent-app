@@ -1,5 +1,29 @@
 # Changelog
 
+## 4.0.243
+
+- Say when a plan's sign-in takes long, and offer to try again (#1881)
+
+## 4.0.242
+
+- Accept sandbox-ui 13 (#1875)
+
+## 4.0.241
+
+- fix: keep four assistant helpers inside their files (#1882)
+
+## 4.0.240
+
+- Use brand's button violet for main buttons, and grey card edges (#1869)
+
+## 4.0.239
+
+- Mark what waits for approval with the raised hand instead of amber (#1868)
+
+## 4.0.238
+
+- test: check a turn outlives its browser in seconds, not 40 (#1879)
+
 ## 4.0.237
 
 - Show chat list times on the reader's own clock (#1877)

@@ -222,10 +222,11 @@ thread rail would obscure their primary job.
 
 ## Files and companion tools
 
-Use `WorkspaceFilesPane` from `@tangle-network/sandbox-ui/workspace` for the Files slot.
-It owns the compact tree, preview header, Back navigation, and focus return.
-Supply authorized paths or a file tree, selection callbacks, and the selected file's rendered content.
-This component requires sandbox-ui 0.120 or later; storage, permissions, loading, and error states remain product-owned.
+Use `FileBrowser` from `@tangle-network/ui/files` for the Files slot.
+It owns the tree, tabs, search, Back navigation, and a reader for each kind of file.
+Supply a `source` that lists and reads only what the signed-in person may see; it throws a `FileError` to say why a file cannot be read.
+`readers` draws a kind of file your way, `actions` holds your buttons, and `marks` says what happened to each file.
+Storage and permissions remain product-owned.
 
 
 Use `AgentWorkspaceCompanion` for tools beside the conversation.

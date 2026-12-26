@@ -1,28 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react'
 import { useMemo, useState } from 'react'
-import { WorkspaceFilesPane } from '@tangle-network/sandbox-ui/workspace'
+import { FileBrowser, memorySource } from '@tangle-network/ui/files'
 import { AgentWorkspaceCompanion, type AgentWorkspaceCompanionTools } from '../../workspace-react'
 
-const documents: Record<string, string> = {
+const documents = memorySource('storybook-companion', {
   'campaigns/developer-invitation.md': 'A single API for your next inference experiment.\n\nConnect your first provider, run a real request, and compare a second provider with the same call shape.',
   'research/customer-questions.md': 'Which providers do you use today?\nWhat is difficult to compare?\nWhat would make your first session worthwhile?',
-}
+})
 function FilesPane() {
-  const [selected, setSelected] = useState<string>()
-  return (
-    <WorkspaceFilesPane
-      paths={Object.keys(documents)}
-      selectedPath={selected}
-      onSelect={(path) => {
-        if (Object.hasOwn(documents, path)) setSelected(path)
-      }}
-      onBack={() => setSelected(undefined)}
-      preview={selected ? {
-        path: selected,
-        content: <article className="p-4 text-sm leading-7"><p className="whitespace-pre-wrap">{documents[selected]}</p></article>,
-      } : undefined}
-    />
-  )
+  return <FileBrowser source={documents} className="h-full" />
 }
 function TerminalPane() {
   const [text, setText] = useState('')

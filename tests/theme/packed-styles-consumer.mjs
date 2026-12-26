@@ -83,7 +83,17 @@ try {
             <div class="dark" id="dark" style="background:hsl(var(--background));color:hsl(var(--foreground));padding:1rem">
               Dark surface
               <div id="dark-warning" style="background:color-mix(in srgb,hsl(var(--warning)) 6%,hsl(var(--card)));color:hsl(var(--warning-strong));padding:8px">Dark approval</div>
-              <div class="light" id="nested" style="background:hsl(var(--background));color:hsl(var(--foreground));padding:1rem">Nested light</div>
+              <button id="dark-action" style="background:hsl(var(--primary));color:hsl(var(--primary-foreground));padding:8px">Dark action</button>
+              <span id="dark-ink" style="color:var(--accent-text)">Dark ink</span>
+              <div class="light" id="nested" style="background:hsl(var(--background));color:hsl(var(--foreground));padding:1rem">Nested light
+                <button id="nested-action" style="background:hsl(var(--primary));color:hsl(var(--primary-foreground));padding:8px">Nested action</button>
+              </div>
+            </div>
+            <span id="button-violet" style="background:var(--btn-primary-bg)">Button violet</span>
+            <p class="prose"><a id="prose-link" href="#default" style="color:var(--tw-prose-links)">A link</a></p>
+            <span id="ink" style="color:var(--accent-text)">Ink</span>
+            <div style="--agent-app-accent-hsl:20 90% 30%;--agent-app-accent-foreground-hsl:0 0% 100%" class="light">
+              <button id="own-action" style="background:hsl(var(--primary))">An app's own accent</button>
             </div>
             <div data-theme="aubergine" id="named" style="color:hsl(var(--primary))">Named accent</div>
             <section class="light" id="accent-scope" data-accent="teal">
@@ -95,13 +105,26 @@ try {
               </section>
             </section>
             <span class="agent-shimmer">Working</span>
+            ${['light', 'dark'].map((mode) => `<div class="${mode}" data-borders="${mode}">
+              <i style="color:hsl(var(--border))"></i>
+              <i style="color:${exported.preset.theme.extend.borderColor.border.replace('<alpha-value>', '1')}"></i>
+              <i style="color:var(--card-edge)"></i>
+            </div>`).join('')}
           </section>
         </main>`
       await page.setContent(html)
       const state = await page.evaluate(() => {
         const style = (id) => getComputedStyle(document.getElementById(id))
         const defaultStyle = style('default')
+        const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')
+        const painted = (element) => {
+          pen.clearRect(0, 0, 1, 1)
+          pen.fillStyle = getComputedStyle(element).color
+          pen.fillRect(0, 0, 1, 1)
+          return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3)
+        }
         return {
+          borders: Object.fromEntries([...document.querySelectorAll('[data-borders]')].map((node) => [node.dataset.borders, [...node.children].map(painted)])),
           defaultBackground: defaultStyle.backgroundColor,
           darkBackground: style('dark').backgroundColor,
           nestedBackground: style('nested').backgroundColor,
@@ -110,6 +133,14 @@ try {
           namedPrimary: style('named').color,
           defaultPrimary: style('action').backgroundColor,
           primaryForeground: style('action').color,
+          buttonViolet: style('button-violet').backgroundColor,
+          nestedPrimary: style('nested-action').backgroundColor,
+          darkPrimary: style('dark-action').backgroundColor,
+          darkPrimaryForeground: style('dark-action').color,
+          darkInk: style('dark-ink').color,
+          ink: style('ink').color,
+          proseLink: style('prose-link').color,
+          ownPrimary: style('own-action').backgroundColor,
           warningText: style('warning').color,
           warningBackground: style('warning').backgroundColor,
           darkWarningText: style('dark-warning').color,
@@ -142,6 +173,15 @@ try {
       assert.notEqual(state.fieldBackground, state.fieldBorder)
       assert.notEqual(state.namedPrimary, state.defaultPrimary)
       assert.ok(contrast(state.primaryForeground, state.defaultPrimary) >= 4.5)
+      assert.equal(state.defaultPrimary, state.buttonViolet, "a light button is Brand's button violet")
+      assert.equal(state.nestedPrimary, state.buttonViolet, 'a light island in a dark page keeps the button violet')
+      assert.equal(state.darkPrimary, state.darkInk, 'a dark button keeps the pale violet')
+      assert.ok(contrast(state.darkPrimaryForeground, state.darkPrimary) >= 4.5)
+      assert.equal(state.proseLink, state.ink, "a link in prose is Brand's accent ink")
+      assert.equal(state.ownPrimary, 'rgb(145, 54, 8)', 'an app that sets its own accent keeps it')
+      for (const [mode, [border, ...edges]] of Object.entries(state.borders))
+        for (const edge of edges)
+          assert.ok(edge.every((value, index) => Math.abs(value - border[index]) <= 2), `${mode}: an edge painted ${edge} instead of Brand's border ${border}`)
       assert.ok(contrast(state.warningText, state.warningBackground) >= 4.5, `warning ${state.warningText} on ${state.warningBackground}`)
       assert.ok(contrast(state.darkWarningText, state.darkWarningBackground) >= 4.5)
       assert.equal(state.scrollWidth, state.viewportWidth)

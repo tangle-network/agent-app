@@ -285,7 +285,7 @@ function describeArguments(proposal: PendingProposal): ProposalView {
  * Summarize a confirmed action's result for the transcript. Best-effort and
  * defensive: the output shape is the tool's return value, which varies by tool.
  */
-export function describeOutcome(name: string, output: unknown): string {
+function describeOutcome(name: string, output: unknown): string {
   const o = asRecord(output);
   switch (name) {
     case "author_workflow":
@@ -332,7 +332,7 @@ export function describeOutcome(name: string, output: unknown): string {
  * and falling back to the not-found/conflict markers. Best-effort and
  * defensive: the shape varies by tool.
  */
-export function describeFailure(output: unknown): string {
+function describeFailure(output: unknown): string {
   const o = asRecord(output);
   const errors = Array.isArray(o.errors) ? o.errors : [];
   const joined = errors

@@ -68,7 +68,7 @@ export function useModelPlans({ endpoint = '/api/model-plans', connectionsPath =
   endpoint?: string; enabled?: boolean; refreshOnFocus?: boolean
   /** Where connections live under the endpoint, for a server that keeps them apart from its sign-ins: "/connections". */
   connectionsPath?: string
-  /** A stable, same-origin app transport can enforce the open workspace on reads and writes. */
+  /** A stable, same-origin app transport can enforce the open workspace on reads and writes. It passes the signal on, which ends a read that hangs. */
   request?: PlanRequest
   /** Reads the document for a server that answers it in parts. Keep it stable. */
   load?: (signal: AbortSignal) => Promise<ModelPlansDocument>

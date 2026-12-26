@@ -291,7 +291,7 @@ function providerOf(slug: string): string {
   return i > 0 ? slug.slice(0, i) : "other";
 }
 
-export function toPickerModels(
+function toPickerModels(
   models: AssistantModels,
   selected: string | null,
 ): CatalogModel[] {
@@ -328,7 +328,7 @@ export function toPickerModels(
  * default is", rather than pinning the default's slug (which would freeze the
  * user to it even after the server default changes). Any other id is stored as-is.
  */
-export function nextModelSelection(
+function nextModelSelection(
   id: string,
   defaultSlug: string | null,
 ): string | null {
