@@ -18,8 +18,9 @@ const { models } = buildCatalog([
   priced('openai/gpt-6.1-sol', 'OpenAI: GPT-6.1 Sol', 'openai', 10, 40, { availability: { status: 'unavailable', reason: 'provider_quota_exhausted' } }),
 ])
 
-/** The person's own Claude plan runs one of them, and the app groups its models itself. */
-const onPlan = models.map(row => row.provider === 'anthropic' ? { ...row, paidBy: 'Your Claude plan' } : row)
+/** The person's own plans run two of them, and the app groups its models itself. */
+const payers: Record<string, string> = { anthropic: 'Your Claude plan', google: 'Your Google AI Ultra plan, work' }
+const onPlan = models.map(row => ({ ...row, paidBy: payers[row.provider] }))
 const planGroups: AgentSessionControlsProps['modelGroups'] = [
   { key: 'now', label: 'Runs now', match: row => ['deepseek', 'zai'].includes(row.provider) }, { key: 'plan', label: 'On your own plan', match: row => !!row.paidBy },
   { key: 'more', label: 'More models', match: row => row.status !== 'unavailable' }, { key: 'refused', label: 'Not available right now', match: () => true },

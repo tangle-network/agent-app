@@ -85,10 +85,10 @@ export function formatModelPrice(model: Pick<CatalogModel, 'pricing' | 'outputPr
   return formatPrice(model.pricing?.prompt)
 }
 
-/** Where a row's price stands: who pays when the balance doesn't, else both numbers of a model paid by the token, or a
- *  media model's price in its own unit. */
+/** The price a row shows: both numbers of a model paid by the token, or a media model's price in its own unit. None
+ *  when the person's own plan pays. */
 function rowPrice(row: CatalogModel): string | ChoicePrice | undefined {
-  if (row.paidBy) return row.paidBy
+  if (row.paidBy) return undefined
   const read = Number(row.pricing?.prompt), write = Number(row.pricing?.completion)
   if (row.outputPrice || !(read > 0)) return formatModelPrice(row)
   return { in: read * 1_000_000, out: write > 0 ? write * 1_000_000 : undefined }
@@ -100,7 +100,7 @@ type Badge = ModelPickerProps['renderProviderBadge']
 function modelChoice(row: CatalogModel, badge?: Badge): ComposerChoice {
   const maker = row.maker ?? row.provider
   const disabled = !isModelAvailable(row)
-  return { value: row.id, label: row.name, provider: maker, makerLabel: maker, icon: badge?.(maker), price: rowPrice(row),
+  return { value: row.id, label: row.name, provider: maker, makerLabel: maker, icon: badge?.(maker), price: rowPrice(row), paidBy: row.paidBy,
     // One line under the name: why a model cannot run, else what it is.
     description: row.statusReason ?? (disabled ? 'Unavailable right now' : row.capability), disabled,
     keywords: [row.provider, row.servedBy, row.capability, row.description].filter(Boolean).join(' ') }

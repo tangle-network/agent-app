@@ -48,7 +48,7 @@ it('keeps a host’s own groups, says whose plan pays in place of a price, and n
     { key: 'more', label: 'More models', match: (row: CatalogModel) => row.status !== 'unavailable' }, { key: 'refused', label: 'Not available right now', match: () => true }]
   render(<ModelPicker value="now" onChange={onChange} groups={groups} models={[
     model({ id: 'refused', name: 'Model refused', featured: true, pricing, status: 'unavailable', statusReason: 'Out of capacity' }),
-    model({ id: 'more', name: 'Model more', featured: true, pricing }), model({ id: 'plan', name: 'Model plan', pricing, paidBy: 'Your Claude plan' }), model({ id: 'now', name: 'Model now' })]} />)
+    model({ id: 'more', name: 'Model more', featured: true, pricing }), model({ id: 'plan', name: 'Model plan', pricing, paidBy: 'Your Claude Max 20x plan' }), model({ id: 'now', name: 'Model now' })]} />)
   fireEvent.click(screen.getByRole('button', { name: 'Model Model now' }))
   expect(screen.getAllByRole('group').map(group => group.getAttribute('aria-label'))).toEqual(groups.map(({ label }) => label))
   expect(names()).toEqual(['Model now', 'Model plan', 'Model more', 'Model refused'])
@@ -56,7 +56,7 @@ it('keeps a host’s own groups, says whose plan pays in place of a price, and n
   expect(refused.textContent).toContain('Out of capacity')
   fireEvent.click(refused)
   expect(onChange).not.toHaveBeenCalled()
-  expect(plan.querySelector('.tc-choice-price')?.textContent).toBe('Your Claude plan')
+  expect(plan.textContent).toContain('Your Claude Max 20x plan')
   expect(plan.textContent).not.toContain('$')
   fireEvent.click(plan)
   expect(onChange).toHaveBeenCalledWith('plan')
