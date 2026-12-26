@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.254
+
+- Know every harness, and say when an answer was cut off or rules do not apply (#1898)
+
 ## 4.0.253
 
 - Give apps the framed sidebar, and say when the chat is still answering (#1880)
