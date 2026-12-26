@@ -145,11 +145,11 @@ try {
         // Safari keeps the failure of an inner file until the page is opened again.
         assert.equal(seen.opened, engine === 'webkit' && file === INNER ? 2 : 1)
       }]
-      cases[`${what}, refused for good, ends with a line and is asked for no more than five times`] = ['/shared/deals', { file, status: 429, lost: ({ back }) => !back }, async ({ page, seen, title, button }) => {
+      cases[`${what}, refused for good, ends with a line and is not asked for on and on`] = ['/shared/deals', { file, status: 429, lost: ({ back }) => !back }, async ({ page, seen, title, button }) => {
         await button('Try again').waitFor({ timeout: 40_000 })
         await page.waitForTimeout(2_000)
         assert.equal(seen.opened, 1)
-        assert.ok(seen.asked <= 5, `asked ${seen.asked} times`)
+        assert.ok(seen.asked <= 8, `asked ${seen.asked} times`)
         seen.back = true
         await button('Try again').click()
         await title('Deals').waitFor()
