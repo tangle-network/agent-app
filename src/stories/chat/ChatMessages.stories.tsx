@@ -575,3 +575,17 @@ export const TwoFailedAnswers: Story = {
     onTryAgain: sendAgain,
   },
 }
+
+/** A reply can carry a warning alongside the text the agent returned. */
+export const TurnWarnings: Story = {
+  args: {
+    messages: [{
+      id: 'partial', role: 'assistant', content: 'The first two samples matched.',
+      segments: segmentsFromParts([
+        { type: 'notice', noticeKind: 'warning', text: 'The rules in your ~/.claude/settings.json are inactive for this session. Look at line 3, column 14.' },
+        { type: 'text', text: 'The first two samples matched.' },
+        { type: 'notice', noticeKind: 'warning', text: 'A step of this answer was cut short, so the answer may be incomplete.' },
+      ]),
+    }],
+  },
+}
