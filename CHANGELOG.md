@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.244
+
+- Open a page whose code was lost on the way, and keep what was typed (#1883)
+
 ## 4.0.243
 
 - Say when a plan's sign-in takes long, and offer to try again (#1881)
