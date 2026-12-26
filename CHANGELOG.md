@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.251
+
+- Stop the reply that was named, find its computer by id, and say when nothing confirms it (#1893)
+
 ## 4.0.250
 
 - Use ui 12.0.65 (#1891)
