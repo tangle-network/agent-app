@@ -207,6 +207,7 @@ describe('a failed turn never shows the person the raw failure reason', () => {
   it.each([
     ['empty_visible_output_retry', 'The model returned no visible answer, so it is trying once more.'],
     ['OPENCODE_STEP_TRUNCATED', 'A step of this answer was cut short, so the answer may be incomplete.'],
+    ['MAX_TOKENS', 'A step of this answer was cut short, so the answer may be incomplete.'],
     ['CODEX_UNEXPECTED_APPROVAL', 'The agent asked for an approval it does not need here, and it was declined.'],
     ['FILE_DENIED', 'The agent was refused access to a file.'],
   ])('shows an allowed %s warning as the sentence written for it, never its own text', async (code, sentence) => {

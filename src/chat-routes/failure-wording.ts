@@ -76,6 +76,7 @@ const LED_CLASSES: ReadonlySet<string> = new Set(['funding', 'balance_low', 'mod
 const WARNING_SENTENCES = new Map<string, string>([
   ['empty_visible_output_retry', 'The model returned no visible answer, so it is trying once more.'],
   ['OPENCODE_STEP_TRUNCATED', 'A step of this answer was cut short, so the answer may be incomplete.'],
+  ['MAX_TOKENS', 'A step of this answer was cut short, so the answer may be incomplete.'],
   ['OPENCODE_PROVIDER_RETRY', SENTENCES.provider_retry],
   ['CODEX_UNEXPECTED_APPROVAL', 'The agent asked for an approval it does not need here, and it was declined.'],
   ['CODEX_UNEXPECTED_QUESTION', 'The agent asked a question it cannot ask here, and it was declined.'],
