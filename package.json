@@ -425,6 +425,11 @@
       "import": "./dist/web-react/confirm-dialog.js",
       "default": "./dist/web-react/confirm-dialog.js"
     },
+    "./web-react/lazy-load-boundary": {
+      "types": "./dist/web-react/lazy-load-boundary.d.ts",
+      "import": "./dist/web-react/lazy-load-boundary.js",
+      "default": "./dist/web-react/lazy-load-boundary.js"
+    },
     "./web-react/terminal": {
       "types": "./dist/web-react/terminal.d.ts",
       "import": "./dist/web-react/terminal.js",

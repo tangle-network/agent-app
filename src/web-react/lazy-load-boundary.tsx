@@ -1,4 +1,4 @@
-import { Component, createElement, lazy, useEffect, useState, type ComponentType, type ReactElement, type ReactNode } from 'react'
+import { Component, createElement, lazy, useEffect, useState, useSyncExternalStore, type ComponentType, type ReactElement, type ReactNode } from 'react'
 
 interface LazyLoadBoundaryProps {
   children: ReactNode
@@ -47,8 +47,11 @@ function isChunkLoadFailure(error: unknown): boolean {
     (typeof candidate.message === 'string' && CHUNK_LOAD_FAILURE.test(candidate.message))
 }
 
+/** `gone`: the site no longer has it. `refused`: the site or the connection would not hand it over. */
+type LostFile = 'gone' | 'refused' | 'unknown'
+
 /** What `lazyRoute` knows about a load it gave up on. */
-const givenUp = new WeakMap<object, { gone: boolean; renew: () => void }>()
+const givenUp = new WeakMap<object, { file: LostFile; renew: () => void }>()
 
 /** Growing, so a site that refuses requests for ten seconds has answered again by the last of them. */
 const GAPS_MS = [1_000, 4_000, 12_000]
@@ -66,34 +69,75 @@ function pause(ms: number): Promise<void> {
   })
 }
 
-/** Whether the file has left the site, as after a release: the site answers 404, or sends its page in the file's place. An
- * import says only that it failed. Safari does not name the file either, and then the answer is no. */
-async function isGone(error: unknown): Promise<boolean> {
+/** Ask the site about the file, for an import says only that it failed. After a release the site answers 404, or sends its page
+ * in the file's place. Safari does not name the file, and then nobody can tell. */
+async function askAbout(error: unknown): Promise<LostFile> {
   const message = String((error as Error).message)
   // Safari's words for a page in a script's place.
-  if (/mime type/i.test(message)) return true
+  if (/mime type/i.test(message)) return 'gone'
   const file = /(?:https?:\/)?\/\S+$/.exec(message)?.[0]
-  if (!file) return false
+  if (!file) return 'unknown'
   const answer = await fetch(new URL(file, window.location.href), { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5_000) })
     .catch(() => null)
-  return !!answer && (answer.status === 404 || answer.status === 410 || (answer.ok && /text\/html/.test(answer.headers.get('content-type') ?? '')))
+  return answer && (answer.status === 404 || answer.status === 410 || (answer.ok && /text\/html/.test(answer.headers.get('content-type') ?? '')))
+    ? 'gone' : 'refused'
+}
+
+/** The pages being asked for again, and the places that can say so. */
+const waits = new Set<{ path: string }>()
+const signs = new Set<object>()
+const fallbacks = new Set<object>()
+const listeners = new Set<() => void>()
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+/** Put `item` in `set` until the returned call. */
+function hold<T>(set: Set<T>, item: T): () => void {
+  const told = () => { for (const listener of listeners) listener() }
+  set.add(item)
+  told()
+  return () => {
+    set.delete(item)
+    told()
+  }
+}
+
+/** A router keeps the open page while the next one loads, and React then shows no fallback. So a page that is asked for again
+ * says so over the open one, once, and only until the reader goes elsewhere. */
+function OpeningSign() {
+  const [me] = useState(() => ({}))
+  useEffect(() => hold(signs, me), [me])
+  const shown = useSyncExternalStore(subscribe, () => !fallbacks.size && signs.values().next().value === me &&
+    Array.from(waits).some(({ path }) => path === window.location.pathname), () => false)
+  return shown
+    ? <p role="status" className="pointer-events-none fixed left-1/2 top-3 z-50 -translate-x-1/2 whitespace-nowrap rounded-full border border-border bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-sm">Still loading…</p>
+    : null
 }
 
 /** Try a load that failed on the way again, a few times. A file that is gone, or code that throws, fails at once. */
 async function patiently<T>(attempt: () => Promise<T>, renew: () => void): Promise<T> {
-  for (let tries = 0; ; tries++) {
-    try {
-      return await attempt()
-    } catch (error) {
-      if (!isChunkLoadFailure(error)) throw error
-      const gone = tries === 0 && await isGone(error)
-      const gap = GAPS_MS[tries]
-      if (gone || gap === undefined) {
-        givenUp.set(error as object, { gone, renew })
-        throw error
+  const wait = { path: window.location.pathname }
+  let over: (() => void) | undefined
+  try {
+    for (let tries = 0; ; tries++) {
+      try {
+        return await attempt()
+      } catch (error) {
+        if (!isChunkLoadFailure(error)) throw error
+        over ??= hold(waits, wait)
+        const gap = GAPS_MS[tries]
+        // Asked again at the end: a release may have come meanwhile.
+        const file = tries === 0 || gap === undefined ? await askAbout(error) : 'refused'
+        if (file === 'gone' || gap === undefined) {
+          givenUp.set(error as object, { file, renew })
+          throw error
+        }
+        await pause(gap)
       }
-      await pause(gap)
     }
+  } finally {
+    over?.()
   }
 }
 
@@ -155,12 +199,14 @@ function RouteLoadFailure({ error, again, autoReloadOnChunkError }: { error: unk
   // Asked on the first render, while the failed route is still in the document with whatever was typed there.
   const [reload] = useState(allows)
   const load = typeof error === 'object' && error !== null ? givenUp.get(error) : undefined
+  const mayReturn = !!load && load.file !== 'gone'
   useEffect(() => {
     // From here on, showing the route again asks for its file again.
     load?.renew()
     if (!isChunkLoadFailure(error)) return
     window.addEventListener('online', again)
-    if (reload) void loadFreshDocument(() => {
+    // A site that refuses one file would be asked for all of them, and a page that works would be gone.
+    if (reload && load?.file !== 'refused') void loadFreshDocument(() => {
       if (!allows()) return false
       try {
         const elapsed = Date.now() - Number(window.sessionStorage.getItem(ROUTE_RELOAD_KEY) ?? 0)
@@ -179,10 +225,10 @@ function RouteLoadFailure({ error, again, autoReloadOnChunkError }: { error: unk
   return (
     <div role="alert" className="rounded-xl border border-border bg-card p-5 text-foreground">
       <p className="font-medium">This page couldn’t load.</p>
-      <p className="mt-1 text-sm text-muted-foreground">{load && !load.gone ? 'Check your connection, then try again.' : 'Reload to try again.'}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{mayReturn ? 'Check your connection, then try again.' : 'Reload to try again.'}</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        {load && !load.gone && <button type="button" className={main} onClick={again}>Try again</button>}
-        <button type="button" className={load && !load.gone ? `${button} border border-border` : main} onClick={() => void loadFreshDocument()}>Reload page</button>
+        {mayReturn && <button type="button" className={main} onClick={again}>Try again</button>}
+        <button type="button" className={mayReturn ? `${button} border border-border` : main} onClick={() => void loadFreshDocument()}>Reload page</button>
       </div>
     </div>
   )
@@ -190,7 +236,8 @@ function RouteLoadFailure({ error, again, autoReloadOnChunkError }: { error: unk
 
 export interface RouteChunkBoundaryProps {
   children: ReactNode
-  /** Enable only where a reload cannot discard unsaved work. A function is asked when the route fails, before it leaves
+  /** Load the page again by itself when its file has left the site, or when nobody can tell. A file that was only refused never
+   * does that. Enable only where a reload cannot discard unsaved work. A function is asked when the route fails, before it leaves
    * the document, and again just before the reload, so it can look for unsent words. Default: false. */
   autoReloadOnChunkError?: boolean | (() => boolean)
   /** Leave every other error to the boundary above, for an app that shows and reports its own crashes. Default: false. */
@@ -199,8 +246,9 @@ export interface RouteChunkBoundaryProps {
   resetKey?: unknown
 }
 
-/** Wrap a lazy route and its Suspense fallback. A route made with `lazyRoute` has already asked again for its file; here the
- * page then loads again by itself where that loses nothing, tries again once the browser is back online, or says what to do. */
+/** Wrap a lazy route and its Suspense fallback. While a route made with `lazyRoute` asks again for its file, a line over the
+ * open page says so. A file that has left the site then loads the page again where that loses nothing. One that was only refused
+ * leaves the page alone, says what to do, and is asked for again once the browser is back online. */
 export function RouteChunkBoundary({ children, autoReloadOnChunkError = false, loadFailuresOnly = false, resetKey }: RouteChunkBoundaryProps) {
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -209,12 +257,15 @@ export function RouteChunkBoundary({ children, autoReloadOnChunkError = false, l
     window.history.replaceState(window.history.state, '', url)
   }, [])
   return (
-    <LazyLoadBoundary resetKey={resetKey} renderFailure={(error, again) => {
-      if (loadFailuresOnly && !isChunkLoadFailure(error)) throw error
-      return <RouteLoadFailure error={error} again={again} autoReloadOnChunkError={autoReloadOnChunkError} />
-    }}>
-      {children}
-    </LazyLoadBoundary>
+    <>
+      <OpeningSign />
+      <LazyLoadBoundary resetKey={resetKey} renderFailure={(error, again) => {
+        if (loadFailuresOnly && !isChunkLoadFailure(error)) throw error
+        return <RouteLoadFailure error={error} again={again} autoReloadOnChunkError={autoReloadOnChunkError} />
+      }}>
+        {children}
+      </LazyLoadBoundary>
+    </>
   )
 }
 
@@ -222,8 +273,12 @@ export function RouteChunkBoundary({ children, autoReloadOnChunkError = false, l
 export function RouteLoading() {
   const [late, setLate] = useState(false)
   useEffect(() => {
+    const over = hold(fallbacks, {})
     const timer = setTimeout(() => setLate(true), 2_000)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      over()
+    }
   }, [])
   return <p role="status" className="p-5 text-sm text-muted-foreground">{late ? 'Still loading…' : null}</p>
 }

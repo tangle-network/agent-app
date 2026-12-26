@@ -28,8 +28,8 @@ it allocates a separate temporary directory and prints that path instead.
 
 The gate then invokes `workspace-browser.mjs` against that generated project.
 The proof starts the real Worker on loopback and applies the real migrations to
-an isolated local D1 directory. Chromium drops the entry module twice. The first
-failure must trigger a single automatic GET. The second must expose a working
+an isolated local D1 directory. Chromium answers 404 for the entry module twice. The
+first must trigger a single automatic GET. The second must expose a working
 retry button. Clicking it must reach the sign-in form on the original route.
 Chromium then signs up through that form,
 creates a thread through the authenticated HTTP route, opens it through History,
