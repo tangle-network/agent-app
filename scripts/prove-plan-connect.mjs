@@ -177,7 +177,8 @@ async function stoppable(held) {
     for await (const chunk of child.stderr) if (/DevTools listening on \S+/.test(said += chunk)) break
     const at = /DevTools listening on (\S+)/.exec(said)?.[1]
     if (at) return browsers.chromium.connectOverCDP(at, { noDefaults: true })
-    if (left === 1) throw new Error('Chrome did not start: ' + said.slice(-400))
+    if (child.exitCode === null && child.signalCode === null) await once(child, 'exit')
+    if (left === 1) throw new Error(`Chrome did not start (${child.signalCode ?? child.exitCode}, ${browsers.chromium.executablePath()}): ` + said.slice(-400))
   }
 }
 
@@ -211,7 +212,7 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
         const text = tile.lastElementChild.firstChild, range = document.createRange()
         return [...text.data.matchAll(/\S+/g)].filter(word => { range.setStart(text, word.index); range.setEnd(text, word.index + word[0].length); return range.getClientRects().length > 1 }).map(([word]) => word)
       })
-      return { broken, edge: list && left(list), starts: list && [document.querySelector('h2'), ...list.querySelectorAll('li[data-plan] > [aria-hidden]:first-child, [role=note], p[aria-hidden], button[aria-expanded]:not([aria-haspopup])')]
+      return { broken, edge: list && left(list), starts: list && [document.querySelector('h2'), ...list.querySelectorAll('li[data-step] > [aria-hidden]:first-child, [role=note], p[aria-hidden], button[aria-expanded]:not([aria-haspopup])')]
         .filter(Boolean).flatMap(item => left(item)).concat(first) }
     })
     assert.deepEqual(drawn.broken, [], 'a name is broken inside a word in ' + label)
@@ -1048,6 +1049,9 @@ const cases = [
     await shot('connected')
   }],
   ['keyboard', { theme: 'dark' }, async ({ page, context, row, popup }) => {
+    // The field to find a plan comes first, then the plans.
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('textbox', { name: 'Find a plan or key' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })).toBeFocused()
     const opened = await popup(() => page.keyboard.press('Enter'))
