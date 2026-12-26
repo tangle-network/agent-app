@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { startTransition, Suspense, useState } from 'react'
 import { afterEach, expect, it } from 'vitest'
-import { hasUnsentText } from './lazy-load-boundary'
+import { hasUnsentText, lazyRoute, RouteChunkBoundary, RouteLoading } from './lazy-load-boundary'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
@@ -13,3 +14,24 @@ it('counts a message as unsent even when the address holds the same words', () =
   rerender(page(''))
   expect(hasUnsentText()).toBe(false)
 })
+
+it('says over the open page that the next one is asked for again', async () => {
+  let refusals = 2
+  const Next = lazyRoute(async () => {
+    if (refusals-- > 0) throw new TypeError('Importing a module script failed.')
+    return () => <p>Next page</p>
+  })
+  let go = () => {}
+  function App() {
+    const [next, setNext] = useState(false)
+    go = () => startTransition(() => setNext(true))
+    return <RouteChunkBoundary><Suspense fallback={<RouteLoading />}>{next ? <Next /> : <p>Open page</p>}</Suspense></RouteChunkBoundary>
+  }
+  render(<App />)
+  expect(screen.queryByRole('status')).toBeNull()
+  await act(async () => go())
+  await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Still loading…'))
+  expect(screen.getByText('Open page')).toBeTruthy()
+  await waitFor(() => expect(screen.getByText('Next page')).toBeTruthy(), { timeout: 12_000 })
+  expect(screen.queryByRole('status')).toBeNull()
+}, 15_000)

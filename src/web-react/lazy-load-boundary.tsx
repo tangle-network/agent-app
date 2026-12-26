@@ -1,4 +1,4 @@
-import { Component, createElement, lazy, useEffect, useState, type ComponentType, type ReactElement, type ReactNode } from 'react'
+import { Component, createElement, lazy, useEffect, useState, useSyncExternalStore, type ComponentType, type ReactElement, type ReactNode } from 'react'
 
 interface LazyLoadBoundaryProps {
   children: ReactNode
@@ -79,21 +79,60 @@ async function isGone(error: unknown): Promise<boolean> {
   return !!answer && (answer.status === 404 || answer.status === 410 || (answer.ok && /text\/html/.test(answer.headers.get('content-type') ?? '')))
 }
 
+/** The pages being asked for again, and the places that can say so. */
+const waits = new Set<{ path: string }>()
+const signs = new Set<object>()
+const fallbacks = new Set<object>()
+const listeners = new Set<() => void>()
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+/** Put `item` in `set` until the returned call. */
+function hold<T>(set: Set<T>, item: T): () => void {
+  const told = () => { for (const listener of listeners) listener() }
+  set.add(item)
+  told()
+  return () => {
+    set.delete(item)
+    told()
+  }
+}
+
+/** A router keeps the open page while the next one loads, and React then shows no fallback. So a page that is asked for again
+ * says so over the open one, once, and only until the reader goes elsewhere. */
+function OpeningSign() {
+  const [me] = useState(() => ({}))
+  useEffect(() => hold(signs, me), [me])
+  const shown = useSyncExternalStore(subscribe, () => !fallbacks.size && signs.values().next().value === me &&
+    Array.from(waits).some(({ path }) => path === window.location.pathname), () => false)
+  return shown
+    ? <p role="status" className="pointer-events-none fixed left-1/2 top-3 z-50 -translate-x-1/2 whitespace-nowrap rounded-full border border-border bg-card px-3 py-1.5 text-sm text-muted-foreground shadow-sm">Still loading…</p>
+    : null
+}
+
 /** Try a load that failed on the way again, a few times. A file that is gone, or code that throws, fails at once. */
 async function patiently<T>(attempt: () => Promise<T>, renew: () => void): Promise<T> {
-  for (let tries = 0; ; tries++) {
-    try {
-      return await attempt()
-    } catch (error) {
-      if (!isChunkLoadFailure(error)) throw error
-      const gone = tries === 0 && await isGone(error)
-      const gap = GAPS_MS[tries]
-      if (gone || gap === undefined) {
-        givenUp.set(error as object, { gone, renew })
-        throw error
+  const wait = { path: window.location.pathname }
+  let over: (() => void) | undefined
+  try {
+    for (let tries = 0; ; tries++) {
+      try {
+        return await attempt()
+      } catch (error) {
+        if (!isChunkLoadFailure(error)) throw error
+        over ??= hold(waits, wait)
+        const gone = tries === 0 && await isGone(error)
+        const gap = GAPS_MS[tries]
+        if (gone || gap === undefined) {
+          givenUp.set(error as object, { gone, renew })
+          throw error
+        }
+        await pause(gap)
       }
-      await pause(gap)
     }
+  } finally {
+    over?.()
   }
 }
 
@@ -199,8 +238,8 @@ export interface RouteChunkBoundaryProps {
   resetKey?: unknown
 }
 
-/** Wrap a lazy route and its Suspense fallback. A route made with `lazyRoute` has already asked again for its file; here the
- * page then loads again by itself where that loses nothing, tries again once the browser is back online, or says what to do. */
+/** Wrap a lazy route and its Suspense fallback. While a route made with `lazyRoute` asks again for its file, a line over the
+ * open page says so. If the file stays away, the page then loads again by itself where that loses nothing, tries again once the browser is back online, or says what to do. */
 export function RouteChunkBoundary({ children, autoReloadOnChunkError = false, loadFailuresOnly = false, resetKey }: RouteChunkBoundaryProps) {
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -209,12 +248,15 @@ export function RouteChunkBoundary({ children, autoReloadOnChunkError = false, l
     window.history.replaceState(window.history.state, '', url)
   }, [])
   return (
-    <LazyLoadBoundary resetKey={resetKey} renderFailure={(error, again) => {
-      if (loadFailuresOnly && !isChunkLoadFailure(error)) throw error
-      return <RouteLoadFailure error={error} again={again} autoReloadOnChunkError={autoReloadOnChunkError} />
-    }}>
-      {children}
-    </LazyLoadBoundary>
+    <>
+      <OpeningSign />
+      <LazyLoadBoundary resetKey={resetKey} renderFailure={(error, again) => {
+        if (loadFailuresOnly && !isChunkLoadFailure(error)) throw error
+        return <RouteLoadFailure error={error} again={again} autoReloadOnChunkError={autoReloadOnChunkError} />
+      }}>
+        {children}
+      </LazyLoadBoundary>
+    </>
   )
 }
 
@@ -222,8 +264,12 @@ export function RouteChunkBoundary({ children, autoReloadOnChunkError = false, l
 export function RouteLoading() {
   const [late, setLate] = useState(false)
   useEffect(() => {
+    const over = hold(fallbacks, {})
     const timer = setTimeout(() => setLate(true), 2_000)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      over()
+    }
   }, [])
   return <p role="status" className="p-5 text-sm text-muted-foreground">{late ? 'Still loading…' : null}</p>
 }
