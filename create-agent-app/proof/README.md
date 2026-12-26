@@ -45,21 +45,7 @@ The `workspace-videos.json` manifest also retains recording paths after a failed
 Keep the Beelink gate receipt and generated-project log alongside these artifacts. Temporary passwords/auth secrets never enter committed
 evidence, and proof-owned processes and local state are removed on exit.
 
-## Recorded review
-
-The same gate also installs a fresh `--intent` app. It runs the emitted
-`journeys/review.mjs` against two local QA accounts with real sessions,
-Worker routes and D1. Only this proof injects [two recorded answers](./review-worker.mjs.in)
-at the sandbox event boundary. That producer stays out of the published
-generator. No model or provider credentials are needed.
-
-The first run stops after the reviewer requests a date. A new process reopens
-the same account records after a Worker restart, resubmits the edited copy,
-approves it, and verifies the downloaded text from a phone-sized browser.
-The reviewer must be unable to open the private thread.
-Inspect `intent/review-proof.json` and `intent/review/` under `VERIFICATION_DIR`
-for the receipts, recordings and timings.
-
+`pnpm record:review` in a generated app films its review on a real site.
 The generated `tests/chat-turn.e2e.test.ts` separately exercises typed parts,
-persistence and replay with an injected producer. Live model execution, decision
+persistence, replay and the second-person review with an injected producer. Live model execution, decision
 quality, sandbox disconnects and hosted deployment need independent proof.
