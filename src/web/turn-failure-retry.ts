@@ -23,6 +23,7 @@ export const FAILURE_SENTENCES = {
   provider_retry: 'The model provider is busy, so the request is being retried.',
   provider_quota: "The model provider's usage limit for this model is used up. Choose another model or wait for the limit "
     + 'to reset, then send again.',
+  session_busy: 'The chat is still answering an earlier message. Send yours again when that answer is done.',
 }
 
 /** A class a person reads in its fixed sentence above. */
@@ -31,6 +32,10 @@ export type FailureSentenceClass = keyof typeof FAILURE_SENTENCES
 /** The Sandbox's typed code for a provider whose usage quota for the turn's model is spent until it resets (agent-container
  *  `runtime-error-codes.ts`; `AgentRunOutcome.resetAt` says when). A short rate limit stays `rate_limit_error`. */
 const PROVIDER_QUOTA_CODE = 'provider_quota_exhausted'
+
+/** The Sandbox's typed code for a message it refused because the session is still answering an earlier one. Sending again
+ *  works once that answer has ended, so this class is no refusal below and keeps Try again. */
+export const SESSION_BUSY_CODE = 'SESSION_BUSY'
 
 /** How a provider wait's sentence opens; its time follows. */
 export const PROVIDER_WAIT_OPENING = 'The model provider asked us to wait.'
