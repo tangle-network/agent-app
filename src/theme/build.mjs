@@ -97,7 +97,10 @@ function adapters(own, inherited = darkValues) {
       result['--primary-foreground'] = 'var(--agent-app-accent-foreground-hsl)'
       continue
     }
-    const value = resolve(defs[key], defs)
+    // On a light scope a solid control takes Brand's button violet; its ink stays --accent-text.
+    // On a dark one the button violet is too dark for the words and icons that share this channel.
+    const role = name === 'accent' && luminance(resolve(defs['--hsl-background'], defs)) > 0.5 ? '--btn-primary-bg' : key
+    const value = resolve(defs[role], defs)
     result[`--agent-app-${name}-hsl`] = channels(value)
     if (name !== 'warning-text') result[`--agent-app-${name}-foreground-hsl`] = foreground(value)
   }
@@ -109,7 +112,7 @@ function adapters(own, inherited = darkValues) {
       return [size, Number.parseFloat(value)]
     }))
     if (!(sizes.lg > 0)) throw new Error('Canonical radius-lg must be positive')
-    result['--agent-app-radius-lg'] = defs['--radius-lg']
+    result['--agent-app-radius-lg'] = resolve(defs['--radius-lg'], defs)
     for (const size of ['sm', 'md', 'xl']) result[`--agent-app-radius-${size}-factor`] = round(sizes[size] / sizes.lg)
   }
   return result

@@ -4,7 +4,7 @@
 
 Source: `src/sandbox/index.ts`
 
-321 exports.
+327 exports.
 
 ### `adaptSandboxStream`
 
@@ -310,6 +310,14 @@ interface ComputerVaultFile
 (db: PrewarmClaimD1Like, options?: D1PrewarmClaimStoreOptions) => FencedPrewarmClaimStore
 ```
 
+### `createD1ReuseStore`
+
+`function` — A store over one D1 table, for a product whose boxes sit idle longer than a cache keeps an entry.
+
+```ts
+(db: ReuseStateD1Like, options?: { table?: string | undefined; }) => ReuseStateStore
+```
+
 ### `createD1WarmLeaseStore`
 
 `function`
@@ -478,6 +486,14 @@ readonly ["sandbox_run", "sandbox_exec"]
 120000
 ```
 
+### `DEFAULT_REUSE_STATE_TABLE`
+
+`const`
+
+```ts
+"sandbox_reuse_state"
+```
+
 ### `DEFAULT_SANDBOX_RESOURCES`
 
 `const` — Define default resource limits and settings for sandbox environments
@@ -584,7 +600,7 @@ interface DriveSandboxTurnOptions
 
 ### `EnsureWorkspaceSandboxOptions`
 
-`interface` — Define options for ensuring a workspace sandbox with provisioning and progress handling
+`interface`
 
 ```ts
 interface EnsureWorkspaceSandboxOptions
@@ -998,6 +1014,14 @@ type PreparedSandboxEnvironment
 (box: SandboxInstance, input: { sessionId: string; importFrom?: string | undefined; backend: TurnBackendConfig; }) => P…
 ```
 
+### `previewWorkspaceSandbox`
+
+`function` — Read the box last used for this workspace, for a caller that may not use it yet: its state, and the egress policy a reuse would check.
+
+```ts
+(shell: SandboxRuntimeConfig, options: Pick<EnsureWorkspaceSandboxOptions, "workspaceId" | "userId" | "trace" | "harnes…
+```
+
 ### `PREWARM_CLAIM_TABLE_DDL`
 
 `const` — Paste into a migration.
@@ -1254,6 +1278,14 @@ interface ResolveSandboxClientCredentialsOptions
 <T>(attempt: () => Promise<T>, options?: SandboxTransientRetryOptions) => Promise<T>
 ```
 
+### `REUSE_STATE_TABLE_DDL`
+
+`const` — Paste into a migration.
+
+```ts
+"CREATE TABLE IF NOT EXISTS sandbox_reuse_state (\n name TEXT PRIMARY KEY,\n state TEXT NOT NULL,\n updated_at INTEGER…
+```
+
 ### `ReuseCacheLike`
 
 `interface` — The slice of a Workers `Cache` this store uses.
@@ -1268,6 +1300,14 @@ interface ReuseCacheLike
 
 ```ts
 interface ReuseChecks
+```
+
+### `ReuseStateD1Like`
+
+`interface` — The slice of a D1 database this store uses; a real `D1Database` satisfies it.
+
+```ts
+interface ReuseStateD1Like
 ```
 
 ### `ReuseStateStore`
@@ -2412,6 +2452,14 @@ interface WorkspaceSandboxOriginalRecoveryOptions
 
 ```ts
 type WorkspaceSandboxOriginalRecoveryResult
+```
+
+### `WorkspaceSandboxPreview`
+
+`interface` — The box last used for a workspace, as `previewWorkspaceSandbox` read it.
+
+```ts
+interface WorkspaceSandboxPreview
 ```
 
 ### `WorkspaceSandboxRecoveryAction`

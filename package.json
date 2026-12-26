@@ -1,6 +1,6 @@
 {
   "name": "@tangle-network/agent-app",
-  "version": "4.0.226",
+  "version": "4.0.251",
   "packageManager": "pnpm@11.28.8",
   "description": "Build agent applications with typed chat, tools, sandboxes, integrations, billing, and evaluation.",
   "keywords": [
@@ -425,6 +425,11 @@
       "import": "./dist/web-react/confirm-dialog.js",
       "default": "./dist/web-react/confirm-dialog.js"
     },
+    "./web-react/lazy-load-boundary": {
+      "types": "./dist/web-react/lazy-load-boundary.d.ts",
+      "import": "./dist/web-react/lazy-load-boundary.js",
+      "default": "./dist/web-react/lazy-load-boundary.js"
+    },
     "./web-react/terminal": {
       "types": "./dist/web-react/terminal.d.ts",
       "import": "./dist/web-react/terminal.js",
@@ -836,13 +841,13 @@
     "@tangle-network/agent-knowledge": "23.0.9",
     "@tangle-network/agent-profile-materialize": "^1.1.233",
     "@tangle-network/agent-runtime": "15.0.0",
-    "@tangle-network/brand": "1.31.36",
+    "@tangle-network/brand": "1.31.44",
     "@tangle-network/browser-agent-driver": "^0.37.0",
     "@tangle-network/hub-sdk": "^1.0.21",
     "@tangle-network/sandbox": "1.0.812",
-    "@tangle-network/sandbox-ui": "^11.0.46",
+    "@tangle-network/sandbox-ui": "13.0.0",
     "@tangle-network/tcloud": "^1.0.4",
-    "@tangle-network/ui": "12.0.47",
+    "@tangle-network/ui": "12.0.65",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
@@ -908,13 +913,13 @@
     "@tangle-network/agent-knowledge": "^23.0.0",
     "@tangle-network/agent-profile-materialize": "^1.0.0",
     "@tangle-network/agent-runtime": "^1.0.0 || ^2.0.0 || ^3.0.0 || ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0 || ^13.0.1 || ^15.0.0",
-    "@tangle-network/brand": "^1.31.36",
+    "@tangle-network/brand": "^1.31.44",
     "@tangle-network/browser-agent-driver": ">=0.36.1 <0.38.0",
     "@tangle-network/hub-sdk": "^1.0.6",
     "@tangle-network/sandbox": "^1.0.616",
-    "@tangle-network/sandbox-ui": "^1.1.10 || ^2.0.11 || ^7.0.5 || ^8.0.4 || ^9.0.0 || ^11.0.0 || ^12.0.0",
+    "@tangle-network/sandbox-ui": "^1.1.10 || ^2.0.11 || ^7.0.5 || ^8.0.4 || ^9.0.0 || ^11.0.0 || ^12.0.0 || ^13.0.0",
     "@tangle-network/tcloud": "^0.5.2 || >=0.8.1 <0.9.0 || ^1.0.0",
-    "@tangle-network/ui": "^12.0.47",
+    "@tangle-network/ui": "^12.0.65",
     "@tiptap/core": ">=3.28.0 <4.0.0",
     "@tiptap/extension-mention": ">=3.28.0 <4.0.0",
     "@tiptap/pm": ">=3.28.0 <4.0.0",
@@ -1043,7 +1048,7 @@
   "dependencies": {
     "@tangle-network/agent-core": "^1.0.1",
     "@tangle-network/agent-trace-contract": "^2.2.0",
-    "@tangle-network/charts": "^4.0.65",
+    "@tangle-network/charts": "^4.0.72",
     "proper-lockfile": "4.1.2"
   }
 }

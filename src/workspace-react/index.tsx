@@ -1,6 +1,6 @@
 import { RailExpandable, SidebarProvider, useSidebar, type SidebarLayoutNavItem, type SidebarLayoutProps } from '@tangle-network/sandbox-ui/dashboard'
 import { ChatSidebar, type ChatSidebarProps, type ChatSidebarEntry } from '@tangle-network/ui/chat'
-import { useLiveTime } from '@tangle-network/ui/hooks'
+import { useLiveTime, useLocalTime } from '@tangle-network/ui/hooks'
 import { Ellipsis, ExternalLink, MessagesSquare } from 'lucide-react'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 
@@ -218,6 +218,7 @@ export function AgentWorkspaceLayout({
   ...sidebarProps
 }: AgentWorkspaceLayoutProps) {
   const prewarmHandle = useWorkspacePrewarm(prewarm ?? { url: null })
+  const localTime = useLocalTime()
   const sessionNav = sessions
     ? (() => {
         const composed = composeSidebarSessions({
@@ -248,6 +249,7 @@ export function AgentWorkspaceLayout({
           prefetch: sessions.prefetch,
           defaultOpen: sessions.defaultOpen,
           presentation: sessions.presentation,
+          localTime,
         })
       })()
     : undefined

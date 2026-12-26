@@ -33,6 +33,9 @@ export interface AssistantPanelToggleProps {
   open?: boolean;
   /** Override the launcher's toggle (the panel header passes its `onClose`). */
   onToggle?: () => void;
+  /** Called when a pointer or the keyboard focus reaches the control, before it
+   *  is used: the moment to load what it opens. */
+  onPoint?: () => void;
   /** Words on the control, so it says what it opens. A verb the name can finish:
    *  "Ask" is read out as "Ask the assistant". Without it the control is the
    *  panel glyph alone. */
@@ -45,6 +48,7 @@ export interface AssistantPanelToggleProps {
 export function AssistantPanelToggle({
   open: openOverride,
   onToggle,
+  onPoint,
   label: words,
   className,
   style,
@@ -66,6 +70,8 @@ export function AssistantPanelToggle({
       ref={buttonRef}
       type="button"
       onClick={() => toggleAssistant?.()}
+      onPointerEnter={onPoint}
+      onFocus={onPoint}
       aria-label={label}
       aria-expanded={open}
       // Only while the panel exists: an id reference to nothing fails a11y checks.

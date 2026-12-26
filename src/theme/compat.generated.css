@@ -1,5 +1,5 @@
 /* GENERATED from @tangle-network/brand/styles/legacy-light.css
- * SHA-256: e9d9635ececc290f7a6923e38094a08de3ccce2deb52478e0deb3b8c9ad4b17b
+ * SHA-256: 401d9a76c9271b5bde556d71420c0be74228607264d9c74de8d38b90ec357dc7
  * Run node src/theme/build.mjs --write; do not edit colors or ratios here. */
 :where(:root),
 [data-sandbox-ui],
@@ -52,11 +52,13 @@
     --agent-app-danger-hsl: 358.5 74.0741% 89.4118%;
     --agent-app-danger-foreground-hsl: 0 0% 0%;
     --agent-app-warning-text-hsl: 33.0612 88.2883% 56.4706%;
-    --agent-app-warning-foreground-hsl: 0 0% 0%;
-    --agent-app-radius-lg: 10px;
-    --agent-app-radius-sm-factor: 0.6;
-    --agent-app-radius-md-factor: 0.8;
-    --agent-app-radius-xl-factor: 1.2
+    --agent-app-warning-foreground-hsl: 0 0% 0%
+}
+:where(:root) {
+    --agent-app-radius-lg: 12px;
+    --agent-app-radius-sm-factor: 0.3333;
+    --agent-app-radius-md-factor: 0.6667;
+    --agent-app-radius-xl-factor: 1
 }
 [data-sandbox-theme="vault"]:where(:not(.dark)),
 [data-sandbox-theme="dawn"]:where(:not(.dark)),
@@ -90,7 +92,7 @@
     --agent-app-tone-cyan-foreground-hsl: 0 0% 100%;
     --agent-app-tone-lime-hsl: 83.8235 59.6491% 22.3529%;
     --agent-app-tone-lime-foreground-hsl: 0 0% 100%;
-    --agent-app-accent-hsl: 246.2264 92.1739% 54.902%;
+    --agent-app-accent-hsl: 245.9504 54.2601% 56.2745%;
     --agent-app-accent-foreground-hsl: 0 0% 100%;
     --agent-app-success-hsl: 159.3548 75.6098% 24.1176%;
     --agent-app-success-foreground-hsl: 0 0% 100%;
@@ -104,7 +106,7 @@
     --agent-app-accent-foreground-hsl: 0 0% 0%
 }
 [data-theme="aubergine-light"] {
-    --agent-app-accent-hsl: 257.9724 92.3404% 53.9216%;
+    --agent-app-accent-hsl: 257.76 54.1126% 54.7059%;
     --agent-app-accent-foreground-hsl: 0 0% 100%
 }
 [data-theme="ink"] {
@@ -118,7 +120,7 @@
     --agent-app-warning-foreground-hsl: 0 0% 0%
 }
 [data-theme="ink-light"] {
-    --agent-app-accent-hsl: 245.625 50.3937% 49.8039%;
+    --agent-app-accent-hsl: 245.9504 54.2601% 56.2745%;
     --agent-app-accent-foreground-hsl: 0 0% 100%;
     --agent-app-success-hsl: 159.1837 75.3846% 25.4902%;
     --agent-app-success-foreground-hsl: 0 0% 100%;
@@ -140,7 +142,7 @@
 }
 [data-theme="desk-light"],
 [data-theme="arena-light"] {
-    --agent-app-accent-hsl: 245.5385 54.1667% 52.9412%;
+    --agent-app-accent-hsl: 245.9504 54.2601% 56.2745%;
     --agent-app-accent-foreground-hsl: 0 0% 100%;
     --agent-app-success-hsl: 154.0206 76.378% 24.902%;
     --agent-app-success-foreground-hsl: 0 0% 100%;
@@ -162,7 +164,7 @@
 }
 [data-theme="lamp-light"],
 [data-theme="super-light"] {
-    --agent-app-accent-hsl: 246.2264 92.1739% 54.902%;
+    --agent-app-accent-hsl: 245.9504 54.2601% 56.2745%;
     --agent-app-accent-foreground-hsl: 0 0% 100%;
     --agent-app-success-hsl: 155.0562 70.0787% 24.902%;
     --agent-app-success-foreground-hsl: 0 0% 100%;
@@ -172,11 +174,11 @@
     --agent-app-warning-foreground-hsl: 0 0% 100%
 }
 [data-theme="tangle-light"] {
-    --agent-app-accent-hsl: 246.2264 92.1739% 54.902%;
+    --agent-app-accent-hsl: 245.9504 54.2601% 56.2745%;
     --agent-app-accent-foreground-hsl: 0 0% 100%
 }
 [data-theme="hospitality"]:where(:not(.dark)) {
-    --agent-app-accent-hsl: 153.2609 92% 19.6078%;
+    --agent-app-accent-hsl: 153 54.0541% 29.0196%;
     --agent-app-accent-foreground-hsl: 0 0% 100%;
     --agent-app-success-hsl: 155.5556 60% 26.4706%;
     --agent-app-success-foreground-hsl: 0 0% 100%;

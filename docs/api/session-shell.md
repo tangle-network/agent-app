@@ -4,7 +4,7 @@
 
 Source: `src/session-shell/index.ts`
 
-62 exports.
+63 exports.
 
 ### `activeSessionIdFromPath`
 
@@ -398,6 +398,14 @@ interface ResolveSessionUnreadOptions
 (session: SessionSummary, untitled?: string) => string
 ```
 
+### `SessionLocalTime`
+
+`type` — Writes a moment on the reader's clock: `useLocalTime()` from `@tangle-network/ui/hooks`.
+
+```ts
+type SessionLocalTime
+```
+
 ### `SessionPage`
 
 `interface` — One fetched page of sessions with an optional continuation cursor.
@@ -451,7 +459,7 @@ interface SessionRowActions
 `function` — Distinguish sessions whose titles look alike in a narrow list.
 
 ```ts
-(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>
+(sessions: readonly SessionSummary[], untitled?: string, localTime?: SessionLocalTime | undefined) => Map<string, strin…
 ```
 
 ### `SessionRowStatus`

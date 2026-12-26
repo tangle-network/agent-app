@@ -146,6 +146,29 @@ export const EachKindOpen: Story = {
   },
 }
 
+const looked = (verb: string, text: string, ...facts: string[]): ToolRenderer => ({
+  icon: <toolGlyphs.FolderSearchGlyph />,
+  summary: () => ({ verb, object: { kind: 'query', text }, meta: facts }),
+})
+const steps: Array<[ToolRenderer, number]> = [
+  [{ icon: <toolGlyphs.PencilGlyph />, summary: () => ({ verb: 'Saved 2 plans', meta: 'no spend' }) }, 0],
+  [looked('Opened', 'What a street gives back after sunset', '1 page'), 0],
+  [looked('Searched the web and the projects for', 'street trees surface temperature after sunset', '1 page', '1 paper', '1 post'), 0],
+  [looked('Searched for', 'tree shade', '12 pages', '4 papers', '3 posts', '2 datasets', '9 projects', '5 people', '1 benchmark', '7 notes'), 9_400],
+  [looked('Searched for', 'how much cooler does a street with mature trees stay between sunset and midnight than the same street without them, measured on the ground', '2 papers', '1 post'), 0],
+]
+
+/** Short and long steps in one size. A dot stands only between two things on the same line, never at its start or end. */
+export const LongSteps: Story = {
+  render: () => (
+    <div className="flex flex-col gap-1 [--transcript-font-size:1.0625rem]">
+      {steps.map(([renderer, ms], i) => (
+        <ActivityRow key={i} calls={registry.resolveTurn([t(`step-${i}`, 'app_step', {}, '', 'done', ms)]).calls} renderer={renderer} ctx={{ turn: [], labels: registry.labels }} />
+      ))}
+    </div>
+  ),
+}
+
 /** A phone-width column: chips shorten, meta stays whole, score reasons sit under their bars. */
 export const Phone: Story = {
   decorators: [(Story) => <div className="mx-auto w-[390px] max-w-full bg-background p-2 text-foreground"><Story /></div>],

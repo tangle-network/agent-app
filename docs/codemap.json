@@ -1671,7 +1671,7 @@
         {
           "name": "AssistantPanelToggle",
           "kind": "function",
-          "signature": "({ open: openOverride, onToggle, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => Element",
+          "signature": "({ open: openOverride, onToggle, onPoint, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => E…",
           "doc": null
         },
         {
@@ -1739,6 +1739,12 @@
           "kind": "function",
           "signature": "(view: AssistantTranscriptView, options?: AssistantTimelineOptions) => AgentTimelineItem[]",
           "doc": "Map the transcript view onto `AgentTimeline` items."
+        },
+        {
+          "name": "CancelResult",
+          "kind": "type",
+          "signature": "type CancelResult",
+          "doc": "Whether the server took a cancel."
         },
         {
           "name": "ChatMessage",
@@ -4695,6 +4701,12 @@
           "doc": "Deliver to one exact Sandbox execution: the session's own run reference for that execution, never another run's."
         },
         {
+          "name": "stopNativeExecution",
+          "kind": "function",
+          "signature": "(session: { interrupt(input: { executionId: string; }): Promise<{ cancelled: boolean; }>; status(): Promise<{ id: strin…",
+          "doc": "Interrupt one exact execution and see that it no longer runs."
+        },
+        {
           "name": "StoredChatAttachments",
           "kind": "interface",
           "signature": "interface StoredChatAttachments",
@@ -4939,6 +4951,12 @@
           "kind": "interface",
           "signature": "interface UploadedChatFile",
           "doc": "One uploaded file, ready for the composer chip and the turn body."
+        },
+        {
+          "name": "USER_STOPPED_ERROR",
+          "kind": "const",
+          "signature": "\"Execution cancelled by the user\"",
+          "doc": "What a turn the person stopped is stored as."
         },
         {
           "name": "validateSandboxMentionPath",
@@ -9707,7 +9725,7 @@
         {
           "name": "HubApprovalPhasePill",
           "kind": "function",
-          "signature": "({ phase, label }: { phase: HubApprovalPhase; label?: string | undefined; }) => Element",
+          "signature": "({ phase, label, wait }: { phase: HubApprovalPhase; label?: string | undefined; wait?: HubApprovalWait | null | undefin…",
           "doc": "A phase as a toned pill: glyph, colour and label."
         },
         {
@@ -16049,6 +16067,12 @@
           "doc": "Server-authorized identities."
         },
         {
+          "name": "NativeCompletionRegistration",
+          "kind": "interface",
+          "signature": "interface NativeCompletionRegistration",
+          "doc": "The registered owner, as the request that registered it uses it."
+        },
+        {
           "name": "nativeCompletionTerminalTrace",
           "kind": "function",
           "signature": "(checkpoint: NativeCompletionCheckpoint, endedAt: number, error?: string | undefined) => TurnTraceSnapshot",
@@ -18980,6 +19004,12 @@
           "doc": "A fenced `PrewarmClaimStore` backed by one D1 table."
         },
         {
+          "name": "createD1ReuseStore",
+          "kind": "function",
+          "signature": "(db: ReuseStateD1Like, options?: { table?: string | undefined; }) => ReuseStateStore",
+          "doc": "A store over one D1 table, for a product whose boxes sit idle longer than a cache keeps an entry."
+        },
+        {
           "name": "createD1WarmLeaseStore",
           "kind": "function",
           "signature": "(db: WarmLeaseD1Like, options?: { table?: string | undefined; }) => WarmLeaseStore",
@@ -19106,6 +19136,12 @@
           "doc": "Default wait for a box to reach `running`."
         },
         {
+          "name": "DEFAULT_REUSE_STATE_TABLE",
+          "kind": "const",
+          "signature": "\"sandbox_reuse_state\"",
+          "doc": null
+        },
+        {
           "name": "DEFAULT_SANDBOX_RESOURCES",
           "kind": "const",
           "signature": "SandboxResourceConfig",
@@ -19187,7 +19223,7 @@
           "name": "EnsureWorkspaceSandboxOptions",
           "kind": "interface",
           "signature": "interface EnsureWorkspaceSandboxOptions",
-          "doc": "Define options for ensuring a workspace sandbox with provisioning and progress handling"
+          "doc": null
         },
         {
           "name": "ENV_TOTAL_MAX_BYTES",
@@ -19496,6 +19532,12 @@
           "doc": "Create the turn's isolated session if needed and prepare the exact backend it will send."
         },
         {
+          "name": "previewWorkspaceSandbox",
+          "kind": "function",
+          "signature": "(shell: SandboxRuntimeConfig, options: Pick<EnsureWorkspaceSandboxOptions, \"workspaceId\" | \"userId\" | \"trace\" | \"harnes…",
+          "doc": "Read the box last used for this workspace, for a caller that may not use it yet: its state, and the egress policy a reuse would check."
+        },
+        {
           "name": "PREWARM_CLAIM_TABLE_DDL",
           "kind": "const",
           "signature": "\"CREATE TABLE IF NOT EXISTS sandbox_prewarm_claims (\\n key TEXT PRIMARY KEY,\\n expires_at INTEGER NOT NULL\\n)\"",
@@ -19688,6 +19730,12 @@
           "doc": "Run `attempt` until it succeeds, it fails with something this policy does not consider transient, or a transient failure outlasts the deadline."
         },
         {
+          "name": "REUSE_STATE_TABLE_DDL",
+          "kind": "const",
+          "signature": "\"CREATE TABLE IF NOT EXISTS sandbox_reuse_state (\\n name TEXT PRIMARY KEY,\\n state TEXT NOT NULL,\\n updated_at INTEGER…",
+          "doc": "Paste into a migration."
+        },
+        {
           "name": "ReuseCacheLike",
           "kind": "interface",
           "signature": "interface ReuseCacheLike",
@@ -19698,6 +19746,12 @@
           "kind": "interface",
           "signature": "interface ReuseChecks",
           "doc": "What isolates share about a running box: its id and the checks a reuse may trust (see `ReuseChecks` in `./index`)."
+        },
+        {
+          "name": "ReuseStateD1Like",
+          "kind": "interface",
+          "signature": "interface ReuseStateD1Like",
+          "doc": "The slice of a D1 database this store uses; a real `D1Database` satisfies it."
         },
         {
           "name": "ReuseStateStore",
@@ -20556,6 +20610,12 @@
           "kind": "type",
           "signature": "type WorkspaceSandboxOriginalRecoveryResult",
           "doc": null
+        },
+        {
+          "name": "WorkspaceSandboxPreview",
+          "kind": "interface",
+          "signature": "interface WorkspaceSandboxPreview",
+          "doc": "The box last used for a workspace, as `previewWorkspaceSandbox` read it."
         },
         {
           "name": "WorkspaceSandboxRecoveryAction",
@@ -22405,6 +22465,12 @@
           "doc": "Display title for a session row — trims, and falls back rather than rendering an empty row the user cannot aim at."
         },
         {
+          "name": "SessionLocalTime",
+          "kind": "type",
+          "signature": "type SessionLocalTime",
+          "doc": "Writes a moment on the reader's clock: `useLocalTime()` from `@tangle-network/ui/hooks`."
+        },
+        {
           "name": "SessionPage",
           "kind": "interface",
           "signature": "interface SessionPage",
@@ -22443,7 +22509,7 @@
         {
           "name": "sessionRowDetails",
           "kind": "function",
-          "signature": "(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>",
+          "signature": "(sessions: readonly SessionSummary[], untitled?: string, localTime?: SessionLocalTime | undefined) => Map<string, strin…",
           "doc": "Distinguish sessions whose titles look alike in a narrow list."
         },
         {
@@ -22581,6 +22647,18 @@
           "doc": "A connection is selected by its opaque ID, never by a provider label."
         },
         {
+          "name": "ConnectPlans",
+          "kind": "function",
+          "signature": "({ plans, apps, errand, adding, only }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocum…",
+          "doc": "The plans, without a card around them: for a dialog, or a page that draws its own."
+        },
+        {
+          "name": "continuePlanWindow",
+          "kind": "function",
+          "signature": "(show: (words: string, code?: string | undefined, again?: (() => void) | undefined) => void) => () => void",
+          "doc": "For the page an app's own consent returns to, inside the small window: waits for the vendor's address from the page behind it, copies the vendor's code when there is one, and goes there."
+        },
+        {
           "name": "DeleteCount",
           "kind": "interface",
           "signature": "interface DeleteCount",
@@ -22665,6 +22743,12 @@
           "doc": null
         },
         {
+          "name": "ModelPlanProvider",
+          "kind": "interface",
+          "signature": "interface ModelPlanProvider",
+          "doc": null
+        },
+        {
           "name": "ModelPlansDocument",
           "kind": "interface",
           "signature": "interface ModelPlansDocument",
@@ -22673,7 +22757,43 @@
         {
           "name": "ModelPlansSection",
           "kind": "function",
-          "signature": "({ plans, computeNotice }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocument | null; s…",
+          "signature": "({ plans, title, computeNotice, apps, errand, choose }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data:…",
+          "doc": "The settings card: every plan, and below them which one conversations use, where the server keeps such a choice."
+        },
+        {
+          "name": "PlanApp",
+          "kind": "interface",
+          "signature": "interface PlanApp",
+          "doc": null
+        },
+        {
+          "name": "PlanApps",
+          "kind": "interface",
+          "signature": "interface PlanApps",
+          "doc": "Which of the person's apps may use a plan."
+        },
+        {
+          "name": "PlanErrand",
+          "kind": "interface",
+          "signature": "interface PlanErrand",
+          "doc": "Why the person came here, when something is waiting for a plan."
+        },
+        {
+          "name": "PlanSignIn",
+          "kind": "interface",
+          "signature": "interface PlanSignIn",
+          "doc": "A vendor's own sign-in, which the server runs in a small sandbox made for that person."
+        },
+        {
+          "name": "PlanSignInNext",
+          "kind": "type",
+          "signature": "type PlanSignInNext",
+          "doc": "What the one button after a problem does: start over, open the vendor again, bring the code again, get a plan, or add credit."
+        },
+        {
+          "name": "PlanSignInState",
+          "kind": "type",
+          "signature": "type PlanSignInState",
           "doc": null
         },
         {
@@ -22805,7 +22925,7 @@
         {
           "name": "useModelPlans",
           "kind": "function",
-          "signature": "({ endpoint, enabled, refreshOnFocus, request }?: { endpoint?: string | undefined; enabled?: boolean | undefined; refre…",
+          "signature": "({ endpoint, connectionsPath, enabled, refreshOnFocus, request, windowRequest, creditHref, load }?: { endpoint?: string…",
           "doc": "A model plan selection belongs to the signed-in account."
         },
         {
@@ -28384,12 +28504,6 @@
           "doc": null
         },
         {
-          "name": "VAULT_TREE_CHILD_PAGE",
-          "kind": "const",
-          "signature": "200",
-          "doc": "Children rendered per folder before a \"Show more\" row."
-        },
-        {
           "name": "VaultArtifactRenderProps",
           "kind": "interface",
           "signature": "interface VaultArtifactRenderProps",
@@ -28488,7 +28602,7 @@
         {
           "name": "VaultTree",
           "kind": "function",
-          "signature": "({ root, selectedPath, activeFolder, onSelect, onFolderToggle, onFolderSelect, storageKey, expandAll, label, status, cl…",
+          "signature": "({ storageKey, ...props }: VaultTreeProps) => Element",
           "doc": null
         },
         {
@@ -31577,6 +31691,12 @@
           "doc": "Secrets must never leave the sidecar answer channel for the visible chat transcript, so a secret-bearing ask cannot be late-answered."
         },
         {
+          "name": "hasUnsentText",
+          "kind": "function",
+          "signature": "() => boolean",
+          "doc": "Whether a reload would lose words a person put on this page and has not sent."
+        },
+        {
           "name": "heredocFiles",
           "kind": "function",
           "signature": "(command: string) => Map<string, string>",
@@ -31947,6 +32067,12 @@
           "kind": "function",
           "signature": "(event: unknown) => event is TurnStepEvent",
           "doc": "True for a {@link TURN_STEP_EVENT} with a numeric step."
+        },
+        {
+          "name": "isUserStopReason",
+          "kind": "function",
+          "signature": "(reason: unknown) => boolean",
+          "doc": "The Sandbox's reason for an execution the person stopped."
         },
         {
           "name": "KeyValueCard",
@@ -33067,14 +33193,20 @@
         {
           "name": "RouteChunkBoundary",
           "kind": "function",
-          "signature": "({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element",
-          "doc": "Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL."
+          "signature": "({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element",
+          "doc": "Wrap a lazy route and its Suspense fallback."
         },
         {
           "name": "RouteChunkBoundaryProps",
           "kind": "interface",
           "signature": "interface RouteChunkBoundaryProps",
           "doc": null
+        },
+        {
+          "name": "RouteLoading",
+          "kind": "function",
+          "signature": "() => Element",
+          "doc": "A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long."
         },
         {
           "name": "RunDrillIn",
@@ -34670,6 +34802,12 @@
       "error": null,
       "exports": [
         {
+          "name": "hasUnsentText",
+          "kind": "function",
+          "signature": "() => boolean",
+          "doc": "Whether a reload would lose words a person put on this page and has not sent."
+        },
+        {
           "name": "LazyLoadBoundary",
           "kind": "class",
           "signature": "class LazyLoadBoundary",
@@ -34696,14 +34834,20 @@
         {
           "name": "RouteChunkBoundary",
           "kind": "function",
-          "signature": "({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element",
-          "doc": "Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL."
+          "signature": "({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element",
+          "doc": "Wrap a lazy route and its Suspense fallback."
         },
         {
           "name": "RouteChunkBoundaryProps",
           "kind": "interface",
           "signature": "interface RouteChunkBoundaryProps",
           "doc": null
+        },
+        {
+          "name": "RouteLoading",
+          "kind": "function",
+          "signature": "() => Element",
+          "doc": "A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long."
         }
       ]
     },

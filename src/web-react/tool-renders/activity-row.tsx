@@ -5,7 +5,7 @@
  *
  * The 22px slot stays centered on the timeline rail. Text and glyphs follow the transcript scale.
  */
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { TRANSCRIPT_TEXT } from '@tangle-network/ui/chat'
 import { Markdown } from '@tangle-network/ui/markdown'
 import { BrainGlyph } from '../control-glyphs'
@@ -65,6 +65,10 @@ function objectsOf(summary: ToolSummary) {
   return summary.object ? (Array.isArray(summary.object) ? summary.object : [summary.object]) : []
 }
 
+/** A dot between two facts: a wide space with the dot painted behind it. Where the line breaks the browser drops the
+ *  space, and the dot with it, so no line starts or ends with one. */
+const DOT = 'bg-[radial-gradient(circle,currentColor_0.08em,transparent_0.12em)] [word-spacing:0.55em]'
+
 /** The collapsed sentence: verb, objects ("A and B", "A and 3 more") and meta. Meta never truncates. */
 export function Sentence({ summary, running, labels = DEFAULT_MASK_LABELS }: { summary: ToolSummary; running?: boolean; labels?: MaskLabels }) {
   const objects = objectsOf(summary)
@@ -72,19 +76,16 @@ export function Sentence({ summary, running, labels = DEFAULT_MASK_LABELS }: { s
   const meta = metaList.filter((m): m is string => typeof m === 'string' && m.length > 0)
   const shown = objects.length > 2 ? objects.slice(0, 1) : objects
   return (
-    // Wraps rather than clipping: on a phone the object moves to a second line whole instead of losing its words.
-    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-0.5">
-      <span className={`min-w-0 [overflow-wrap:anywhere] text-muted-foreground transition-colors group-hover/row:text-foreground ${running ? 'agent-shimmer' : ''}`}>
-        {summary.verb}
-      </span>
+    // Runs as text rather than clipping: on a phone the object moves to a second line whole instead of losing its words.
+    <span className="min-w-0 flex-1 py-0.5 text-muted-foreground [overflow-wrap:anywhere]">
+      <span className={running ? 'agent-shimmer' : 'text-foreground'}>{summary.verb}</span>
       {shown.map((o, i) => (
-        <span key={i} className="flex min-w-0 max-w-full items-center gap-1.5">
-          {i > 0 && <span className="shrink-0 text-muted-foreground">and</span>}
-          <ObjectChip object={o} labels={labels} />
-        </span>
+        <Fragment key={i}>{i > 0 ? ' and ' : ' '}<ObjectChip object={o} labels={labels} /></Fragment>
       ))}
-      {objects.length > 2 && <span className="min-w-0 [overflow-wrap:anywhere] text-muted-foreground">and {objects.length - 1} more</span>}
-      {meta.length > 0 && <span className="min-w-0 [overflow-wrap:anywhere] text-muted-foreground">· {meta.join(' · ')}</span>}
+      {objects.length > 2 && ` and ${objects.length - 1} more`}
+      {meta.map((fact, i) => (
+        <Fragment key={i}><span className={DOT}>{' '}</span><span className="inline-block max-w-full">{fact}</span></Fragment>
+      ))}
     </span>
   )
 }
@@ -120,7 +121,7 @@ export function ActivityRow({ calls, renderer, ctx, className = '', style, defau
         <span className={`${SLOT} ${iconTone}`}>{icon}</span>
         <Sentence summary={summary} running={running} labels={ctx.labels} />
         {elapsed !== undefined && elapsed >= 1000 && (
-          <span className={`shrink-0 font-mono text-xs tabular-nums ${running ? 'text-[var(--accent-text)]' : 'text-muted-foreground'}`}>{formatDuration(elapsed)}</span>
+          <span className={`shrink-0 tabular-nums ${running ? 'text-[var(--accent-text)]' : 'text-muted-foreground'}`}>{formatDuration(elapsed)}</span>
         )}
         <ChevronGlyph className={`size-[1.125em] shrink-0 text-muted-foreground transition-[transform,opacity] ${open ? 'rotate-90 opacity-100' : 'opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 [@media(hover:none)]:opacity-50'}`} />
       </button>
@@ -157,7 +158,7 @@ export function ThinkingRow({ text, startedAt, endedAt, live, renderText }: {
         <div className={ROW}>
           <span className={`${SLOT} text-[var(--accent-text)]`}><BrainGlyph /></span>
           <span className="agent-shimmer flex-1">Thinking</span>
-          {elapsed !== undefined && elapsed >= 1000 && <span className="font-mono text-xs tabular-nums text-[var(--accent-text)]">{formatDuration(elapsed)}</span>}
+          {elapsed !== undefined && elapsed >= 1000 && <span className="shrink-0 tabular-nums text-[var(--accent-text)]">{formatDuration(elapsed)}</span>}
         </div>
         <div
           aria-live="off"

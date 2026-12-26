@@ -4,7 +4,8 @@ const withForeground = (name: string) => ({
   foreground: `hsl(var(--${name}-foreground))`,
 })
 // Full-color tiers need an explicit alpha placeholder for Tailwind v3 /50 users.
-const tier = (token: string) => `color-mix(in oklch, var(${token}) calc(<alpha-value> * 100%), transparent)`
+// Mixed in srgb: in oklch the browser drops a pale grey's hue, and borders came out pink.
+const tier = (token: string) => `color-mix(in srgb, var(${token}) calc(<alpha-value> * 100%), transparent)`
 
 // The dark scopes Brand and tokens.css recognise: the `.dark` class (also how
 // Brand spells its dark named themes, `.dark[data-theme="hospitality"]`) and
@@ -45,12 +46,12 @@ const agentAppPreset = {
       // A field's well and edge are separate Brand roles. Keep border-input
       // on --input while bg-input paints the full-color recessed well.
       backgroundColor: {
-        input: 'color-mix(in oklch, var(--bg-input) calc(<alpha-value> * 100%), transparent)',
+        input: tier('--bg-input'),
       },
       // Approval cards use a light tint; their label needs Brand's stronger
       // warning ink. The solid warning chip keeps its own foreground pairing.
-      // Primary text follows Brand accent ink. Solid controls use the same
-      // generated ink channels with their AA foreground pairing.
+      // Primary text follows Brand accent ink. Solid controls use the generated
+      // accent channels: Brand's button violet on light, the pale ink on dark.
       textColor: {
         primary: {
           DEFAULT: tier('--accent-text'),
@@ -68,7 +69,7 @@ const agentAppPreset = {
         'card-edge': tier('--card-edge'),
         strong: 'hsl(var(--border))',
       },
-      borderRadius: { control: 'var(--radius-sm)', card: 'var(--radius-lg)', surface: 'var(--radius-2xl)' },
+      borderRadius: { control: 'var(--radius-md)', card: 'var(--radius-lg)', surface: 'var(--radius-2xl)' },
       transitionDuration: {
         instant: 'var(--duration-instant)', fast: 'var(--duration-fast)',
         base: 'var(--duration-base)', slow: 'var(--duration-slow)',

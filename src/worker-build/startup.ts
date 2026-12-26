@@ -1,7 +1,7 @@
 import type { HtmlTagDescriptor, Plugin } from 'vite'
 
 export interface StartupRecoveryOptions {
-  /** Empty DOM mount that the application takes over. Defaults to root. */
+  /** DOM mount that the application takes over. Defaults to root. It may arrive with a page to read already in it. */
   rootId?: string
   /** Reuse the app's static status container and its retry slot, by DOM id.
    * Hide the slot with visibility:hidden under html[data-starting].
@@ -9,15 +9,18 @@ export interface StartupRecoveryOptions {
   openingId?: string
   retryId?: string
   /** Exact, read-only entry routes, including any base and hash route.
-   * Only these routes permit one automatic retry of a failed entry script.
+   * Only these routes permit one automatic reload once the entry script cannot be had.
    * Normal query strings always require a manual recovery. Defaults to none. */
   retryRoutes?: readonly string[]
+  /** Write the script and its styles into the page, so a first visit makes no extra request. Only for a site whose
+   * content security policy allows inline scripts and styles. Defaults to two small same-origin files. */
+  inline?: boolean
 }
 
 /** Install a small, independent same-origin loading screen in a Vite HTML build.
  * No changes to the Worker, app entry, CSP, or dependency graph are needed. */
 export function startupRecovery(options: StartupRecoveryOptions = {}): Plugin {
-  const { rootId = 'root', openingId, retryId, retryRoutes = [] } = options
+  const { rootId = 'root', openingId, retryId, retryRoutes = [], inline = false } = options
   if (!!openingId !== !!retryId) throw new Error('Provide both openingId and retryId, or omit both.')
   const panel = openingId ?? 'agent-app-opening'
   const slot = retryId ?? 'agent-app-retry'
@@ -37,23 +40,30 @@ export function startupRecovery(options: StartupRecoveryOptions = {}): Plugin {
       if (!base.startsWith('/') || base.startsWith('//')) throw new Error('Startup needs a same-origin absolute Vite base path.')
     },
     buildStart() {
+      if (inline) return
       this.emitFile({ type: 'asset', fileName: 'agent-app-start.js', source: startup })
       if (!openingId) this.emitFile({ type: 'asset', fileName: 'agent-app-start.css', source: openingStyles(rootId) })
     },
     transformIndexHtml: {
       order: 'post',
-      handler(_html, ctx) {
+      handler(html, ctx) {
+        // A build may hold other pages that this app does not take over.
+        if (!new RegExp(`\\sid=["']?${rootId}["'\\s>]`).test(html)) return []
         const entries = Object.values(ctx.bundle ?? {}).flatMap(chunk =>
           chunk.type === 'chunk' && chunk.isEntry ? [base + chunk.fileName] : [])
-        const tags: HtmlTagDescriptor[] = [{
+        // A browser looks for the character set in the first 1024 bytes only, which the script would fill.
+        const tags: HtmlTagDescriptor[] = inline ? [{ tag: 'meta', injectTo: 'head-prepend', attrs: { charset: 'utf-8' } }] : []
+        tags.push({
           tag: 'script', injectTo: 'head-prepend',
           attrs: {
-            src: base + 'agent-app-start.js', 'data-startup': rootId, 'data-panel': panel, 'data-slot': slot,
+            ...(inline ? {} : { src: base + 'agent-app-start.js' }), 'data-startup': rootId, 'data-panel': panel, 'data-slot': slot,
             'data-routes': retryRoutes.join(' '), 'data-entries': entries.join(' '),
           },
-        }]
+          ...(inline ? { children: startup } : {}),
+        })
         if (!openingId) {
-          tags.push({ tag: 'link', injectTo: 'head-prepend', attrs: { rel: 'stylesheet', href: base + 'agent-app-start.css' } })
+          tags.push(inline ? { tag: 'style', injectTo: 'head-prepend', children: openingStyles(rootId) }
+            : { tag: 'link', injectTo: 'head-prepend', attrs: { rel: 'stylesheet', href: base + 'agent-app-start.css' } })
           tags.push({
             tag: 'div', injectTo: 'body', attrs: { id: panel },
             children: [
@@ -69,10 +79,14 @@ export function startupRecovery(options: StartupRecoveryOptions = {}): Plugin {
 }
 
 function openingStyles(rootId: string) {
-  return `#${rootId}:not(:empty) ~ #agent-app-opening { display:none }
-#agent-app-opening { position:fixed; inset:0; display:grid; place-content:center; justify-items:center;
+  return `#${rootId}:not(:empty) ~ #agent-app-opening:not([data-shown]) { display:none }
+#agent-app-opening { animation:agent-app-opening .6s step-end; position:fixed; inset:0; display:grid; place-content:center; justify-items:center;
   gap:1rem; padding:1rem; font:500 1rem/1.5 var(--font-sans,system-ui,sans-serif); text-align:center;
   color:hsl(var(--foreground,0 0% 15%)); background:hsl(var(--background,0 0% 100%)) }
+/* A page that opens at once shows no notice on the way. */
+@keyframes agent-app-opening { from { visibility:hidden } }
+#agent-app-opening[data-shown=beside] { animation:none; inset:auto 0 0; grid-auto-flow:column; align-items:center;
+  border-top:1px solid hsl(var(--border,0 0% 85%)) }
 #agent-app-opening p { margin:0 }
 #agent-app-retry { min-height:3rem; display:grid; place-items:center }
 html[data-starting] #agent-app-retry { visibility:hidden }
@@ -96,18 +110,65 @@ const startup = String.raw`(function () {
   const listeners = new AbortController()
   const signal = listeners.signal
   let failed = false
+  let ran = false
+  let gone = false
   let opened = false
   let show = () => {}
+  const tries = new Map()
+  // The page's own stylesheets. The ones a later page brings are that page's to ask for again.
+  let styles
+  function giveUp(tag) {
+    if (tag instanceof HTMLLinkElement) return
+    failed = true
+    show()
+  }
+  // A site that refuses for a few seconds, or a connection that drops, answers one of these. A browser fetches a file
+  // that failed again for a new tag. A file that has left the site is not asked for again.
+  async function again(tag) {
+    const address = tag.src || tag.href
+    const tried = tries.get(address) || 0
+    tries.set(address, tried + 1)
+    const gap = [1000, 4000, 12000][tried]
+    if (!gap) return giveUp(tag)
+    if (!tried) {
+      const answer = await fetch(address, { method: 'HEAD', cache: 'no-store' }).catch(() => null)
+      if (answer && (answer.status === 404 || answer.status === 410 || (answer.ok && /text\/html/.test(answer.headers.get('content-type'))))) {
+        gone = true
+        return giveUp(tag)
+      }
+    }
+    // The page has opened, so its script is here.
+    if (signal.aborted && tag instanceof HTMLScriptElement) return
+    const wait = new AbortController()
+    const next = () => {
+      wait.abort()
+      clearTimeout(timer)
+      const copy = document.createElement(tag.localName)
+      for (const { name, value } of tag.attributes) copy.setAttribute(name, value)
+      tag.replaceWith(copy)
+    }
+    const timer = setTimeout(next, gap * (1 + Math.random() / 2))
+    window.addEventListener('online', next, { signal: wait.signal })
+  }
   window.addEventListener('error', event => {
     const tag = event.target
-    if (!(tag instanceof HTMLScriptElement) || tag.type !== 'module' || !tag.src) return
-    const url = new URL(tag.src)
-    if (url.origin !== location.origin || !entries.has(url.pathname)) return
-    failed = true
+    const style = tag instanceof HTMLLinkElement && tag.rel === 'stylesheet'
+    if (!style && !(tag instanceof HTMLScriptElement && tag.type === 'module' && tag.src)) return
+    const url = new URL(tag.src || tag.href)
+    if (url.origin !== location.origin || (style ? styles && !styles.has(tag.href) : signal.aborted || !entries.has(url.pathname))) return
+    again(tag)
+  }, true)
+
+  // A module's load event comes once it has run. It reaches the document, not the window.
+  document.addEventListener('load', event => {
+    const tag = event.target
+    if (!(tag instanceof HTMLScriptElement && tag.src && entries.has(new URL(tag.src).pathname))) return
+    ran = true
     show()
   }, { capture: true, signal })
 
   function ready() {
+    styles = new Set(Array.from(document.querySelectorAll('link[rel=stylesheet]'), link => link.href))
     const root = document.getElementById(data.startup)
     const panel = document.getElementById(data.panel)
     const slot = document.getElementById(data.slot)
@@ -116,10 +177,15 @@ const startup = String.raw`(function () {
       return listeners.abort()
     }
     const status = panel.querySelector('[role=status],p')
-    const mounted = () => root.firstElementChild || root.textContent.trim()
+    // Words for search engines and for readers without scripts are not a page to read.
+    const mounted = () => Array.from(root.childNodes).some(node => node.nodeType === 3 ? node.textContent.trim() :
+      node.nodeType === 1 && !/^(noscript|script|style|template)$/.test(node.localName) && getComputedStyle(node).display !== 'none')
+    // A page that came ready to read is open once its script has run. Until then nothing covers it.
+    const made = !!mounted()
+    const taken = () => opened || (made ? ran : mounted())
     let timer
     const observer = new MutationObserver(records => {
-      if (mounted() || records.some(r => r.target === root && Array.from(r.addedNodes).some(n =>
+      if (taken() || !made && records.some(r => r.target === root && Array.from(r.addedNodes).some(n =>
         n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim())))) return stop()
       if (panel.hasAttribute('data-failed')) show()
     })
@@ -132,7 +198,11 @@ const startup = String.raw`(function () {
       panel.remove()
       try { sessionStorage.removeItem(key) } catch {}
     }
-    if (mounted()) return stop()
+    if (taken()) return stop()
+    if (made) {
+      panel.remove()
+      html.removeAttribute('data-starting')
+    } else panel.dataset.shown = ''
     observer.observe(root, { childList: true })
     observer.observe(panel, { attributes: true, attributeFilter: ['data-failed'] })
 
@@ -144,7 +214,7 @@ const startup = String.raw`(function () {
       button.disabled = !navigator.onLine
     }
     function navigate() {
-      if (opened || mounted()) return
+      if (taken()) return
       const destination = location.href
       if (!navigator.onLine) return connectivity()
       // Force a new GET even for a hash route, without resubmitting a form,
@@ -159,10 +229,14 @@ const startup = String.raw`(function () {
       }
     }
     function offer(slow) {
-      if (opened || mounted()) return
+      if (taken()) return
       clearTimeout(timer)
+      if (made) {
+        panel.dataset.shown = 'beside'
+        document.body.append(panel)
+      }
       if (status && !panel.hasAttribute('data-failed')) {
-        status.textContent = slow ? 'Still opening…' : 'This page couldn’t open.'
+        status.textContent = slow ? 'Still opening…' : made ? 'Some of this page didn’t load.' : 'This page couldn’t open.'
       }
       const button = slot.querySelector('button') || document.createElement('button')
       button.type = 'button'
@@ -176,7 +250,7 @@ const startup = String.raw`(function () {
     function reserveRetry() {
       const [hash, query] = location.hash.split('?')
       const fields = Array.from(new URLSearchParams(query).keys())
-      if (!failed || !navigator.onLine || address !== location.href || location.search ||
+      if (made || !gone || !navigator.onLine || address !== location.href || location.search ||
           !data.routes.split(' ').includes(location.pathname + hash) ||
           fields.some(name => /auth|token|code|state|invite|guest|pilot|callback|redirect|form|post/i.test(name)) ||
           document.querySelector('form,input,textarea,[contenteditable]')) return false
@@ -187,16 +261,17 @@ const startup = String.raw`(function () {
       } catch { return false }
     }
     show = () => {
-      if (opened || mounted()) return
+      if (taken()) return stop()
+      if (!failed && !panel.hasAttribute('data-failed')) return
       if (reserveRetry()) navigate()
       else offer(false)
     }
     window.addEventListener('online', connectivity, { signal })
     window.addEventListener('offline', connectivity, { signal })
-    timer = setTimeout(() => offer(true), 30000)
-    if (failed || panel.hasAttribute('data-failed')) show()
+    if (!made) timer = setTimeout(() => offer(true), 30000)
+    show()
   }
   if (document.readyState === 'loading') document.addEventListener('readystatechange', ready, { once: true })
   else ready()
 })()
-`
+`.replace(/^ *(\/\/.*\n)?/gm, '')

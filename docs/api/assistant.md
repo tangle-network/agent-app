@@ -4,7 +4,7 @@
 
 Source: `src/assistant/index.ts`
 
-72 exports.
+73 exports.
 
 ### `ASSISTANT_PANEL_ID`
 
@@ -171,7 +171,7 @@ interface AssistantPanelProps
 `function`
 
 ```ts
-({ open: openOverride, onToggle, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => Element
+({ open: openOverride, onToggle, onPoint, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => E…
 ```
 
 ### `AssistantPanelToggleProps`
@@ -260,6 +260,14 @@ interface AssistantTranscriptView
 
 ```ts
 (view: AssistantTranscriptView, options?: AssistantTimelineOptions) => AgentTimelineItem[]
+```
+
+### `CancelResult`
+
+`type` — Whether the server took a cancel.
+
+```ts
+type CancelResult
 ```
 
 ### `ChatMessage`

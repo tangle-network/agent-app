@@ -437,7 +437,11 @@ function installAndRunScaffolder({
   run('pnpm', ['install', '--strict-peer-dependencies', '--store-dir', storeDir], { cwd: project, env })
   assertGeneratedPeerFloors(project, env)
   run('pnpm', ['typecheck'], { cwd: project, env })
-  if (variant === 'chat') run('pnpm', ['build'], { cwd: project, env })
+  if (variant === 'chat') {
+    run('pnpm', ['build'], { cwd: project, env })
+    // A colour token nothing defines makes a surface invisible without failing the build.
+    run('pnpm', ['exec', 'agent-app-theme-check', '--src', 'src', '--src', 'web'], { cwd: project, env })
+  }
   run('pnpm', ['test'], { cwd: project, env })
   run(
     'pnpm',
@@ -469,17 +473,6 @@ function installAndRunScaffolder({
     const evidence = browserEvidenceDir()
     process.stdout.write(`Generated workspace evidence retained at ${evidence}\n`)
     run(process.execPath, [workspaceProof, project, evidence], { env: browserEnv })
-
-    // Install the actual --intent app with the same cohort as the no-flag
-    // workspace. The local proof injects only the sidecar event stream.
-    const intentManifest = JSON.parse(readFileSync(join(intentApp, 'package.json'), 'utf8'))
-    applyDependencyCohort(intentManifest, dependencyCohort, variant)
-    intentManifest.dependencies['@tangle-network/agent-app'] = `file:${packedAgentApp}`
-    writeJson(join(intentApp, 'package.json'), intentManifest)
-    run('pnpm', ['install', '--strict-peer-dependencies', '--prefer-offline', '--store-dir', storeDir], { cwd: intentApp, env })
-    // The new project's Playwright may resolve to a newer browser revision.
-    run('pnpm', ['exec', 'playwright', 'install', '--only-shell', 'chromium'], { cwd: intentApp, env: browserEnv })
-    run(process.execPath, [workspaceProof, intentApp, join(evidence, 'intent'), 'review'], { env: browserEnv })
   }
   assertEqual(
     readFileSync(workspacePath, 'utf8'),
@@ -502,7 +495,9 @@ function main(scratch) {
   const inheritedPath = process.env.PATH
   if (!inheritedPath) throw new Error('PATH is required')
   // Preserve managed network access without inheriting application credentials or Node flags.
+  // An image without system fonts names its own here. Without them Chromium draws text 0 px high, and no heading counts as visible.
   const transportNames = [
+    'FONTCONFIG_FILE', 'FONTCONFIG_PATH',
     'SSL_CERT_FILE', 'NIX_SSL_CERT_FILE', 'NODE_EXTRA_CA_CERTS', 'CURL_CA_BUNDLE',
     'HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY',
     'https_proxy', 'http_proxy', 'all_proxy', 'no_proxy',

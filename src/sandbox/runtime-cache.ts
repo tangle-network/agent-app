@@ -25,8 +25,8 @@ const REUSE_CHECKS_MAX = 1_000
 
 const reuseChecks = new Map<string, ReuseChecks>()
 
-/** The running box last used under a box name, so a reuse reads it by id instead of listing every running box. A wrong id costs one read: the box read must carry the name. */
-export const runningBoxIds = new Map<string, string>()
+/** The box last used under a box name, so a reuse reads it by id instead of listing every box. A wrong id costs one read: the box read must carry the name. */
+export const knownBoxIds = new Map<string, string>()
 
 /** Boxes an ensure handed out without an exec probe, because a recent probe of this start had passed. */
 export const trustedBoxes = new WeakSet<SandboxInstance>()
@@ -76,6 +76,11 @@ export function recordCheck(box: SandboxInstance, patch: Omit<Partial<ReuseCheck
     if (oldest === undefined) break
     reuseChecks.delete(oldest)
   }
+}
+
+/** Drop what was checked on a box and keep its id: it stopped, and its resume is checked in full. */
+export function forgetChecks(boxId: string): void {
+  reuseChecks.delete(boxId)
 }
 
 export function forgetBox(boxId: string): void {
@@ -131,22 +136,22 @@ export function getClient(shell: SandboxRuntimeConfig): Sandbox {
 export function resetClientCache(): void {
   _cached = null
   reuseChecks.clear()
-  runningBoxIds.clear()
+  knownBoxIds.clear()
   reuseNames.clear()
   savedShared.clear()
   defaultReuseStore = undefined
   activeReuseStore = null
 }
 
-/** Remember the running box serving a box name, so the next reuse reads it by id. */
-export function rememberRunningBox(name: string, box: SandboxInstance): SandboxInstance {
-  runningBoxIds.delete(name)
-  runningBoxIds.set(name, box.id)
+/** Remember the box serving a box name, so the next reuse reads it by id. */
+export function rememberBox(name: string, box: SandboxInstance): SandboxInstance {
+  knownBoxIds.delete(name)
+  knownBoxIds.set(name, box.id)
   reuseNames.set(box.id, name)
-  while (runningBoxIds.size > REUSE_CHECKS_MAX) {
-    const oldest = runningBoxIds.keys().next().value
+  while (knownBoxIds.size > REUSE_CHECKS_MAX) {
+    const oldest = knownBoxIds.keys().next().value
     if (oldest === undefined) break
-    runningBoxIds.delete(oldest)
+    knownBoxIds.delete(oldest)
   }
   while (reuseNames.size > REUSE_CHECKS_MAX) {
     const oldest = reuseNames.keys().next().value
@@ -156,7 +161,7 @@ export function rememberRunningBox(name: string, box: SandboxInstance): SandboxI
   return box
 }
 
-function boxNameFor(shell: SandboxRuntimeConfig, options: EnsureWorkspaceSandboxOptions): string {
+function boxNameFor(shell: SandboxRuntimeConfig, options: SandboxScope): string {
   const scope: SandboxScope = { workspaceId: options.workspaceId, ...(options.userId ? { userId: options.userId } : {}) }
   return shell.boxKey ? shell.boxKey(scope) : shell.name(options.workspaceId)
 }
@@ -165,7 +170,7 @@ function boxNameFor(shell: SandboxRuntimeConfig, options: EnsureWorkspaceSandbox
 export function hasRecentProbe(shell: SandboxRuntimeConfig, options: EnsureWorkspaceSandboxOptions): boolean {
   const probe = shell.livenessProbe
   if (!probe || options.forceNew) return false
-  const id = runningBoxIds.get(boxNameFor(shell, options))
+  const id = knownBoxIds.get(boxNameFor(shell, options))
   return isRecent(id === undefined ? undefined : reuseChecks.get(id)?.alive, probe.cacheTtlMs ?? TRUSTED_REUSE_TTL_MS)
 }
 
@@ -176,17 +181,17 @@ function reuseStoreOf(shell: SandboxRuntimeConfig): ReuseStateStore | null {
 }
 
 /** Load what another isolate recorded about this workspace's box, unless this isolate already knows it. */
-export async function hydrateReuseState(shell: SandboxRuntimeConfig, options: EnsureWorkspaceSandboxOptions): Promise<void> {
+export async function hydrateReuseState(shell: SandboxRuntimeConfig, options: SandboxScope & { forceNew?: boolean }): Promise<void> {
   if (options.forceNew) return
   const store = reuseStoreOf(shell)
   activeReuseStore = store
   if (!store) return
   const name = boxNameFor(shell, options)
-  if (runningBoxIds.has(name)) return
+  if (knownBoxIds.has(name)) return
   try {
     const shared = await store.load(name)
     if (!shared) return
-    runningBoxIds.set(name, shared.boxId)
+    knownBoxIds.set(name, shared.boxId)
     reuseNames.set(shared.boxId, name)
     reuseChecks.set(shared.boxId, shared.checks)
     savedShared.set(name, JSON.stringify(shared))
@@ -199,9 +204,9 @@ export async function hydrateReuseState(shell: SandboxRuntimeConfig, options: En
 export async function persistReuseState(shell: SandboxRuntimeConfig, box: SandboxInstance): Promise<void> {
   const store = reuseStoreOf(shell)
   const name = reuseNames.get(box.id)
-  const checks = reuseChecks.get(box.id)
-  if (!store || name === undefined || !checks) return
-  const state = { boxId: box.id, checks }
+  if (!store || name === undefined) return
+  // A box that was just created has nothing checked yet. Its id alone saves the next ensure a list.
+  const state = { boxId: box.id, checks: reuseChecks.get(box.id) ?? { identity: boxIdentity(box) } }
   const serialized = JSON.stringify(state)
   if (savedShared.get(name) === serialized) return
   try {

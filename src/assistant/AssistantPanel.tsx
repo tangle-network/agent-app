@@ -12,7 +12,7 @@
  */
 
 import { ComposerModelPicker } from "@tangle-network/ui/chat";
-import { composerModelOptions } from "../web-react/model-picker";
+import { modelChoiceGroups } from "../web-react/model-picker";
 import { focusRing } from "@tangle-network/ui/utils";
 import {
   AlertCircle,
@@ -291,7 +291,7 @@ function providerOf(slug: string): string {
   return i > 0 ? slug.slice(0, i) : "other";
 }
 
-export function toPickerModels(
+function toPickerModels(
   models: AssistantModels,
   selected: string | null,
 ): CatalogModel[] {
@@ -328,7 +328,7 @@ export function toPickerModels(
  * default is", rather than pinning the default's slug (which would freeze the
  * user to it even after the server default changes). Any other id is stored as-is.
  */
-export function nextModelSelection(
+function nextModelSelection(
   id: string,
   defaultSlug: string | null,
 ): string | null {
@@ -669,7 +669,7 @@ function AssistantPanelView({ layout, onClose, toggleRef, shownBalance, formatMo
           trailing={
             pickerModels.length > 0 ? (
               <ComposerModelPicker
-                {...composerModelOptions(pickerModels, pickerValue)}
+                groups={modelChoiceGroups({ models: pickerModels, value: pickerValue })}
                 value={pickerValue}
                 onChange={(id) =>
                   chat.setModel(nextModelSelection(id, models.default))

@@ -2102,7 +2102,7 @@ interface AssistantPanelProps
 `function`
 
 ```ts
-({ open: openOverride, onToggle, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => Element
+({ open: openOverride, onToggle, onPoint, label: words, className, style, buttonRef, }: AssistantPanelToggleProps) => E…
 ```
 
 ### `AssistantPanelToggleProps`
@@ -2191,6 +2191,14 @@ interface AssistantTranscriptView
 
 ```ts
 (view: AssistantTranscriptView, options?: AssistantTimelineOptions) => AgentTimelineItem[]
+```
+
+### `CancelResult`
+
+`type` — Whether the server took a cancel.
+
+```ts
+type CancelResult
 ```
 
 ### `ChatMessage`
@@ -6060,6 +6068,14 @@ type StaleTurnLockSessionProbeResult
 (session: ChatSteerSandboxSession, input: { executionId: string; message: string; interrupt: boolean; operationId: stri…
 ```
 
+### `stopNativeExecution`
+
+`function` — Interrupt one exact execution and see that it no longer runs.
+
+```ts
+(session: { interrupt(input: { executionId: string; }): Promise<{ cancelled: boolean; }>; status(): Promise<{ id: strin…
+```
+
 ### `StoredChatAttachments`
 
 `interface` — Scoped stored bytes behind the existing chat attachment reader and writer ports.
@@ -6386,6 +6402,14 @@ type UploadAuthorization
 
 ```ts
 interface UploadedChatFile
+```
+
+### `USER_STOPPED_ERROR`
+
+`const` — What a turn the person stopped is stored as.
+
+```ts
+"Execution cancelled by the user"
 ```
 
 ### `validateSandboxMentionPath`
@@ -12504,7 +12528,7 @@ type HubApprovalPermissions
 `function` — A phase as a toned pill: glyph, colour and label.
 
 ```ts
-({ phase, label }: { phase: HubApprovalPhase; label?: string | undefined; }) => Element
+({ phase, label, wait }: { phase: HubApprovalPhase; label?: string | undefined; wait?: HubApprovalWait | null | undefin…
 ```
 
 ### `HubApprovalReceipts`
@@ -20665,6 +20689,14 @@ interface NativeCompletionOwnerOptions
 interface NativeCompletionPayload
 ```
 
+### `NativeCompletionRegistration`
+
+`interface` — The registered owner, as the request that registered it uses it.
+
+```ts
+interface NativeCompletionRegistration
+```
+
 ### `nativeCompletionTerminalTrace`
 
 `function` — Reuse the trace owner's reducer, retaining every original exported identity.
@@ -24428,6 +24460,14 @@ interface ComputerVaultFile
 (db: PrewarmClaimD1Like, options?: D1PrewarmClaimStoreOptions) => FencedPrewarmClaimStore
 ```
 
+### `createD1ReuseStore`
+
+`function` — A store over one D1 table, for a product whose boxes sit idle longer than a cache keeps an entry.
+
+```ts
+(db: ReuseStateD1Like, options?: { table?: string | undefined; }) => ReuseStateStore
+```
+
 ### `createD1WarmLeaseStore`
 
 `function`
@@ -24596,6 +24636,14 @@ readonly ["sandbox_run", "sandbox_exec"]
 120000
 ```
 
+### `DEFAULT_REUSE_STATE_TABLE`
+
+`const`
+
+```ts
+"sandbox_reuse_state"
+```
+
 ### `DEFAULT_SANDBOX_RESOURCES`
 
 `const` — Define default resource limits and settings for sandbox environments
@@ -24702,7 +24750,7 @@ interface DriveSandboxTurnOptions
 
 ### `EnsureWorkspaceSandboxOptions`
 
-`interface` — Define options for ensuring a workspace sandbox with provisioning and progress handling
+`interface`
 
 ```ts
 interface EnsureWorkspaceSandboxOptions
@@ -25116,6 +25164,14 @@ type PreparedSandboxEnvironment
 (box: SandboxInstance, input: { sessionId: string; importFrom?: string | undefined; backend: TurnBackendConfig; }) => P…
 ```
 
+### `previewWorkspaceSandbox`
+
+`function` — Read the box last used for this workspace, for a caller that may not use it yet: its state, and the egress policy a reuse would check.
+
+```ts
+(shell: SandboxRuntimeConfig, options: Pick<EnsureWorkspaceSandboxOptions, "workspaceId" | "userId" | "trace" | "harnes…
+```
+
 ### `PREWARM_CLAIM_TABLE_DDL`
 
 `const` — Paste into a migration.
@@ -25372,6 +25428,14 @@ interface ResolveSandboxClientCredentialsOptions
 <T>(attempt: () => Promise<T>, options?: SandboxTransientRetryOptions) => Promise<T>
 ```
 
+### `REUSE_STATE_TABLE_DDL`
+
+`const` — Paste into a migration.
+
+```ts
+"CREATE TABLE IF NOT EXISTS sandbox_reuse_state (\n name TEXT PRIMARY KEY,\n state TEXT NOT NULL,\n updated_at INTEGER…
+```
+
 ### `ReuseCacheLike`
 
 `interface` — The slice of a Workers `Cache` this store uses.
@@ -25386,6 +25450,14 @@ interface ReuseCacheLike
 
 ```ts
 interface ReuseChecks
+```
+
+### `ReuseStateD1Like`
+
+`interface` — The slice of a D1 database this store uses; a real `D1Database` satisfies it.
+
+```ts
+interface ReuseStateD1Like
 ```
 
 ### `ReuseStateStore`
@@ -26530,6 +26602,14 @@ interface WorkspaceSandboxOriginalRecoveryOptions
 
 ```ts
 type WorkspaceSandboxOriginalRecoveryResult
+```
+
+### `WorkspaceSandboxPreview`
+
+`interface` — The box last used for a workspace, as `previewWorkspaceSandbox` read it.
+
+```ts
+interface WorkspaceSandboxPreview
 ```
 
 ### `WorkspaceSandboxRecoveryAction`
@@ -28960,6 +29040,14 @@ interface ResolveSessionUnreadOptions
 (session: SessionSummary, untitled?: string) => string
 ```
 
+### `SessionLocalTime`
+
+`type` — Writes a moment on the reader's clock: `useLocalTime()` from `@tangle-network/ui/hooks`.
+
+```ts
+type SessionLocalTime
+```
+
 ### `SessionPage`
 
 `interface` — One fetched page of sessions with an optional continuation cursor.
@@ -29013,7 +29101,7 @@ interface SessionRowActions
 `function` — Distinguish sessions whose titles look alike in a narrow list.
 
 ```ts
-(sessions: readonly SessionSummary[], untitled?: string) => Map<string, string>
+(sessions: readonly SessionSummary[], untitled?: string, localTime?: SessionLocalTime | undefined) => Map<string, strin…
 ```
 
 ### `SessionRowStatus`
@@ -29181,6 +29269,22 @@ interface ConfirmChange
 interface ConnectionSource
 ```
 
+### `ConnectPlans`
+
+`function` — The plans, without a card around them: for a dialog, or a page that draws its own.
+
+```ts
+({ plans, apps, errand, adding, only }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocum…
+```
+
+### `continuePlanWindow`
+
+`function` — For the page an app's own consent returns to, inside the small window: waits for the vendor's address from the page behind it, copies the vendor's code when there is one, and goes there.
+
+```ts
+(show: (words: string, code?: string | undefined, again?: (() => void) | undefined) => void) => () => void
+```
+
 ### `DeleteCount`
 
 `interface` — One thing the delete removes or stops, such as `{ count: 12, label: 'chats' }`.
@@ -29293,6 +29397,14 @@ interface ModelPlan
 ({ plans, manageHref, computeNotice }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocume…
 ```
 
+### `ModelPlanProvider`
+
+`interface`
+
+```ts
+interface ModelPlanProvider
+```
+
 ### `ModelPlansDocument`
 
 `interface`
@@ -29303,10 +29415,58 @@ interface ModelPlansDocument
 
 ### `ModelPlansSection`
 
-`function`
+`function` — The settings card: every plan, and below them which one conversations use, where the server keeps such a choice.
 
 ```ts
-({ plans, computeNotice }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocument | null; s…
+({ plans, title, computeNotice, apps, errand, choose }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data:…
+```
+
+### `PlanApp`
+
+`interface`
+
+```ts
+interface PlanApp
+```
+
+### `PlanApps`
+
+`interface` — Which of the person's apps may use a plan.
+
+```ts
+interface PlanApps
+```
+
+### `PlanErrand`
+
+`interface` — Why the person came here, when something is waiting for a plan.
+
+```ts
+interface PlanErrand
+```
+
+### `PlanSignIn`
+
+`interface` — A vendor's own sign-in, which the server runs in a small sandbox made for that person.
+
+```ts
+interface PlanSignIn
+```
+
+### `PlanSignInNext`
+
+`type` — What the one button after a problem does: start over, open the vendor again, bring the code again, get a plan, or add credit.
+
+```ts
+type PlanSignInNext
+```
+
+### `PlanSignInState`
+
+`type`
+
+```ts
+type PlanSignInState
 ```
 
 ### `providerSource`
@@ -29482,7 +29642,7 @@ interface TimezonePickerProps
 `function` — A model plan selection belongs to the signed-in account.
 
 ```ts
-({ endpoint, enabled, refreshOnFocus, request }?: { endpoint?: string | undefined; enabled?: boolean | undefined; refre…
+({ endpoint, connectionsPath, enabled, refreshOnFocus, request, windowRequest, creditHref, load }?: { endpoint?: string…
 ```
 
 ### `useSettingField`
@@ -36637,14 +36797,6 @@ Source: `src/vault/index.ts` · depends on `crypto`, `sandbox`, `store`, `teams`
 interface ConfirmDialogProps
 ```
 
-### `VAULT_TREE_CHILD_PAGE`
-
-`const` — Children rendered per folder before a "Show more" row.
-
-```ts
-200
-```
-
 ### `VaultArtifactRenderProps`
 
 `interface` — Props the pane passes to the product's artifact renderer (e.g.
@@ -36778,7 +36930,7 @@ type VaultRichParts
 `function`
 
 ```ts
-({ root, selectedPath, activeFolder, onSelect, onFolderToggle, onFolderSelect, storageKey, expandAll, label, status, cl…
+({ storageKey, ...props }: VaultTreeProps) => Element
 ```
 
 ### `VaultTreeNode`
@@ -40781,6 +40933,14 @@ type HarnessPickerProps
 (fields: ({ type: "text"; name: string; label: string; multiline?: boolean | undefined; placeholder?: string | undefine…
 ```
 
+### `hasUnsentText`
+
+`function` — Whether a reload would lose words a person put on this page and has not sent.
+
+```ts
+() => boolean
+```
+
 ### `heredocFiles`
 
 `function` — Files a command writes with a heredoc, by path.
@@ -41275,6 +41435,14 @@ type InteractionSubmitResult
 
 ```ts
 (event: unknown) => event is TurnStepEvent
+```
+
+### `isUserStopReason`
+
+`function` — The Sandbox's reason for an execution the person stopped.
+
+```ts
+(reason: unknown) => boolean
 ```
 
 ### `KeyValueCard`
@@ -42767,10 +42935,10 @@ type ReviewVerdict
 
 ### `RouteChunkBoundary`
 
-`function` — Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL.
+`function` — Wrap a lazy route and its Suspense fallback.
 
 ```ts
-({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element
+({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element
 ```
 
 ### `RouteChunkBoundaryProps`
@@ -42779,6 +42947,14 @@ type ReviewVerdict
 
 ```ts
 interface RouteChunkBoundaryProps
+```
+
+### `RouteLoading`
+
+`function` — A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long.
+
+```ts
+() => Element
 ```
 
 ### `RunDrillIn`
@@ -44731,6 +44907,14 @@ interface AppDocumentProps
 
 Source: `src/web-react/lazy-load-boundary.tsx` · depends on `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
+### `hasUnsentText`
+
+`function` — Whether a reload would lose words a person put on this page and has not sent.
+
+```ts
+() => boolean
+```
+
 ### `LazyLoadBoundary`
 
 `class` — Keep a failed lazy import inside the surface that requested it.
@@ -44765,10 +44949,10 @@ type LazyRoute
 
 ### `RouteChunkBoundary`
 
-`function` — Wrap a lazy route and its Suspense fallback; recovery requests a fresh document URL.
+`function` — Wrap a lazy route and its Suspense fallback.
 
 ```ts
-({ children, autoReloadOnChunkError }: RouteChunkBoundaryProps) => Element
+({ children, autoReloadOnChunkError, loadFailuresOnly, resetKey }: RouteChunkBoundaryProps) => Element
 ```
 
 ### `RouteChunkBoundaryProps`
@@ -44777,6 +44961,14 @@ type LazyRoute
 
 ```ts
 interface RouteChunkBoundaryProps
+```
+
+### `RouteLoading`
+
+`function` — A `Suspense` fallback that stays empty for an ordinary load and says so when one takes long.
+
+```ts
+() => Element
 ```
 
 

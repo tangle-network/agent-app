@@ -6,6 +6,9 @@ import process from 'node:process'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
+// The run that built this release already checked it.
+if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') process.exit(0)
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const workflowDirectory = path.join(root, '.github/workflows')
 const workflows = fs.readdirSync(workflowDirectory)
@@ -79,16 +82,19 @@ const writeJob = job('write_release')
 const agentPublishJob = job('publish_agent_app')
 const createPublishJob = job('publish_create_agent_app')
 check(
-  createPublishJob.includes('needs: [package_release, publish_agent_app]'),
+  createPublishJob.includes('needs: [package_release, publish_agent_app, build_starters]'),
   'create-agent-app publication can precede Agent App publication',
 )
 check(
   createPublishJob.includes("needs.publish_agent_app.result == 'success'"),
   'create-agent-app publication does not require Agent App publication success',
 )
+const startersJob = job('build_starters')
+check(createPublishJob.includes("needs.build_starters.result == 'success'"), 'create-agent-app publication does not require new projects to build')
+check(startersJob.includes('bash .github/scripts/build-starters.sh') && !/secrets\.|: write/.test(startersJob), 'new projects are not built, or their code can reach credentials')
 const safetyIssueJob = job('safety_net_issue')
 const safetyClearJob = job('safety_net_clear')
-check(jobs.size === 6, 'publish workflow must contain exactly six release jobs')
+check(jobs.size === 7, 'publish workflow must contain exactly seven release jobs')
 check(/concurrency:\s*\n  group: release\s*\n  cancel-in-progress: false/.test(text), 'release concurrency changed')
 check(!/^\s+tags:/m.test(triggerBlock), 'tag pushes duplicate the explicit release dispatch')
 check(

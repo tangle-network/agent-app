@@ -6,7 +6,7 @@
  * and the page.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistantDock, type AssistantDockProps } from "./AssistantDock";
 import { createAssistantClient } from "./client";
 import { AssistantClientProvider } from "./client-context";
@@ -55,6 +55,14 @@ function ask(props: Partial<AssistantDockProps> = {}) {
   fireEvent.keyDown(box, { key: "Enter" });
 }
 
+// These tests are about the panel itself, so its code is loaded before them.
+beforeAll(async () => {
+  vi.stubGlobal("fetch", async () => new Response("{}", { status: 503 }));
+  open();
+  await screen.findByText("What should the assistant do?", {}, { timeout: 30_000 });
+  cleanup();
+  vi.unstubAllGlobals();
+}, 40_000);
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();

@@ -1,58 +1,48 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
-import { ModelPlansSection, type ModelPlansDocument } from '../../settings-react/model-plans'
+import { ConnectPlans, ModelPlansSection, useModelPlans } from '../../settings-react/model-plans'
+import type { PlanErrand } from '../../settings-react/plan-rows'
 import { AgentProfilePicker } from '@tangle-network/sandbox-ui/chat'
 import { InferenceConnectionPicker, type InferenceSelection } from '../../settings-react/inference-connection-picker'
-import { confirmWrite } from '../../web-react/async'
+import { createPlansBackend, type PlansBackendOptions } from './plans-backend'
 
-function Subscriptions({ empty = false, needsSandbox = false, apiKeys = false, partial = false }: { empty?: boolean; needsSandbox?: boolean; apiKeys?: boolean; partial?: boolean }) {
-  const [data, setData] = useState<ModelPlansDocument>({
-    providers: apiKeys ? [
-      ...['OpenAI', 'Anthropic', 'Google', 'DeepSeek', 'Z.ai', 'Moonshot'].map(name => ({
-        id: 'key/' + (name === 'Z.ai' ? 'zai-api' : name.toLowerCase()), label: name + ' API key', kind: 'api-key' as const,
-      })),
-      { id: 'key/zai-coding-plan', label: 'GLM 5.4 Coding Plan', kind: 'subscription' },
-    ] : needsSandbox ? [] : [{ id: 'example', label: 'Example subscription' }],
-    selectedPlanId: empty ? null : 'research',
-    ...(needsSandbox && { personalSandbox: { connected: false, connectHref: '/auth/tangle/personal-sandbox' } }),
-    ...(partial && { warning: 'Router could not load the models for some connections.' }),
-    plans: partial ? [
-      { id: 'research', provider: 'key/anthropic', displayName: 'Research key', kind: 'api-key', scope: 'personal', canRevoke: true,
-        model: 'Research model', createdAt: '2026-03-01T09:40:00Z', lastUsedAt: null },
-      { id: 'paused', provider: 'key/anthropic', displayName: 'Archived key', kind: 'api-key', scope: 'personal', canRevoke: true,
-        unavailableReason: 'No models available', createdAt: '2026-03-01T09:40:00Z', lastUsedAt: null },
-    ] : empty ? [] : [
-      { id: 'research', provider: 'example', displayName: 'Research account', scope: 'personal', canRevoke: true,
-        model: 'Research model', createdAt: '2026-03-01T09:40:00Z', lastUsedAt: '2026-03-05T13:22:00Z', usage: [{ label: 'Completed turns', value: '12' }] },
-      { id: 'workspace', provider: 'example', displayName: 'Engineering team', scope: 'workspace', canRevoke: false,
-        model: 'Engineering model', createdAt: '2026-03-03T09:40:00Z', lastUsedAt: null },
-    ],
+/** Press Connect: the window opens a stand-in page, and the vendor approves by itself some seconds later. */
+function Plans({ apps, errand, bare, adding, ended, ...options }: PlansBackendOptions & { apps?: boolean; errand?: PlanErrand; bare?: boolean; adding?: boolean; ended?: string }) {
+  const [backend] = useState(() => {
+    const made = createPlansBackend(options)
+    if (ended) made.end(ended, 'You were signed out there.')
+    return made
   })
-  return <div className="mx-auto max-w-4xl p-2 sm:p-6"><ModelPlansSection plans={{
-    state: { status: 'ready', value: data, retry() {} }, data, selected: data.plans.find(plan => plan.id === data.selectedPlanId),
-    pending: null, error: '',
-    async select(id) { setData(current => ({ ...current, selectedPlanId: id })); return confirmWrite(null) },
-    async connect(provider, displayName) {
-      setData(current => ({ ...current, plans: [...current.plans, { id: crypto.randomUUID(), provider, displayName,
-        scope: 'personal', canRevoke: true, createdAt: new Date().toISOString(), lastUsedAt: null }] }))
-      return confirmWrite(null)
-    },
-    async revoke(id) {
-      setData(current => ({ ...current, plans: current.plans.filter(plan => plan.id !== id) }))
-      return confirmWrite(null)
-    },
-  }} /></div>
+  const plans = useModelPlans({ request: backend.request })
+  return <div className="mx-auto max-w-3xl p-2 sm:p-6">
+    {bare || adding ? <ConnectPlans plans={plans} errand={errand} adding={adding}/>
+      : <ModelPlansSection plans={plans} choose={!apps} apps={apps ? backend.apps : undefined} errand={errand}/>}
+  </div>
 }
-const meta: Meta<typeof Subscriptions> = {
-  title: 'Settings/Model subscriptions', component: Subscriptions, parameters: { layout: 'fullscreen' },
-}
+
+const meta: Meta<typeof Plans> = { title: 'Settings/Plans', component: Plans, parameters: { layout: 'fullscreen' } }
 export default meta
-export const WithPersonalAndWorkspacePlans: StoryObj<typeof Subscriptions> = {}
-export const ChooseFirstProvider: StoryObj<typeof Subscriptions> = { args: { empty: true, apiKeys: true } }
-export const ApiKeyConnections: StoryObj<typeof Subscriptions> = { args: { apiKeys: true } }
-export const SavedKeysWithoutCompute: StoryObj<typeof Subscriptions> = { args: { apiKeys: true, needsSandbox: true, partial: true } }
-export const FirstConnection: StoryObj<typeof Subscriptions> = { args: { empty: true } }
-export const SandboxConsent: StoryObj<typeof Subscriptions> = { args: { empty: true, needsSandbox: true } }
+type Story = StoryObj<typeof Plans>
+
+export const NothingConnected: Story = {}
+export const Connected: Story = { args: { connected: ['claude-subscription', 'codex'] } }
+/** The page of the account that owns the plans: each app that can use one is a switch. */
+export const WhichAppsUseThem: Story = { args: { connected: ['claude-subscription', 'codex'], apps: true } }
+/** Reconnect renews the login in the plan's own row. */
+export const SignedOutAtTheVendor: Story = { args: { connected: ['claude-subscription', 'codex'], ended: 'claude-subscription' } }
+export const WithApiKeys: Story = { args: { connected: ['codex'], keys: true } }
+/** ChatGPT has no paid plan, Kimi's code runs out, Grok's sign-in can't start, Copilot was signed out. Gemini doesn't open: after 15 seconds
+ *  the row and the window say it takes long, and Try again opens it. */
+export const EachProblem: Story = { args: { cases: { codex: 'no-plan', 'kimi-code': 'expires', grok: 'refused', 'github-copilot': 'signed-out', gemini: 'stuck' } } }
+/** For a dialog over a list of what is connected: ChatGPT is, so it is only another account here. Claude says on its tile what it can't run.
+ *  Grok has a sentence to read, on pointing and after the press. */
+export const OnlyWhatCanBeAdded: Story = { args: { adding: true, connected: ['codex'], keys: true,
+  says: { 'claude-subscription': { runs: 'Runs your plays. Not chats yet.' }, grok: { note: 'Uses the same limits as the vendor’s own app.' } } } }
+/** A play waits for a plan: it comes first, and the page goes back by itself. */
+export const APlayIsWaiting: Story = { args: { bare: true, errand: {
+  said: '“Tiny sailing” is waiting for a Claude plan.', note: 'Machinist’s plays can use this plan too.', providers: ['claude-subscription'],
+  after: 'Taking you back to your play…', use: 'Use this plan', done: () => new Promise(resolve => setTimeout(resolve, 2_000)),
+} } }
 
 /** Draft-only selection beside a saved profile. Selecting another credential keeps the profile. */
 export const ProfileRun: StoryObj = {
