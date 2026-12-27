@@ -82,6 +82,20 @@ A request is `draft`, then `approved` while it waits for its time, `sending`, `s
 - **Doubt is held for a person.** Two open requests, an unverified sender, a file the scan could not check, or "I don't have it" are saved as `held` with the reason. List them with `held(workspaceId)` and file one with `file(ref, by, { requestId, askId })`.
 - **Reminder days count from sending.** They stop once an answer or a note comes back. A copied link has no address, so its reminders go to the member who approved it, through `notify` with a fresh link. The report counts those apart, as `reminders.toTeam`.
 
+## Knowing it arrived
+
+`tick` asks a sender's `check` a minute after sending and then less and less often for two days. Give `createEmailSender` a `client.check(id)` when your mail service can look a message up. When it calls you instead, put the request id in the message's tags (it is the part of `idempotencyKey` before the first `:`), and pass the report on:
+
+```ts
+await reach.settle({ workspaceId, id: requestId }, { state: 'failed', reason: 'The address does not exist.', providerId: mailId })
+```
+
+A failure stops the reminders and shows on the request with its reason.
+
+## Checking files
+
+Every file is judged by what is inside it and by size, and kept under its hash. Add a malware check with `scan: (file) => ...`, which returns `clean`, `blocked` or `unavailable`. Only a `clean` file answers. Without `scan`, files answer unscanned and are marked `scan: 'none'`.
+
 ## Records with more than one key
 
 `record` is one to six named ids, such as `{ client, year }` or `{ job }`. Nothing is packed into one string. `list({ workspaceId, record: { client } })` finds every year.

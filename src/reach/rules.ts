@@ -110,7 +110,7 @@ export function reachRequestId(recipients: string[], domain: string): string | u
 }
 
 /** When this person's quiet hours end, or null when a message can go now. Real minutes, so a clock change cannot move the end. */
-export function quietUntil(quiet: { start: string; end: string }, timezone: string, now: number): number | null {
+function quietUntil(quiet: { start: string; end: string }, timezone: string, now: number): number | null {
   const clock = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
   const isQuiet = (at: number) => { const time = clock.format(at); return quiet.start < quiet.end ? time >= quiet.start && time < quiet.end : time >= quiet.start || time < quiet.end }
   if (quiet.start === quiet.end || !isQuiet(now)) return null

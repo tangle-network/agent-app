@@ -416,7 +416,7 @@ describe('replies', () => {
     const one = await t.send(question)
     t.time.now += 1_000
     const two = await t.send({ ...question, title: 'Your address', asks: [{ id: 'address', kind: 'text', label: 'Where do you live?' }] })
-    expect((await t.reach.receive(text('+12025550142', 'Hello', { at: NOON - HOUR }))).outcome).toBe('held')
+    expect((await t.reach.receive(text('+12025550142', 'Hello', { at: NOON - HOUR }))).received[0]!.reason).toBe('No open request matches it.')
     const unsure = await t.reach.receive(text('+12025550142', '12 Elm St'))
     expect(unsure).toMatchObject({ outcome: 'held', choices: [{ requestId: one.id, title: 'Your filing status' }, { requestId: two.id, title: 'Your address' }] })
     expect(await t.reach.file(unsure.received[0]!, 'u_ana', { requestId: two.id })).toMatchObject({ succeeded: true, value: { answered: ['address'] } })
@@ -424,6 +424,14 @@ describe('replies', () => {
     const third = await t.send(question)
     expect(await t.reach.receive(text('+12025550142', 'Married', { quotedId: one.providerIds[0] }))).toMatchObject({ outcome: 'filed', request: { id: one.id } })
     expect((await t.state(third)).state).toBe('sent')
+  })
+
+  it('whose only file could not be kept still reach a person', async () => {
+    const t = app(), request = await t.send()
+    const receipt = await t.reach.receive(text('dana@example.com', '', { channel: 'email', requestId: request.id, verified: true, files: [{ name: 'return.pdf', bytes: new Uint8Array() }] }))
+    expect(receipt).toMatchObject({ outcome: 'held', refused: [{ name: 'return.pdf' }] })
+    expect((await t.reach.held(request.workspaceId)).map((item) => item.text)).toEqual(['return.pdf: The file is empty.'])
+    expect(t.files.size).toBe(0)
   })
 
   it('after a bounce do not count, and the bounce is in the report', async () => {
@@ -452,6 +460,24 @@ describe('files', () => {
     }
     expect(t.files.size).toBe(0)
     expect((await t.submit(t.url(), { 'ask-return': ['IMG_1.jpg', PNG] })).html).toContain('Done, thank you')
+  })
+
+  it('that arrive beside a refused one are kept, and the ask stays open for the other', async () => {
+    const t = app(), request = await t.send(), url = t.url()
+    const pages = async (...files: [string, Uint8Array][]) => {
+      const form = new FormData()
+      form.set('submission', crypto.randomUUID())
+      for (const [name, bytes] of files) form.append('ask-return', new File([bytes as BlobPart], name))
+      const body = new Response(form), bytes = await body.arrayBuffer()
+      return (await t.visit(url, { method: 'POST', body: bytes, headers: { 'content-type': body.headers.get('content-type')!, 'content-length': String(bytes.byteLength) } })).text()
+    }
+    const html = await pages(['1.pdf', PDF], ['2.pdf', new Uint8Array()])
+    expect(html).toContain('<b dir="auto">2.pdf</b>: The file is empty.')
+    expect(html).toContain('What is below is still needed.')
+    expect(t.answers).toHaveLength(0)
+    expect(await pages(['2.pdf', PDF])).toContain('Done, thank you')
+    expect(t.answers[0]!.received.map((item) => item.file!.name).sort()).toEqual(['1.pdf', '2.pdf'])
+    expect((await t.state(request)).state).toBe('done')
   })
 
   it('that fail the safety check are kept apart and never answer', async () => {
@@ -504,7 +530,7 @@ describe('the private page', () => {
     const t = app(), request = await t.send({ person: { ...dana, language: 'es-MX' } }), url = t.url()
     expect(await (await t.visit(`${url}?stop=1`)).text()).toContain('¿No recibir más mensajes?')
     expect((await t.state(request)).state).toBe('sent')
-    expect(await (await t.visit(`${url}?stop=1`, { method: 'POST' })).text()).toContain('Harbor Tax no volverá a escribirte por correo aquí.')
+    expect(await (await t.visit(`${url}?stop=1`, { method: 'POST' })).text()).toContain('Harbor Tax no volverá a escribir a este correo.')
     t.time.now += 8 * DAY
     await t.reach.tick()
     expect(t.mail).toHaveLength(1)

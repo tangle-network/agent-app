@@ -208,35 +208,44 @@ export function createReach(options: ReachOptions) {
     const first = await idOf(0), asks = (request ? openAsks(request) : []).filter((ask) => ask.kind === 'file')
     if (await isSaved(workspaceId, first)) return { outcome: 'duplicate', received: [], refused }
     let pause = false
-    const add = async (item: Pick<ReachReceived, 'askId' | 'text' | 'file'>, reason: string | undefined, id: string) => { rows.push({ id, requestId: request?.id ?? null, workspaceId, channel, from, at, ...item, state: reason ? 'held' : 'filed', ...reason && { reason } }) }
+    // A page that was refused leaves its ask open, so the person can send that one again.
+    const lacking = new Set<string>()
+    const add = (item: Pick<ReachReceived, 'askId' | 'text' | 'file'>, reason: string | undefined, id: string) => {
+      rows.push({ id, requestId: request?.id ?? null, workspaceId, channel, from, at, ...item, state: reason ? 'held' : 'filed', ...reason && { reason } })
+    }
     const discard = () => Promise.all(stored.map((key) => objects.delete(key)))
     try {
       for (const { name, bytes, askId } of arrival.files) {
         const ask = askFor(asks, (item: ReachAsk) => 'type' in fileType(name, bytes, item.accept), askId), wanted = asks.filter((item) => !askId || item.id === askId)
         const checked = fileType(name, bytes, ask?.accept ?? (wanted.length === 1 ? wanted[0]!.accept : undefined))
-        if ('refused' in checked) { refused.push({ name, reason: REFUSED[checked.refused][es]! }); continue }
+        if ('refused' in checked) { refused.push({ name, reason: REFUSED[checked.refused][es]! }); if (askId) lacking.add(askId); continue }
         const id = await idOf(rows.length), key = objectKey({ operatorId: workspaceId, customerId: request?.id, uploadId: id, filename: name })
         const file: ReachFile = { key, name: name.slice(0, 255), type: checked.type, size: bytes.length, sha256: await sha256Hex(bytes), scan: 'none' }
         stored.push(key)
         await objects.put(key, bytes, { contentType: file.type, contentLength: file.size })
         if (options.scan) file.scan = await options.scan(file).catch(() => 'unavailable' as const)
-        if (file.scan === 'blocked') refused.push({ name, reason: REFUSED.blocked[es]! })
+        if (file.scan === 'blocked') { refused.push({ name, reason: REFUSED.blocked[es]! }); if (askId) lacking.add(askId) }
         const unsure = file.scan === 'unavailable' ? 'The safety check could not run.' : ask ? undefined : 'Say which ask this file answers.'
         pause ||= Boolean(unsure) && file.scan !== 'blocked'
-        await add({ askId: ask?.id ?? null, file }, file.scan === 'blocked' ? 'A safety check blocked this file.' : hold ?? unsure, id)
+        add({ askId: ask?.id ?? null, file }, file.scan === 'blocked' ? 'A safety check blocked this file.' : hold ?? unsure, id)
       }
       for (const { askId, text } of arrival.words) {
         // Words beside an answer go with it. Alone, they are a question or a "no" that someone must read.
         const unsure = askId || rows.some((row) => row.state === 'filed') ? undefined : 'It does not answer what was asked.'
         pause ||= Boolean(unsure)
-        await add({ askId, text: text.slice(0, 10_000) }, hold ?? unsure, await idOf(rows.length))
+        add({ askId, text: text.slice(0, 10_000) }, hold ?? unsure, await idOf(rows.length))
+      }
+      // The page tells its visitor. Nobody would tell someone who wrote from their own mail app, so a person must.
+      if (!rows.length && refused.length && !lacking.size) {
+        pause = true
+        add({ askId: null, text: refused.map((file) => `${file.name}: ${file.reason}`).join('\n') }, 'The files they sent could not be kept.', first)
       }
       const filed = rows.filter((row) => row.state === 'filed'), held = rows.find((row) => row.state === 'held')
       if (!rows.length) return { outcome: 'held', ...request && { request }, received: [], refused }
       if (!request) return { outcome: await store.keep(rows) ? 'held' : 'duplicate', received: rows, refused }
       const saved = await change(request.id, async (now) => {
         if (await isSaved(workspaceId, first) || !takesAnswers(now, clock())) return null
-        const next = filed.length ? answered(now, filed.map((row) => row.askId)) : {}
+        const next = filed.length ? answered(now, filed.map((row) => row.askId).filter((askId) => !askId || !lacking.has(askId))) : {}
         // Do not remind someone who already wrote back. A stranger's message must not silence the reminder.
         return { next: { ...next, ...pause && !hold && { remindAt: null } }, received: rows, steps: [
           ...filed.length ? [{ type: 'received' as const }] : [], ...held ? [{ type: 'held' as const, reason: held.reason }] : [], ...next.state ? [{ type: 'answered' as const }] : []] }

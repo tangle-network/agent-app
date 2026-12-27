@@ -2,7 +2,7 @@
 
 # @tangle-network/agent-app code map
 
-_164 entries — tsup.config `entry`. Regenerate with `agent-docs`._
+_165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 
 | Entry | Exports | Depends on |
 |---|---|---|
@@ -37,7 +37,7 @@ _164 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./conformance`](api/conformance.md) | 18 | `chat-routes`, `launch-invariants`, `operator`, `signoff` |
 | [`./conformance/cli`](api/conformance-cli.md) | 0 | `chat-routes`, `launch-invariants`, `operator`, `signoff` |
 | [`./copy-quality`](api/copy-quality.md) | 15 | `work-product` |
-| [`./crypto`](api/crypto.md) | 11 | `billing` |
+| [`./crypto`](api/crypto.md) | 13 | `billing` |
 | [`./design-canvas`](api/design-canvas.md) | 99 | `tools`, `web` |
 | [`./design-canvas-react`](api/design-canvas-react.md) | 130 | `brand`, `design-canvas`, `theme`, `web-react` |
 | [`./design-canvas-react/engine`](api/design-canvas-react-engine.md) | 77 | `brand`, `design-canvas`, `theme`, `web-react` |
@@ -96,6 +96,7 @@ _164 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./profile-editor/server`](api/profile-editor-server.md) | 38 | `skills` |
 | [`./prompt`](api/prompt.md) | 3 | — |
 | [`./public-consultation`](api/public-consultation.md) | 11 | `chat-routes`, `runtime`, `stream`, `tools` |
+| [`./reach`](api/reach.md) | 44 | `chat-routes`, `crypto`, `email`, `object-store`, `tasks`, `theme`, `tools`, `web` |
 | [`./record`](api/record.md) | 33 | — |
 | [`./record/drizzle`](api/record-drizzle.md) | 22 | — |
 | [`./redact`](api/redact.md) | 15 | — |
@@ -457,11 +458,11 @@ Depends on: `work-product`
 
 ## `./crypto`
 
-Source: `src/crypto/index.ts` · 11 exports
+Source: `src/crypto/index.ts` · 13 exports
 
 Depends on: `billing`
 
-`createFieldCrypto`, `decodeHexKey`, `decryptAesGcm`, `decryptBytes`, `decryptWithKey`, `deriveKey`, `DeriveKeyOptions`, `encryptAesGcm`, `encryptBytes`, `encryptWithKey`, `sha256Hex`
+`base64UrlEncode`, `constantTimeEqual`, `createFieldCrypto`, `decodeHexKey`, `decryptAesGcm`, `decryptBytes`, `decryptWithKey`, `deriveKey`, `DeriveKeyOptions`, `encryptAesGcm`, `encryptBytes`, `encryptWithKey`, `sha256Hex`
 
 [Full API →](api/crypto.md)
 
@@ -1002,6 +1003,16 @@ Depends on: `chat-routes`, `runtime`, `stream`, `tools`
 `ConsultationAgent`, `ConsultationConsumer`, `ConsultationExecution`, `ConsultationExecutionControl`, `ConsultationIdentity`, `createKnowledgePublication`, `createPublicConsultation`, `KnowledgePublication`, `PreparedConsultationExecution`, `PublicConsultationOptions`, `PublishedKnowledgePage`
 
 [Full API →](api/public-consultation.md)
+
+## `./reach`
+
+Source: `src/reach/index.ts` · 44 exports
+
+Depends on: `chat-routes`, `crypto`, `email`, `object-store`, `tasks`, `theme`, `tools`, `web`
+
+`asksToStop`, `createD1ReachStore`, `createEmailSender`, `createLineSender`, `createReach`, `createReachPage`, `createReachTool`, `DEFAULT_REACH_ACCEPT`, `InboundReach`, `NewReach`, `REACH_D1_SCHEMA_SQL`, `ReachAsk`, `ReachBlock`, `reachBrief`, `ReachChannel`, `ReachConsent`, `ReachConsentNeed`, `ReachDraft`, `ReachEvent`, `ReachFile`, `ReachLine`, `ReachMailClient`, `ReachMessage`, `ReachNotice`, `ReachOptions`, `ReachOutcome`, `ReachPageOptions`, `ReachPerson`, `ReachReceipt`, `ReachReceived`, `ReachRef`, `reachReplyAddress`, `reachReport`, `ReachReport`, `ReachRequest`, `reachRequestId`, `ReachResult`, `ReachSender`, `ReachService`, `ReachState`, `ReachStore`, `ReachToolArgs`, `ReachToolOptions`, `ReachUpload`
+
+[Full API →](api/reach.md)
 
 ## `./record`
 

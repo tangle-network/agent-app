@@ -32,7 +32,7 @@ main,.app,.after{width:min(100%,33rem);margin:0 auto}
 main{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:1rem;padding:clamp(1.25rem,5vw,2rem)}
 h1{font-size:clamp(1.5rem,6vw,1.875rem);line-height:1.2;letter-spacing:-.02em;margin:.25rem 0 0;text-wrap:balance}
 p{margin:.75rem 0 0;color:hsl(var(--muted-foreground))}.lead{margin:0}.lead b{color:hsl(var(--foreground))}
-.note{padding:.75rem .875rem;border-radius:.625rem;border:1px solid;color:hsl(var(--foreground))}.bad{border-color:hsl(var(--destructive));background:hsl(var(--destructive)/.08)}.good{border-color:hsl(var(--success));background:hsl(var(--success)/.08)}
+.note{margin:1rem 0 0;padding:.75rem .875rem;border-radius:.625rem;border:1px solid;color:hsl(var(--foreground))}.bad{border-color:hsl(var(--destructive));background:hsl(var(--destructive)/.08)}.good{border-color:hsl(var(--success));background:hsl(var(--success)/.08)}
 .note ul{margin:.25rem 0 0;padding-left:1.1rem}
 fieldset{border:0;padding:0;margin:1.5rem 0 0;min-width:0}legend,.label{display:block;padding:0;margin:0 0 .5rem;font-weight:600}.label{margin-top:1.5rem}
 .soft{font-weight:400;color:hsl(var(--muted-foreground))}small{display:block;margin-top:.375rem;font-size:.875rem;color:hsl(var(--muted-foreground))}
@@ -42,12 +42,12 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;color:inheri
 .option{display:flex;gap:.75rem;align-items:center;min-height:2.875rem;padding:.5rem .875rem;border:1px solid hsl(var(--input));border-radius:.625rem;cursor:pointer}.option+.option{margin-top:.5rem}.option:has(:checked){border-color:hsl(var(--primary));box-shadow:0 0 0 1px hsl(var(--primary))}
 input[type=radio]{width:1.15rem;height:1.15rem;margin:0;accent-color:hsl(var(--primary))}
 button{display:block;width:100%;min-height:3rem;margin-top:1.5rem;padding:.75rem 1rem;font:inherit;font-weight:600;color:hsl(var(--primary-foreground));background:hsl(var(--primary));border:0;border-radius:.625rem;cursor:pointer}button:disabled{opacity:.6}
-.after{padding:1rem .25rem 0;font-size:.875rem;color:hsl(var(--muted-foreground))}.after a{color:inherit;display:inline-block;padding:.5rem 0}
+.after{padding:1rem .25rem 0;font-size:.875rem;color:hsl(var(--muted-foreground))}.after a{color:inherit;display:block;width:fit-content;padding:.5rem 0}
 :focus-visible{outline:3px solid hsl(var(--ring));outline-offset:2px}`
 
 /** Saves a wait on a phone: says a file is too large before sending it, and stops a second press. */
 const SCRIPT = `const f=document.querySelector('form[data-max]');f?.addEventListener('submit',e=>{let n=0;for(const i of f.querySelectorAll('[type=file]'))for(const x of i.files)n+=x.size;
-const a=document.getElementById('large');if(n>+f.dataset.max){e.preventDefault();a.hidden=false;a.scrollIntoView({block:'center'});return}const b=f.querySelector('button');b.disabled=true;b.textContent=b.dataset.busy});
+const a=document.getElementById('large');if(n>+f.dataset.max){e.preventDefault();for(const o of document.querySelectorAll('.note'))o.hidden=o!==a;a.scrollIntoView({block:'center'});return}const b=f.querySelector('button');b.disabled=true;b.textContent=b.dataset.busy});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})`
 
 /** The private page: who asks, what for, and a place to answer. Plain forms, so it needs no script, account or cookie. */
@@ -100,8 +100,8 @@ ${alert(unsent.length ? t('What you just sent did not arrive.', 'Lo que acabas d
 
   function stopping(request: ReachRequest, done: boolean) {
     const { lang, from, t } = speak(request)
-    const title = done ? t('Messages stopped', 'No recibirás más mensajes') : t('Stop messages?', '¿No recibir más mensajes?'), how = request.channel === 'email' ? t('email', 'correo') : t('phone', 'teléfono')
-    return html(200, lang, title, `<h1>${title}</h1>${done ? `<p role="status">${t(`${from} will not write to you by ${how} here again.`, `${from} no volverá a escribirte por ${how} aquí.`)}</p>` : `<p>${t(`${from} will stop writing to this ${how} address or number.`, `${from} dejará de escribir a esta dirección o número de ${how}.`)}</p>
+    const title = done ? t('Messages stopped', 'No recibirás más mensajes') : t('Stop messages?', '¿No recibir más mensajes?'), here = request.channel === 'email' ? t('this email address', 'este correo') : t('this number', 'este número')
+    return html(200, lang, title, `<h1>${title}</h1>${done ? `<p role="status">${t(`${from} will not write to ${here} again.`, `${from} no volverá a escribir a ${here}.`)}</p>` : `<p>${t(`${from} will not write to ${here} again. You can still answer on this page.`, `${from} no volverá a escribir a ${here}. Todavía puedes responder en esta página.`)}</p>
 <form method="post" action="?stop=1"><button>${t('Stop messages', 'No recibir más mensajes')}</button></form>`}`, takesAnswers(request, Date.now()) ? `<a href="?">${t('Back to the request', 'Volver a la solicitud')}</a>` : '')
   }
 
@@ -112,11 +112,11 @@ ${alert(unsent.length ? t('What you just sent did not arrive.', 'Lo que acabas d
     const request = post && stop ? await reach.page.stop(token) : await reach.page.open(token, seen)
     // Nothing is known about this visitor, so both languages and no names.
     if (!request) return html(404, 'en', 'Link not found', '<h1>This link does not work</h1><p>Check that you opened all of it, or ask the person who sent it for a new one.</p><p lang="es">Este enlace no funciona. Revisa que esté completo o pide otro a quien te lo envió.</p>')
-    if (stop) return stopping(request, post)
+    if (stop && request.channel !== 'link') return stopping(request, post)
     const open = takesAnswers(request, Date.now())
     if (!post) return open ? page(request, 200) : closed(request)
     // Refused before it is read, so a huge upload cannot fill the server's memory. The rest is the form's own text.
-    if (!(Number(http.headers.get('content-length') ?? NaN) <= maxBytes + 100_000)) return page(request, 413, alert(tooLarge(request)))
+    if (!(Number(http.headers.get('content-length') ?? NaN) <= maxBytes + 100_000)) return open ? page(request, 413, alert(tooLarge(request))) : closed(request, [''])
     const form = await http.formData().catch(() => new FormData()), typed: Record<string, string> = {}, files: ReachUpload[] = []
     for (const ask of request.asks) for (const value of form.getAll(`ask-${ask.id}`)) {
       if (typeof value === 'string') typed[ask.id] = lines(value)
