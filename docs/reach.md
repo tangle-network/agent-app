@@ -141,7 +141,7 @@ export function AskClient({ client, year }: { client: string; year: string }) {
 }
 ```
 
-The six tables, as a migration of your own:
+The tables, as a migration of your own:
 
 ```sh
 node -e "import('@tangle-network/agent-app/reach').then((reach) => console.log(reach.REACH_D1_SCHEMA_SQL))" > migrations/0042_reach.sql
@@ -155,24 +155,25 @@ Every call returns `{ succeeded: true, value }`, or `{ succeeded: false, code, e
 
 `ReachCard` from `@tangle-network/agent-app/reach-react` shows the exact words, the person, the address, the channel, what is asked and the reminders. A member can approve, change the words, copy the link or stop. Then it shows where the request stands, the answer and the files, and what waits for a person. It never fetches, and only this subpath needs React.
 
-Give it what `current({ workspaceId, record })` returns: the newest request that was not cancelled or replaced, what came back, a `change` that waits for approval, and `blocked` when the draft cannot go. `act({ workspaceId, by }, action)` does what a button asks. It checks what the browser sent and asks `canFile` first. It can change the words, the reminder's words and the channel, and nothing else.
+Give it what `current({ workspaceId, record })` returns: the newest request that was not cancelled, what came back, and `blocked` when the draft, or `request.change`, cannot go. `act({ workspaceId, by }, action)` does what a button asks. It checks what the browser sent and asks `canFile` first. It can change the words, the reminder's words and the channel, and nothing else.
 
 To build your own instead, show `words` (`{link}` is where the private link goes), the address, `asks`, `remind` and `expiresAt`, and send `contentHash` back to `approve`. For `channel: 'link'`, `approve` returns the `url` to copy.
 
-A request is `draft`, then `approved` while it waits for its time, `sending`, `sent`, `delivered` and `opened`. It can also be `failed`, `uncertain` or `stopped`. It ends as `answered` and then `done`, or as `expired`, `cancelled` or `replaced`. `complete` says whether everything required came. `reason` says in words why it waits or stopped, and `get(ref)` returns the events and everything that came back.
+A request is `draft`, then `approved` while it waits for its time, `sending`, `sent`, `delivered` and `opened`. It can also be `failed`, `uncertain` or `stopped`. It ends as `answered` and then `done`, or as `expired` or `cancelled`. More states and more reasons for a notice may come, so show `reason` and `text` for one you do not know. `complete` says whether everything required came. `reason` says in words why it waits or stopped, and `get(ref)` returns the events and everything that came back.
 
 ## The rules it keeps for you
 
 - **One open request for one thing.** While this person has an open request for the record, `draft` returns it with `existing: true`, even from two tabs at once. The database holds the place. Pass `separate: true` to ask for a second thing on purpose.
-- **One approval, one message.** The approval covers the words, asks, address, channel, template, reminder and dates. `revise` voids it before sending.
+- **One approval, one message.** The approval covers the words, asks, address, channel, template, reminder and dates. Any change needs an approval of its own.
 - **A blocked draft says why.** `draft` returns `blocked: { reason, instead }`, where `instead` lists this person's other channels that could go now. It never switches by itself. Copying a link always works.
-- **A change closes the old link only when the new message has gone.** After sending, `revise` makes a new draft that asks only for what is still missing. If the new message fails, the old request goes on. Of two changes, only one can be approved. Asking someone else starts from nothing, and what the first person gave is handed over as theirs.
+- **A change is another message of the same request.** Once a message is out, `revise` puts the change in `request.change`, and until it is approved and sent nothing else is different. Answers stay, every old link keeps working and shows what is open now, and reminders follow the newest message that went out. If that message fails, the request goes on as it was. `drop(ref, by)` takes a change back. A question that asks something else needs its own id, so that no answer is taken for another. Someone else, or another record, is another request: `close` this one, and its page says that nothing more is needed.
 - **Uncertain is not failed.** A send that throws becomes `uncertain` and is never sent again. A person calls `settle` with what happened, or `revise` to ask another way. When the person opens the page, that settles it.
 - **Every channel that interrupts waits for daytime** in the person's own time zone, so texts and calls need `person.timezone`. Email does not wait. `quiet` changes the hours or turns them off, and a time it cannot read throws when the app starts.
-- **Stop works from the page, a reply or a mail app's button.** It ends messages to that address on that channel for that company. A stop written from another mailbox also stops the address the request went to. The page still takes an answer. Only a new yes, through `allow`, starts messages again.
-- **Nothing they send is dropped.** What cannot be filed for certain is `held` with the reason: two open requests, an unverified sender, words mixed into a quoted email, a second answer, or a photo that came after the end.
+- **Stop works from the page, a reply or a mail app's button.** It belongs to the address the message went to, on that channel, for that company. A stop written from another mailbox also stops the addresses the request wrote to. The page still takes an answer. Only a new yes, through `allow`, starts messages again.
+- **Nobody guesses what a person meant.** All they write is kept as it came, without private links. By itself Reach files an option of a choice, a file that fits, and a short reply that carries what the question asks for: one of the two things it offers, or a number or a date. Everything else is `held` with the reason. See "Replies".
+- **Nothing goes to an address while words from it are unread**, because any of them may ask for no more messages, in any language. What was approved meanwhile goes out once a person has filed or dismissed them.
 - **A machine's reply is not an answer.** An out-of-office reply is kept on the trace and nobody is told. A small picture inside an email, such as a logo, never answers.
-- **Reminder days count from sending.** They stop once an answer or a question comes back, and go on when a person has filed or dismissed the question. A copied link has no address, so its reminders go to the member who approved it, through `notify` with a fresh link. The report counts those apart, as `reminders.toTeam`.
+- **Reminder days count from sending.** They wait while anything that came back is held. A copied link has no address, so its reminders go to the member who approved it, through `notify` with a fresh link. The report counts those apart, as `reminders.toTeam`.
 - **A private link lives as long as its request.** New ones never push out old ones.
 
 ## Who is told what
@@ -181,7 +182,7 @@ A request is `draft`, then `approved` while it waits for its time, `sending`, `s
 
 | `why` | What happened | What a person can do |
 | --- | --- | --- |
-| `held` | Something came back that nobody could file for certain. It is in `received` | `file(ref, by, { requestId, askId, text })`, or `dismiss(ref, by)` |
+| `held` | Something came back that nobody could file for certain. It is in `received` | `file(ref, by, { requestId, askId, text })`, `dismiss(ref, by)`, or `dismiss(ref, by, { stop: true })` when they want no more messages |
 | `failed`, `uncertain` | A first message or a reminder did not arrive, or may not have | `revise`, `settle`, or `link` to copy one by hand |
 | `expired` | It ran out with no answer | `revise` to ask again |
 | `incomplete` | It ended with part of an answer, which `onAnswer` got | `revise` asks for the rest |
@@ -190,17 +191,19 @@ A request is `draft`, then `approved` while it waits for its time, `sending`, `s
 | `send_again` | A copied link had no answer. `url` is a fresh one | Send it |
 | `stopped` | An address wants no more messages. It is in `stop` | Tell any other system that writes to it |
 
-`held(workspaceId, { limit, before })` lists what waits, newest first; pass the last item as `before` for the next page. `ref` is the item. `accept(ref, by)` takes what came back as all there will be, for someone who says they do not have the rest. On the page they can say so themselves with "I don't have this".
+`held(workspaceId, { limit, before })` lists what waits, newest first; pass the last item as `before` for the next page. `ref` is the item. `close(ref, by)` ends a request, and hands over what came back as all there will be. On the page people can say so themselves with "I don't have this".
 
 ## Knowing it arrived
 
-`tick` asks a sender's `check` a minute after sending and then less and less often for two days. Give `createEmailSender` a `client.check(id)` when your mail service can look a message up. When it calls you instead, put the `idempotencyKey` in the message's tags and pass the report on. The part before the first `:` is the request's id:
+`tick` asks a sender's `check` a minute after sending and then less and less often for two days. Give `createEmailSender` a `client.check(id)` when your mail service can look a message up. When it calls you instead, put the `idempotencyKey` in the message's tags and pass the report on. It holds only letters, digits and `-`, and the part before the `-` is the request's id:
 
 ```ts
-await reach.settle({ id: key.split(':')[0] }, { key, state: 'failed', reason: 'The address does not exist.', code: 'no_such_address' })
+await reach.settle({ id: key.split('-')[0] }, { key, state: 'failed', reason: 'The address does not exist.', code: 'no_such_address' })
 ```
 
 Each message keeps its own outcome in `request.messages`, so a late failure of one never undoes another. `reason` is shown on the request. `code` is what the report counts, so it takes small letters and `_` only.
+
+`tick` handles 50 requests a call, so 1,000 texts that waited for morning take 20 minutes. Pass `tick(200)` for more, if your sender allows it.
 
 ## Checking files
 
@@ -246,7 +249,17 @@ const receipt = await reach.receive({
 - Leave `automatic` or `inline` out and an out-of-office reply or a logo can close a request.
 - Set `replyDomain` on the email sender and each request gets its own reply address. `reachRequestId` reads it back.
 - `verified` is your mail service's own verdict on the visible sender. Read only the first copy of a repeated header, because a sender can add their own. Anything but `true` is held.
+- When `receive` throws, nothing was kept, so let your provider deliver it again. A repeat is saved once.
+- A sender that adds words of its own, such as a footer, should return all the person sees as `text`. Otherwise a quote of it looks like something they typed.
 - `receipt.choices` lists the open requests when a reply could answer several. Ask which, or let a person file it. `stopped` is only said when the stop is saved. For `stopped`, `confirmed` and `start`, your line or your own words answer the person.
+
+Names, and most sentences, are held, so a question with a free answer often needs one press. Three things make that rarer: ask with a `choice`, send people to the page, where each answer has its own box, or give Reach a reader of your own:
+
+```ts
+understand: async ({ request, text }) => readWithYourModel(request.asks, text), // { askId, text }, 'stop' or null
+```
+
+It sees one held reply, after everything to that address is already paused. It can turn it into an answer or a stop. It cannot file words that look like a stop, and it never sees a certain stop. If it throws, the reply stays held.
 
 ## Letting the agent ask
 
@@ -279,7 +292,7 @@ What was kept before you turned it on is still read. A request is sealed the nex
 
 ## Personal data
 
-Events and the report hold ids, fixed words and numbers, never a name, an address or anything a person wrote. `request.reason` and a notice's `text` are for your team and can name the person. `erase(ref)` removes a request with its files, words and steps, or one received item. A stop stays, so the person is not written to again.
+Events and the report hold ids, fixed words and numbers, never a name, an address or anything a person wrote. `request.reason` and a notice's `text` are for your team and can name the person. `erase(ref)` removes a request with its files, words and steps, or one received item. A stop stays, and words nobody had read count as one, so the person is not written to again.
 
 The private link opens the request, so keep it out of your logs: do not log the page's path or a message's text.
 
