@@ -641,6 +641,8 @@ async function drive({ job, journey, facts, stranger, messages, restart, people,
   /** Approves something as an impatient person on a bad line does, and writes down what leaves. */
   async function approval(here: Visit, step: Step, goal: string, arrives: string[], more = ''): Promise<Ended> {
     if (facts.sends) { await sleep(3_000); await note('preparing it'); after = step }
+    const got = async () => { const all = await sent(); return arrives.map((address) => all.filter(({ to }) => has(to, address)).length) }
+    const had = await got()
     const requests: Request[] = []
     const keep = (request: Request) => { if (['POST', 'PUT', 'PATCH'].includes(request.method()) && new URL(request.url()).origin === base.origin) requests.push(request) }
     here.context.on('request', keep)
@@ -648,8 +650,7 @@ async function drive({ job, journey, facts, stranger, messages, restart, people,
     here.context.off('request', keep)
     if (!facts.sends || !ended.done) return ended
     facts.sends.approved.push(step)
-    const missing = async () => { const all = await sent(); return arrives.some((address) => !all.some(({ to }) => has(to, address))) }
-    for (const end = Date.now() + 30_000; Date.now() < end && await missing();) await sleep(500)
+    for (const end = Date.now() + 30_000; Date.now() < end && (await got()).some((count, i) => count <= had[i]!);) await sleep(500)
     await sleep(3_000)
     await note(PRESSING)
     // A phone on a bad line sends the same request again.
