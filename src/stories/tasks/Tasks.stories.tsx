@@ -2,7 +2,7 @@
  * The work list and one task's page over the real routes and engine in memory:
  * every button works, and nothing here is a drawn state.
  */
-import type { Meta, StoryObj } from '@storybook/react-vite'
+import type { Meta, StoryObj } from '@storybook/react'
 import { useEffect, useState } from 'react'
 import { createInMemoryTaskStore, createTaskRoutes, createTaskService, defineTaskKind, type TaskRole } from '../../tasks'
 import { createTaskClient, TaskList, TaskPage, type TaskClient } from '../../tasks-react'
