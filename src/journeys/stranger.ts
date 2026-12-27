@@ -208,8 +208,8 @@ export async function readOut(stranger: Stranger, screens: Screen[], asks: strin
 }
 /** Decides only how long to wait, so once is enough. */
 export const stillReading = async (visit: Visit, stranger: Stranger): Promise<boolean> => {
-  const [[reading] = []] = await readOut(stranger, [await look(visit)], ['Is the app still working on a file? (yes or no)'], 1)
-  return /^yes/i.test(reading?.answer ?? '')
+  const [once] = await readOut(stranger, [await look(visit)], ['Is the app still working on a file? (yes or no)'], 1)
+  return /^yes/i.test(once?.[0]?.answer ?? '')
 }
 
 /** Lets the stranger work until they say it is done or that they are stuck. */

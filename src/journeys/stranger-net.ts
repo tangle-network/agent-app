@@ -5,8 +5,6 @@
 import { randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import { connect, createServer as createDoor, type AddressInfo, type Socket } from 'node:net'
-import { Readable } from 'node:stream'
-import type { ReadableStream } from 'node:stream/web'
 
 /** One message. `to` has one entry for each person who gets it, whether as `to`, `cc` or `bcc`. */
 export interface Message {
@@ -102,8 +100,8 @@ export async function openDoors(model: AppModel | null): Promise<Doors> {
       const answer = await fetch(model.url + req.url!.replace(/^\/v1/, ''), { method: req.method, signal: gone.signal, body: req.method === 'POST' ? new Uint8Array(body) : undefined,
         headers: { 'content-type': req.headers['content-type'] ?? 'application/json', ...(model.key ? { authorization: `Bearer ${model.key}` } : {}) } })
       res.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? 'application/json' })
-      if (answer.body) Readable.fromWeb(answer.body as ReadableStream).on('error', () => res.destroy()).pipe(res)
-      else res.end()
+      for await (const chunk of (answer.body ?? []) as unknown as AsyncIterable<Uint8Array>) res.write(chunk)
+      res.end()
     } catch (error) {
       if (res.headersSent) res.destroy()
       else no(502, (error as Error).message)
@@ -153,7 +151,7 @@ export function carry(from: number | string, to: number | string): Promise<() =>
   })
   return new Promise((next, fail) => {
     server.once('error', fail)
-    const ready = () => next(() => new Promise((done) => { for (const socket of open) socket.destroy(); server.close(() => done()) }))
+    const ready = () => next(() => new Promise<void>((done) => { for (const socket of open) socket.destroy(); server.close(() => done()) }))
     if (typeof from === 'number') server.listen(from, '127.0.0.1', ready)
     else server.listen(from, ready)
   })

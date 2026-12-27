@@ -720,21 +720,22 @@ async function drive({ job, journey, facts, stranger, messages, doors, restart, 
     const seen = here.screens.length
     const ended = await pursue(here, stranger, { goal: `${fill(work)} Say done when the app has finished with the file, whatever it says about it.`, files: files([file]), moves: 20 })
     const question = `Does the app say that this one file, ${file}, could not be read, opened or used? Words about files in general, or about something else that is damaged, are a no.`
-    for (const end = Date.now() + READING_MS; ;) {
+    const readAll = async () => {
+      await look(here)
       const screens = here.screens.slice(seen + 1).filter(({ text }, i, all) => all.findIndex((one) => one.text === text) === i).slice(-8)
-      if (!screens.length) screens.push(await look(here))
-      const shown = screens.map(({ text, seen }) => `${text}\n${seen}`).join('\n')
       const both = (await readOut(stranger, screens, [question + YES_OR_NO])).map(([one]) => one ?? null)
-      const said = agreed(both.map((one) => grade(one, { is: 'yes' }, shown)))
-      if (said !== 'right' && Date.now() < end && await stillReading(here, stranger)) {
-        await journey.step('Waits', () => journey.pause(10_000), here.page, { tab: () => here.view === here.page ? undefined : here.view })
-        continue
-      }
-      readings.push({ about: 'the file nobody can read', screens: screens.map(({ text, address, picture }) => ({ text, address, picture })), answers: [{ id: 'unreadable', asks: question, first: both[0]!, second: both[1]!, state: said }] })
-      const picture = (screens.find(({ text, seen }) => both[0]?.words && ` ${bare(`${text} ${seen}`)} `.includes(` ${bare(both[0].words)} `)) ?? screens.at(-1)!).picture
-      return void (facts.unreadable = { ended, said: said === 'right' ? true : said === 'unsure' ? null : false, picture,
-        how: said === 'right' ? `Its words: “${both[0]!.words}”` : said === 'unsure' ? `Asked twice whether the app says that ${file} could not be read, the stranger said yes once` : `Asked twice whether the app says that ${file} could not be read, the stranger found no such words` })
+      return { screens, both, said: agreed(both.map((one) => grade(one, { is: 'yes' }, screens.map(({ text, seen }) => `${text}\n${seen}`).join('\n')))) }
     }
+    let read = await readAll(), waited = false
+    for (const end = Date.now() + READING_MS; read.said !== 'right' && Date.now() < end && await stillReading(here, stranger); waited = true) {
+      await journey.step('Waits', () => journey.pause(10_000), here.page, { tab: () => here.view === here.page ? undefined : here.view })
+    }
+    if (waited) read = await readAll()
+    const { screens, both, said } = read
+    readings.push({ about: 'the file nobody can read', screens: screens.map(({ text, address, picture }) => ({ text, address, picture })), answers: [{ id: 'unreadable', asks: question, first: both[0]!, second: both[1]!, state: said }] })
+    const quote = both[0]?.words, result = `Asked twice whether the app says that ${file} could not be read, the stranger`
+    facts.unreadable = { ended, said: said === 'right' ? true : said === 'unsure' ? null : false, picture: (screens.find(({ text }) => quote && has(text, quote)) ?? screens.at(-1))?.picture ?? null,
+      how: said === 'right' ? `Its words: “${quote}”` : said === 'unsure' ? `${result} said yes only once` : `${result} found no such words` }
   }
   /** Approves something as an impatient person on a bad line does, and writes down what leaves. */
   async function approval(here: Visit, step: Step, goal: string, arrives: string[], more = ''): Promise<Ended> {
