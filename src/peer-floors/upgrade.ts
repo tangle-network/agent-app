@@ -72,7 +72,8 @@ export function matchingSet(pins: Record<string, string>, registry: Registry, sh
     return [name, [...new Set([current, ...forward.filter(v => major(v) === want), ...forward.filter(v => major(v) === major(current)), ...forward])]]
   }))
   // Shared packages the app lacks and a version cannot do without. Read once: the search asks for every pair.
-  const needs = new Map([...domains].map(([name, versions]) => [name, new Map(versions.map((version): [string, [string, string][]] => {
+  type Need = [string, string]
+  const needs = new Map([...domains].map(([name, versions]): [string, Map<string, Need[]>] => [name, new Map(versions.map((version): [string, Need[]] => {
     const { peerDependencies, peerDependenciesMeta } = registry[name]!.versions[version] ?? {}
     return [version, Object.entries(peerDependencies ?? {}).filter(([peer]) => peer.startsWith(SCOPE) && !domains.has(peer) && !peerDependenciesMeta?.[peer]?.optional)]
   }))]))
