@@ -101,11 +101,11 @@ export function readWords(channel: ReachChannel, text: string, sent: string[]): 
 }
 
 /**
- * Whether the words surely answer a question. When it offers two things ("single or married") they name one of them.
+ * Whether `said` surely answers a question. When it offers two things ("single or married") they name one of them.
  * Otherwise they carry a number or a date, or a street when it asks where. Their own `name` may stand under it. Everything else is for a person, however likely it looks.
  */
-export function surelyAnswers({ said, asks, clear, stop }: ReachWords, question: string, name: string): boolean {
-  if (!clear || asks || stop || /\p{Extended_Pictographic}/u.test(said)) return false
+export function surelyAnswers(said: string, question: string, name: string): boolean {
+  if (/\p{Extended_Pictographic}/u.test(said)) return false
   const text = plainly(said), asked = bare(question), offered = [...asked.matchAll(/(?<=(\S+) (?:or|o) )\S+/g)].flatMap((two) => [two[1]!, two[0]]), all = text.split(' '), named = all.filter((word) => offered.includes(word))
   if (/\b(where|address|street)\b/.test(asked)) return STREET.test(text)
   const known = [...named, ...bare(name).split(' '), /\b(?:how many|cuant[oa]s) (\S+)/.exec(asked)?.[1]]
