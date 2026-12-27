@@ -14,6 +14,7 @@ let root: string
 let server: Server
 let registry: string
 let releases: Record<string, Record<string, Release>>
+let refused: string | null
 
 const write = (dir: string, files: Record<string, string>) => {
   for (const [path, text] of Object.entries(files)) {
@@ -25,6 +26,7 @@ const app = () => join(root, 'app')
 const read = (file: string) => readFileSync(join(app(), file), 'utf8')
 
 beforeEach(async () => {
+  refused = null
   root = mkdtempSync(join(tmpdir(), 'app-upgrade-test-'))
   server = createServer((request, response) => {
     const [path, version] = decodeURIComponent(request.url!.slice(1)).split('?')
@@ -37,6 +39,7 @@ beforeEach(async () => {
           [at, { ...release, dist: { tarball: `${registry}/${encodeURIComponent(path!)}%3F${at}` } }])),
       }))
     }
+    if (refused === `${path}@${version}`) return void response.writeHead(503).end()
     const dir = mkdtempSync(join(root, 'tar-'))
     const files = published[version]!.files ?? {}
     write(join(dir, 'package'), {
@@ -132,4 +135,106 @@ it('names the package that cannot fit instead of writing a broken set', async ()
   write(app(), { 'package.json': manifest })
   await expect(upgradeApp({ appDir: app(), registry, write: true })).rejects.toThrow(/no published @tangle-network\/(ui|agent-app) fits/)
   expect(read('package.json')).toBe(manifest)
+})
+
+it('never moves a workspace below its own version, and names both', async () => {
+  releases = {
+    [`${T}agent-app`]: { '4.0.80': {}, '4.0.256': { peerDependencies: { [`${T}ui`]: '>=1.5.0' }, devDependencies: { [`${T}ui`]: '1.5.0' } } },
+    [`${T}ui`]: { '1.0.0': {}, '1.5.0': {}, '2.0.0': {} },
+  }
+  write(app(), {
+    'package.json': `{ "dependencies": { "${T}agent-app": "4.0.80", "${T}ui": "1.0.0" } }`,
+    'apps/web/package.json': `{ "dependencies": { "${T}ui": "2.0.0" } }`,
+  })
+  const report = await upgradeApp({ appDir: app(), registry, write: true })
+  expect(JSON.parse(read('package.json')).dependencies[`${T}ui`]).toBe('2.0.0')
+  expect(JSON.parse(read('apps/web/package.json')).dependencies[`${T}ui`]).toBe('2.0.0')
+  expect(report).toContain(`${T}ui 2.0.0 in apps/web/package.json; 1.0.0 in package.json; all get 2.0.0`)
+  await expect(upgradeApp({ appDir: app(), registry, to: '4.0.80', write: true })).rejects.toThrow('newer than 4.0.80')
+  expect(JSON.parse(read('package.json')).dependencies[`${T}agent-app`]).toBe('4.0.256')
+})
+
+it('raises an override that forces an old version, and names the ones it leaves alone', async () => {
+  releases = {
+    [`${T}agent-app`]: { '4.0.80': {}, '4.0.256': { peerDependencies: { [`${T}ui`]: '>=1.5.0' } } },
+    [`${T}ui`]: { '1.0.0': {}, '1.5.0': {} },
+  }
+  write(app(), {
+    'package.json': JSON.stringify({
+      dependencies: { [`${T}agent-app`]: '4.0.80', [`${T}ui`]: '1.5.0', [`${T}charts`]: '>=4 <5' },
+      peerDependencies: { [`${T}ui`]: '1.0.0' },
+      overrides: { 'run-capsule': { [`${T}ui`]: '1.0.0' } },
+      pnpm: { overrides: { [`${T}ui`]: '1.0.0', [`run-capsule>${T}ui`]: '1.0.0', [`${T}agent-app@4.0.80>${T}ui`]: '1.5.0' } },
+    }),
+  })
+  const report = await upgradeApp({ appDir: app(), registry, write: true })
+  const manifest = JSON.parse(read('package.json'))
+  expect(manifest.pnpm.overrides).toEqual({ [`${T}ui`]: '1.5.0', [`run-capsule>${T}ui`]: '1.0.0', [`${T}agent-app@4.0.80>${T}ui`]: '1.5.0' })
+  expect(manifest.overrides).toEqual({ 'run-capsule': { [`${T}ui`]: '1.0.0' } })
+  expect(report).toContain(`${T}ui 1.0.0 -> 1.5.0`)
+  expect(report).toContain(`under run-capsule, ${T}ui is forced to 1.0.0, and the app gets 1.5.0; left as it is`)
+  expect(report).toContain(`the override ${T}agent-app@4.0.80>${T}ui is for 4.0.80, and ${T}agent-app is now 4.0.256`)
+  expect(report).toContain(`peerDependencies takes ${T}ui 1.0.0, not 1.5.0`)
+  expect(report).toContain(`${T}charts is >=4 <5, and the others get a version this did not check`)
+  expect(report).toContain('4 changes by hand')
+})
+
+it('writes nothing until every package is read, so a second try still sees what is gone', async () => {
+  releases = { [`${T}agent-app`]: { '4.0.80': { files: { old: 'export declare const x: 1' } }, '4.0.256': { files: { web: 'export declare const y: 1' } } } }
+  const manifest = `{ "dependencies": { "${T}agent-app": "4.0.80" } }`
+  write(app(), { 'package.json': manifest, 'src/a.ts': `import { x } from '${T}agent-app/old'\n` })
+  refused = `${T}agent-app@4.0.256`
+  await expect(upgradeApp({ appDir: app(), registry, write: true })).rejects.toThrow('503')
+  expect(read('package.json')).toBe(manifest)
+  refused = null
+  expect(await upgradeApp({ appDir: app(), registry, write: true })).toContain(`src/a.ts:1 x from ${T}agent-app/old is gone`)
+  expect(read('package.json')).toContain('4.0.256')
+})
+
+it('fails with both names when two packages need different versions of one the app lacks', async () => {
+  const needs = (charts: string) => ({ peerDependencies: { [`${T}charts`]: charts } })
+  releases = { [`${T}agent-app`]: { '4.0.80': {}, '4.0.256': needs('^5.0.0') }, [`${T}ui`]: { '1.0.0': needs('^4.0.0') } }
+  const manifest = `{ "dependencies": { "${T}agent-app": "4.0.80", "${T}ui": "1.0.0" } }`
+  write(app(), { 'package.json': manifest })
+  const both = (charts: string) => [`${T}agent-app 4.0.256 needs ${T}charts ${charts}`, `${T}ui 1.0.0 needs ${T}charts ^4.0.0`]
+  const failure = await upgradeApp({ appDir: app(), registry, write: true }).catch(String)
+  for (const line of both('^5.0.0')) expect(failure).toContain(line)
+  expect(read('package.json')).toBe(manifest)
+
+  releases[`${T}agent-app`]!['4.0.256'] = needs('>=4.0.72')
+  const report = await upgradeApp({ appDir: app(), registry })
+  expect(report).toContain(`add ${T}charts: ${both('>=4.0.72').join(', and ')}`)
+  expect(report).toContain('1 changes by hand')
+})
+
+it('moves versions kept in pnpm catalogs, and leaves a patch for a person', async () => {
+  releases = {
+    [`${T}agent-app`]: { '4.0.80': {}, '4.0.256': { peerDependencies: { [`${T}ui`]: '^2.0.0', react: '>=19.3.0' } } },
+    [`${T}ui`]: { '1.0.0': {}, '2.0.0': {} },
+  }
+  const workspace = (shell: string, ui: string) => `packages:
+- apps/*
+
+catalog:
+  '${T}agent-app': ${shell} # the shell
+  # kept as it is
+  react: ^19.2.0
+catalogs:
+  screens:
+    "${T}ui": "^${ui}"
+minimumReleaseAgeExclude:
+  - '${T}*'
+patchedDependencies:
+  '${T}agent-app@4.0.80': patches/agent-app@4.0.80.patch
+`
+  write(app(), {
+    'package.json': '{ "name": "app" }',
+    'apps/web/package.json': `{ "dependencies": { "${T}agent-app": "catalog:", "${T}ui": "catalog:screens", "react": "catalog:" } }`,
+    'pnpm-workspace.yaml': workspace('4.0.80', '1.0.0'),
+  })
+  const report = await upgradeApp({ appDir: app(), registry, write: true })
+  expect(read('pnpm-workspace.yaml')).toBe(workspace('4.0.256', '2.0.0'))
+  expect(report).toContain(`${T}agent-app has a patch made for 4.0.80; check that it still applies to 4.0.256`)
+  expect(report).toContain(`needs react >=19.3.0, and the app has 19.2.0`)
+  expect(report).toContain('2 changes by hand')
 })
