@@ -1,7 +1,7 @@
 // Faults that reviewers reproduced against the first version, one group for each cause.
 import { describe, expect, it } from 'vitest'
 import { signObjectUrl } from '../object-store'
-import { asksToStop, createLineSender, isAutomaticMail, reachReport, type InboundReach, type ReachAsk, type ReachChannel, type ReachLine, type ReachOutcome } from './index'
+import { asksToStop, createLineSender, createReach, isAutomaticMail, reachReport, type InboundReach, type ReachAsk, type ReachChannel, type ReachLine, type ReachOutcome } from './index'
 import { app, ask, dana, DAY, HOUR, NOON, PDF, PNG, question, text } from './test-app'
 
 const PHONE = '+12025550142'
@@ -81,16 +81,32 @@ describe('1. stop must stop', () => {
     expect(t.notices.map((notice) => notice.why)).toContain('stopped')
   })
 
-  it('stops a message that was about to leave', async () => {
-    const t = app()
+  it.each([['the approval and the first message', 0], ['the first message and a reminder', 1]])('saved between %s, with two workers about to send', async (_, already) => {
+    const t = app(), other = createReach(t.options)
     await t.agree()
-    await t.send({ ...question, notBefore: NOON + HOUR })
-    t.time.now += HOUR
-    // The stop is saved after the send looked, and before it claimed the message.
+    await t.send(already ? question : { ...question, notBefore: NOON + HOUR })
+    expect(t.texts).toHaveLength(already)
+    t.time.now += already ? 3 * DAY : HOUR
+    // Both have looked and found no stop. Before either claims the message, the stop is saved, and held before it closes the request.
     const batch = t.d1.batch.bind(t.d1)
-    t.d1.batch = async (statements) => { t.d1.batch = batch; await t.reach.stop({ workspaceId: 'ws_a', channel: 'sms', address: PHONE, source: 'desk' }); return batch(statements) }
-    await t.reach.tick()
-    expect(t.texts).toHaveLength(0)
+    let looking = 2, stopping: Promise<boolean> | undefined, sent: Promise<unknown> | undefined, go: (() => void) | undefined
+    const saved = new Promise<void>((resolve) => { go = resolve })
+    t.d1.batch = async (statements) => {
+      if (looking > 0) {
+        if (--looking === 0) stopping = t.reach.stop({ workspaceId: 'ws_a', channel: 'sms', address: PHONE, source: 'desk' })
+        await saved
+      } else if (go) {
+        const done = await batch(statements)
+        go()
+        go = undefined
+        await sent
+        return done
+      }
+      return batch(statements)
+    }
+    await (sent = Promise.all([t.reach.tick(), other.tick()]))
+    expect(await stopping).toBe(true)
+    expect(t.texts).toHaveLength(already)
   })
 
   it('is told to the phone line too, again when the line does not answer', async () => {
