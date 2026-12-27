@@ -7,7 +7,7 @@ import { work } from './index'
 const string = (description: string) => ({ type: 'string', description })
 const COMPANY = string('The company id from list_work. Leave it out when the person has one company.')
 
-export function workTools(DB: D1Database, origin: string, userId: string): RouterTurnTool[] {
+export function workTools(DB: D1Database, origin: string, userId: string, turnId: string): RouterTurnTool[] {
   const access = companyAccess(DB)
   const { routes, service } = work(DB)
   const user = { id: userId, email: '' }
@@ -57,7 +57,8 @@ export function workTools(DB: D1Database, origin: string, userId: string): Route
       const who = await member(args.companyId)
       if (!who) return refusal('Say which company this is for. Call list_work for the ids.')
       try {
-        const started = await routes.start('bill', args, `chat-${callId ?? crypto.randomUUID()}`, who)
+        // A repeat of this call finds the same bill. The turn is in the key because models reuse call ids between turns.
+        const started = await routes.start('bill', args, `chat-${turnId}-${callId ?? crypto.randomUUID()}`, who)
         if (!started.succeeded) return refusal(started.error)
         await service(who.workspaceId).tick({ taskId: started.value.id, limit: 5 })
         const page = await routes.read(started.value.id, who)

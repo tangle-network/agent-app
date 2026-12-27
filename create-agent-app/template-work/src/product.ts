@@ -68,8 +68,8 @@ export async function productRoute(request: Request, context: ProductContext): P
 }
 
 /** What the chat model can look up and do for this signed-in person. */
-export function productTools(env: AppEnv, userId: string): RouterTurnTool[] {
-  return workTools(env.DB, new URL(env.BETTER_AUTH_URL).origin, userId)
+export function productTools(env: AppEnv, userId: string, turnId: string): RouterTurnTool[] {
+  return workTools(env.DB, new URL(env.BETTER_AUTH_URL).origin, userId, turnId)
 }
 
 /** Runs on the `[triggers] crons` in wrangler.toml: retries, reminders and deadlines nobody pressed a button for. */

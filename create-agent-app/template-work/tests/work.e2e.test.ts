@@ -110,7 +110,7 @@ describe('the business part', () => {
     expect((await stranger.call(`/api/companies/${other}/tasks`, { kind: 'bill', requestId: 'request-1', input: { ...BILL, fileId: file.id } })).status).toBe(422)
     expect((await stranger.call('/api/companies')).body.companies.map((company: Json) => company.name)).toEqual(['Pine Books'])
 
-    const tool = (who: string, name: string) => productTools(h.env, who).find((item) => item.name === name)!
+    const tool = (who: string, name: string) => productTools(h.env, who, 'turn-1').find((item) => item.name === name)!
     expect(await tool(stranger.id, 'list_work').run({}, {})).toMatchObject([{ company: 'Pine Books', work: [] }])
     expect(await tool(stranger.id, 'read_work').run({ companyId: id, id: task.id }, {})).toHaveProperty('error')
     expect(await tool(owner.id, 'list_work').run({}, {})).toMatchObject([{ company: 'Oak Books', needsYou: 1 }])
@@ -120,7 +120,7 @@ describe('the business part', () => {
     const h = open()
     const owner = await h.person('owner')
     await h.company(owner, 'Oak Books')
-    const tools = productTools(h.env, owner.id)
+    const tools = productTools(h.env, owner.id, 'turn-1')
     expect(tools.map((tool) => tool.name)).toEqual(['list_work', 'read_work', 'add_bill'])
     const add = (input: object, callId: string) => tools[2]!.run({ ...input }, { callId })
     expect(await add(BILL, 'call-1')).toMatchObject({ state: 'Ready to approve', needsAPersonTo: 'Approve: Payment of this bill' })
@@ -129,6 +129,9 @@ describe('the business part', () => {
     expect(h.sqlite.prepare('SELECT count(*) AS n FROM bill').get()).toEqual({ n: 1 })
     expect(await add(BILL, 'call-2')).toMatchObject({ details: { problems: ['Northside Paper NP-104 is already on file. Paying both would pay it twice.'] } })
     expect(await add({ ...BILL, total: 'about a thousand' }, 'call-3')).toEqual({ error: 'Write the total as an amount, such as 120.50.' })
+    // A model may call its first tool `call-1` again in the next turn. That is another bill.
+    const later = productTools(h.env, owner.id, 'turn-2')[2]!
+    expect(await later.run({ ...BILL, reference: 'NP-107' }, { callId: 'call-1' })).toMatchObject({ details: { bill: { reference: 'NP-107' } } })
   })
 
   it('refuses a write another site sends with the person’s cookie', async () => {

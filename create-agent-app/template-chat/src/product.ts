@@ -19,8 +19,11 @@ export async function productRoute(_request: Request, _context: ProductContext):
   return null
 }
 
-/** What the chat model can look up and do for this signed-in person. */
-export function productTools(_env: AppEnv, _userId: string): RouterTurnTool[] {
+/**
+ * What the chat model can look up and do for this signed-in person. Key anything it creates by `turnId` and the
+ * call id together: a model may use the same call id in every turn.
+ */
+export function productTools(_env: AppEnv, _userId: string, _turnId: string): RouterTurnTool[] {
   return []
 }
 
