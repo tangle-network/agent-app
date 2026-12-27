@@ -100,7 +100,7 @@ export function WorkSummary({ steps, ctx, mark, children }: { steps: Step[]; ctx
             <span className="min-w-0 flex-1">
               <span className="font-medium text-foreground">{head}</span>{' '}
               <span className="inline-block">· {plural(steps.length, 'step')}</span>
-              {refused > 0 && <span className="inline-block"> · {refused} refused, recovered</span>}
+              {refused > 0 && <>{' '}<span className="inline-block">· {refused} refused, recovered</span></>}
             </span>
             <span aria-hidden className="hidden shrink-0 items-center gap-1.5 @xs:flex [&_svg]:size-[1.125em]">
               {strip.map(({ renderer }, i) => <span key={i} className={i < 4 ? 'flex' : 'hidden @xl:flex'}>{renderer.icon}</span>)}
