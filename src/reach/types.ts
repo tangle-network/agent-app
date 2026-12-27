@@ -303,8 +303,8 @@ export interface ReachMessage {
 export type ReachAction = { id: string } & (
   | { do: 'approve'; contentHash: string }
   | { do: 'change'; words?: string; remind?: string; channel?: ReachChannel }
-  /** `close` ends the request. `accept` takes what came back as all there will be. `take_over` files a stuck answer as this member. */
-  | { do: 'link' | 'close' | 'accept' | 'take_over' | 'drop' }
+  /** `close` ends the request, with what came back as all there will be. `take_over` files a stuck answer as this member. */
+  | { do: 'link' | 'close' | 'take_over' | 'drop' }
   /** Whether a message whose fate is unknown arrived. */
   | { do: 'settle'; key: string; arrived: boolean }
   | { do: 'file'; item: string; askId?: string; text?: string }

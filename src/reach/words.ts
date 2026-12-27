@@ -24,6 +24,7 @@ const NOT_SURE = new RegExp('^(who|whats?|which|when|where|why|how|can|could|sho
   + '|^(ok\\w*|k+|sure|fine|great|cool|perfect\\w*|thanks?|thank you|thx|ty|gracias|got it|will do|done|noted|understood|received|hi|hello|hey|hola|good (morning|afternoon|evening|night)|buen[oa]s( \\w+)?|de nada|np|listo|vale|bien|entendido|recibido|claro|hmm*|lol|(ha)+|attached|see attached|adjunto|here (it is|you go)|sent|enviado)( \\w+){0,2}$'
   + '|\\b(ill|i will|we will|let me|later|soon|tonight|tomorrow|busy|not now|give me|get back|call me|checking|looking for|working on|not sure|unsure|dont know|no idea|idk|dunno|maybe|perhaps|probably|i think|i guess|already (sent|gave|did|told)|manana|luego|ahora no|ocupad\\w*|reviso|revisar|busco|te (mando|envio|aviso|llamo)|lo (mando|envio|busco)|despues|al rato|voy a|no se|quizas?|tal vez|creo|ya (lo |se lo )?(mande|envie|di))\\b'
   + '|\\b(auto\\w*|out of( the)? office|ooo|fuera de (la )?oficina|away|vacation|vacaciones|on leave|driving|manejando|conduciendo|do not disturb|unavailable|no disponible|unable to|cant (talk|answer|reply|text)|in a meeting|reunion|will (respond|reply|return)|undeliver\\w*|not delivered|delivery (failed|status))\\b'
+  + '|\\b((thanks|thank you|gracias) (for|por) (\\w+ )?(contact|reach|writ|call|messag|text|comunic|escrib|llam|tu |su |your )|we are (closed|currently|away)|business hours|horario|(cannot|can not|no pued\\w*|no podemos|podemos no) (respon|answer|reply|contest|atend)|en este momento|en breve|as soon as)'
   + '|^(liked|loved|disliked|laughed at|emphasi[sz]ed|questioned|removed an?|le (gusto|encanto|dio)|te gusto|se rio|enfatizo|fwd?|fw|rv|forwarded|reenviad\\w*)\\b|\\breac(ted|tion|ciono|cion)\\b')
 
 const YES = /^(yes|yeah|yep|yup|y|si|sure|claro)$/, NO = /^(no|nope|nah|n)$/
@@ -74,6 +75,8 @@ export interface ReachWords {
   said: string
   /** Their words stand apart from what they quote, and the quote is as we sent it. */
   clear: boolean
+  /** It asks something back. */
+  asks: boolean
   /** Nothing in the words says that they may not be an answer. */
   plain: boolean
   stop: 'certain' | 'possible' | null
@@ -96,8 +99,8 @@ export function readWords(channel: ReachChannel, text: string, sent: string[]): 
   const certain = all || asksToStop(top) && (rest < 4 || /^(stop|unsubscribe|alto)$|\s/.test(plainly(top)))
   const compact = typed.replaceAll(' ', ''), foreign = /(?!\p{Script=Latin})\p{L}/u.test(typed + left)
   const possible = [typed, left].some((part) => MAY_STOP.test(part) || SLIP.test(part)) || SLIP.test(compact) && typed.split(' ').every((one) => one.length === 1) || foreign
-  const clear = own !== '' && !left && typed === words(own)
-  return { whole, words: own, said, clear, plain: clear && !/[?¿]/.test(said) && /[a-z0-9]/.test(plainly(said)) && !NOT_SURE.test(plainly(said)) && !NOT_SURE.test(bare(said)), stop: certain ? 'certain' : possible ? 'possible' : null, more: certain && !all && rest > 5, double: certain && /^(quit|cancel|end|baja|basta|parar|cancelar|revoke|stop it)$/.test(plainly(said)) }
+  const asks = /[?¿]/.test(said), clear = own !== '' && !left && typed === words(own)
+  return { whole, words: own, said, clear, asks, plain: clear && !asks && /[a-z0-9]/.test(plainly(said)) && !NOT_SURE.test(plainly(said)) && !NOT_SURE.test(bare(said)), stop: certain ? 'certain' : possible ? 'possible' : null, more: certain && !all && rest > 5, double: certain && /^(quit|cancel|end|baja|basta|parar|cancelar|revoke|stop it)$/.test(plainly(said)) }
 }
 
 /** Whether a machine wrote this email: an out-of-office reply or a bounce. Pass its headers. */

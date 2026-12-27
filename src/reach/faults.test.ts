@@ -297,16 +297,12 @@ describe('4. half an answer reaches the app', () => {
     expect(t.answers[0]!.received).toMatchObject([{ askId: 'return', declined: true }, { askId: 'status', text: 'Married' }])
   })
 
-  it('a person can take what there is, and closing hands it over too', async () => {
-    const t = app()
-    for (const end of ['accept', 'close'] as const) {
-      const request = await t.send(two)
-      expect(await t.reach.accept(request, 'u_ben')).toMatchObject({ succeeded: false })
-      await t.submit(t.url(), { 'ask-status': 'Married' })
-      expect(await t.reach[end](request, 'u_ben')).toMatchObject({ succeeded: true })
-      expect(t.answers.at(-1), end).toMatchObject({ request: { id: request.id, complete: false }, received: [{ text: 'Married' }] })
-      expect((await t.state(request)).state).toBe('done')
-    }
+  it('closing hands over what there is', async () => {
+    const t = app(), request = await t.send(two)
+    await t.submit(t.url(), { 'ask-status': 'Married' })
+    expect(await t.reach.close(request, 'u_ben')).toMatchObject({ succeeded: true })
+    expect(t.answers).toMatchObject([{ request: { id: request.id, complete: false }, received: [{ text: 'Married' }] }])
+    expect((await t.state(request)).state).toBe('done')
   })
 })
 

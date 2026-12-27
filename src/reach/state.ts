@@ -55,9 +55,9 @@ export function gave(request: ReachRequest, answers: string[], declines: string[
   return { next: { answered, declined, ...next, change: request.change && settles(request.change.asks) ? null : request.change }, steps: [{ type: 'answered' }], tell: next.complete || hasEnded(request) ? [] : ['incomplete'], start: true }
 }
 /** The one way a request ends without its last answer. What came in before is handed over, marked incomplete. */
-export function finishAs(request: ReachRequest, state: 'cancelled' | 'expired' | 'answered', gaveSome: boolean, now: number, step: Partial<ReachEvent> = {}, reason: string | null = null): Change {
-  const steps = state === 'answered' ? [] : [{ type: state, ...step }], change = state === 'expired' ? request.change : null
-  if (state === 'answered' || gaveSome) return { next: { ...handOver(request, now), reason, change }, steps: [...steps, { type: 'answered', ...step }], tell: ['incomplete'], start: true }
+export function finishAs(request: ReachRequest, state: 'cancelled' | 'expired', gaveSome: boolean, now: number, step: Partial<ReachEvent> = {}, reason: string | null = null): Change {
+  const steps = [{ type: state, ...step }], change = state === 'expired' ? request.change : null
+  if (gaveSome) return { next: { ...handOver(request, now), reason, change }, steps: [...steps, { type: 'answered', ...step }], tell: ['incomplete'], start: true }
   return { next: { state, reason, change, retryAt: null, remindAt: null }, steps, tell: state === 'expired' && request.approval ? ['expired'] : [] }
 }
 

@@ -397,9 +397,9 @@ export function createReach(options: ReachOptions) {
         no = undefined
         if (contentHash !== await contentHashOf(asked)) return decline('changed', 'This request changed after you opened it. Read it again before approving.')
         // A second press of the same button.
-        again = asked.approval !== null
+        again = asked.approval !== null && asked.state !== 'failed'
         if (again) return null
-        if (asked.state !== 'draft' || asked.expiresAt <= at) return decline('closed', 'This request has ended.')
+        if (asked.state !== 'draft' || asked.expiresAt <= at) return decline('closed', 'There is nothing to approve here now.')
         const blocked = await blockOf(asked)
         if (blocked) { decline('blocked', blocked.reason); no = { ...no!, instead: blocked.instead }; return null }
         const next = { state: 'approved' as const, approval: { contentHash, by, ...policy && { policy }, at }, filer: by, reason: null, retryAt: at }
@@ -417,19 +417,10 @@ export function createReach(options: ReachOptions) {
       return saved ? ok(options.linkUrl(link.token)) : refuse('closed', 'Only an approved, open request has a private link.')
     },
 
-    /** The team no longer needs it. Anything that already came back is handed over. */
+    /** The team needs no more. What already came back is handed over, as all there will be. */
     async close(ref: ReachRef, by: string, reason?: string): Promise<ReachResult<ReachRequest>> {
       const closed = await find(ref) && await change(ref.id, async (now) => hasEnded(now) ? null : finishAs(now, 'cancelled', await gaveSome(now), clock(), { by }, reason ?? null))
       return closed ? ok(closed) : refuse('closed', 'There is no open request to close.')
-    },
-
-    /** Take what came back as all there will be, for someone who does not have the rest. */
-    async accept(ref: ReachRef, by: string): Promise<ReachResult<ReachRequest>> {
-      const request = await find(ref)
-      if (!request) return missing()
-      if (!await gaveSome(request)) return refuse('invalid', 'Nothing has come back yet. File what they sent, or close the request.')
-      const saved = await change(ref.id, (now) => hasEnded(now) ? null : finishAs(now, 'answered', true, clock(), { by }))
-      return saved ? ok(saved) : refuse('closed', 'This request has ended.')
     },
 
     /** A provider's delivery report, or a person settling an `uncertain` message. Name the message by its `key` or `providerId`. A webhook that knows only the request's id can leave out the company. */
@@ -477,9 +468,9 @@ export function createReach(options: ReachOptions) {
       const request = match ?? (matched.length ? null : matchReply((await near(false)).filter(hasEnded), message)[0] ?? null), about = matched.length ? matched : request ? [request] : own ? [own] : []
       const theirs = request && address !== null && [...usedAddresses(request, channel), { channel, address: addressOf(request, channel) }].some((one) => addressKey(channel, one.address) === address)
       const hold: Hold | undefined = channel === 'email' && message.verified !== true && request ? 'unverified' : request && !theirs ? 'other_address' : match ? isAboutNow(match, quotedId) ? undefined : 'unclear' : request ? 'after_end' : matched.length ? 'several_requests' : 'no_request'
-      const { whole, words, said, clear, plain, stop: stops, more, double } = readWords(channel, message.text ?? '', about.flatMap((one) => [one, ...one.earlier].flatMap((version) => [version.words, version.remind?.words ?? '', version.title, version.from]).concat(one.messages.map((sent) => sent.text ?? ''))))
+      const { whole, words, said, clear, plain, asks, stop: stops, more, double } = readWords(channel, message.text ?? '', about.flatMap((one) => [one, ...one.earlier].flatMap((version) => [version.words, version.remind?.words ?? '', version.title, version.from]).concat(one.messages.map((sent) => sent.text ?? ''))))
       const known = address !== null && (channel !== 'email' || message.verified === true) ? [{ channel, address }] : undefined
-      const ask = match && !hold ? askFor(openAsks(match), (item) => item.kind !== 'file') : undefined, meant = ask && clear ? answerTo(ask, ask.kind === 'choice' ? said : words) : undefined, answer = ask?.kind === 'choice' || plain && !stops ? meant : undefined
+      const ask = match && !hold ? askFor(openAsks(match), (item) => item.kind !== 'file') : undefined, meant = ask && clear ? answerTo(ask, ask.kind === 'choice' ? said : words) : undefined, answer = ask?.kind === 'choice' ? asks ? undefined : meant : plain && !stops ? meant : undefined
       const long = whole.length > MAX_WORDS, arrival: Arrival = { id, workspaceId, channel, from, at, request, hold, pauses: known, words: whole ? [{ askId: null, text: long ? `${whole.slice(0, 1_000)} … All of it is in the file beside this.` : whole }] : [],
         files: long ? [...files, { askId: '', name: 'message.txt', bytes: new TextEncoder().encode(whole) }] : files }
       const receive = async (more: Partial<Arrival> = {}, unread = false) => read((await take({ ...arrival, ...more }))!, unread)
@@ -583,7 +574,6 @@ export function createReach(options: ReachOptions) {
           case 'link': { const url = await reach.link(ref); return url.succeeded ? ok({ url: url.value }) : url }
           case 'drop': return reach.drop(ref, by)
           case 'close': return reach.close(ref, by)
-          case 'accept': return reach.accept(ref, by)
           case 'take_over': return reach.takeOver(ref, by)
           case 'settle': return reach.settle(ref, { key: sent.key, state: sent.arrived ? 'delivered' : 'failed' }, by)
           case 'file': return reach.file(ref, by, { askId: sent.askId, text: sent.text })
