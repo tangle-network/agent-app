@@ -159,14 +159,15 @@ function Checks({ task }: { task: TaskSummary }) {
 function SignOff({ task, decides, busy, act }: PartProps & { task: TaskSummary }) {
   const [declining, setDeclining] = useState(false)
   const [note, setNote] = useState('')
+  const verdictAt = task.signOff!.at
   return (
     <Part label="Accept the result" title="Is this finished?" bar={decides && (
       <DecisionBar>
         {declining ? <>
-          <Button type="button" disabled={busy || !note.trim()} onClick={() => void act({ action: 'sign_off', accept: false, note: note.trim() }, 'Not accepted. The work continues with your note.')}>Keep working on it</Button>
+          <Button type="button" disabled={busy || !note.trim()} onClick={() => void act({ action: 'sign_off', accept: false, verdictAt, note: note.trim() }, 'Not accepted. The work continues with your note.')}>Keep working on it</Button>
           <Button type="button" variant="ghost" disabled={busy} onClick={() => setDeclining(false)}>Back</Button>
         </> : <>
-          <Button type="button" disabled={busy || Boolean(task.signOffBlocked)} onClick={() => void act({ action: 'sign_off', accept: true }, 'Accepted. This is finished.')}>{busy ? 'Working…' : 'Accept'}</Button>
+          <Button type="button" disabled={busy || Boolean(task.signOffBlocked)} onClick={() => void act({ action: 'sign_off', accept: true, verdictAt }, 'Accepted. This is finished.')}>{busy ? 'Working…' : 'Accept'}</Button>
           <Button type="button" variant="outline" disabled={busy} onClick={() => setDeclining(true)}>Not yet</Button>
         </>}
       </DecisionBar>
@@ -252,8 +253,8 @@ export function TaskPage({ client, taskId, renderPayload, children }: TaskPagePr
       {task.uncertain.map((run) => (
         <Part key={run.runId} label={`Confirm: ${run.label}`} title="Did this happen?" bar={part.decides && (
           <DecisionBar>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => void act({ action: 'resolve', runId: run.runId, happened: true }, 'Recorded as done.')}>Yes, it did</Button>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => void act({ action: 'resolve', runId: run.runId, happened: false }, 'Recorded as not done.')}>No, it didn’t</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void act({ action: 'resolve', runId: run.runId, attemptId: run.attemptId, happened: true }, 'Recorded as done.')}>Yes, it did</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void act({ action: 'resolve', runId: run.runId, attemptId: run.attemptId, happened: false }, 'Recorded as not done.')}>No, it didn’t</Button>
           </DecisionBar>
         )}>
           <p className="mt-2">{run.label}</p>

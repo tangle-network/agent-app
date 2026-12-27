@@ -42,7 +42,8 @@ export interface TaskRoutesOptions<Member extends TaskMember = TaskMember> {
   start?: Readonly<Record<string, (input: Record<string, unknown>, member: Member, taskId: string) => StartTask | Promise<StartTask>>>
   /**
    * Why this content cannot go now, or why the result cannot be accepted yet (`payload` is null). Asked when it is
-   * shown and again when it is pressed, so nobody approves a message to a closed channel.
+   * shown and again when it is pressed, so nobody approves a message to a closed channel. It is a check, not a lock:
+   * what must still hold when the action runs belongs in the condition of the action's own write.
    */
   blocked?(task: TaskRecord, payload: unknown, member: Member): string | null | undefined | Promise<string | null | undefined>
   /** The app's own rows for the task's page. */
@@ -179,11 +180,11 @@ export function createTaskRoutes<Member extends TaskMember = TaskMember>(options
       }
       case 'reject': return service.reject(task.id, runId, { ...(note ? { note } : {}), actor })
       case 'resolve':
-        if (typeof body.happened !== 'boolean') return refuse('Say whether it happened.', 400)
-        return service.resolve(task.id, runId, { happened: body.happened, ...(note ? { note } : {}), actor })
+        if (typeof body.happened !== 'boolean' || typeof body.attemptId !== 'string') return refuse('Say whether it happened, and which attempt you saw.', 400)
+        return service.resolve(task.id, runId, { happened: body.happened, attemptId: body.attemptId, ...(note ? { note } : {}), actor })
       case 'sign_off':
-        if (typeof body.accept !== 'boolean') return refuse('Accept it or say what is wrong.', 400)
-        return (body.accept && await blocked(null)) || service.signOff(task.id, { accept: body.accept, ...(note ? { note } : {}), actor })
+        if (typeof body.accept !== 'boolean' || typeof body.verdictAt !== 'number') return refuse('Accept it or say what is wrong, and which result you saw.', 400)
+        return (body.accept && await blocked(null)) || service.signOff(task.id, { accept: body.accept, verdictAt: body.verdictAt, ...(note ? { note } : {}), actor })
       case 'resume': return service.resume(task.id, { ...(note ? { note } : {}), actor })
       case 'cancel': return note ? service.cancel(task.id, { reason: note, actor }) : refuse('Say why it stops.', 400)
       case 'steer': return note ? service.steer(task.id, note, { actor }) : refuse('Write the guidance first.', 400)

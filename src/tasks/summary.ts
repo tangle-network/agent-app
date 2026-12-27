@@ -40,7 +40,7 @@ export interface TaskSummary {
   waiting: WaitingRun[]
   stopped: StoppedRun[]
   /** Nobody knows whether these happened. A person says. */
-  uncertain: { runId: string; label: string }[]
+  uncertain: { runId: string; label: string; attemptId: string }[]
   /** The checked result, while it waits for a person to accept it. */
   signOff: TaskSummary['verdict']
   /** Why it cannot be accepted yet, from the app's `blocked` check. */
@@ -68,7 +68,8 @@ export function taskSummary(task: TaskRecord, kind: TaskKind): TaskSummary {
     runId: run.id, label: label(run.action), reason: run.error!, retryAt: run.status === 'queued' ? run.notBefore : null,
     external: kind.actions[run.action]?.external === true,
   }))
-  const uncertain = task.runs.filter((run) => run.status === 'uncertain').map((run) => ({ runId: run.id, label: label(run.action) }))
+  const uncertain = task.runs.filter((run) => run.status === 'uncertain')
+    .map((run) => ({ runId: run.id, label: label(run.action), attemptId: run.leaseId ?? '' }))
   const signOff = task.closing?.phase === 'signoff' ? task.verdict : null
   const unsent = stopped.find((run) => run.external || run.retryAt === null)
   const state = kind.states[task.state]

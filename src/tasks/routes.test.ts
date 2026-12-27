@@ -16,11 +16,11 @@ const letter = defineTaskKind({
   verify: { action: 'check', unmet: 'writing', signoff: true },
 })
 
-function app(options: Partial<TaskRoutesOptions> = {}) {
+function app(options: Partial<TaskRoutesOptions> = {}, now?: () => number) {
   const store = createD1TaskStore(sqliteD1(TASKS_D1_SCHEMA_SQL).d1)
   const sent: unknown[] = []
   const service = (workspaceId: string) => createTaskService({
-    store, workspaceId, kinds: [letter],
+    store, workspaceId, kinds: [letter], ...(now ? { now } : {}),
     actions: {
       send: { prepare: async ({ task }) => ({ to: String(task.data.to), text: 'Hello' }), run: async ({ payload }) => { sent.push(payload) } },
       check: async () => ({ verdict: { met: true, gaps: [], evidence: [{ criterion: 0, text: 'The provider accepted it' }] } }),
@@ -65,7 +65,7 @@ describe('task routes', () => {
     expect(h.sent).toEqual([{ to: 'Bo', text: 'Hello' }])
     expect(page.task).toMatchObject({ ask: 'Accept the result', signOff: { met: true } })
 
-    page = (await h.call(ana, `/${id}`, { action: 'sign_off', accept: true })).body
+    page = (await h.call(ana, `/${id}`, { action: 'sign_off', accept: true, verdictAt: page.task.signOff!.at })).body
     expect(page.task).toMatchObject({ open: false, needsYou: false, ask: null, state: 'sent' })
     expect((await h.call(ana, '')).body).toMatchObject({ tasks: [], needsYou: 0 })
     expect((await h.call(ana, '?all=1')).body.tasks).toHaveLength(1)
@@ -99,6 +99,23 @@ describe('task routes', () => {
     expect(await edit('Hey')).toMatchObject({ status: 409, body: { code: 'stale_payload' } })
     expect(await h.call(ana, `/${id}`, { action: 'approve', runId: shown.runId, payloadHash: shown.payloadHash })).toMatchObject({ status: 409 })
     expect(h.sent).toEqual([])
+  })
+
+  it('refuses an acceptance of a result that was checked again since it was shown', async () => {
+    let clock = 1_000
+    const h = app({}, () => clock++)
+    const ana = h.member()
+    const id = await h.start()
+    const finish = async (key: string) => {
+      const [run] = ((await h.call(ana, `/${id}`, { action: 'change', input: { key } })).body as TaskPageData).task.waiting
+      return ((await h.call(ana, `/${id}`, { action: 'approve', runId: run!.runId, payloadHash: run!.payloadHash })).body as TaskPageData).task.signOff!.at
+    }
+    const shown = await finish('first')
+    await h.call(ana, `/${id}`, { action: 'sign_off', accept: false, verdictAt: shown, note: 'It went to the wrong Bo' })
+    const now = await finish('second')
+    expect(await h.call(ana, `/${id}`, { action: 'sign_off', accept: true, verdictAt: shown })).toMatchObject({ status: 409, body: { code: 'stale_payload' } })
+    expect((await h.call(ana, `/${id}`, { action: 'sign_off', accept: true })).status).toBe(400)
+    expect((await h.call(ana, `/${id}`, { action: 'sign_off', accept: true, verdictAt: now })).body.task.state).toBe('sent')
   })
 
   it('says why content cannot go before anyone approves it, and refuses the press', async () => {

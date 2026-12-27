@@ -263,11 +263,17 @@ export interface TaskActionHandler {
 
 export type TaskActionHandlers = Readonly<Record<string, TaskActionHandler | TaskActionHandler['run']>>
 
-/** Throw from an external action when its effect certainly did not happen, so it can be retried. */
+/**
+ * Throw from an external action when its effect certainly did not happen. It is tried again with the same approval,
+ * unless `retry: false` says the approved content can no longer go. That approval is then over: the engine raises
+ * `<action>:failed`, or stops for a person, whose `resume` enters the state again and so asks for a new approval.
+ */
 export class TaskActionNotStarted extends Error {
-  constructor(message: string) {
+  readonly retry: boolean
+  constructor(message: string, options: { retry?: boolean } = {}) {
     super(message)
     this.name = 'TaskActionNotStarted'
+    this.retry = options.retry ?? true
   }
 }
 
@@ -303,6 +309,8 @@ export interface DispatchTaskInput {
   /** A repeat with the same key and content changes nothing. */
   idempotencyKey: string
   payload?: unknown
+  /** The task's new name, when the event changed what it is about. */
+  title?: string
   actor: TaskActor
 }
 
@@ -348,10 +356,13 @@ export interface TaskService {
    */
   revise(taskId: string, runId: string, input: { payload: unknown; payloadHash?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
   reject(taskId: string, runId: string, input: { note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
-  /** Say whether an `uncertain` run happened. */
-  resolve(taskId: string, runId: string, input: { happened: boolean; note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
-  /** Accept or decline a verified outcome. A decline needs a note, which becomes the gap. */
-  signOff(taskId: string, input: { accept: boolean; note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
+  /** Say whether an `uncertain` run happened. Pass the `attemptId` shown, and an answer about an earlier attempt is refused. */
+  resolve(taskId: string, runId: string, input: { happened: boolean; attemptId?: string; note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
+  /**
+   * Accept or decline a verified outcome. A decline needs a note, which becomes the gap. Pass the `verdictAt` of the
+   * result shown, and an answer about an earlier result is refused.
+   */
+  signOff(taskId: string, input: { accept: boolean; verdictAt?: number; note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
   /** Clear `attention`: retry the failed actions, or enter the current state again when none failed. */
   resume(taskId: string, input: { note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
   cancel(taskId: string, input: { reason: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>

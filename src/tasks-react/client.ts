@@ -5,8 +5,8 @@ export type TaskAction =
   | { action: 'approve'; runId: string; payloadHash: string }
   | { action: 'revise'; runId: string; payload: unknown; payloadHash: string }
   | { action: 'reject'; runId: string; note?: string }
-  | { action: 'resolve'; runId: string; happened: boolean; note?: string }
-  | { action: 'sign_off'; accept: boolean; note?: string }
+  | { action: 'resolve'; runId: string; attemptId: string; happened: boolean; note?: string }
+  | { action: 'sign_off'; accept: boolean; verdictAt: number; note?: string }
   | { action: 'resume'; note?: string }
   | { action: 'cancel'; note: string }
   | { action: 'steer'; note: string }
