@@ -93,8 +93,9 @@ export async function upgradeApp({ appDir, to, write = false, registry: url = 'h
 }
 
 async function main(): Promise<void> {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { to: { type: 'string' }, write: { type: 'boolean' } } })
-  process.stdout.write(await upgradeApp({ appDir: resolve(positionals[0] ?? '.'), ...values, registry: process.env.npm_config_registry }))
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { to: { type: 'string' }, write: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } })
+  if (values.help) return void process.stdout.write('Usage: agent-app-upgrade [repoDir] [--to <agent-app version>] [--write]\n')
+  process.stdout.write(await upgradeApp({ appDir: resolve(positionals[0] ?? '.'), to: values.to, write: values.write, registry: process.env.npm_config_registry }))
 }
 
 /* c8 ignore start — process wiring, exercised by the bin itself */

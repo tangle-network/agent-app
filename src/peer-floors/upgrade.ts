@@ -20,7 +20,7 @@ export interface PublishedVersion {
   deprecated?: string
 }
 /** What the registry says about one package. */
-export interface PublishedPackage { latest: string; versions: Record<string, PublishedVersion> }
+interface PublishedPackage { latest: string; versions: Record<string, PublishedVersion> }
 export type Registry = Record<string, PublishedPackage>
 
 const SCOPE = '@tangle-network/'
@@ -36,7 +36,7 @@ const newestFirst = (a: string, b: string) => {
 }
 
 /** Every file under the app that this looks at, by repo-relative path. */
-export function appFiles(appDir: string, wanted: (path: string) => boolean): string[] {
+function appFiles(appDir: string, wanted: (path: string) => boolean): string[] {
   const walk = (dir: string): string[] => sourceDirectoryEntries(dir, appDir, []).flatMap(({ entry, full, rel }) =>
     entry.isDirectory() ? (SKIP.has(entry.name) ? [] : walk(full)) : entry.isFile() && wanted(rel) ? [rel] : [])
   return walk(appDir)
@@ -58,7 +58,7 @@ export function readPins(appDir: string, wanted = (name: string) => name.startsW
   return pins
 }
 
-export type MatchingSet =
+type MatchingSet =
   | { succeeded: true; versions: Record<string, string>; missing: Record<string, string> }
   | { succeeded: false; error: string }
 
@@ -133,7 +133,7 @@ export function outgrownNeeds(appDir: string, versions: Record<string, string>, 
   })
 }
 
-export interface PinEdit { file: string; before: string; after: string; changes: string[] }
+interface PinEdit { file: string; before: string; after: string; changes: string[] }
 
 /** Every manifest line, override and release-age exception that names a moved package, rewritten in place. */
 export function rewritePins(appDir: string, versions: Record<string, string>, pins: Record<string, string>): { edits: PinEdit[]; byHand: string[] } {
@@ -178,7 +178,7 @@ export function rewritePins(appDir: string, versions: Record<string, string>, pi
   return { edits, byHand }
 }
 
-export interface AppImport { module: string; name: string; file: string; line: number }
+interface AppImport { module: string; name: string; file: string; line: number }
 
 /** Each name the app imports from a shared package. `*` stands for the whole module. */
 export function readImports(appDir: string): AppImport[] {
