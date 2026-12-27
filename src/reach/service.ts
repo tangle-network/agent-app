@@ -9,7 +9,7 @@ import {
 } from './rules'
 import { readAction } from './action'
 import { createVault, type ReachSeal } from './seal'
-import { changed, claim, dueAt, finishAs, gave, goesNext, heard, LEASE, messageFor, nextReminder, versionOf, type Change, type Step } from './state'
+import { changed, claim, finishAs, gave, goesNext, heard, LEASE, messageFor, nextReminder, versionOf, type Change, type Step } from './state'
 import type {
   InboundReach, NewReach, ReachAddress, ReachAsk, ReachBlock, ReachChannel, ReachEvent, ReachFile, ReachNotice, ReachOutcome, ReachReason, ReachReceipt, ReachReceived, ReachRequest, ReachResult, ReachSender, ReachTemplate, ReachUpload,
 } from './types'
@@ -125,7 +125,6 @@ export function createReach(options: ReachOptions) {
   type Wanted = Change & ReachRests & { /** The caller tells what is held itself. */ later?: boolean }
   async function save(before: ReachRequest | null, start: ReachRequest, { next, steps = [], received, tell: whys = [], start: ready, later, ...rests }: Wanted): Promise<ReachRequest | null> {
     const at = clock(), saved = { ...start, ...next, revision: (before?.revision ?? 0) + 1, updatedAt: at }, events = steps.map((step): ReachEvent => ({ requestId: saved.id, workspaceId: saved.workspaceId, channel: saved.channel, at, ...step }))
-    saved.nextAt = dueAt(saved)
     const notices = whys.map((why): ReachPending => ({ id: crypto.randomUUID(), workspaceId: saved.workspaceId, requestId: saved.id, why, tries: 0, ...why === 'held' && heldNotice(received!) }))
     if (!await store.commit({ next: saved, expected: before?.revision ?? null, received, events, notices, ...rests })) return null
     // A broken log must not undo a saved step.
@@ -176,7 +175,7 @@ export function createReach(options: ReachOptions) {
     if (ready.channel !== 'link' && !senders[ready.channel]) return refuse('invalid', `This app cannot reach people by ${ready.channel}.`)
     if (before?.answered.length && ready.asks.every((ask) => ask.required === false || before.answered.includes(ask.id))) return refuse('closed', 'They already gave everything this asks for.')
     const draft = { ...ready, state: 'draft' as const, contentHash: await contentHashOf(ready), approval: null, filer: null, reason: null, retryAt: null, declined: [], complete: false }
-    const start: ReachRequest = before ?? { ...draft, id: newReachId(), revision: 0, change: null, earlier: [], links: [], messages: [], sentAt: null, openedAt: null, answered: [], attempts: 0, remindAt: null, nextAt: null, createdAt: clock(), updatedAt: 0 }
+    const start: ReachRequest = before ?? { ...draft, id: newReachId(), revision: 0, change: null, earlier: [], links: [], messages: [], sentAt: null, openedAt: null, answered: [], attempts: 0, remindAt: null, createdAt: clock(), updatedAt: 0 }
     const saved = await save(before, start, { next: before && isOut(before) ? { change: versionOf(draft) } : draft, steps: [{ type: before ? 'edited' : 'drafted', by }] })
     if (saved) { const blocked = await blockOf(changed(saved)); return ok({ request: saved, ...blocked && { blocked } }) }
     const place = onlyKey({ ...start, ...ready }), holder = place && await store.holder(place)
@@ -252,10 +251,8 @@ export function createReach(options: ReachOptions) {
       // Someone already looked, or it was erased, or they answered.
       if (why === 'held' && !received.length || why !== 'stopped' && pending.requestId && !request || why === 'send_again' && !takesAnswers(request!, at)) { await store.dropNotice(id); return null }
       if (why === 'send_again') {
-        // A try that failed told nobody, so its link makes way for this one.
         const link = await newLink(request!.id)
-        request = await change(request!.id, (now) => ({ next: { links: [...now.links.filter((hash) => hash !== pending.link), link.hash] } }))
-        pending.link = link.hash
+        request = await change(request!.id, (now) => ({ next: { links: [...now.links, link.hash] } }))
         url = options.linkUrl(link.token)
       }
       if (stop && stop.channel !== 'link') await senders[stop.channel]?.stop?.(stop.address)
@@ -334,7 +331,7 @@ export function createReach(options: ReachOptions) {
         if (from === PAGE && !takesAnswers(now, clock()) && (!parts.length || !['answered', 'done'].includes(now.state) || clock() >= now.expiresAt)) return null
         judged = judge(now)
         const { rows, given, code } = judged, some = (state: ReachReceived['state']) => rows.some((row) => row.state === state)
-        return { fresh: first, later: Boolean(options.understand) && from !== PAGE, start: given?.start, next: given?.next ?? {}, received: rows, tell: [...some('held') ? ['held' as const] : [], ...given?.tell ?? []], steps: [
+        return { later: Boolean(options.understand) && from !== PAGE, start: given?.start, next: given?.next ?? {}, received: rows, tell: [...some('held') ? ['held' as const] : [], ...given?.tell ?? []], steps: [
           ...some('filed') ? [{ type: 'received' as const }] : [], ...some('held') ? [{ type: 'held' as const, reason: code }] : [], ...as ? [{ type: 'dismissed' as const, reason: as }] : [], ...given?.steps ?? []] }
       })
       if (saved) return receipt(judged.rows, saved)

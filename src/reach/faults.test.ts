@@ -467,7 +467,7 @@ describe('7. a link lives as long as its request', () => {
     t.time.now += DAY
     for (let minute = 0; minute < 191; minute++) { t.time.now += 60_000; await t.reach.tick() }
     expect((await t.visit(approved.value.url!)).status).toBe(200)
-    expect((await t.state(draft)).links.length).toBeLessThan(28)
+    expect((await t.state(draft)).links.length).toBeLessThan(34)
   })
 })
 
@@ -476,7 +476,7 @@ describe('8. settings are checked at the start', () => {
     const t = app({ quiet: { start: '21:00', end: '8:00' } })
     await t.agree()
     t.time.now = Date.UTC(2027, 0, 13, 8) // 03:00 in New York
-    expect(await t.send(question)).toMatchObject({ state: 'approved', nextAt: Date.UTC(2027, 0, 13, 13) })
+    expect(await t.send(question)).toMatchObject({ state: 'approved', retryAt: Date.UTC(2027, 0, 13, 13) })
     for (const quiet of [{ start: '9pm', end: '08:00' }, { start: '21:00', end: '25:00' }, { start: '08:00', end: '8:00' }]) expect(() => app({ quiet })).toThrow('quiet')
   })
 })

@@ -11,7 +11,7 @@ const DRAFT: ReachRequest = {
   asks: [{ id: 'return', kind: 'file', label: 'Last year’s tax return' }, { id: 'status', kind: 'choice', label: 'Are you married?', options: ['Yes', 'No'] }, { id: 'note', kind: 'text', label: 'Anything that changed', required: false }],
   words: 'Hi Dana, this is Harbor Accounts.\n\nTo start your return we need last year’s, and one short answer. It takes about two minutes:\n\n{link}\n\nThank you.',
   remind: { days: [3, 6], words: 'Hi Dana, Harbor Accounts still needs last year’s tax return.\n\n{link}' }, expiresAt: NOW + 14 * DAY, contentHash: 'h', approval: null, filer: null, reason: null,
-  links: [], messages: [], sentAt: null, openedAt: null, answered: [], declined: [], complete: false, change: null, earlier: [], attempts: 0, retryAt: null, remindAt: null, nextAt: null, createdAt: NOW, updatedAt: NOW,
+  links: [], messages: [], sentAt: null, openedAt: null, answered: [], declined: [], complete: false, change: null, earlier: [], attempts: 0, retryAt: null, remindAt: null, createdAt: NOW, updatedAt: NOW,
 }
 const SENT: ReachRequest = { ...DRAFT, state: 'opened', sentAt: NOW, openedAt: NOW + DAY, remindAt: NOW + 3 * DAY, messages: [{ key: 'a1-1', channel: 'email', address: 'dana@example.com', contentHash: 'h', link: '', at: NOW, reminder: false, state: 'delivered', checks: 1, checkAt: null }] }
 const item = (more: Partial<ReachReceived>): ReachReceived => ({ id: 'i1', requestId: 'a1', workspaceId: 'w', channel: 'email', askId: 'return', from: 'private page', state: 'filed', at: NOW + DAY, ...more })

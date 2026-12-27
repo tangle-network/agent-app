@@ -130,8 +130,6 @@ export interface ReachRequest extends NewReach {
   /** When to send, or to run `onAnswer`. */
   retryAt: number | null
   remindAt: number | null
-  /** The earliest thing due, for `tick`. */
-  nextAt: number | null
   createdAt: number
   updatedAt: number
 }

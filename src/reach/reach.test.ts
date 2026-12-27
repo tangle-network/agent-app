@@ -288,7 +288,7 @@ describe('the rules proven in the live app', () => {
     await t.agree()
     t.time.now = Date.UTC(2027, 0, 13, 4) // 23:00 in New York
     const request = await t.send(question), stopped = await t.send(question)
-    expect(request).toMatchObject({ state: 'approved', reason: 'It is quiet hours for Dana Ruiz.', nextAt: Date.UTC(2027, 0, 13, 13) })
+    expect(request).toMatchObject({ state: 'approved', reason: 'It is quiet hours for Dana Ruiz.', retryAt: Date.UTC(2027, 0, 13, 13) })
     await t.send()
     expect(t.mail).toHaveLength(1)
     t.time.now = Date.UTC(2027, 0, 13, 12, 59)

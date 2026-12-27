@@ -270,7 +270,7 @@ describe('approving the next message', () => {
     const t = app()
     await t.agree()
     const request = await t.send({ ...question })
-    for (const words of said) await t.reach.receive(text(PHONE, words, { at: t.time.now }))
+    for (const words of said) await t.reach.receive(text(PHONE, words, { at: t.time.now += 1_000 }))
     await t.reach.revise(request, { words: 'Which of the two is it? {link}' }, 'u_ana')
     const look = async () => (await t.reach.current({ workspaceId: 'ws_a', record: request.record, by: 'u_ana' }))!
     const approve = async (read?: string[]) => t.reach.act(by, { do: 'approve', id: request.id, contentHash: (await look()).request.change!.contentHash, read })

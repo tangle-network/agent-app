@@ -1,6 +1,7 @@
 import type { TaskD1Database, TaskD1Statement } from '../tasks'
 import { addressKey, addressOf, hasEnded, onlyKey } from './rules'
 import type { ReachVault } from './seal'
+import { dueAt } from './state'
 import type { ReachAddress, ReachChannel, ReachConsent, ReachEvent, ReachReceived, ReachRequest, ReachState, ReachWhy } from './types'
 
 /** Apply once through the app's migration runner. */
@@ -54,14 +55,11 @@ export interface ReachPending {
   received?: string[]
   stop?: ReachAddress
   tries: number
-  /** The hash of the link the last try carried. The next try replaces it. */
-  link?: string
 }
 /** What a write rests on, beside the request being as it was read. When any of it is no longer true, nothing is saved. */
 export interface ReachRests {
-  /** Received items that are still held, and one that is not there yet. */
+  /** Received items that are still held. */
   held?: string[]
-  fresh?: string
   /** For a send: the last thing its address said, and that nothing held stops it. */
   send?: { heard: number; pause: number }
 }
@@ -104,17 +102,16 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
 
   return {
     /** Saves a request with its events, what came back and its notices, or nothing. Only one open request holds a person's place for a record. */
-    async commit({ next, expected, events, received = [], notices = [], held, fresh, send }: ReachWrite): Promise<boolean> {
+    async commit({ next, expected, events, received = [], notices = [], held, send }: ReachWrite): Promise<boolean> {
       const writeId = crypto.randomUUID(), { id, workspaceId, state } = next, here = key({ channel: next.channel, address: addressOf(next) })
       const place = !hasEnded(next) || next.change && next.change.state !== 'failed' ? onlyKey(next) : null, mine = 'EXISTS (SELECT 1 FROM reach_request WHERE id = ? AND write_id = ?)', own: [string, string] = [id, writeId]
       const tests: [string, ...Value[]][] = [
         ...place ? [['NOT EXISTS (SELECT 1 FROM reach_request o WHERE o.only_key = ? AND o.id <> ?)', place, id] as [string, ...Value[]]] : [],
         ...held ? [[`(SELECT COUNT(*) FROM reach_received WHERE state = 'held' AND id IN (SELECT value FROM json_each(?))) = ?`, JSON.stringify(held), held.length] as [string, ...Value[]]] : [],
-        ...fresh ? [['NOT EXISTS (SELECT 1 FROM reach_received WHERE id = ?)', fresh] as [string, ...Value[]]] : [],
         ...send ? [['COALESCE((SELECT MAX(seq) FROM reach_consent WHERE workspace_id = ? AND channel = ? AND address = ?), 0) = ?', workspaceId, here.channel, here.address, send.heard] as [string, ...Value[]],
           [`${PAUSE} < ?`, id, workspaceId, here.channel, here.address, send.pause] as [string, ...Value[]]] : [],
       ]
-      const where = tests.map(([test]) => ` AND ${test}`).join(''), given = tests.flatMap(([, ...values]) => values), columns = [state, next.revision, next.nextAt, place, writeId, await vault.write(next), id]
+      const where = tests.map(([test]) => ` AND ${test}`).join(''), given = tests.flatMap(([, ...values]) => values), columns = [state, next.revision, dueAt(next), place, writeId, await vault.write(next), id]
       const write = expected === null
         ? bind(`INSERT INTO reach_request (state, revision, next_at, only_key, write_id, record, id, workspace_id, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE true${where} ON CONFLICT (id) DO NOTHING`, ...columns, workspaceId, next.createdAt, ...given)
         : bind(`UPDATE reach_request SET state = ?, revision = ?, next_at = ?, only_key = ?, write_id = ?, record = ? WHERE id = ? AND revision = ?${where}`, ...columns, expected, ...given)
