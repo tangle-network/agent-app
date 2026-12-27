@@ -12,7 +12,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 export interface Fact {
   /** Names the answer in the result, so choose a word that does not give it away. */
   id: string
-  /** The right value. A date is written `2027-06-30` and matches in any form. An amount matches to the cent, and not in another currency. A list is any of them. */
+  /** The right value. A date is written `2027-06-30` and matches in any form. An amount matches to the cent, and not in another currency. A list is any of them. An answer on the record may be `{today}`, the day of the run. */
   is: string | string[]
   /** Values that only a known mistake gives. One of them on the saved record, or in the message, is a wrong answer. */
   never?: string[]
@@ -98,8 +98,9 @@ export function shows(text: string, value: string | string[]): boolean {
 export const recordOf = (job: StrangerJob): KnownAnswer[] => [...job.parts.flatMap((part) => part.saved), ...(job.figures ?? []), ...(job.ask?.saved ?? [])]
 /** Every answer the stranger is asked about. */
 const answersOf = (job: StrangerJob): KnownAnswer[] => [...recordOf(job), ...(job.questions ?? [])]
+export const TODAY = '{today}'
 /** Every value that gives the job away. */
-export const valuesOf = (job: StrangerJob): string[] => [...answersOf(job), ...(job.next?.messages ?? []).flatMap(({ holds }) => holds)].flatMap(({ is, never = [] }) => [is, never].flat())
+export const valuesOf = (job: StrangerJob): string[] => [...answersOf(job), ...(job.next?.messages ?? []).flatMap(({ holds }) => holds)].flatMap(({ is, never = [] }) => [is, never].flat()).filter((value) => value !== TODAY)
 
 /** Everything the stranger is told. */
 const told = (job: StrangerJob): string => [job.who, job.company, ...job.parts.map((part) => part.do), job.unreadable?.do, job.ask?.do, job.ask?.approve, job.ask?.person, job.ask?.answer, job.next?.do, job.next?.approve, ...answersOf(job).map((answer) => answer.asks)].join('\n')

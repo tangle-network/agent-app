@@ -19,7 +19,7 @@ import type { ScreenRule } from './screen.js'
 import { assertNoSecrets } from './scrub.js'
 import { secretNeedles } from './session.js'
 import { hostApp, type HostedApp, type Message } from './stranger-app.js'
-import { insideCheckout, loadJob, recordOf, shows, straight, valuesOf, type Fact, type KnownAnswer, type LoadedJob } from './stranger-job.js'
+import { insideCheckout, loadJob, recordOf, shows, straight, TODAY, valuesOf, type Fact, type KnownAnswer, type LoadedJob } from './stranger-job.js'
 import { pageText, pursue, READING_MS, stillReading, yesOrNo, type Screen, type Stranger, type Visit } from './stranger.js'
 
 export const STRANGER_ROWS = [
@@ -228,7 +228,7 @@ export function judge(job: Pick<LoadedJob, 'parts' | 'figures' | 'questions' | '
           : charged ? ['passed', `${list(known, 'right')}: right. Charged during the check: ${charged}`, pictures(known)]
             : facts.given !== undefined ? ['passed', `${list(known, 'right')}: right. The only model the app was given: ${facts.given ?? 'none'}`, pictures(known)]
               : not(`${list(known, 'right')}: right. ${spent ? 'No model was charged during the check, so nothing shows that one answered' : 'Nobody could say which model answered. Give the check --usage'}`),
-    !job.ask && !job.next ? unasked('The job sends nothing') : !mail ? not('Nobody can see what this app sends. Give the check its messages')
+    !job.ask && !job.next ? unasked('The job sends nothing') : !mail ? entered ? not('Nobody can see what this app sends. Give the check its messages') : nobody
       : mail.early.length ? ['failed', `Sent before anyone approved it: ${each(mail.early)}`]
         : mail.stray.length ? ['failed', `Sent to ${each(mail.stray)}`]
           : mail.again.length ? ['failed', `Sent more than once: ${each(mail.again)}`]
@@ -514,10 +514,13 @@ async function drive({ job, journey, facts, stranger, messages, restart, people,
     }
   }
   /** What the record shows. A screen counts only when it names the record. A figure the stranger typed at any time is not the app's work. */
+  const today = () => new Date().toISOString().slice(0, 10), began = today()
   const find = (answers: KnownAnswer[], here: Visit, from: number, worked = false): Found[] => {
     const screens = here.screens.slice(from).filter(({ text }) => has(text, mark))
     const at = (value: string | string[]) => screens.find(({ text }) => shows(text, value))
-    return answers.map(({ id, is, never }) => {
+    return answers.map(({ id, is: value, never }) => {
+      // A run can go past midnight.
+      const is = [value].flat().flatMap((one) => one === TODAY ? [began, today()] : one)
       const [bad, good] = [never && at(never), at(is)]
       const state = bad ? 'wrong' : !good ? 'missing' : worked && typed.some((text) => shows(text, is)) ? 'typed' : 'right'
       return { id, state, picture: (bad ?? good ?? screens.at(-1))?.picture ?? null }

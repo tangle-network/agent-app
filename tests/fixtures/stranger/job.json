@@ -15,7 +15,10 @@
     },
     {
       "do": "In the renewal \"4B {mark}\", raise the rent by 3 percent.",
-      "saved": [{ "id": "rent-now", "asks": "the rent today", "is": "1480.00" }]
+      "saved": [
+        { "id": "rent-now", "asks": "the rent now", "is": "1480.00" },
+        { "id": "approved-on", "asks": "the day the renewal was approved", "is": "{today}" }
+      ]
     }
   ],
   "figures": [

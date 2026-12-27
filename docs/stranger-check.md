@@ -33,7 +33,10 @@ This is the whole job file. Someone who knows the work can write it before the a
     },
     {
       "do": "In the renewal \"4B {mark}\", raise the rent by 3 percent.",
-      "saved": [{ "id": "rent-now", "asks": "the rent today", "is": "1480.00" }]
+      "saved": [
+        { "id": "rent-now", "asks": "the rent now", "is": "1480.00" },
+        { "id": "approved-on", "asks": "the day the renewal was approved", "is": "{today}" }
+      ]
     }
   ],
   "figures": [
@@ -134,8 +137,9 @@ The work goes in this order: `parts`, `questions`, `unreadable`, `ask`, `next`.
 | --- | --- |
 | `{mark}` | A word made for this run. It names the record, so old or invented data cannot pass for it. The first part must use it, and a value counts only on a screen that shows it. |
 | `{reply}` | A second such word, for the person outside to write. It proves that the answer arrived. |
+| `saved` | What the record must show. The first part's is read after the restart. All of it is read at the end, so the last part may list what `next` adds, such as the day it was approved. |
 | `asks` | What the stranger is told to look for. |
-| `is` | The right value. The stranger never sees it. A list accepts any of them. |
+| `is` | The right value. The stranger never sees it. A list accepts any of them. `{today}` is the day of the run. |
 | `never` | A value only a known mistake gives, such as adding 3 dollars in place of 3 percent, or the answer of the job this one looks like. |
 | `figures` | What the app must work out. The check refuses a job that tells the stranger a figure, and does not count one the stranger typed. |
 | `questions` | What the stranger asks the app, word for word, and the answer it must give. The check refuses a question whose answer is in the words of the job, so the answer can only come from a file added in this run. |
