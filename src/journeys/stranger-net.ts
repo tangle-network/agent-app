@@ -49,7 +49,12 @@ export async function appModel(env: NodeJS.ProcessEnv = process.env): Promise<Ap
   const said = await fetch(`${model.url}/chat/completions`, {
     method: 'POST', signal: AbortSignal.timeout(120_000), headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
     body: JSON.stringify({ model: name, messages: [{ role: 'user', content: 'Answer with the word yes.' }], stream: false }),
-  }).then(async (answer) => answer.ok ? Array.isArray((await answer.json() as { choices?: unknown }).choices) ? null : 'an answer without choices' : `status ${answer.status}`).catch((error: Error) => error.message)
+  }).then(async (answer) => {
+    if (!answer.ok) return `status ${answer.status}`
+    // Some addresses answer 200 and put what went wrong beside the choices.
+    const { choices, error } = await answer.json() as { choices?: unknown; error?: { message?: string } }
+    return error ? error.message ?? 'an error' : Array.isArray(choices) ? null : 'an answer without choices'
+  }).catch((error: Error) => error.message)
   if (said) throw new Error(`the app's model does not answer at MODEL_URL (${said}), so nothing was graded`)
   return model
 }

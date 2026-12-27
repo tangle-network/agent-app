@@ -56,7 +56,7 @@ export function wallAround(room: string, keepOut: string[], ports: number[] = []
 
 /** Runs `./start.sh` in its own group until this end closes its input. Then everything it started is asked to stop, and after 10 seconds made to. What it is given are the doors of a network of its own. */
 const RUN = `set -m
-if [ $# -gt 0 ]; then node -e "$@" </dev/null & doors=$!; fi
+if [ $# -gt 0 ]; then node -e "$@" </dev/null & doors=$!; while [ ! -S "$2" ] && kill -0 $doors; do sleep 0.05; done; fi
 ./start.sh </dev/null & app=$!
 { read -r _; kill -TERM -- -$app; sleep 10; kill -KILL -- -$app; } 2>/dev/null & last=$!
 while kill -0 -- -$app 2>/dev/null; do sleep 0.2; done
