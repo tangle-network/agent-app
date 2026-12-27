@@ -4,7 +4,7 @@
 
 Source: `src/journeys/index.ts`
 
-137 exports.
+156 exports.
 
 ### `Answer`
 
@@ -116,6 +116,14 @@ interface ChatContract
 
 ```ts
 (root: string, probe: (file: string) => number | null) => JourneyFiles[]
+```
+
+### `commandStranger`
+
+`function` — A command that reads one `StrangerSees` a line and answers each with one move on a line.
+
+```ts
+(command: string) => Stranger & { close(): void; }
 ```
 
 ### `CONFIG_FILE_NAMES`
@@ -438,12 +446,44 @@ interface JourneySummaryEntry
 interface JourneyVisit
 ```
 
+### `judgeStranger`
+
+`function` — The ten rows.
+
+```ts
+(job: Pick<LoadedJob, "parts" | "ask" | "figures" | "unreadable">, facts: StrangerFacts, model?: string | undefined) =>…
+```
+
+### `KnownAnswer`
+
+`interface`
+
+```ts
+interface KnownAnswer
+```
+
 ### `LEGACY_SCOREBOARD_APP`
 
 `const` — Rows a store wrote before the board was shared, with no `app` field, belong to this app.
 
 ```ts
 "hardware"
+```
+
+### `LoadedJob`
+
+`interface`
+
+```ts
+interface LoadedJob
+```
+
+### `loadJob`
+
+`function` — Reads a job and says everything that is wrong with it at once.
+
+```ts
+(file: string) => LoadedJob
 ```
 
 ### `loadJourneysConfig`
@@ -460,6 +500,14 @@ interface JourneyVisit
 
 ```ts
 178
+```
+
+### `modelStranger`
+
+`function` — A model behind any address that speaks chat completions.
+
+```ts
+(o: { url: string; key?: string | undefined; model: string; }) => Stranger
 ```
 
 ### `oneLine`
@@ -838,6 +886,14 @@ interface SessionUser
 (read: () => Promise<string>, wait?: (ms: number) => Promise<void>, timeoutMs?: number) => Promise<string>
 ```
 
+### `shows`
+
+`function` — Whether a page's text holds the value as a whole word or number, never as part of a longer one.
+
+```ts
+(text: string, value: string | string[]) => boolean
+```
+
 ### `SignInMethod`
 
 `type`
@@ -892,6 +948,102 @@ interface StepScreen
 
 ```ts
 (config: ResolvedJourneysConfig, name: string, opts?: { fresh?: boolean | undefined; }) => Promise<{ path: string; user…
+```
+
+### `Stranger`
+
+`type`
+
+```ts
+type Stranger
+```
+
+### `STRANGER_ROWS`
+
+`const`
+
+```ts
+readonly ["A stranger signs in and reaches the first useful step without help", "One whole piece of real work is finish…
+```
+
+### `StrangerAccount`
+
+`interface`
+
+```ts
+interface StrangerAccount
+```
+
+### `strangerCheck`
+
+`function` — Drives the whole job and writes `result.json` in `out`, with the pictures, film and pages read back in `out/private`.
+
+```ts
+(o: StrangerCheckOptions) => Promise<StrangerResult>
+```
+
+### `StrangerCheckOptions`
+
+`interface`
+
+```ts
+interface StrangerCheckOptions
+```
+
+### `StrangerFacts`
+
+`interface` — What was seen.
+
+```ts
+interface StrangerFacts
+```
+
+### `StrangerJob`
+
+`interface` — `{mark}` in any text becomes a word made for this run.
+
+```ts
+interface StrangerJob
+```
+
+### `StrangerMessage`
+
+`interface`
+
+```ts
+interface StrangerMessage
+```
+
+### `StrangerMove`
+
+`type`
+
+```ts
+type StrangerMove
+```
+
+### `StrangerResult`
+
+`interface`
+
+```ts
+interface StrangerResult
+```
+
+### `StrangerRow`
+
+`interface`
+
+```ts
+interface StrangerRow
+```
+
+### `StrangerSees`
+
+`interface`
+
+```ts
+interface StrangerSees
 ```
 
 ### `SubmissionTracker`

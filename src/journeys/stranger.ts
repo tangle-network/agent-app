@@ -153,12 +153,14 @@ const read = <T>(work: () => Promise<T>): Promise<T> => work().catch(async () =>
 export async function pursue(visit: Visit, stranger: Stranger, o: Goal): Promise<{ done: boolean; words: string }> {
   const { journey, page } = visit
   const did: string[] = []
+  // The browser's own account of a screen spells out a password field.
+  const blank = (text: string) => visit.password ? text.replaceAll(visit.password, '{password}') : text
   for (let left = o.moves ?? 30; left > 0; left -= 1) {
     if (visit.view.isClosed()) visit.view = page
     visit.screens.push({ text: await pageText(visit.view), address: visit.view.url(), picture: journey.steps.at(-1)?.screen?.picture ?? null })
     const move = await stranger({
-      you: visit.you, goal: o.goal, address: new URL(visit.view.url()).pathname, did, files: Object.keys(o.files ?? {}), mail: await visit.mail(), movesLeft: left,
-      screen: (await read(() => visit.view.locator('body').ariaSnapshot({ mode: 'ai' }))).slice(0, 40_000),
+      you: visit.you, goal: o.goal, address: new URL(visit.view.url()).pathname, did: did.map(blank), files: Object.keys(o.files ?? {}), mail: (await visit.mail()).map(blank), movesLeft: left,
+      screen: blank(await read(() => visit.view.locator('body').ariaSnapshot({ mode: 'ai' }))).slice(0, 40_000),
     })
     if ('done' in move) return { done: true, words: move.done }
     if ('stuck' in move) return { done: false, words: move.stuck }

@@ -270,7 +270,7 @@ export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerRe
       const end = (film: boolean) => journey.finish({ film, stopped: broke })
       // A host without ffmpeg still has the pictures and everything that was read.
       await end(o.film ?? true).catch((error: Error) => { say(`No film: ${error.message}`); return end(false) })
-      rmSync(join(evidence, 'state'), { recursive: true, force: true })
+        .finally(() => rmSync(join(evidence, 'state'), { recursive: true, force: true }))
     }
     // A check that broke has measured nothing it can stand behind.
     if (broke) throw broke
