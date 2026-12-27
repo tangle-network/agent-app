@@ -83,7 +83,7 @@ export interface HostedApp {
 
 /** `keepOut` are the folders the app must never read. With `hidden`, a machine that cannot promise that is refused. */
 export async function hostApp(folder: string, o: { log: string; keepOut: string[]; hidden: boolean }): Promise<HostedApp> {
-  const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   const commit = (() => { try { return git('-C', folder, 'rev-parse', '--show-prefix') ? null : git('-C', folder, 'rev-parse', 'HEAD') } catch { return null } })()
   if (!commit) throw new Error(`${folder} is not the top of a git repository with a commit`)
 
