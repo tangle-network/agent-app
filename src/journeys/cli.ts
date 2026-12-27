@@ -267,7 +267,8 @@ export async function main(argv: readonly string[]): Promise<number> {
       if (!job || !out || Boolean(address) === Boolean(start)) throw new UsageError('stranger needs the job, --out, and either --address or --start')
       const env = (name: string) => process.env[`STRANGER_${name}`]?.trim() ?? ''
       if (!command && !(env('MODEL_URL') && env('MODEL'))) throw new UsageError('stranger needs --stranger, or STRANGER_MODEL_URL and STRANGER_MODEL')
-      const stranger = command ? commandStranger(command) : modelStranger({ url: env('MODEL_URL'), key: env('MODEL_KEY'), model: env('MODEL') })
+      const program = command ? commandStranger(command) : null
+      const stranger = program ?? modelStranger({ url: env('MODEL_URL'), key: env('MODEL_KEY'), model: env('MODEL') })
       const accounts = ['FIRST', 'SECOND'].map((who): Account => ({ email: env(`${who}_EMAIL`), password: env(`${who}_PASSWORD`) }))
       try {
         const { verdict } = await strangerCheck({
@@ -282,7 +283,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         })
         return verdict === 'passed' ? 0 : verdict === 'failed' ? 1 : 3
       } finally {
-        if ('close' in stranger) stranger.close()
+        program?.close()
       }
     }
     case undefined:

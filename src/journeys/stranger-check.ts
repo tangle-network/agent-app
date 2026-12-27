@@ -252,13 +252,20 @@ export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerRe
     const before = await o.cost?.()
     const journey = await startJourney('stranger', { config, say, walk: { kind: '390-light', title: job.practice ? job.title : 'A hidden job', harness: 'stranger-check' } })
     const facts: StrangerFacts = { entered: null, beganS: null, parts: [], halfway: [], saved: [], figures: [], outside: null, others: null, unreadable: null, sends: null, screens: { read: 0, unread: 0, faults: [] }, turns: [], dollars: null }
+    const moves: unknown[] = []
+    const stranger: Stranger = async (sees) => {
+      const move = await o.stranger(sees)
+      moves.push({ ...sees, did: sees.did.length, move })
+      return move
+    }
     let broke: unknown
     try {
-      await drive({ job, journey, facts, stranger: o.stranger, messages: app?.messages ?? o.messages, people, known: Boolean(o.accounts), mark, reply: word('W') })
+      await drive({ job, journey, facts, stranger, messages: app?.messages ?? o.messages, people, known: Boolean(o.accounts), mark, reply: word('W') })
     } catch (error) {
       broke = error
       say(`The check stopped: ${(error as Error).message}`)
     } finally {
+      writeFileSync(join(journey.outDir, 'moves.json'), JSON.stringify(moves, null, 2))
       await journey.finish({ film: o.film ?? true, stopped: broke })
       rmSync(join(evidence, 'state'), { recursive: true, force: true })
     }
@@ -271,7 +278,7 @@ export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerRe
     facts.turns = journey.turns
     if (o.cost) facts.dollars = Math.max(0, await o.cost() - before!)
 
-    const files = ['timings.json', 'chapters.json', 'read-back.json', ...used.map(({ screen }) => screen!.picture), ...(o.film === false ? [] : ['first', 'outside', 'again', 'return'].map((label) => join('video', `${label}-walk.mp4`)))]
+    const files = ['timings.json', 'chapters.json', 'read-back.json', 'moves.json', ...used.map(({ screen }) => screen!.picture), ...(o.film === false ? [] : ['first', 'outside', 'again', 'return'].map((label) => join('video', `${label}-walk.mp4`)))]
     const place = (name: string) => relative(out, join(journey.outDir, name))
     const body: Omit<StrangerResult, 'verdict' | 'digest'> = {
       rows: judge(job, facts, o.model).map((row) => ({ ...row, because: hide(row.because), pictures: row.pictures.map(place) })), job: job.digest, address,
@@ -317,6 +324,8 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   const fileBytes = job.ask && sha(readFileSync(job.paths[job.ask.file]!))
   /** Addresses that gave the owner this work, and how they were asked. */
   const held = new Map<string, Record<string, string>>()
+  /** The pages among them, which may only fill in once they are drawn. */
+  const drawn = new Set<string>()
   let fileCameBack = false
 
   async function visit(label: string, person: Account | null, who: string): Promise<Visit & { reading: Promise<void>[] }> {
@@ -436,7 +445,7 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   await Promise.all(last.reading)
   if (facts.outside) facts.outside.file = fileCameBack
   writeFileSync(join(journey.outDir, 'read-back.json'), JSON.stringify(last.screens.slice(since), null, 2))
-  for (const { text, address } of [...first.screens, ...again.screens, ...last.screens]) if (has(text, mark) && !held.has(address)) held.set(address, {})
+  for (const { text, address } of [...first.screens, ...again.screens, ...last.screens]) if (has(text, mark)) { drawn.add(address); if (!held.has(address)) held.set(address, {}) }
   await journey.close(last.page)
   await secondCompany()
   if (facts.sends) facts.sends.stray = (await sent()).filter((message) => !own(message) && !has(message.to, to!)).length
@@ -538,7 +547,7 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
           if (who === 'a second company' && !others.entered) continue
           const answer = await context.request.get(where, { headers }).then((r) => r.ok() ? r.body() : null).catch(() => null)
           if (answer && holds(where, answer.toString('utf8'), answer)) others.seen.push({ who, where: short(where) })
-          else if (where.startsWith(base) && answer && /<html/i.test(answer.toString('utf8', 0, 2_000))) await look(context === nobody ? stranger : other.page, who, where)
+          else if (drawn.has(where)) await look(context === nobody ? stranger : other.page, who, where)
         }
       }
     }, other.page, { check: false, detour: 'Goes on' })
