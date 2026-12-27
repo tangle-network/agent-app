@@ -16,7 +16,7 @@ export const origin = 'https://app.example'
 
 export const dana = { id: 'p_dana', name: 'Dana Ruiz', timezone: 'America/New_York', addresses: { email: 'Dana@Example.com', sms: '+1 (202) 555-0142', whatsapp: '+12025550142' } }
 export const ask: NewReach = {
-  workspaceId: 'ws_a', from: 'Harbor Tax', title: 'Last year’s tax return', person: dana, channel: 'email', record: { client: 'c_12', year: '2026' },
+  workspaceId: 'ws_a', from: 'Harbor Tax', title: 'Last year’s tax return', person: dana, channel: 'email', record: { client: 'c_12', year: '2026' }, separate: true,
   asks: [{ id: 'return', kind: 'file', label: 'Your 2025 return', accept: ['application/pdf', 'image/*'] }],
 }
 

@@ -78,7 +78,7 @@ export function prepare(input: NewReach, now: number): string | Omit<NewReach, '
   const expiresAt = input.expiresAt ?? now + 14 * DAY
   if (!(expiresAt > Math.max(now, notBefore ?? 0))) return 'The request would end before it could go out.'
   const first = name.split(' ')[0], es = isSpanish(language)
-  const ready = { workspaceId, from, title, channel, asks, record, taskId, template: input.template, notBefore, expiresAt, person: { id: input.person.id, name, language, timezone, addresses } }
+  const ready = { workspaceId, from, title, channel, asks, record, ...input.separate && { separate: true }, taskId, template: input.template, notBefore, expiresAt, person: { id: input.person.id, name, language, timezone, addresses } }
   const words = finishWords(ready, input.words?.trim() || (es ? `Hola ${first}, somos ${from}. Necesitamos: ${title}.` : `Hi ${first}, this is ${from}. We need: ${title}.`))
   const plan = channel === 'call' || input.remind === null ? null : input.remind ?? { days: [3, 6] }
   if (plan && (!plan.days.length || plan.days.length > 5 || plan.days.some((day, index) => !(day >= 1 && day > (plan.days[index - 1] ?? 0))))) return 'Give one to five reminder days, each later than the one before.'
@@ -93,6 +93,10 @@ export function prepare(input: NewReach, now: number): string | Omit<NewReach, '
 export const contentHashOf = (request: Pick<ReachRequest, keyof NewReach>) => sha256Hex(JSON.stringify([
   request.workspaceId, request.from, request.title, request.person.id, request.person.name, request.person.language ?? null, request.person.timezone ?? null,
   request.channel, addressOf(request), request.words, request.remind, request.asks, request.record, request.taskId ?? null, request.template ?? null, request.notBefore ?? null, request.expiresAt]))
+
+/** One open request for one person and record. The order of the ids means nothing. */
+export const onlyKey = ({ workspaceId, person, record, separate }: Pick<NewReach, 'workspaceId' | 'person' | 'record' | 'separate'>) =>
+  separate ? null : JSON.stringify([workspaceId, person.id, Object.entries(record).sort(([a], [b]) => a < b ? -1 : 1)])
 
 const random = (bytes: number) => crypto.getRandomValues(new Uint8Array(bytes))
 /** Lower-case hex, so it survives the local part of a reply address. */

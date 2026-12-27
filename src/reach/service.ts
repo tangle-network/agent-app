@@ -5,7 +5,7 @@ import { createD1ReachStore, type ReachBefore, type ReachPending, type ReachWrit
 import { REPORT_LIMIT, reachReport } from './report'
 import {
   addressKey, addressOf, askFor, CONSENT_NEEDED, consentOf, contentHashOf, DAY, fileType, hasEnded, isSpanish, linkFits, matchReply, newLink, newReachId, noticeText,
-  openAsks, prepare, reachAddress, readQuiet, standing, takesAnswers, tokenId, type ReachConsentNeed,
+  onlyKey, openAsks, prepare, reachAddress, readQuiet, standing, takesAnswers, tokenId, type ReachConsentNeed,
 } from './rules'
 import { claimMessage, dueAt, ended, finishAs, gave, heard, LEASE, messageFor, nextReminder, resumed, type Change, type Step } from './state'
 import type {
@@ -49,8 +49,10 @@ export interface ReachOptions {
 
 /** Names one request, or one received item, inside one company. An id from another company finds nothing. */
 export interface ReachRef { workspaceId: string; id: string }
+export interface ReachCurrent { request: ReachRequest; change: ReachRequest | null; received: ReachReceived[]; blocked?: ReachBlock }
 export type ReachService = ReturnType<typeof createReach>
-export type ReachDraft = ReachResult<{ request: ReachRequest; blocked?: ReachBlock }>
+/** `existing` when this person already had an open request for the record: it is returned as it is, and nothing new was made. */
+export type ReachDraft = ReachResult<{ request: ReachRequest; blocked?: ReachBlock; existing?: true }>
 
 interface Arrival {
   externalId: string; workspaceId: string; channel: ReachChannel; from: string; at: number; request: ReachRequest | null
@@ -102,21 +104,22 @@ export function createReach(options: ReachOptions) {
   const background = async (work: Promise<unknown>) => { if (options.waitUntil) options.waitUntil(work); else await work }
 
   /** One write, with the change to a second request that belongs to it. `heard` is the last word from the address that a send rests on. */
-  type Wanted = Change & { also?: { before: ReachRequest } & Change; heard?: number; fresh?: string[] }
-  async function save(before: ReachRequest | null, start: ReachRequest, { also, heard: last, fresh, ...change }: Wanted): Promise<ReachRequest | null> {
+  type Wanted = Change & { also?: { before: ReachRequest } & Change; heard?: number; fresh?: string[]; only?: boolean }
+  async function save(before: ReachRequest | null, start: ReachRequest, { also, heard: last, fresh, only, ...change }: Wanted): Promise<ReachRequest | null> {
     const at = clock(), notices: ReachPending[] = []
     const write = (request: ReachRequest | null, base: ReachRequest, { next, steps = [], received, tell = [] }: Change): ReachWrite => {
       const saved = { ...base, ...next, revision: (request?.revision ?? 0) + 1, updatedAt: at }
       for (const why of tell) notices.push({ id: crypto.randomUUID(), workspaceId: saved.workspaceId, requestId: saved.id, why, tries: 0, ...why === 'held' && { received: received!.filter((row) => row.state === 'held').map((row) => row.id) } })
       return { next: { ...saved, nextAt: dueAt(saved) }, expected: request?.revision ?? null, received, events: steps.map((step) => ({ requestId: saved.id, workspaceId: saved.workspaceId, channel: saved.channel, at, ...step })) }
     }
-    const writes = [write(before, start, change), ...also ? [write(also.before, also.before, also)] : []]
-    if (!await store.commit(writes, { ...fresh && { fresh }, notices, ...last !== undefined && { heard: last } })) return null
+    // The other request goes first, so the place it gives up is free for this one.
+    const mine = write(before, start, change), other = also && write(also.before, also.before, also), writes = other ? [other, mine] : [mine]
+    if (!await store.commit(writes, { ...fresh && { fresh }, only, notices, ...last !== undefined && { heard: last } })) return null
     // A broken log must not undo a saved step.
     for (const event of writes.flatMap((one) => one.events)) try { options.onEvent?.(event) } catch (error) { console.error('reach: onEvent threw', reasonOf(error)) }
-    const ready = [change, also].flatMap((one, index) => one?.start ? [writes[index]!.next] : [])
+    const ready = [...change.start ? [mine.next] : [], ...also?.start ? [other!.next] : []]
     if (notices.length || ready.length) await background(Promise.all([...ready.map(finish), ...notices.map((notice) => tell(notice.id))]))
-    return writes[0]!.next
+    return mine.next
   }
   /** One write wins per revision; a lost race reads again. Null when `step` declines. */
   async function change(id: string, step: (request: ReachRequest) => Wanted | null | Promise<Wanted | null>): Promise<ReachRequest | null> {
@@ -182,14 +185,24 @@ export function createReach(options: ReachOptions) {
     if (given.answered.length && ready.asks.every((ask) => ask.required === false || given.answered.includes(ask.id))) return refuse('closed', 'They already gave everything this asks for.')
     const start: ReachRequest = {
       ...ready, id: before?.id ?? newReachId(), revision: 0, state: 'draft', contentHash: await contentHashOf(ready), approval: null, filer: null, reason: null, links: [], messages: [],
-      sentAt: null, openedAt: null, ...given, complete: false, paused: false, replacesId: before ? before.replacesId : replaces?.id ?? null, replacedBy: null, attempts: 0, retryAt: null, remindAt: null, nextAt: null, createdAt: before?.createdAt ?? clock(), updatedAt: 0,
+      sentAt: null, openedAt: null, ...given, complete: false, paused: false, replacesId: before ? before.replacesId : replaces?.id ?? null, replacedBy: null, only: onlyKey(ready), attempts: 0, retryAt: null, remindAt: null, nextAt: null, createdAt: before?.createdAt ?? clock(), updatedAt: 0,
     }
     const step: Change = { next: {}, steps: [{ type: before ? 'edited' : 'drafted', by }] }
-    const saved = await save(before, start, { ...step, ...before && await takePlace(before, { next: start, steps: step.steps }) })
+    const saved = await save(before, start, { ...step, only: !start.replacesId, ...before && await takePlace(before, { next: start, steps: step.steps }) })
+    const holder = saved || start.replacesId || !start.only ? null : await store.holder(start.only)
+    if (holder && holder.id !== start.id) {
+      // One that has run out only waits for `tick` to say so.
+      if (holder.expiresAt <= clock()) { await expire(holder.id); return write(input, by, { before }) }
+      if (before) return refuse('changed', 'This person already has an open request for this record.')
+      const blocked = holder.state === 'draft' ? await blockOf(holder) : undefined
+      return ok({ request: holder, existing: true, ...blocked && { blocked } })
+    }
     if (!saved) return refuse('changed', 'This request changed while you were working. Open it again.')
     const blocked = await blockOf(saved)
     return ok({ request: saved, ...blocked && { blocked } })
   }
+
+  const expire = (id: string) => change(id, async (now) => hasEnded(now) || now.expiresAt > clock() ? null : finishAs(now, 'expired', await gaveSome(now), clock()))
 
   /** What became of one message, from its sender, a report or a person. */
   const hear = (request: ReachRequest, key: string, outcome: ReachOutcome, by?: string): Change | null => {
@@ -360,7 +373,7 @@ export function createReach(options: ReachOptions) {
   }
 
   return {
-    /** Save a request nobody has sent. `blocked` says why it cannot go and what would work. */
+    /** Save a request nobody has sent, or return the open one this person already has for the record. `blocked` says why it cannot go and what would work. */
     draft: (input: NewReach, by: string): Promise<ReachDraft> => write(input, by),
 
     /**
@@ -544,6 +557,17 @@ export function createReach(options: ReachOptions) {
       const request = await find(ref)
       return request && { request, events: await store.trace(request), received: await store.receivedFor(request) }
     },
+    /**
+     * Where things stand for one record: the newest request that was not cancelled or replaced, and what came back.
+     * `change` is a new version of it that has not gone out yet, and `blocked` says why the draft cannot go.
+     */
+    async current({ workspaceId, record, personId }: { workspaceId: string; record: Record<string, string>; personId?: string }): Promise<ReachCurrent | null> {
+      const all = (await store.list({ workspaceId, record })).filter((request) => (!personId || request.person.id === personId) && request.state !== 'cancelled' && request.state !== 'replaced'), newest = all[0]
+      if (!newest) return null
+      const old = newest.replacesId ? all.find((request) => request.id === newest.replacesId && !hasEnded(request)) : undefined, request = old ?? newest, change = old ? newest : null, draft = change ?? request
+      const blocked = draft.state === 'draft' ? await blockOf(draft) : undefined
+      return { request, change, received: await store.receivedFor(request), ...blocked && { blocked } }
+    },
     list: store.list,
     /** What waits for a person, from any request or none, newest first. Pass the last item as `before` for the next page. */
     held: (workspaceId: string, page?: { limit?: number; before?: ReachBefore }) => store.held(workspaceId, page),
@@ -558,7 +582,7 @@ export function createReach(options: ReachOptions) {
         try {
           if (state === 'answered') {
             await change(id, (now) => now.state === 'answered' && now.retryAt !== null && now.retryAt <= at ? { next: { retryAt: at + LEASE }, start: true } : null)
-          } else if (request.expiresAt <= at) await change(id, async (now) => hasEnded(now) ? null : finishAs(now, 'expired', await gaveSome(now), at))
+          } else if (request.expiresAt <= at) await expire(id)
           else if (state === 'approved' && retryAt !== null && retryAt <= at) await deliver(id, false)
           else if (message?.state === 'sending') await change(id, (now) => messageFor(now, message)?.state === 'sending' ? hear(now, message.key, { state: 'uncertain', reason: 'The app stopped before it heard back.' }) : null)
           else if (remindAt !== null && remindAt <= at) await (channel === 'link' ? change(id, (now) => now.remindAt !== remindAt ? null : { next: { remindAt: nextReminder(now, at) }, steps: [{ type: 'nudged', by: now.filer ?? undefined }], tell: ['send_again'] }) : deliver(id, true))

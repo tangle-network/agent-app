@@ -14,7 +14,7 @@
 export * from './types'
 export { DEFAULT_REACH_ACCEPT, reachBrief, reachReplyAddress, reachRequestId, type ReachConsentNeed } from './rules'
 export { asksToStop, isAutomaticMail } from './words'
-export { createReach, type ReachDraft, type ReachOptions, type ReachRef, type ReachService } from './service'
+export { createReach, type ReachCurrent, type ReachDraft, type ReachOptions, type ReachRef, type ReachService } from './service'
 export { REACH_D1_SCHEMA_SQL, type ReachBefore } from './d1'
 export { createReachPage, type ReachPageOptions } from './page'
 export { createEmailSender, createLineSender, type ReachLine, type ReachLineOptions, type ReachMailClient } from './senders'

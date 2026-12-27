@@ -1,15 +1,16 @@
 import type { TaskD1Database, TaskD1Statement } from '../tasks'
-import { addressKey, addressOf } from './rules'
+import { addressKey, addressOf, hasEnded } from './rules'
 import type { ReachChannel, ReachConsent, ReachEvent, ReachReceived, ReachRequest, ReachState, ReachWhy } from './types'
 
 /** Apply once through the app's migration runner. */
 export const REACH_D1_SCHEMA_SQL = `
 CREATE TABLE reach_request (
   id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, state TEXT NOT NULL, channel TEXT NOT NULL, address TEXT NOT NULL,
-  revision INTEGER NOT NULL, next_at INTEGER,
+  revision INTEGER NOT NULL, next_at INTEGER, only_key TEXT,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, write_id TEXT NOT NULL, record TEXT NOT NULL
 );
 CREATE INDEX reach_request_due ON reach_request (next_at) WHERE next_at IS NOT NULL;
+CREATE UNIQUE INDEX reach_request_only ON reach_request (only_key) WHERE only_key IS NOT NULL;
 CREATE INDEX reach_request_workspace ON reach_request (workspace_id, created_at, id);
 CREATE INDEX reach_request_address ON reach_request (workspace_id, channel, address, created_at);
 CREATE TABLE reach_record (
@@ -56,6 +57,8 @@ export interface ReachWrite { next: ReachRequest; expected: number | null; event
 export type ReachBefore = { at: number; id: string }
 
 type Value = string | number | null
+/** The key, unless another open request holds it. */
+const FREE = 'CASE WHEN EXISTS (SELECT 1 FROM reach_request o WHERE o.only_key = ? AND o.id <> ?) THEN NULL ELSE ? END'
 export type ReachStore = ReturnType<typeof createD1ReachStore>
 
 /** The six tables in {@link REACH_D1_SCHEMA_SQL}. */
@@ -80,24 +83,27 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
   return {
     /**
      * Saves every write with its events, what came back and its notices, or nothing. It saves nothing when a request has
-     * moved on, when an item in `fresh` is already filed, or when the address has said something newer than `heard`.
+     * moved on, when an item in `fresh` is already filed, when the address has said something newer than `heard`, or when
+     * `only` is set and this person already has an open request for the record. The last write is the one these are about.
      */
-    async commit(writes: ReachWrite[], { fresh = [], notices = [], heard }: { fresh?: string[]; notices?: ReachPending[]; heard?: number } = {}): Promise<boolean> {
-      const writeId = crypto.randomUUID(), [first] = writes as [ReachWrite], mine = 'EXISTS (SELECT 1 FROM reach_request WHERE id = ? AND write_id = ?)', own: [string, string] = [first.next.id, writeId]
+    async commit(writes: ReachWrite[], { fresh = [], notices = [], heard, only = false }: { fresh?: string[]; notices?: ReachPending[]; heard?: number; only?: boolean } = {}): Promise<boolean> {
+      const writeId = crypto.randomUUID(), first = writes[0]!, about = writes.at(-1)!.next, mine = 'EXISTS (SELECT 1 FROM reach_request WHERE id = ? AND write_id = ?)', own: [string, string] = [first.next.id, writeId]
       const statements = writes.flatMap(({ next, expected, events }, index) => {
-        const { workspaceId, channel, state, revision } = next, address = addressKey(channel, addressOf(next)) ?? ''
-        const columns = [state, channel, address, revision, next.nextAt, next.updatedAt, writeId, JSON.stringify(next)]
+        const { workspaceId, channel, state, revision } = next, key = hasEnded(next) ? null : next.only
+        // A request that replaces an open one gets its place when that one ends, and not before.
+        const columns = [state, channel, addressKey(channel, addressOf(next)) ?? '', revision, next.nextAt, next.updatedAt, writeId, JSON.stringify(next), key, next.id, key]
         // The first write stands only if everything it rests on still holds. The rest stand only beside it.
         const tests: [string, ...Value[]][] = index ? [[mine, ...own]] : [
           ...writes.slice(1).map((other): [string, ...Value[]] => ['EXISTS (SELECT 1 FROM reach_request o WHERE o.id = ? AND o.revision = ?)', other.next.id, other.expected]),
           ...fresh.length ? [[`NOT EXISTS (SELECT 1 FROM reach_received s JOIN json_each(?) e ON s.id = e.value WHERE s.state = 'filed')`, JSON.stringify(fresh)] as [string, ...Value[]]] : [],
-          ...heard === undefined ? [] : [['COALESCE((SELECT MAX(seq) FROM reach_consent WHERE workspace_id = ? AND channel = ? AND address = ?), 0) = ?', workspaceId, channel, address, heard] as [string, ...Value[]]],
+          ...heard === undefined ? [] : [['COALESCE((SELECT MAX(seq) FROM reach_consent WHERE workspace_id = ? AND channel = ? AND address = ?), 0) = ?', about.workspaceId, about.channel, addressKey(about.channel, addressOf(about)) ?? '', heard] as [string, ...Value[]]],
+          ...only && about.only ? [['NOT EXISTS (SELECT 1 FROM reach_request o WHERE o.only_key = ? AND o.id <> ?)', about.only, about.id] as [string, ...Value[]]] : [],
         ]
         const where = tests.map(([test]) => ` AND ${test}`).join(''), given = tests.flatMap(([, ...values]) => values)
         const write = expected === null
-          ? bind(`INSERT INTO reach_request (state, channel, address, revision, next_at, updated_at, write_id, record, id, workspace_id, created_at)
-              SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE true${where} ON CONFLICT (id) DO NOTHING`, ...columns, next.id, workspaceId, next.createdAt, ...given)
-          : bind(`UPDATE reach_request SET state = ?, channel = ?, address = ?, revision = ?, next_at = ?, updated_at = ?, write_id = ?, record = ?
+          ? bind(`INSERT INTO reach_request (state, channel, address, revision, next_at, updated_at, write_id, record, only_key, id, workspace_id, created_at)
+              SELECT ?, ?, ?, ?, ?, ?, ?, ?, ${FREE}, ?, ?, ? WHERE true${where} ON CONFLICT (id) DO NOTHING`, ...columns, next.id, workspaceId, next.createdAt, ...given)
+          : bind(`UPDATE reach_request SET state = ?, channel = ?, address = ?, revision = ?, next_at = ?, updated_at = ?, write_id = ?, record = ?, only_key = ${FREE}
               WHERE id = ? AND revision = ?${where}`, ...columns, next.id, expected, ...given)
         const saved = bind(`INSERT INTO reach_event (request_id, revision, position, workspace_id, at, record)
           SELECT r.id, r.revision, e.key, r.workspace_id, e.value ->> '$.at', e.value FROM reach_request r, json_each(?) e WHERE r.id = ? AND r.write_id = ?`, JSON.stringify(events), next.id, writeId)
@@ -111,6 +117,8 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
       return changed === 1
     },
     load: async (id: string) => (await read<ReachRequest>('reach_request', [['id', id]], 'id', 1))[0] ?? null,
+    /** The open request that holds a place. */
+    holder: async (only: string) => (await read<ReachRequest>('reach_request', [['only_key', only]], 'id', 1))[0] ?? null,
     /** Newest first. `record` may name only some of the keys: `{ client }` finds every year. */
     list: ({ workspaceId, record = {}, state, limit = 100, before }: { workspaceId: string; record?: Record<string, string>; state?: ReachState; limit?: number; before?: { createdAt: number; id: string } }) =>
       read<ReachRequest>('reach_request', [[Object.keys(record).length ? '+workspace_id = ?' : 'workspace_id', workspaceId], ['state', state], ['(created_at, id) < (?, ?)', before?.createdAt, before?.id],
@@ -133,7 +141,7 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
     },
     /** What came back for one request, oldest first. */
     receivedFor: (request: { workspaceId: string; id: string }, state?: ReachReceived['state']) =>
-      read<ReachReceived>('reach_received', [['request_id', request.id], ['+workspace_id = ?', request.workspaceId], ['+state = ?', state]], 'at, id', 10_000),
+      read<ReachReceived>('reach_received', [['request_id', request.id], ['+workspace_id = ?', request.workspaceId], ['+state = ?', state]], 'at, rowid', 10_000),
     item: async (workspaceId: string, id: string) => (await read<ReachReceived>('reach_received', [['id', id], ['+workspace_id = ?', workspaceId]], 'id', 1))[0] ?? null,
     /** Newest first. */
     held: (workspaceId: string, { limit = 100, before }: { limit?: number; before?: ReachBefore } = {}) =>

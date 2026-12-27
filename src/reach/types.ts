@@ -51,6 +51,8 @@ export interface NewReach {
   asks: ReachAsk[]
   /** What the answer is filed on: one to six named ids, such as `{ client: 'c_12', year: '2025' }` or `{ job: 'j_4' }`. */
   record: Record<string, string>
+  /** Ask even though this person already has an open request for this record. Without it, `draft` returns the open one. */
+  separate?: boolean
   /** A `/tasks` task for `onAnswer` to wake. */
   taskId?: string
   /** The exact message. `{link}` is where the private link goes; it is added at the end when missing. */
@@ -116,6 +118,8 @@ export interface ReachRequest extends NewReach {
   /** When to send, or to run `onAnswer`. */
   retryAt: number | null
   remindAt: number | null
+  /** What only one open request may hold: this company, person and record. Null for a `separate` one. */
+  only: string | null
   /** The earliest thing due, for `tick`. */
   nextAt: number | null
   createdAt: number
