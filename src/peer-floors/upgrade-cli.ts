@@ -16,8 +16,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { leftByHand, readManifests, rewritePins } from './pins'
 import {
-  likelyCopies, matchingSet, outgrownNeeds, readImports, readPackageNames, readPins, removedImports, rewritePins,
+  likelyCopies, matchingSet, outgrownNeeds, pinnedVersions, readImports, readPackageNames, removedImports,
   type PackageNames, type PublishedVersion, type Registry,
 } from './upgrade'
 import { invokedAsScript } from '../signoff/invoked-as-script'
@@ -47,47 +48,68 @@ export async function upgradeApp({ appDir, to, write = false, registry: url = 'h
   const section = (title: string, lines: readonly string[]) => {
     if (lines.length) report.push(`${title} (${lines.length})`, ...lines.map(line => `  ${line}`), '')
   }
-  const pins = readPins(appDir)
-  if (!pins[SHELL]) throw new Error(`${appDir} pins no ${SHELL}`)
+  const manifests = readManifests(appDir)
+  const pinned = pinnedVersions(manifests)
+  if (!pinned[SHELL]) {
+    const [found] = manifests.flatMap(({ file, places }) => places.filter(({ target }) => target?.name === SHELL).map(({ value }) => `${file} has it as ${value}`))
+    throw new Error(`${appDir} pins no version of ${SHELL}${found ? `; ${found}` : ''}`)
+  }
 
-  const packuments = Object.fromEntries(await Promise.all(Object.keys(pins).map(async (name): Promise<[string, Packument]> =>
+  const packuments = Object.fromEntries(await Promise.all(Object.keys(pinned).map(async (name): Promise<[string, Packument]> =>
     [name, await (await get(`${url.replace(/\/$/, '')}/${name.replace('/', '%2f')}`)).json() as Packument])))
   const registry: Registry = Object.fromEntries(Object.entries(packuments).map(([name, doc]) => [name, { latest: doc['dist-tags'].latest, versions: doc.versions }]))
-  const set = matchingSet(pins, registry, to)
+  const floors = Object.fromEntries(Object.entries(pinned).map(([name, [newest]]) => [name, newest]))
+  const set = matchingSet(floors, registry, to)
   if (!set.succeeded) throw new Error(set.error)
-  const moved = Object.entries(set.versions).filter(([name, version]) => pins[name] !== version)
+  const { versions } = set
+  const old = (name: string) => pinned[name]!.filter(version => version !== versions[name])
+  const moved = Object.keys(versions).filter(name => old(name).length)
 
-  section('Moves', moved.map(([name, version]) => `${name} ${pins[name]} -> ${version}`))
-  section('Stays, though newer is published', Object.entries(set.versions)
-    .filter(([name, version]) => pins[name] === version && registry[name]!.latest !== version)
+  section('Pinned at more than one version', Object.entries(pinned).filter(([, all]) => all.length > 1).map(([name, all]) =>
+    `${name} ${all.map(at => `${at} in ${[...new Set(manifests.filter(({ pins }) => pins.some(pin => pin.name === name && pin.version === at)).map(({ file }) => file))].join(', ')}`).join('; ')}; all get ${versions[name]}`))
+  section('Moves', moved.map(name => `${name} ${old(name).join(', ')} -> ${versions[name]}`))
+  section('Stays, though newer is published', Object.entries(versions)
+    .filter(([name, version]) => !moved.includes(name) && registry[name]!.latest !== version)
     .map(([name, version]) => `${name} ${version} (latest ${registry[name]!.latest})`))
-  const { edits, byHand } = rewritePins(appDir, set.versions, pins)
-  for (const edit of edits) {
-    if (write) writeFileSync(join(appDir, edit.file), edit.after)
-    section(`${write ? 'Wrote' : 'Would write'} ${edit.file}`, edit.changes)
-  }
 
   const imports = readImports(appDir)
   const before: PackageNames = new Map()
   const after: PackageNames = new Map()
   const temp = mkdtempSync(join(tmpdir(), 'agent-app-upgrade-'))
   try {
-    await Promise.all(moved.filter(([name]) => imports.some(({ module }) => module === name || module.startsWith(`${name}/`))).flatMap(([name, version]) =>
-      ([[before, pins[name]!], [after, version]] as const).map(async ([names, at]) => {
-        const dir = await unpack(packuments[name]!.versions[at]!.dist.tarball, temp)
-        for (const [path, listed] of readPackageNames(dir)) names.set(path, listed)
-      })))
+    await Promise.all(moved.filter(name => imports.some(({ module }) => module === name || module.startsWith(`${name}/`)))
+      .flatMap(name => [...old(name).map(at => [before, name, at] as const), [after, name, versions[name]!] as const])
+      .map(async ([names, name, at]) => {
+        const release = packuments[name]!.versions[at]
+        if (!release) return
+        // Two workspaces on two versions: a name either had is one the app may use.
+        for (const [path, listed] of readPackageNames(await unpack(release.dist.tarball, temp))) {
+          const known = names.get(path)
+          names.set(path, known && listed ? new Set([...known, ...listed]) : listed ?? known ?? null)
+        }
+      }))
   } finally {
     rmSync(temp, { recursive: true, force: true })
   }
+  const unpublished = Object.entries(pinned).flatMap(([name, all]) => all.filter(at => !packuments[name]!.versions[at])
+    .map(at => `${name} ${at} is not published, so what it needs and offers was not checked`))
   const required = [
-    ...Object.entries(set.missing).map(([name, range]) => `add ${name} ${range}: a package above needs it`),
-    ...outgrownNeeds(appDir, set.versions, pins, registry),
-    ...byHand,
+    ...set.missing,
+    ...outgrownNeeds(manifests, versions, floors, registry),
+    ...leftByHand(manifests, versions),
+    ...unpublished,
     ...removedImports(imports, before, after),
   ]
+  const copies = likelyCopies(appDir, imports, before, after)
+
+  // Written last: once the pins have moved, a second try could no longer see what the move took away.
+  const edits = rewritePins(manifests, versions)
+  for (const edit of edits) {
+    if (write) writeFileSync(join(appDir, edit.file), edit.after)
+    section(`${write ? 'Wrote' : 'Would write'} ${edit.file}`, edit.changes)
+  }
   section('Change by hand', required)
-  section('Your own copy? The shared package offers the same name', likelyCopies(appDir, imports, before, after))
+  section('Your own copy? The shared package offers the same name', copies)
   report.push(`${moved.length} packages move, ${edits.length} files ${write ? 'written' : 'to write'}, ${required.length} changes by hand. Next: pnpm install, then the app's own checks.`)
   return `${report.join('\n')}\n`
 }

@@ -10,8 +10,8 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
+import { appFiles, SCOPE, type Manifest } from './pins'
 import { satisfiesRange } from './range'
-import { sourceDirectoryEntries } from './source-entries'
 
 export interface PublishedVersion {
   peerDependencies?: Record<string, string>
@@ -23,10 +23,8 @@ export interface PublishedVersion {
 interface PublishedPackage { latest: string; versions: Record<string, PublishedVersion> }
 export type Registry = Record<string, PublishedPackage>
 
-const SCOPE = '@tangle-network/'
 const SHELL = '@tangle-network/agent-app'
 const EXACT = /^\d+\.\d+\.\d+$/
-const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.wrangler', '.react-router', '.next', '.turbo', '.cache', '.worktrees'])
 
 const parts = (version: string) => version.split('.').map(Number)
 const major = (version: string | undefined) => version?.split('.')[0]
@@ -35,37 +33,33 @@ const newestFirst = (a: string, b: string) => {
   return y[0]! - x[0]! || y[1]! - x[1]! || y[2]! - x[2]!
 }
 
-/** Every file under the app that this looks at, by repo-relative path. */
-function appFiles(appDir: string, wanted: (path: string) => boolean): string[] {
-  const walk = (dir: string): string[] => sourceDirectoryEntries(dir, appDir, []).flatMap(({ entry, full, rel }) =>
-    entry.isDirectory() ? (SKIP.has(entry.name) ? [] : walk(full)) : entry.isFile() && wanted(rel) ? [rel] : [])
-  return walk(appDir)
-}
-
-type Manifest = Record<'dependencies' | 'devDependencies' | 'optionalDependencies', Record<string, string> | undefined>
-
-/** The versions the app pins, shared ones unless asked otherwise, taking the lowest where two manifests disagree. */
-export function readPins(appDir: string, wanted = (name: string) => name.startsWith(SCOPE)): Record<string, string> {
-  const pins: Record<string, string> = {}
-  for (const file of appFiles(appDir, path => /(^|\/)package\.json$/.test(path))) {
-    const manifest = JSON.parse(readFileSync(join(appDir, file), 'utf8')) as Manifest
-    for (const [name, spec] of Object.entries({ ...manifest.optionalDependencies, ...manifest.devDependencies, ...manifest.dependencies })) {
-      const version = spec.replace(/^[\^~]/, '')
-      if (!wanted(name) || !EXACT.test(version)) continue
-      if (!pins[name] || newestFirst(pins[name]!, version) < 0) pins[name] = version
-    }
+/** The versions the app writes for each package that `wanted` takes, newest first. The first is the floor: no place may go below its own. */
+export function pinnedVersions(manifests: readonly Manifest[], wanted = (name: string) => name.startsWith(SCOPE)): Record<string, [string, ...string[]]> {
+  const found: Record<string, [string, ...string[]]> = {}
+  for (const { name, version } of manifests.flatMap(({ pins }) => pins)) {
+    if (wanted(name)) found[name] = [...new Set([version, ...(found[name] ?? [])])].sort(newestFirst) as [string, ...string[]]
   }
-  return pins
+  return found
 }
 
 type MatchingSet =
-  | { succeeded: true; versions: Record<string, string>; missing: Record<string, string> }
+  | { succeeded: true; versions: Record<string, string>; missing: string[] }
   | { succeeded: false; error: string }
 
-/** The published versions that satisfy one another, changing as few of the app's pins as possible. */
+/** Whether one version can satisfy every range. If any can, one just at or just above a number in them does. */
+function overlap(ranges: readonly string[]): boolean {
+  const near = ranges.flatMap(range => range.match(/\d+(?:\.\d+){0,2}/g) ?? []).flatMap(version => {
+    const [x = 0, y = 0, z = 0] = parts(version)
+    return [`${x}.${y}.${z}`, `${x}.${y}.${z + 1}`]
+  })
+  return ['0.0.0', ...near].some(version => ranges.every(range => satisfiesRange(version, range)))
+}
+
+/** The published versions that satisfy one another, changing as few of the app's pins as possible and lowering none. */
 export function matchingSet(pins: Record<string, string>, registry: Registry, shellVersion?: string): MatchingSet {
   const target = shellVersion ?? registry[SHELL]?.latest
   if (!target || !registry[SHELL]?.versions[target]) return { succeeded: false, error: `${SHELL}@${target} is not published` }
+  if (pins[SHELL] && newestFirst(target, pins[SHELL]) > 0) return { succeeded: false, error: `the app is at ${SHELL}@${pins[SHELL]}, newer than ${target}` }
   const tested = registry[SHELL]!.versions[target]!.devDependencies ?? {}
   const domains = new Map(Object.keys(pins).filter(name => registry[name]).map((name): [string, string[]] => {
     if (name === SHELL) return [name, [target]]
@@ -77,11 +71,27 @@ export function matchingSet(pins: Record<string, string>, registry: Registry, sh
     const forward = releases.filter(version => newestFirst(version, current) < 0)
     return [name, [...new Set([current, ...forward.filter(v => major(v) === want), ...forward.filter(v => major(v) === major(current)), ...forward])]]
   }))
+  // Shared packages the app lacks and a version cannot do without. Read once: the search asks for every pair.
+  const needs = new Map([...domains].map(([name, versions]) => [name, new Map(versions.map((version): [string, [string, string][]] => {
+    const { peerDependencies, peerDependenciesMeta } = registry[name]!.versions[version] ?? {}
+    return [version, Object.entries(peerDependencies ?? {}).filter(([peer]) => peer.startsWith(SCOPE) && !domains.has(peer) && !peerDependenciesMeta?.[peer]?.optional)]
+  }))]))
+  const needsOf = (name: string, version: string) => needs.get(name)!.get(version)!
+  const seen = new Map<string, boolean>()
+  /** The first package that both need and no version of can satisfy both. */
+  const clash = (a: string, va: string, b: string, vb: string) => needsOf(a, va).find(([peer, range]) => needsOf(b, vb).some(([other, wanted]) => {
+    if (peer !== other || range === wanted) return false
+    const id = `${range} & ${wanted}`
+    if (!seen.has(id)) seen.set(id, overlap([range, wanted]))
+    return !seen.get(id)
+  }))?.[0]
   const fits = (a: string, va: string, b: string, vb: string) => {
     const ab = registry[a]!.versions[va]?.peerDependencies?.[b]
     const ba = registry[b]!.versions[vb]?.peerDependencies?.[a]
-    return (!ab || satisfiesRange(vb, ab)) && (!ba || satisfiesRange(va, ba))
+    return (!ab || satisfiesRange(vb, ab)) && (!ba || satisfiesRange(va, ba)) && !clash(a, va, b, vb)
   }
+  const wants = (from: readonly (readonly [string, string])[], peer: string) => from.flatMap(([name, version]) =>
+    needsOf(name, version).filter(([other]) => other === peer).map(([, range]) => `${name} ${version} needs ${peer} ${range}`)).join(', and ')
   /** Drop every version that no version of some other package can stand beside. */
   const prune = (from: Map<string, string[]>): Map<string, string[]> | string => {
     const next = new Map(from)
@@ -90,7 +100,10 @@ export function matchingSet(pins: Record<string, string>, registry: Registry, sh
       for (const a of next.keys()) for (const [b, bs] of next) {
         if (a === b) continue
         const kept = next.get(a)!.filter(va => bs.some(vb => fits(a, va, b, vb)))
-        if (!kept.length) return `no published ${a} fits ${b} ${bs.length === 1 ? bs[0] : 'at any version'}`
+        if (!kept.length) {
+          const [va, vb] = [next.get(a)![0]!, bs[0]!], peer = clash(a, va, b, vb)
+          return `no published ${a} fits ${b} ${bs.length === 1 ? vb : 'at any version'}${peer ? `: ${wants([[a, va], [b, vb]], peer)}` : ''}`
+        }
         if (kept.length < next.get(a)!.length) { next.set(a, kept); changed = true }
       }
     }
@@ -112,70 +125,32 @@ export function matchingSet(pins: Record<string, string>, registry: Registry, sh
   }
   const found = search(domains)
   if (!found) return { succeeded: false, error: failure }
-  const versions = Object.fromEntries([...found].map(([name, [version]]) => [name, version!]))
-  const missing: Record<string, string> = {}
-  for (const [name, version] of Object.entries(versions)) {
-    const published = registry[name]!.versions[version]
-    for (const [peer, range] of Object.entries(published?.peerDependencies ?? {})) {
-      if (peer.startsWith(SCOPE) && !versions[peer] && !published?.peerDependenciesMeta?.[peer]?.optional) missing[peer] = range
-    }
+  const chosen = [...found].map(([name, [version]]) => [name, version!] as const)
+  const lacking = chosen.flatMap(([name, version]) => needsOf(name, version))
+  const missing = [...new Set(lacking.map(([peer]) => peer))]
+  for (const peer of missing) {
+    if (!overlap(lacking.filter(([other]) => other === peer).map(([, range]) => range))) return { succeeded: false, error: `no ${peer} suits them all: ${wants(chosen, peer)}` }
   }
-  return { succeeded: true, versions, missing }
+  return { succeeded: true, versions: Object.fromEntries(chosen), missing: missing.map(peer => `add ${peer}: ${wants(chosen, peer)}`) }
 }
 
-/** Other libraries that fit before the move and do not after it. The app chooses those versions itself. */
-export function outgrownNeeds(appDir: string, versions: Record<string, string>, pins: Record<string, string>, registry: Registry): string[] {
-  const others = readPins(appDir, name => !name.startsWith(SCOPE))
+/** Other libraries a moved package needs that the app has too old or not at all. The app chooses those versions itself. */
+export function outgrownNeeds(manifests: readonly Manifest[], versions: Record<string, string>, floors: Record<string, string>, registry: Registry): string[] {
+  const others = pinnedVersions(manifests, name => !name.startsWith(SCOPE))
+  const all = manifests.flatMap(({ places }) => places.filter(({ kind }) => kind === 'pin').map(({ key, value }) => [key, value] as const))
+  const fromCatalog = ([, value]: readonly [string, string]) => value.startsWith('catalog:')
+  const named = new Map([...all.filter(fromCatalog), ...all.filter(entry => !fromCatalog(entry))])
   return Object.entries(versions).flatMap(([name, version]) => {
-    const [old, now] = [pins[name]!, version].map(at => registry[name]!.versions[at]?.peerDependencies ?? {})
-    return Object.entries(now!).filter(([peer, range]) => others[peer] && !satisfiesRange(others[peer], range) && (!old![peer] || satisfiesRange(others[peer], old![peer])))
-      .map(([peer, range]) => `${name} ${version} needs ${peer} ${range}, and the app has ${others[peer]}`)
+    const [old, now] = [floors[name]!, version].map(at => registry[name]!.versions[at])
+    return Object.entries(now?.peerDependencies ?? {}).flatMap(([peer, range]) => {
+      const before = old?.peerDependencies?.[peer]
+      if (peer.startsWith(SCOPE) || before === range) return []
+      const need = `${name} ${version} needs ${peer} ${range}`
+      if (!named.has(peer)) return before || now!.peerDependenciesMeta?.[peer]?.optional ? [] : [`${need}, and the app does not have it`]
+      if (!others[peer]) return satisfiesRange(named.get(peer)!, range) ? [] : [`${need}, and the app has it as ${named.get(peer)}`]
+      return others[peer].filter(has => !satisfiesRange(has, range) && (!before || satisfiesRange(has, before))).map(has => `${need}, and the app has ${has}`)
+    })
   })
-}
-
-interface PinEdit { file: string; before: string; after: string; changes: string[] }
-
-/** Every manifest line, override and release-age exception that names a moved package, rewritten in place. */
-export function rewritePins(appDir: string, versions: Record<string, string>, pins: Record<string, string>): { edits: PinEdit[]; byHand: string[] } {
-  const moved = Object.entries(versions).filter(([name, version]) => pins[name] !== version)
-  const edits: PinEdit[] = []
-  const byHand: string[] = []
-  for (const file of appFiles(appDir, path => /(^|\/)(package\.json|pnpm-workspace\.yaml)$/.test(path))) {
-    const before = readFileSync(join(appDir, file), 'utf8')
-    const changes: string[] = []
-    let after = before
-    const yaml = file.endsWith('.yaml')
-    for (const [name, version] of moved) {
-      const key = name.replace(/[/.]/g, '\\$&')
-      // Three-part versions only: `"agent-eval": "2"` under allowedVersions is a rule, not a pin.
-      after = after.replace(new RegExp(`(["']?${key}["']?\\s*:\\s*["']?[\\^~]?)(\\d+\\.\\d+\\.\\d+)(?=["'\\s])`, 'g'), (whole, head: string, old: string) => {
-        if (old === version) return whole
-        changes.push(`${name} ${old} -> ${version}`)
-        return head + version
-      })
-      after = after.replace(new RegExp(`(${key}@)\\d+\\.\\d+\\.\\d+(?=["'\\s])`, 'g'), (whole, head: string) => {
-        if (whole !== head + version) changes.push(`${head}${version} may be new`)
-        return head + version
-      })
-      // pnpm holds back a fresh release, so a moved package has to be on the list the app already keeps.
-      after = after.replace(yaml ? /(minimumReleaseAgeExclude:\n)((?:[ \t]+- .*\n?)+)/ : /("minimumReleaseAgeExclude"\s*:\s*\[)([^\]]*?)(\s*\])/, (whole, head: string, list: string, tail?: string) => {
-        if (new RegExp(`${key}(?:@|["'\\s]|$)`).test(list)) return whole
-        const entry = new RegExp(`${SCOPE.replace('/', '\\/')}[a-z-]+@`).test(list) ? `${name}@${version}` : name
-        changes.push(`${entry} may be new`)
-        if (yaml) return `${head}${list.replace(/\n?$/, '\n')}${/^[ \t]+/.exec(list)?.[0] ?? '  '}- '${entry}'\n`
-        return `${head}${list}${list.trim() ? ',' : ''}${/\n[ \t]*/.exec(list)?.[0] ?? ' '}"${entry}"${tail ?? ''}`
-      })
-    }
-    if (!yaml) {
-      const allowed = (JSON.parse(after) as { pnpm?: { peerDependencyRules?: { allowedVersions?: Record<string, string> } } }).pnpm?.peerDependencyRules?.allowedVersions
-      for (const [name, rule] of Object.entries(allowed ?? {})) {
-        const version = versions[name]
-        if (version && /^\d+$/.test(rule) && major(version) !== rule) byHand.push(`${file}: allowedVersions keeps ${name} at ${rule}, but it is now ${version}`)
-      }
-    }
-    if (after !== before) edits.push({ file, before, after, changes })
-  }
-  return { edits, byHand }
 }
 
 interface AppImport { module: string; name: string; file: string; line: number }

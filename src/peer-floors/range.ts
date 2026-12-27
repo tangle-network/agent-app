@@ -2,7 +2,7 @@
 
 /**
  * Minimal range satisfaction for the ranges peer floors actually use:
- * `>=x <y`, `^x.y.z`, `~x.y.z`, `x.y.z`, and `*`/`x`.
+ * `>=x <y`, `^x.y.z`, `~x.y.z`, `x.y.z`, `x`, `x.y`, and `*`.
  *
  * Hand-rolled rather than taking a `semver` dependency, because this package
  * ships zero runtime dependencies and a checker that forces one on every
@@ -37,7 +37,9 @@ function satisfiesComparator(version: string, comparator: string): boolean {
     case '<=': return cmp <= 0
     case '>': return cmp > 0
     case '<': return cmp < 0
-    case '=': return cmp === 0
+    // A bare `4` or `4.2` takes every version that starts with it.
+    case '=': return parseVersion(version).slice(0, target.split(/[-+]/)[0]!.split('.').filter((part) => /^\d+$/.test(part)).length || 3)
+      .every((part, index) => part === parseVersion(target)[index])
     case '~': {
       // ~1.2.3 allows patch bumps; ~1.2 allows minor.
       const [major, minor] = parseVersion(target)
