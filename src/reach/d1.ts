@@ -59,8 +59,9 @@ export interface ReachPending {
 }
 /** What a write rests on, beside the request being as it was read. When any of it is no longer true, nothing is saved. */
 export interface ReachRests {
-  /** The state one received item is in, and '' when it is not there yet. */
-  item?: { id: string; state: 'held' | '' }
+  /** Received items that are still held, and one that is not there yet. */
+  held?: string[]
+  fresh?: string
   /** For a send: the last thing its address said, and that nothing held stops it. */
   send?: { heard: number; pause: number }
 }
@@ -70,7 +71,7 @@ export type ReachBefore = { at: number; id: string }
 
 type Value = string | number | null
 /** What held replies from an address, or about a request, stop meanwhile: 1 its reminders, 2 everything. */
-const PAUSE = `COALESCE((SELECT MAX(pause) FROM reach_received WHERE state = 'held' AND (request_id = ? OR id IN (SELECT about FROM reach_address WHERE workspace_id = ? AND channel = ? AND address = ?))), 0)`
+const PAUSING = `state = 'held' AND (request_id = ? OR id IN (SELECT about FROM reach_address WHERE workspace_id = ? AND channel = ? AND address = ?))`, PAUSE = `COALESCE((SELECT MAX(pause) FROM reach_received WHERE ${PAUSING}), 0)`
 export type ReachStore = ReturnType<typeof createD1ReachStore>
 
 /**
@@ -103,12 +104,13 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
 
   return {
     /** Saves a request with its events, what came back and its notices, or nothing. Only one open request holds a person's place for a record. */
-    async commit({ next, expected, events, received = [], notices = [], item, send }: ReachWrite): Promise<boolean> {
+    async commit({ next, expected, events, received = [], notices = [], held, fresh, send }: ReachWrite): Promise<boolean> {
       const writeId = crypto.randomUUID(), { id, workspaceId, state } = next, here = key({ channel: next.channel, address: addressOf(next) })
       const place = !hasEnded(next) || next.change && next.change.state !== 'failed' ? onlyKey(next) : null, mine = 'EXISTS (SELECT 1 FROM reach_request WHERE id = ? AND write_id = ?)', own: [string, string] = [id, writeId]
       const tests: [string, ...Value[]][] = [
         ...place ? [['NOT EXISTS (SELECT 1 FROM reach_request o WHERE o.only_key = ? AND o.id <> ?)', place, id] as [string, ...Value[]]] : [],
-        ...item ? [[`COALESCE((SELECT state FROM reach_received WHERE id = ?), '') = ?`, item.id, item.state] as [string, ...Value[]]] : [],
+        ...held ? [[`(SELECT COUNT(*) FROM reach_received WHERE state = 'held' AND id IN (SELECT value FROM json_each(?))) = ?`, JSON.stringify(held), held.length] as [string, ...Value[]]] : [],
+        ...fresh ? [['NOT EXISTS (SELECT 1 FROM reach_received WHERE id = ?)', fresh] as [string, ...Value[]]] : [],
         ...send ? [['COALESCE((SELECT MAX(seq) FROM reach_consent WHERE workspace_id = ? AND channel = ? AND address = ?), 0) = ?', workspaceId, here.channel, here.address, send.heard] as [string, ...Value[]],
           [`${PAUSE} < ?`, id, workspaceId, here.channel, here.address, send.pause] as [string, ...Value[]]] : [],
       ]
@@ -157,6 +159,8 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
     /** Newest first. */
     held: (workspaceId: string, { limit = 100, before }: { limit?: number; before?: ReachBefore } = {}) =>
       read<ReachReceived>('reach_received', [['workspace_id', workspaceId], ['state', 'held'], ['(at, id) < (?, ?)', before?.at, before?.id]], 'at DESC, id DESC', limit),
+    /** The words that stop everything to an address, whichever request they are about, oldest first. */
+    unread: (workspaceId: string, id: string, channel: ReachChannel, address: string) => read<ReachReceived>('reach_received', [[`pause = 2 AND ${PAUSING}`, id, workspaceId, channel, address]], 'at, id', 1_000),
     /** Keep what matches no request. False when it was already there. */
     async keep(rows: ReachReceived[], notices: ReachPending[], now: number): Promise<boolean> {
       const fresh = 'NOT EXISTS (SELECT 1 FROM reach_received WHERE id = ?)', first = rows[0]!.id, [kept, found] = await saveReceived(rows, fresh, first)

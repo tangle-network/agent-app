@@ -229,8 +229,10 @@ export interface ReachReceived {
   state: 'filed' | 'held' | 'dismissed'
   /** While it is held, no reminder goes to these addresses, and for words nothing at all: any of them may ask for no more messages. */
   pauses?: ReachAddress[]
-  /** Something in it looks like that, so the app's own reader cannot file it. */
+  /** Something in it looks like that, so a person has to say what it is: approving the next message does not settle it. */
   mayStop?: true
+  /** What the app's own reader thinks held words answer. `file` takes it when nothing else is said. */
+  suggests?: { askId: string; text: string }
   /** A sentence for the team. */
   reason?: string
   /** Who filed or dismissed it by hand. */
@@ -301,7 +303,8 @@ export interface ReachMessage {
  * `change` can touch the words, the reminder's words and the channel, and nothing else. `drop` takes back a change that has not gone.
  */
 export type ReachAction = { id: string } & (
-  | { do: 'approve'; contentHash: string }
+  /** `read`: the ids of the unread words that were shown with it. */
+  | { do: 'approve'; contentHash: string; read?: string[] }
   | { do: 'change'; words?: string; remind?: string; channel?: ReachChannel }
   /** `close` ends the request, with what came back as all there will be. `take_over` files a stuck answer as this member. */
   | { do: 'link' | 'close' | 'take_over' | 'drop' }

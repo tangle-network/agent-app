@@ -10,7 +10,7 @@ afterEach(cleanup)
 
 /** The card over the real service, loaded again after every press, as an app does it. */
 async function mount(t: ReturnType<typeof app>, props: Partial<ReachCardProps> = {}) {
-  const load = async () => (await t.reach.current({ workspaceId: 'ws_a', record: ask.record })) as ReachCurrent
+  const load = async () => (await t.reach.current({ workspaceId: 'ws_a', record: ask.record, by: 'u_ana' })) as ReachCurrent
   const card = (current: ReachCurrent) => <ReachCard current={current} onAction={async (action) => { const done = await t.reach.act({ workspaceId: 'ws_a', by: 'u_ana' }, action); view.rerender(card(await load())); return done }} {...props} />
   const view = render(card(await load()))
   return { reload: async () => view.rerender(card(await load())), text: () => view.container.textContent! }
@@ -80,11 +80,33 @@ describe('ReachCard', () => {
     expect(await t.state(request)).toMatchObject({ words: 'A photo is fine too. {link}', change: null })
   })
 
+  it('shows unread words above the next message, and approving it settles them', async () => {
+    const t = app(), request = await t.send({ asks: [{ id: 'status', kind: 'choice', label: 'Are you married?', options: ['Yes', 'No'] }] })
+    const receive = (externalId: string, words: string) => t.reach.receive({ externalId, workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: t.time.now, text: words, requestId: request.id, verified: true })
+    await receive('x', 'It is complicated')
+    await t.reach.revise(request, { words: 'On the last day of the year? {link}' }, 'u_ana')
+    const card = await mount(t)
+    expect(card.text().indexOf('It is complicated')).toBeLessThan(card.text().indexOf('On the last day of the year?'))
+    for (const label of ['File “Yes”', 'File “No”']) expect(screen.getByRole('button', { name: label })).toBeTruthy()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    // Something new since the card was drawn: the same press is refused, and shows it.
+    await receive('y', 'And one more thing')
+    press('Approve and send')
+    await waitFor(() => expect(card.text()).toContain('And one more thing'))
+    expect(screen.getByRole('alert').textContent).toContain('have not seen')
+    expect(t.mail).toHaveLength(1)
+    press('Approve and send')
+    await waitFor(() => expect(t.mail).toHaveLength(2))
+    await waitFor(() => expect(card.text()).not.toContain('It is complicated'))
+  })
+
   it('settles words that may be a stop with one press', async () => {
     const t = app(), request = await t.send()
     await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: t.time.now, text: 'I have had enough of this', requestId: request.id, verified: true })
+    await t.reach.revise(request, { words: 'Again {link}' }, 'u_ana')
     const card = await mount(t)
     expect(card.text()).toContain('Waits until you have looked')
+    expect(screen.queryByRole('button', { name: 'Approve and send' })).toBeNull()
     press('They want no more messages')
     await waitFor(async () => expect((await t.state(request)).state).toBe('stopped'))
   })

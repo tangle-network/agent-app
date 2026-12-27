@@ -104,7 +104,7 @@ export default {
       const bytes = file && await reach.read(file)
       return bytes ? new Response(bytes, { headers: { 'content-type': file.type, 'content-disposition': 'attachment', 'x-content-type-options': 'nosniff' } }) : none
     }
-    if (http.method === 'GET') return Response.json(await reach.current({ workspaceId, record }))
+    if (http.method === 'GET') return Response.json(await reach.current({ workspaceId, record, by: userId }))
     const action = await http.json<{ do: string }>()
     if (action.do !== 'draft') return Response.json(await reach.act({ workspaceId, by: userId }, action))
     const ask = await lastReturn(env, workspaceId, record)
@@ -155,9 +155,9 @@ Every call returns `{ succeeded: true, value }`, or `{ succeeded: false, code, e
 
 `ReachCard` from `@tangle-network/agent-app/reach-react` shows the exact words, the person, the address, the channel, what is asked and the reminders. A member can approve, change the words, copy the link or stop. Then it shows where the request stands, the answer and the files, and what waits for a person. It never fetches, and only this subpath needs React.
 
-Give it what `current({ workspaceId, record })` returns: the newest request that was not cancelled, what came back, and `blocked` when the draft, or `request.change`, cannot go. `act({ workspaceId, by }, action)` does what a button asks. It checks what the browser sent and asks `canFile` first. It can change the words, the reminder's words and the channel, and nothing else.
+Give it what `current({ workspaceId, record, by })` returns: the newest request that was not cancelled, what came back, `unread` words that hold up the next message, and `blocked` when the draft, or `request.change`, cannot go. `by` is the member who looks. Unread words from the same address about another record come along only when `canFile` lets them see that record. `act({ workspaceId, by }, action)` does what a button asks. It checks what the browser sent and asks `canFile` first. It can change the words, the reminder's words and the channel, and nothing else.
 
-To build your own instead, show `words` (`{link}` is where the private link goes), the address, `asks`, `remind` and `expiresAt`, and send `contentHash` back to `approve`. For `channel: 'link'`, `approve` returns the `url` to copy.
+To build your own instead, show `words` (`{link}` is where the private link goes), the address, `asks`, `remind` and `expiresAt`, and send `contentHash` back to `approve`, with the ids of the `unread` words you showed as `read`. For `channel: 'link'`, `approve` returns the `url` to copy.
 
 A request is `draft`, then `approved` while it waits for its time, `sending`, `sent`, `delivered` and `opened`. It can also be `failed`, `uncertain` or `stopped`. It ends as `answered` and then `done`, or as `expired` or `cancelled`. More states and more reasons for a notice may come, so show `reason` and `text` for one you do not know. `complete` says whether everything required came. `reason` says in words why it waits or stopped, and `get(ref)` returns the events and everything that came back.
 
@@ -171,7 +171,7 @@ A request is `draft`, then `approved` while it waits for its time, `sending`, `s
 - **Every channel that interrupts waits for daytime** in the person's own time zone, so texts and calls need `person.timezone`. Email does not wait. `quiet` changes the hours or turns them off, and a time it cannot read throws when the app starts.
 - **Stop works from the page, a reply or a mail app's button.** It belongs to the address the message went to, on that channel, for that company. A stop written from another mailbox also stops the addresses the request wrote to. The page still takes an answer. Only a new yes, through `allow`, starts messages again.
 - **Nobody guesses what a person meant.** All they write is kept as it came, without private links. By itself Reach files an option of a choice, a file that fits, and a short reply that carries what the question asks for: one of the two things it offers, or a number or a date. Everything else is `held` with the reason. See "Replies".
-- **Nothing goes to an address while words from it are unread**, because any of them may ask for no more messages, in any language. What was approved meanwhile goes out once a person has filed or dismissed them.
+- **Nothing goes to an address while words from it are unread**, because any of them may ask for no more messages, in any language. A person reads them where they approve the next message, and that one press settles them. `approve` refuses when there are words it did not show, or any that may ask for no more messages: those keep a question of their own. A message approved before they came waits until they are settled.
 - **A machine's reply is not an answer.** An out-of-office reply is kept on the trace and nobody is told. A small picture inside an email, such as a logo, never answers.
 - **Reminder days count from sending.** They wait while anything that came back is held. A copied link has no address, so its reminders go to the member who approved it, through `notify` with a fresh link. The report counts those apart, as `reminders.toTeam`.
 - **A private link lives as long as its request.** New ones never push out old ones.
@@ -253,13 +253,13 @@ const receipt = await reach.receive({
 - A sender that adds words of its own, such as a footer, should return all the person sees as `text`. Otherwise a quote of it looks like something they typed.
 - `receipt.choices` lists the open requests when a reply could answer several. Ask which, or let a person file it. `stopped` is only said when the stop is saved. For `stopped`, `confirmed` and `start`, your line or your own words answer the person.
 
-Names, and most sentences, are held, so a question with a free answer often needs one press. Three things make that rarer: ask with a `choice`, send people to the page, where each answer has its own box, or give Reach a reader of your own:
+Names, and most sentences, are held, so a question with a free answer often needs one press to file it. The card offers the question it fits, or each option of a choice. Words that answer nothing need no press of their own when you write back. Ask with a `choice`, or send people to the page, where each answer has its own box, and less is held. A reader of your own makes the first offer right more often:
 
 ```ts
 understand: async ({ request, text }) => readWithYourModel(request.asks, text), // { askId, text }, 'stop' or null
 ```
 
-It sees one held reply, after everything to that address is already paused. It can turn it into an answer or a stop. It cannot file words that look like a stop, and it never sees a certain stop. If it throws, the reply stays held.
+It sees one held reply, after everything to that address is already paused. What it says is kept in `suggests`, and the card and `file(ref, by)` start from it. Only a person files words or lets messages go on, but the reader can say that they ask for no more messages. If it throws, the reply stays held.
 
 ## Letting the agent ask
 

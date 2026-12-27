@@ -138,12 +138,12 @@ describe('one address for the buttons of the card', () => {
   })
 
   it('does nothing for a stranger, for something else, or beyond the words', async () => {
-    const t = app(), mine = await t.ask(one), other = await t.send({ record: { client: 'c_99' } })
-    await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: NOON, text: 'Is a photo fine?', requestId: other.id, verified: true })
+    const t = app(), mine = await t.ask(one), other = await t.send({ person: lee, record: { client: 'c_99' } })
+    await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'lee@example.com', at: NOON, text: 'Is a photo fine?', requestId: other.id, verified: true })
     const [item] = await t.reach.held('ws_a')
     expect(await t.reach.act(by('u_out'), { do: 'close', id: mine.id })).toMatchObject({ code: 'blocked' })
     expect(await t.reach.act(by('u_ana', 'ws_b'), { do: 'close', id: mine.id })).toMatchObject({ code: 'not_found' })
-    // Access was checked for `mine`, so nothing of another request can be reached through it.
+    // Access was checked for `mine`, so nothing someone else wrote can be reached through it.
     expect(await t.reach.act(by(), { do: 'dismiss', id: mine.id, item: item!.id })).toMatchObject({ code: 'not_found' })
     await t.reach.act(by(), { do: 'change', id: mine.id, words: 'Hi. {link}', person: lee, record: { client: 'c_99' }, expiresAt: 1 })
     expect(await t.state(mine)).toMatchObject({ person: { id: 'p_dana' }, record: ask.record, words: 'Hi. {link}' })

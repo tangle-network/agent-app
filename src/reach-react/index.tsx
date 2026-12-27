@@ -16,7 +16,7 @@ import { hasEnded } from '../reach/rules'
 import type { ReachCurrent } from '../reach/service'
 import type { ReachAction, ReachChannel, ReachReceived, ReachRequest, ReachVersion } from '../reach/types'
 import { ConfirmDialog } from '../web-react/confirm-dialog'
-import { isOpen, reachStatus, targetsFor } from './status'
+import { answersFor, asButtons, isOpen, reachStatus, type ReachTarget } from './status'
 
 export { reachStatus } from './status'
 
@@ -115,10 +115,12 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
     }
   }
   const button = (name: string, label: string, action: ReachAction, variant: 'default' | 'outline' = 'outline') => (
-    <Button type="button" variant={variant} loading={busy === name} disabled={busy !== null} onClick={() => void act(name, action)}>{label}</Button>
+    <Button type="button" variant={variant} className="h-auto min-h-9 whitespace-normal" loading={busy === name} disabled={busy !== null} onClick={() => void act(name, action)}>{label}</Button>
   )
 
-  const open = isOpen(current), held = received.filter((item) => item.state === 'held'), came = received.filter((item) => item.state === 'filed')
+  // What holds up the next message comes with it, also when it is about another request.
+  const unread = current.unread ?? [], open = isOpen(current), held = [...new Map([...received.filter((item) => item.state === 'held'), ...unread].map((item) => [item.id, item])).values()], came = received.filter((item) => item.state === 'filed')
+  const mustSay = unread.some((item) => item.mayStop), approving = draft?.state === 'draft' && !blocked && !mustSay
   const stuck = request.state === 'answered' && request.retryAt === null, unsure = request.messages.filter((message) => message.state === 'uncertain')
   // Someone can be asked again after the end, for whatever is still missing.
   const about = draft ?? request, again = !draft && (request.state === 'expired' || request.state === 'cancelled' || request.state === 'done' && !request.complete)
@@ -159,18 +161,28 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
         </div>
       )}
 
+      {canWrite && unsure.map((message) => (
+        <div key={message.key} className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <p className="text-sm text-foreground sm:mr-auto">Did the {message.reminder ? 'reminder' : 'message'} of <Day at={message.at} /> arrive?</p>
+          {button(`yes:${message.key}`, 'It arrived', { do: 'settle', id: request.id, key: message.key, arrived: true })}
+          {button(`no:${message.key}`, 'It did not', { do: 'settle', id: request.id, key: message.key, arrived: false })}
+        </div>
+      ))}
+
       {held.length > 0 && (
         <div className="grid gap-3">
-          <h4 className="text-sm font-medium text-muted-foreground">Waits for you</h4>
+          <h4 className="text-sm font-medium text-muted-foreground">{unread.length ? 'They wrote this since' : 'Waits for you'}</h4>
           {held.map((item) => {
-            const targets = targetsFor(request.asks, item), chosen = targets[Number(picked[item.id] ?? 0)]
+            // Words about another record are read here and filed there.
+            const targets = item.file?.scan === 'blocked' || item.requestId && item.requestId !== request.id ? [] : answersFor(request, item), apart = asButtons(targets)
+            const file = (target: ReachTarget, label: string, main: boolean) => button(`file:${item.id}:${target.text ?? ''}`, label, { do: 'file', id: request.id, item: item.id, askId: target.askId, ...target.text !== undefined && { text: target.text } }, main ? 'default' : 'outline')
             return (
               <div key={item.id} className="grid gap-3 rounded-lg border border-border p-3">
                 <Answer item={item} request={request} href={fileHref?.(item)} />
                 {item.reason && <p className={`text-sm text-muted-foreground ${WRAP}`}>{item.reason}</p>}
                 {canWrite && (
                   <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-end">
-                    {targets.length > 1 && (
+                    {!apart && (
                       <div className="grid min-w-0 gap-1.5 sm:flex-1">
                         <Label htmlFor={`${id}-${item.id}`}>What it answers</Label>
                         <Select value={picked[item.id] ?? '0'} onValueChange={(value) => setPicked((all) => ({ ...all, [item.id]: value }))}>
@@ -179,7 +191,7 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
                         </Select>
                       </div>
                     )}
-                    {chosen && item.file?.scan !== 'blocked' && button(`file:${item.id}`, 'File it', { do: 'file', id: request.id, item: item.id, askId: chosen.askId, ...chosen.text !== undefined && { text: chosen.text } }, 'default')}
+                    {(apart ? targets : [targets[Number(picked[item.id] ?? 0)]!]).map((target, _, all) => <span key={target.text ?? ''} className="grid">{file(target, apart && target.text !== undefined ? `File “${target.text}”` : 'File it', all.length === 1)}</span>)}
                     {button(`dismiss:${item.id}`, 'Not an answer', { do: 'dismiss', id: request.id, item: item.id })}
                     {item.text !== undefined && button(`stop:${item.id}`, 'They want no more messages', { do: 'dismiss', id: request.id, item: item.id, stop: true })}
                   </div>
@@ -187,16 +199,9 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
               </div>
             )
           })}
+          {canWrite && unread.length > 0 && <p className="text-sm text-muted-foreground">{mustSay ? 'Nothing goes to them until you have said whether they want no more messages.' : draft?.state === 'draft' ? 'If this answers a question, file it first. Approving the message below settles the rest.' : 'The approved message goes once this is settled.'}</p>}
         </div>
       )}
-
-      {canWrite && unsure.map((message) => (
-        <div key={message.key} className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <p className="text-sm text-foreground sm:mr-auto">Did the {message.reminder ? 'reminder' : 'message'} of <Day at={message.at} /> arrive?</p>
-          {button(`yes:${message.key}`, 'It arrived', { do: 'settle', id: request.id, key: message.key, arrived: true })}
-          {button(`no:${message.key}`, 'It did not', { do: 'settle', id: request.id, key: message.key, arrived: false })}
-        </div>
-      ))}
 
       {draft && !editing && (
         <div className="grid gap-3">
@@ -255,7 +260,7 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
 
       {canWrite && !editing && (
         <footer className="grid gap-2 sm:flex sm:flex-wrap">
-          {draft?.state === 'draft' && !blocked && button('approve', draft.channel === 'link' ? 'Approve and get the link' : 'Approve and send', { do: 'approve', id: request.id, contentHash: draft.contentHash }, 'default')}
+          {approving && button('approve', draft.channel === 'link' ? 'Approve and get the link' : 'Approve and send', { do: 'approve', id: request.id, contentHash: draft.contentHash, read: unread.map((item) => item.id) }, 'default')}
           {stuck && button('take_over', 'File it as me', { do: 'take_over', id: request.id }, 'default')}
           {canChange && (draft || open || again) && <Button type="button" variant="outline" disabled={busy !== null} onClick={() => setEdit({ of: request.id, words: about.words, remind: about.remind?.words ?? '' })}>{again ? 'Ask again' : 'Change the words'}</Button>}
           {open && button('link', 'Copy the link', { do: 'link', id: request.id })}

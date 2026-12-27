@@ -1,8 +1,8 @@
 import type { ReachAction } from './types'
 
 /** What each button must send, and with `?` what it may. */
-const FIELDS: Record<ReachAction['do'], Record<string, 'string' | 'boolean'>> = {
-  approve: { contentHash: 'string' }, change: { 'words?': 'string', 'remind?': 'string', 'channel?': 'string' }, link: {}, close: {}, take_over: {}, drop: {},
+const FIELDS: Record<ReachAction['do'], Record<string, 'string' | 'boolean' | 'strings'>> = {
+  approve: { contentHash: 'string', 'read?': 'strings' }, change: { 'words?': 'string', 'remind?': 'string', 'channel?': 'string' }, link: {}, close: {}, take_over: {}, drop: {},
   settle: { key: 'string', arrived: 'boolean' }, file: { item: 'string', 'askId?': 'string', 'text?': 'string' }, dismiss: { item: 'string', 'stop?': 'boolean' },
 }
 
@@ -13,7 +13,7 @@ export function readAction(input: unknown): ReachAction | null {
   const action: Record<string, unknown> = { do: sent.do, id: sent.id }
   for (const [field, type] of Object.entries(FIELDS[sent.do as ReachAction['do']])) {
     const name = field.replace('?', ''), value = sent[name]
-    if (typeof value === type) action[name] = value
+    if (type === 'strings' ? Array.isArray(value) && value.every((one) => typeof one === 'string') : typeof value === type) action[name] = value
     else if (name === field || value !== undefined) return null
   }
   return action as unknown as ReachAction

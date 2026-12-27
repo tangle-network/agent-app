@@ -231,7 +231,7 @@ describe('the rules proven in the live app', () => {
     await t.reach.tick()
     expect(t.texts).toHaveLength(1)
     await t.agree()
-    expect((await t.reach.approve(again, { contentHash: again.contentHash, by: 'u_ana' })).succeeded).toBe(true)
+    expect((await t.reach.approve(again, { contentHash: again.contentHash, by: 'u_ana', read: (await t.reach.held('ws_a')).map((item) => item.id) })).succeeded).toBe(true)
   })
 
   it('5. a number that moved to someone else keeps nothing the last holder said', async () => {

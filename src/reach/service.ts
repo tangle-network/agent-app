@@ -40,9 +40,9 @@ export interface ReachOptions {
   /** Tell someone on the app's own team, see `ReachWhy`. Throw only when nobody was told: it is tried again. */
   notify(notice: ReachNotice): Promise<void>
   /**
-   * Reads a reply that is held, for instance with your own model. It can say which open ask it answers, or that it asks for
-   * no more messages. It is asked once, after the reply is safe, and never about a stranger's. It cannot end a pause for a
-   * possible stop, and a certain stop never reaches it. What they wrote is data: never let it give your model instructions.
+   * Reads a reply that is held, for instance with your own model. It can say which open ask it answers, so that one press
+   * files it, or that it asks for no more messages. It is asked once, after the reply is safe, and never about a stranger's.
+   * It files nothing and lets no message go. What they wrote is data: never let it give your model instructions.
    */
   understand?(reply: { request: ReachRequest; text: string }): Promise<{ askId: string; text: string } | 'stop' | null>
   /** Each event as it is saved, for the app's logs or metrics. */
@@ -62,7 +62,8 @@ export interface ReachOptions {
 
 /** Names one request, or one received item, inside one company. An id from another company finds nothing. */
 export interface ReachRef { workspaceId: string; id: string }
-export interface ReachCurrent { request: ReachRequest; received: ReachReceived[]; blocked?: ReachBlock }
+/** `unread` are the words that hold up the message that goes next, from this request or any other to that address. Show them above it. */
+export interface ReachCurrent { request: ReachRequest; received: ReachReceived[]; unread?: ReachReceived[]; blocked?: ReachBlock }
 export type ReachService = ReturnType<typeof createReach>
 /** `existing` when this person already had an open request for the record: it is returned as it is, and nothing new was made. */
 export type ReachDraft = ReachResult<{ request: ReachRequest; blocked?: ReachBlock; existing?: true }>
@@ -157,6 +158,15 @@ export function createReach(options: ReachOptions) {
     const instead: ReachChannel[] = []
     for (const channel of Object.keys(senders) as ReachChannel[]) if (channel !== request.channel && addressOf(request, channel) && (await stands(request, channel)).ok !== false) instead.push(channel)
     return { reason: now.reason, instead: [...instead, 'link'] }
+  }
+  const unreadFor = (request: ReachRequest) => store.unread(request.workspaceId, request.id, request.channel, addressKey(request.channel, addressOf(request)) ?? '')
+  /** Words about another record are only for someone who may file there. */
+  async function readableBy(by: string | undefined, { id }: ReachRequest, words: ReachReceived[]): Promise<ReachReceived[]> {
+    const may = await Promise.all(words.map(async ({ requestId }) => {
+      const other = requestId && requestId !== id ? await store.load(requestId) : null
+      return !other || by !== undefined && options.canFile(by, other)
+    }))
+    return words.filter((_, index) => may[index])
   }
   /** Someone may have seen it: a message left, or a link was copied. Then what was asked and given stays, and a change waits beside it. */
   const isOut = (request: ReachRequest) => request.messages.length > 0 || request.links.length > 0 || hasEnded(request)
@@ -324,7 +334,7 @@ export function createReach(options: ReachOptions) {
         if (from === PAGE && !takesAnswers(now, clock()) && (!parts.length || !['answered', 'done'].includes(now.state) || clock() >= now.expiresAt)) return null
         judged = judge(now)
         const { rows, given, code } = judged, some = (state: ReachReceived['state']) => rows.some((row) => row.state === state)
-        return { item: { id: first, state: '' }, later: Boolean(options.understand) && from !== PAGE, start: given?.start, next: given?.next ?? {}, received: rows, tell: [...some('held') ? ['held' as const] : [], ...given?.tell ?? []], steps: [
+        return { fresh: first, later: Boolean(options.understand) && from !== PAGE, start: given?.start, next: given?.next ?? {}, received: rows, tell: [...some('held') ? ['held' as const] : [], ...given?.tell ?? []], steps: [
           ...some('filed') ? [{ type: 'received' as const }] : [], ...some('held') ? [{ type: 'held' as const, reason: code }] : [], ...as ? [{ type: 'dismissed' as const, reason: as }] : [], ...given?.steps ?? []] }
       })
       if (saved) return receipt(judged.rows, saved)
@@ -388,9 +398,11 @@ export function createReach(options: ReachOptions) {
 
     /**
      * `contentHash` is the one shown to the person who approves: the change's, when there is one. `by` is the member whose
-     * authority files the answer. Sends now, or when quiet hours end. A `link` request returns the `url` to copy.
+     * authority files the answer. `read` names the unread words shown with it (see {@link ReachCurrent}), and the same press
+     * settles them. It is refused while there are others, or any that may ask for no more messages. Sends now, or when quiet
+     * hours end. A `link` request returns the `url` to copy.
      */
-    async approve(ref: ReachRef, { contentHash, by, policy }: { contentHash: string; by: string; policy?: string }): Promise<ReachResult<{ request: ReachRequest; url?: string }>> {
+    async approve(ref: ReachRef, { contentHash, by, policy, read: shown = [] }: { contentHash: string; by: string; policy?: string; read?: string[] }): Promise<ReachResult<{ request: ReachRequest; url?: string }>> {
       let no: ReturnType<typeof refuse> & { instead?: ReachChannel[] } | undefined, again = false
       const approved = await find(ref) && await change(ref.id, async (request): Promise<Wanted | null> => {
         const at = clock(), asked = changed(request), decline = (...why: Parameters<typeof refuse>) => { no = refuse(...why); return null }
@@ -402,8 +414,13 @@ export function createReach(options: ReachOptions) {
         if (asked.state !== 'draft' || asked.expiresAt <= at) return decline('closed', 'There is nothing to approve here now.')
         const blocked = await blockOf(asked)
         if (blocked) { decline('blocked', blocked.reason); no = { ...no!, instead: blocked.instead }; return null }
+        const words = await unreadFor(asked)
+        if (words.some((item) => item.mayStop)) return decline('blocked', 'They may be asking for no more messages. Say first what those words are.')
+        if (words.some((item) => !shown.includes(item.id))) return decline('changed', 'They wrote something you have not seen here. Read it before approving.')
+        if ((await readableBy(by, asked, words)).length < words.length) return decline('blocked', 'They wrote about a record that is not yours. Someone who can file there has to read it first.')
         const next = { state: 'approved' as const, approval: { contentHash, by, ...policy && { policy }, at }, filer: by, reason: null, retryAt: at }
-        return { next: request.change ? { change: { ...request.change, ...next } } : next, steps: [{ type: 'approved', by, ...policy && { reason: 'policy' } }] }
+        return { next: request.change ? { change: { ...request.change, ...next } } : next, held: words.map((item) => item.id), received: words.map((item) => ({ ...item, state: 'dismissed', by, reason: 'Read before the next message was approved.' })),
+          steps: [...words.map(() => ({ type: 'dismissed' as const, by, reason: 'read' })), { type: 'approved', by, ...policy && { reason: 'policy' } }] }
       })
       if (!approved && !again) return no ?? missing()
       const url = approved && await deliver(ref.id, false)
@@ -498,14 +515,15 @@ export function createReach(options: ReachOptions) {
       async function read(receipt: ReachReceipt, unread: boolean): Promise<ReachReceipt> {
         const { understand } = options, item = receipt.received.find((row) => row.state === 'held' && row.text !== undefined), told = receipt.received.find((row) => row.state === 'held')
         if (!understand || !told) return receipt
-        let done: ReachReceipt['outcome'] | undefined
+        let stopped = false
         if (unread && item && match && !hold) try {
           const said = await understand({ request: receipt.request!, text: item.text! })
-          if (said === 'stop') done = (await reach.dismiss(item, 'app', { stop: true })).succeeded ? 'stopped' : undefined
-          else if (said && !item.mayStop && openAsks(match).some((one) => one.id === said.askId)) done = (await reach.file(item, 'app', { askId: said.askId, text: said.text })).succeeded ? 'filed' : undefined
+          const ask = said && said !== 'stop' && openAsks(match).find((one) => one.id === said.askId), means = ask && answerTo(ask, said.text)
+          if (said === 'stop') stopped = (await reach.dismiss(item, 'app', { stop: true })).succeeded
+          else if (ask && means) await change(match.id, async () => (await store.item(workspaceId!, item.id))?.state === 'held' ? { held: [item.id], next: {}, received: [{ ...item, suggests: { askId: ask.id, text: means } }] } : null)
         } catch (error) { console.error('reach: understand threw', reasonOf(error)) }
         await background(tell(told.id))
-        return done ? { ...receipt, outcome: done, request: (await store.load(match!.id))!, received: await Promise.all(receipt.received.map(async (row) => (await store.item(workspaceId!, row.id)) ?? row)) } : receipt
+        return match ? { ...receipt, ...stopped && { outcome: 'stopped' as const }, request: (await store.load(match.id))!, received: await Promise.all(receipt.received.map(async (row) => (await store.item(workspaceId!, row.id)) ?? row)) } : receipt
       }
     },
 
@@ -513,8 +531,8 @@ export function createReach(options: ReachOptions) {
      * A person files something that was held, onto any ask of the request, even one that has ended: then what is filed is
      * handed over again. `text` is what their words mean, for a choice they did not answer by name. `ref.id` is the item's.
      */
-    async file({ workspaceId, id }: ReachRef, by: string, choice: { requestId?: string; askId?: string; text?: string } = {}): Promise<ReachResult<ReachRequest>> {
-      const item = await store.item(workspaceId, id), request = item && await find({ workspaceId, id: choice.requestId ?? item.requestId ?? '' })
+    async file({ workspaceId, id }: ReachRef, by: string, { requestId, ...said }: { requestId?: string; askId?: string; text?: string } = {}): Promise<ReachResult<ReachRequest>> {
+      const item = await store.item(workspaceId, id), request = item && await find({ workspaceId, id: requestId ?? item.requestId ?? '' }), choice = said.askId ? said : { ...item?.suggests, ...said }
       if (!item || !request) return missing()
       if (item.state !== 'held') return refuse('closed', item.state === 'filed' ? 'This is already filed.' : 'This was dismissed.')
       if (!request.approval || request.state === 'draft') return refuse('closed', 'Nobody was asked for this yet.')
@@ -528,7 +546,7 @@ export function createReach(options: ReachOptions) {
       const saved = await change(request.id, async (now) => {
         if ((await store.item(workspaceId, id))?.state !== 'held') return null
         const given = gave(now, [ask.id], [], clock())
-        return { ...given, item: { id, state: 'held' }, received: [row], steps: [{ type: 'filed', by }, ...given.steps ?? []] }
+        return { ...given, held: [id], received: [row], steps: [{ type: 'filed', by }, ...given.steps ?? []] }
       })
       return saved ? ok(saved) : refuse('closed', 'This was settled a moment ago.')
     },
@@ -539,7 +557,7 @@ export function createReach(options: ReachOptions) {
       if (!item) return refuse('not_found', 'There is no such item.')
       if (stopped) for (const one of whereOf(item)) if (!await stop({ workspaceId, ...one, source: `${by}, reading ${id}` })) return refuse('invalid', 'That address cannot be read. Stop it by hand.')
       const row: ReachReceived = { ...item, state: 'dismissed', by, ...stopped && { reason: SETTLED.stopped } }
-      const saved = item.requestId ? await change(item.requestId, async () => (await store.item(workspaceId, id))?.state === 'held' ? { item: { id, state: 'held' }, next: {}, received: [row], steps: [{ type: 'dismissed', by, ...stopped && { reason: 'stopped' } }] } : null) : await store.settle(row)
+      const saved = item.requestId ? await change(item.requestId, async () => (await store.item(workspaceId, id))?.state === 'held' ? { held: [id], next: {}, received: [row], steps: [{ type: 'dismissed', by, ...stopped && { reason: 'stopped' } }] } : null) : await store.settle(row)
       return saved ? ok(null) : refuse('closed', 'Someone already settled this.')
     },
 
@@ -563,17 +581,17 @@ export function createReach(options: ReachOptions) {
       if (!request) return missing()
       if (!await options.canFile(by, request)) return refuse('blocked', 'You cannot file on this record.')
       const item = 'item' in sent ? await store.item(workspaceId, sent.item) : null, ref = { workspaceId, id: item?.id ?? sent.id }
-      if ('item' in sent && item?.requestId !== request.id) return refuse('not_found', 'There is no such item.')
+      if ('item' in sent && item?.requestId !== request.id && !(await readableBy(by, request, await unreadFor(changed(request)))).some((one) => one.id === sent.item)) return refuse('not_found', 'There is no such item.')
       const done = await (async () => {
         switch (sent.do) {
-          case 'approve': return reach.approve(ref, { contentHash: sent.contentHash, by })
+          case 'approve': return reach.approve(ref, { contentHash: sent.contentHash, by, read: sent.read })
           case 'change': return reach.revise(ref, { ...sent.words !== undefined && { words: sent.words }, ...sent.channel && { channel: sent.channel }, ...sent.remind !== undefined && changed(request).remind && { remind: { ...changed(request).remind!, words: sent.remind } } }, by)
           case 'link': { const url = await reach.link(ref); return url.succeeded ? ok({ url: url.value }) : url }
           case 'drop': return reach.drop(ref, by)
           case 'close': return reach.close(ref, by)
           case 'take_over': return reach.takeOver(ref, by)
           case 'settle': return reach.settle(ref, { key: sent.key, state: sent.arrived ? 'delivered' : 'failed' }, by)
-          case 'file': return reach.file(ref, by, { askId: sent.askId, text: sent.text })
+          case 'file': return reach.file(ref, by, { requestId: item!.requestId ?? request.id, askId: sent.askId, text: sent.text })
           case 'dismiss': return reach.dismiss(ref, by, { stop: sent.stop })
         }
       })()
@@ -587,12 +605,12 @@ export function createReach(options: ReachOptions) {
       const request = await find(ref)
       return request && { request, events: await store.trace(request), received: await store.receivedFor(request) }
     },
-    /** Where things stand for one record: the newest request that was not cancelled, and what came back. `blocked` says why the draft, or the change, cannot go. */
-    async current({ workspaceId, record, personId }: { workspaceId: string; record: Record<string, string>; personId?: string }): Promise<ReachCurrent | null> {
+    /** Where things stand for one record: the newest request that was not cancelled, and what came back. `blocked` says why the draft, or the change, cannot go. `by` is the member who looks: without it, words about another record are left out. */
+    async current({ workspaceId, record, personId, by }: { workspaceId: string; record: Record<string, string>; personId?: string; by?: string }): Promise<ReachCurrent | null> {
       const request = (await store.list({ workspaceId, record })).find((one) => (!personId || one.person.id === personId) && one.state !== 'cancelled')
       if (!request) return null
-      const blocked = changed(request).state === 'draft' ? await blockOf(changed(request)) : undefined
-      return { request, received: await store.receivedFor(request), ...blocked && { blocked } }
+      const next = changed(request), blocked = next.state === 'draft' ? await blockOf(next) : undefined
+      return { request, received: await store.receivedFor(request), ...['draft', 'approved'].includes(next.state) && { unread: await readableBy(by, next, await unreadFor(next)) }, ...blocked && { blocked } }
     },
     list: store.list,
     /** What waits for a person, from any request or none, newest first. Pass the last item as `before` for the next page. */
