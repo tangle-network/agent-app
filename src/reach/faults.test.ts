@@ -123,7 +123,7 @@ describe('1. stop must stop', () => {
 
   it('keeps what else they wrote for a person', async () => {
     const t = app(), request = await t.send({ asks: [status] })
-    expect((await t.reach.receive(mail(request.id, 'Stop\n\nI already gave all of this to your office in March.'))).outcome).toBe('held')
+    expect((await t.reach.receive(mail(request.id, 'Stop\n\nI already gave all of this to your office in March.'))).outcome).toBe('stopped')
     expect(await cannotReach(t, 'email')).toContain('asked for no more messages')
     expect((await t.reach.held('ws_a'))[0]!.text).toContain('office in March')
   })
@@ -198,11 +198,6 @@ describe('2. an answer is never thrown away', () => {
     expect(await t.reach.file(held!, 'u_ana', { askId: 'status' })).toMatchObject({ succeeded: true })
   })
 
-  it('a reply to the message of a replaced request goes to the one that took its place', async () => {
-    const t = app(), old = await t.send({ asks: [status] }), next = await t.replace(old, { words: 'Again: {link}' })
-    expect(await t.reach.receive(mail(old.id, 'Married'))).toMatchObject({ outcome: 'filed', request: { id: next.id } })
-  })
-
   it('a reply after the end stays with its request, and what it quotes does not keep the private link', async () => {
     const t = app(), request = await t.send({ asks: [status] }), url = t.url()
     t.time.now += 15 * DAY
@@ -256,7 +251,7 @@ describe('3. not every reply is an answer', () => {
     await t.reach.receive(mail(request.id, '', { files: [{ name: 'image001.png', bytes: PNG, inline: true }] }))
     expect(t.answers).toHaveLength(0)
     expect((await t.reach.held('ws_a'))[0]!.reason).toContain('signature')
-    const photo = new Uint8Array(30_000)
+    const photo = new Uint8Array(300_000)
     photo.set(PNG)
     expect((await t.reach.receive(mail(request.id, 'Here it is', { files: [{ name: 'IMG_1.png', bytes: photo, inline: true }] }))).outcome).toBe('filed')
   })
@@ -273,20 +268,6 @@ describe('3. not every reply is an answer', () => {
 
 describe('4. half an answer reaches the app', () => {
   const two = { asks: [status, ask.asks[0]!] }
-
-  it('a changed request asks only for the rest, and the app gets both', async () => {
-    const t = app(), request = await t.send(two)
-    await t.submit(t.url(), { 'ask-status': 'Married' })
-    const next = await t.reach.revise(request, { words: 'Still need the return: {link}' }, 'u_ana')
-    if (!next.succeeded) throw new Error(next.error)
-    await t.reach.approve(next.value.request, { contentHash: next.value.request.contentHash, by: 'u_ana' })
-    const form = await (await t.visit(t.url())).text()
-    expect(form).toContain('ask-return')
-    expect(form).not.toContain('ask-status')
-    await t.submit(t.url(), { 'ask-return': ['a.pdf', PDF] })
-    expect(t.answers).toHaveLength(1)
-    expect(t.answers[0]!.received.map((item) => item.askId).sort()).toEqual(['return', 'status'])
-  })
 
   it('what came in before the request ran out is handed over', async () => {
     const t = app(), request = await t.send(two)
@@ -326,33 +307,6 @@ describe('4. half an answer reaches the app', () => {
       expect(t.answers.at(-1), end).toMatchObject({ request: { id: request.id, complete: false }, received: [{ text: 'Married' }] })
       expect((await t.state(request)).state).toBe('done')
     }
-  })
-
-  it('a request that ran out can be asked again for the rest', async () => {
-    const t = app(), request = await t.send(two)
-    await t.submit(t.url(), { 'ask-status': 'Married' })
-    t.time.now += 15 * DAY
-    await t.reach.tick()
-    const next = await t.replace(request, { words: 'Still need it: {link}' })
-    await t.submit(t.url(), { 'ask-return': ['a.pdf', PDF] })
-    expect(t.answers.at(-1)).toMatchObject({ request: { id: next.id, complete: true } })
-    expect(t.answers.at(-1)!.received.map((item) => item.askId).sort()).toEqual(['return', 'status'])
-  })
-
-  it('an answer to a question that was changed is for a person to place', async () => {
-    const t = app(), request = await t.send(two)
-    await t.submit(t.url(), { 'ask-status': 'Married' })
-    const next = await t.replace(request, { asks: [{ ...status, label: 'Were you married all year?' }, ask.asks[0]!] })
-    expect(await t.reach.held('ws_a')).toMatchObject([{ requestId: next.id, text: 'Married', reason: 'It answered this before the question was changed.' }])
-    expect((await t.state(next)).answered).toEqual([])
-  })
-
-  it('asking someone else hands over what the first person gave, as theirs', async () => {
-    const t = app(), request = await t.send(two)
-    await t.submit(t.url(), { 'ask-status': 'Married' })
-    const next = await t.replace(request, { person: { ...dana, id: 'p_lee', name: 'Lee Park', addresses: { email: 'lee@example.com' } } })
-    expect(t.answers).toMatchObject([{ request: { id: request.id, complete: false, person: { id: 'p_dana' } } }])
-    expect((await t.reach.get(next))!.received).toHaveLength(0)
   })
 })
 
@@ -482,7 +436,7 @@ describe('6. each message has its own outcome', () => {
     t.time.now += 3 * DAY
     await t.reach.tick()
     expect(await t.reach.settle(request, { state: 'failed' }, 'u_ana')).toMatchObject({ succeeded: false, code: 'invalid' })
-    expect(await t.reach.settle(request, { state: 'failed', key: `${request.id}:first` }, 'u_ana')).toMatchObject({ succeeded: true, value: { state: 'sent' } })
+    expect(await t.reach.settle(request, { state: 'failed', key: `${request.id}-1` }, 'u_ana')).toMatchObject({ succeeded: true, value: { state: 'sent' } })
   })
 
   it('opening the page settles an unknown result, so reminders go on', async () => {
@@ -518,79 +472,6 @@ describe('7. a link lives as long as its request', () => {
     for (let minute = 0; minute < 191; minute++) { t.time.now += 60_000; await t.reach.tick() }
     expect((await t.visit(approved.value.url!)).status).toBe(200)
     expect((await t.state(draft)).links.length).toBeLessThan(28)
-  })
-
-  it('and until the message that replaces it has gone', async () => {
-    const t = app()
-    await t.agree()
-    t.time.now = Date.UTC(2027, 0, 13, 4) // 23:00 in New York
-    const old = await t.send(), url = t.url()
-    const next = await t.reach.revise(old, { channel: 'sms' }, 'u_ana')
-    if (!next.succeeded) throw new Error(next.error)
-    await t.reach.approve(next.value.request, { contentHash: next.value.request.contentHash, by: 'u_ana' })
-    expect((await t.visit(url)).status).toBe(200)
-    t.time.now += 10 * HOUR
-    await t.reach.tick()
-    expect(t.texts).toHaveLength(1)
-    expect((await t.visit(url)).status).toBe(410)
-  })
-
-  it('only one replacement wins', async () => {
-    const t = app(), old = await t.send(), drafts = []
-    for (const words of ['One: {link}', 'Two: {link}']) {
-      const next = await t.reach.revise(old, { words }, 'u_ana')
-      if (next.succeeded) drafts.push(next.value.request)
-    }
-    const done = await Promise.all(drafts.map((next) => t.reach.approve(next, { contentHash: next.contentHash, by: 'u_ana' })))
-    expect(done.filter((result) => result.succeeded)).toHaveLength(1)
-    expect(t.mail).toHaveLength(2)
-  })
-
-  it('a request someone may already have opened is not handed to another person', async () => {
-    const t = app(), request = await t.send({ notBefore: NOON + DAY, asks: [status, ask.asks[0]!] }), made = await t.reach.link(request)
-    if (!made.succeeded) throw new Error(made.error)
-    await t.submit(made.value, { 'ask-status': 'Married' })
-    const lee = { ...dana, id: 'p_lee', name: 'Lee Park', addresses: { email: 'lee@example.com' } }
-    const next = await t.reach.revise(request, { person: lee }, 'u_ana')
-    if (!next.succeeded) throw new Error(next.error)
-    expect(next.value.request.id === request.id).toBe(false)
-    expect((await t.reach.get(next.value.request))!.received).toHaveLength(0)
-  })
-
-  it('a replacement that fails leaves the old request as it was', async () => {
-    const t = app()
-    await t.agree()
-    const old = await t.send({ remind: { days: [3] } }), url = t.url()
-    t.outcome.next = () => ({ state: 'failed', reason: 'no such number' })
-    const next = await t.replace(old, { channel: 'sms' })
-    expect(next.state).toBe('failed')
-    expect((await t.visit(url)).status).toBe(200)
-    t.time.now += 3 * DAY
-    await t.reach.tick()
-    expect(t.mail).toHaveLength(2)
-    // And another change can still win.
-    expect((await t.replace(old, { words: 'Again: {link}' })).state).toBe('sent')
-  })
-
-  it('a replacement nobody can be sure of closes the old one once it is opened', async () => {
-    const t = app()
-    await t.agree()
-    t.outcome.next = () => { throw new Error('socket closed') }
-    const old = await t.send(), url = t.url(), next = await t.replace(old, { channel: 'sms' })
-    expect(next.state).toBe('uncertain')
-    expect((await t.visit(url)).status).toBe(200)
-    await t.visit(t.texts[0]!.url)
-    expect((await t.visit(url)).status).toBe(410)
-    expect(await (await t.visit(url)).text()).toContain('replaced this link')
-  })
-
-  it('a waiting request that is replaced does not go out as well', async () => {
-    const t = app(), old = await t.send({ notBefore: NOON + DAY })
-    await t.reach.link(old)
-    await t.replace(old, { words: 'Now: {link}' })
-    t.time.now += 2 * DAY
-    await t.reach.tick()
-    expect(t.mail.map(([message]) => message.text.includes('Now:'))).toEqual([true])
   })
 })
 
@@ -675,7 +556,7 @@ describe('10. personal data', () => {
     expect(await t.reach.erase({ workspaceId: 'ws_b', id: request.id })).toMatchObject({ succeeded: false })
     expect(await t.reach.erase(request)).toMatchObject({ succeeded: true })
     expect(t.files.size).toBe(0)
-    for (const table of ['reach_request', 'reach_record', 'reach_event', 'reach_received']) expect(t.sqlite.prepare(`SELECT * FROM ${table}`).all(), table).toHaveLength(0)
+    for (const table of ['reach_request', 'reach_record', 'reach_event', 'reach_received', 'reach_address']) expect(t.sqlite.prepare(`SELECT * FROM ${table}`).all(), table).toHaveLength(0)
     expect(await cannotReach(t, 'email')).toContain('asked for no more messages')
   })
 
@@ -685,5 +566,157 @@ describe('10. personal data', () => {
     big.set(PDF)
     expect((await t.reach.receive(mail(request.id, '', { files: [{ name: 'a.pdf', bytes: big }] }))).refused).toMatchObject([{ name: 'a.pdf', reason: expect.stringContaining('too large') }])
     expect(t.files.size).toBe(0)
+  })
+})
+
+describe('11. nothing is said to be saved, or answered, when it was not', () => {
+  const broken: [string, Uint8Array] = ['return.pdf', new Uint8Array()]
+
+  it.each(['expired', 'cancelled', 'answered'] as const)('a refused file on a request that is %s', async (state) => {
+    const t = app(), request = await t.send(), url = t.url()
+    if (state === 'answered') await t.submit(url, { 'ask-return': ['a.pdf', PDF] })
+    if (state === 'cancelled') await t.reach.close(request, 'u_ana')
+    if (state === 'expired') { t.time.now += 15 * DAY; await t.reach.tick() }
+    const { html } = await t.submit(url, { 'ask-return': broken }, 'form-9')
+    expect(html).not.toMatch(/Saved|look at what you just sent/)
+    expect(html).toMatch(/did not arrive|Not saved/)
+  })
+
+  it('two different answers at the same moment are both shown to a person', async () => {
+    const t = app(), other = createReach(t.options), request = await t.send({ asks: [status, ask.asks[0]!] })
+    await Promise.all([t.reach.receive(mail(request.id, 'Married')), other.receive(mail(request.id, 'Single since May'))])
+    const { received } = (await t.reach.get(request))!
+    expect(received.map((item) => item.state).sort()).toEqual(['filed', 'held'])
+    expect(received.find((item) => item.state === 'held')).toMatchObject({ askId: 'status', reason: 'This was already answered.' })
+    expect(t.notices.map((notice) => notice.why)).toEqual(['held'])
+  })
+
+  it('a note counts as part of the answer only when it came with the last of it', async () => {
+    const t = app()
+    await t.send({ asks: [status, ask.asks[0]!] })
+    const url = t.url()
+    await t.submit(url, { 'ask-status': 'Married', note: 'since June' })
+    expect(await t.reach.held('ws_a')).toMatchObject([{ text: 'since June', askId: null }])
+  })
+})
+
+describe('12. erase leaves nothing but a stop', () => {
+  it('a stop still waiting to be told is told', async () => {
+    const told: string[] = []
+    let down = true
+    const t = app({ notify: async (notice) => { if (down) throw new Error('chat is down'); told.push(notice.why) } }), request = await t.send()
+    await t.reach.receive(mail(request.id, 'STOP'))
+    down = false
+    await t.reach.erase(request)
+    t.time.now += HOUR
+    await t.reach.tick()
+    expect(told).toEqual(['stopped'])
+  })
+
+  it('a file that arrives during it is not left behind, and an item that is dismissed meanwhile does not come back', async () => {
+    const t = app(), request = await t.send(), objects = { ...t.options.objects, put: async (...given: Parameters<typeof t.options.objects.put>) => { await t.options.objects.put(...given); await t.reach.erase(request) } }
+    const slow = createReach({ ...t.options, objects }), arriving = mail(request.id, '', { files: [{ name: 'a.pdf', bytes: PDF }] })
+    await slow.receive(arriving).catch(() => null)
+    expect(t.files.size).toBe(0)
+    await t.reach.receive(text('+15550001111', 'hello'))
+    const [item] = await t.reach.held('ws_a'), batch = t.d1.batch.bind(t.d1)
+    t.d1.batch = async (statements) => { t.d1.batch = batch; await t.reach.erase(item!); return batch(statements) }
+    expect(await t.reach.dismiss(item!, 'u_ana')).toMatchObject({ succeeded: false })
+    expect(t.sqlite.prepare('SELECT * FROM reach_received').all()).toHaveLength(0)
+  })
+
+  it('two deliveries of one message at once keep one file, and it can be read', async () => {
+    for (let turn = 0; turn < 5; turn++) {
+      const t = app(), other = createReach(t.options), request = await t.send(), arriving = mail(request.id, '', { files: [{ name: 'a.pdf', bytes: PDF }] })
+      const both = await Promise.all([t.reach.receive(arriving), other.receive(arriving), t.reach.receive(arriving)])
+      expect(both.map((receipt) => receipt.outcome).sort()).toEqual(['duplicate', 'duplicate', 'filed'])
+      expect(t.files.size).toBe(1)
+      expect(await t.reach.read((await t.reach.get(request))!.received[0]!.file!)).toEqual(PDF)
+    }
+  })
+})
+
+describe('13. many at once', () => {
+  it('a burst of photos loses none, and they stay in the order they were sent', async () => {
+    const t = app()
+    await t.agree()
+    const request = await t.send({ ...question, asks: [{ id: 'photos', kind: 'file', label: 'Photos of the site' }, status] }), workers = [t.reach, createReach(t.options), createReach(t.options)]
+    // Each worker is a little slow, as a database across a network is.
+    const batch = t.d1.batch.bind(t.d1)
+    t.d1.batch = async (statements) => { await new Promise((done) => setTimeout(done, 2)); return batch(statements) }
+    const sent = await Promise.allSettled(Array.from({ length: 20 }, (_, index) => workers[index % 3]!.receive(text(PHONE, '', { at: NOON + HOUR + index, files: [{ name: `${index}.png`, bytes: PNG }] }))))
+    expect(sent.filter((one) => one.status === 'rejected')).toHaveLength(0)
+    expect((await t.reach.get(request))!.received.map((item) => item.file!.name)).toEqual(Array.from({ length: 20 }, (_, index) => `${index}.png`))
+  }, 30_000)
+
+  it('the files of one message have ids in their order', async () => {
+    const t = app(), request = await t.send()
+    await t.reach.receive(mail(request.id, '', { files: Array.from({ length: 12 }, (_, index) => ({ name: `${index}.pdf`, bytes: PDF })) }))
+    const { received } = (await t.reach.get(request))!
+    expect(received.map((item) => item.file!.name)).toEqual(Array.from({ length: 12 }, (_, index) => `${index}.pdf`))
+    expect(received.map((item) => item.id)).toEqual(received.map((item) => item.id).sort())
+  })
+
+  it('a request has room for five hundred links and says so', async () => {
+    const t = app(), request = await t.send()
+    t.sqlite.prepare(`UPDATE reach_request SET record = json_set(record, '$.links', json(?))`).run(JSON.stringify(Array.from({ length: 499 }, (_, index) => `${index}`)))
+    expect(await t.reach.link(request)).toMatchObject({ succeeded: true })
+    expect(await t.reach.link(request)).toMatchObject({ succeeded: false, code: 'closed' })
+  })
+})
+
+describe('14. numbers and lists', () => {
+  it('times are of the first message, not of a reminder', async () => {
+    const t = app()
+    await t.agree()
+    const request = await t.send({ ...question, remind: { days: [3] } })
+    t.time.now += 3 * DAY
+    await t.reach.tick()
+    await t.reach.settle(request, { state: 'delivered', providerId: 't_2' })
+    expect((await t.reach.report({ workspaceId: 'ws_a' })).times.deliver).toBeNull()
+  })
+
+  it('a list by state reads its own index', async () => {
+    const t = app()
+    const [plan] = t.sqlite.prepare(`EXPLAIN QUERY PLAN SELECT * FROM reach_request WHERE workspace_id = ? AND state = ? ORDER BY created_at DESC, id DESC LIMIT ?`).all('ws_a', 'sent', 10) as { detail: string }[]
+    expect(plan!.detail).toMatch(/SEARCH .*state=/)
+  })
+
+  it('a company id that could not be part of a file’s key is refused at the draft', async () => {
+    for (const workspaceId of ['a/b', '..', '']) expect(await app().reach.draft({ ...ask, workspaceId }, 'u_ana'), workspaceId).toMatchObject({ succeeded: false, code: 'invalid' })
+  })
+})
+
+describe('15. rules that only two workers can break', () => {
+  it('one held item is filed once, even onto two requests', async () => {
+    const t = app(), one = await t.send({ asks: [status] }), two = await t.send({ asks: [status] })
+    await t.reach.receive(text('+15550001111', 'Married'))
+    const [item] = await t.reach.held('ws_a'), done = await Promise.all([one, two].map((request) => t.reach.file(item!, 'u_ana', { requestId: request.id })))
+    expect(done.filter((result) => result.succeeded)).toHaveLength(1)
+    expect(t.answers).toHaveLength(1)
+  })
+
+  it('one notice is told by one worker', async () => {
+    let told = 0
+    const t = app({ notify: async () => { told++; if (told === 1) throw new Error('chat is down') } }), other = createReach(t.options)
+    await t.send()
+    await t.submit(t.url(), { note: 'Which year?' })
+    t.time.now += HOUR
+    await Promise.all([t.reach.tick(), other.tick()])
+    expect(told).toBe(2)
+  })
+
+  it('a hand-over still running cannot call a later one done', async () => {
+    const waiting: (() => void)[] = [], t = app({ onAnswer: () => new Promise<void>((done) => { waiting.push(done) }), waitUntil: () => {} }), request = await t.send()
+    await t.submit(t.url(), { 'ask-return': ['a.pdf', PDF] })
+    await t.reach.receive(mail(request.id, 'Also this', { files: [{ name: 'b.pdf', bytes: PDF }] }))
+    for (const item of await t.reach.held('ws_a')) if (item.file) await t.reach.file(item, 'u_ana')
+    while (waiting.length < 2) await new Promise((done) => setTimeout(done, 1))
+    waiting[0]!()
+    await new Promise((done) => setTimeout(done, 20))
+    expect((await t.state(request)).state).toBe('answered')
+    waiting[1]!()
+    await new Promise((done) => setTimeout(done, 20))
+    expect((await t.state(request)).state).toBe('done')
   })
 })

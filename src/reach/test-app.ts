@@ -64,10 +64,10 @@ export function app(options: Partial<ReachOptions> = {}) {
       return approved.value.request
     },
     /** Changes a request that already went out, and approves the change. */
-    async replace(request: ReachRequest, changes: Partial<NewReach>) {
+    async change(request: ReachRequest, changes: Partial<NewReach>) {
       const next = await reach.revise(request, changes, 'u_ana')
       if (!next.succeeded) throw new Error(next.error)
-      const approved = await reach.approve(next.value.request, { contentHash: next.value.request.contentHash, by: 'u_ana' })
+      const approved = await reach.approve(request, { contentHash: next.value.request.change!.contentHash, by: 'u_ana' })
       if (!approved.succeeded) throw new Error(approved.error)
       return approved.value.request
     },

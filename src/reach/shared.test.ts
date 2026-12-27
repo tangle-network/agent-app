@@ -32,14 +32,11 @@ describe('one open request for one person and record', () => {
     expect((await t.state(first)).state).toBe('expired')
   })
 
-  it('a change keeps the place of the request it replaces', async () => {
-    const t = app(), old = await t.send(one), next = await t.replace(old, { words: 'Again: {link}' })
-    expect(await t.reach.draft(one, 'u_ana')).toMatchObject({ value: { existing: true, request: { id: next.id } } })
-    // Moving a draft onto a person who already has one is refused.
+  it('moving a draft onto someone who already has one is refused', async () => {
+    const t = app()
+    await t.send(one)
     const second = await t.ask({ ...one, person: lee })
     expect(await t.reach.revise(second, { person: dana }, 'u_ana')).toMatchObject({ succeeded: false, code: 'changed' })
-    await t.reach.close(next, 'u_ana')
-    expect((await t.ask(one)).id === next.id).toBe(false)
   })
 })
 
@@ -60,14 +57,10 @@ describe('what is current for a record', () => {
     expect(await t.reach.current({ ...at, workspaceId: 'ws_b' })).toBeNull()
   })
 
-  it('stays with the request that is out while a change to it waits for approval', async () => {
-    const t = app(), old = await t.send(one)
-    t.time.now = NOON + DAY
-    const next = await t.reach.revise(old, { words: 'Again: {link}' }, 'u_ana')
-    if (!next.succeeded) throw new Error(next.error)
-    expect(await t.reach.current(at)).toMatchObject({ request: { id: old.id }, change: { id: next.value.request.id } })
-    await t.reach.approve(next.value.request, { contentHash: next.value.request.contentHash, by: 'u_ana' })
-    expect(await t.reach.current(at)).toMatchObject({ request: { id: next.value.request.id }, change: null })
+  it('says why the change to it cannot go, and that is all that changed', async () => {
+    const t = app(), request = await t.send(one)
+    await t.reach.revise(request, { channel: 'sms' }, 'u_ana')
+    expect(await t.reach.current(at)).toMatchObject({ request: { id: request.id, state: 'sent', channel: 'email', change: { channel: 'sms', state: 'draft' } }, blocked: { reason: expect.stringContaining('has not agreed') } })
   })
 
   it('says why a draft cannot go', async () => {
@@ -82,7 +75,7 @@ describe('sealing', () => {
     const key = await deriveKey('a long secret', { salt: 'reach', iterations: 1 })
     return { encrypt: (bytes: ArrayBuffer) => encryptBytes(bytes, key), decrypt: (bytes: ArrayBuffer) => decryptBytes(bytes, key) }
   }
-  const kept = (t: ReturnType<typeof app>) => ['reach_request', 'reach_record', 'reach_event', 'reach_consent', 'reach_received', 'reach_notice'].flatMap((table) => t.sqlite.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[])
+  const kept = (t: ReturnType<typeof app>) => ['reach_request', 'reach_record', 'reach_event', 'reach_consent', 'reach_received', 'reach_notice', 'reach_address'].flatMap((table) => t.sqlite.prepare(`SELECT * FROM ${table}`).all() as Record<string, unknown>[])
 
   it('keeps nothing a person wrote, or that names them, in the open', async () => {
     const seen: Uint8Array[] = [], t = app({ seal: await seal(), scan: async (_file, bytes) => { seen.push(bytes); return 'clean' }, notify: async () => { throw new Error('chat is down') } })

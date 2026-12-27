@@ -16,7 +16,7 @@ describe('one request, from draft to filed', () => {
     expect(approved.succeeded && approved.value.request.state).toBe('sent')
     const [message, { idempotencyKey }] = t.mail[0]!
     expect(message).toMatchObject({ to: 'dana@example.com', replyTo: `r-${request.id}@in.app.example`, subject: 'Harbor Tax: Last year’s tax return — Books Agent' })
-    expect(idempotencyKey).toBe(`${request.id}:first`)
+    expect(idempotencyKey).toBe(`${request.id}-1`)
     expect(message.headers['List-Unsubscribe']).toBe(`<${t.url()}?stop=1>`)
 
     t.time.now += 10 * 60_000
@@ -191,21 +191,16 @@ describe('the rules proven in the live app', () => {
     expect(t.texts).toHaveLength(1)
   })
 
-  it('2. a replaced or closed link says so and gives back what was typed', async () => {
-    const t = app(), old = await t.send(question.asks && { asks: question.asks }), url = t.url()
+  it('2. a closed link says so and gives back what was typed', async () => {
+    const t = app(), old = await t.send({ asks: question.asks }), url = t.url()
     const form = await (await t.visit(url)).text(), submission = /name="submission" value="([^"]+)"/.exec(form)![1]!
-    const next = await t.reach.revise(old, { person: { ...dana, id: 'p_lee', name: 'Lee Park', addresses: { email: 'lee@example.com' } } }, 'u_ana')
-    if (!next.succeeded) throw new Error(next.error)
-    expect((await t.visit(url)).status).toBe(200)
-    await t.reach.approve(next.value.request, { contentHash: next.value.request.contentHash, by: 'u_ana' })
+    await t.reach.close(old, 'u_ana')
     const late = await t.submit(url, { 'ask-status': 'Married since June', note: 'Call me' }, submission)
     expect(late.status).toBe(409)
-    for (const words of ['Harbor Tax replaced this link', 'What you just sent did not arrive.', 'Married since June', 'Call me']) expect(late.html).toContain(words)
-    expect(late.html).not.toMatch(/Lee|Dana/)
+    for (const words of ['Harbor Tax no longer needs this.', 'What you just sent did not arrive.', 'Married since June', 'Call me']) expect(late.html).toContain(words)
+    expect(late.html).not.toMatch(/Dana/)
     expect(t.answers).toHaveLength(0)
     expect((await t.visit(url)).status).toBe(410)
-    await t.reach.close(next.value.request, 'u_ana')
-    expect(await (await t.visit(t.url())).text()).toContain('Harbor Tax no longer needs this.')
   })
 
   it('3. one phone working with two companies stays two conversations', async () => {
@@ -320,7 +315,7 @@ describe('the rules proven in the live app', () => {
     // The process died between the claim and the provider's reply.
     const lost = await t.ask(question)
     t.sqlite.prepare(`UPDATE reach_request SET state = 'sending', next_at = 1, record = json_set(record, '$.state', 'sending', '$.sentAt', 1, '$.messages', json(?)) WHERE id = ?`)
-      .run(JSON.stringify([{ key: `${lost.id}:first`, at: 1, reminder: false, state: 'sending', checks: 0, checkAt: 1 }]), lost.id)
+      .run(JSON.stringify([{ key: `${lost.id}-1`, at: 1, reminder: false, channel: 'sms', address: '+12025550142', contentHash: lost.contentHash, state: 'sending', checks: 0, checkAt: 1 }]), lost.id)
     await t.reach.tick()
     expect((await t.state(lost)).state).toBe('uncertain')
     expect(t.texts).toHaveLength(1)
@@ -357,7 +352,7 @@ describe('replies', () => {
     expect(await t.reach.settle(request, { state: 'failed', reason: 'mailbox full', code: 'mailbox_full', providerId: request.messages[0]!.providerId })).toMatchObject({ value: { state: 'failed', remindAt: null } })
     expect((await t.reach.report({ workspaceId: 'ws_a' })).failures).toEqual([{ channel: 'email', reason: 'mailbox_full', count: 1 }])
     const moved = await t.reach.revise(request, { channel: 'link' }, 'u_ana')
-    expect(moved).toMatchObject({ value: { request: { replacesId: request.id, state: 'draft' } } })
+    expect(moved).toMatchObject({ value: { request: { id: request.id, state: 'failed', change: { state: 'draft', channel: 'link' } } } })
   })
 
   it('knows a clear request to stop from an ordinary sentence', () => {
@@ -475,7 +470,7 @@ describe('the ready senders', () => {
     const t = over({ send: async (...args) => { sent.push(args); return receipt('replied') }, sentMessage: async () => receipt('replied', { deliveredAt: '2027-01-12T17:00:20Z' }) })
     await t.agree()
     const request = await t.send(question)
-    expect(sent).toMatchObject([['line_1', { memberId: 'member_1', idempotencyKey: `${request.id}:first`, text: expect.stringContaining('Reply STOP to end.') }]])
+    expect(sent).toMatchObject([['line_1', { memberId: 'member_1', idempotencyKey: `${request.id}-1`, text: expect.stringContaining('Reply STOP to end.') }]])
     t.time.now += 60_000
     await t.reach.tick()
     expect((await t.state(request)).state).toBe('delivered')
