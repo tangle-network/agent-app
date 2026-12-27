@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { main } from '../../src/journeys/cli'
-import { judge, loadJob, shows, strangerCheck, type StrangerFacts, type StrangerResult } from '../../src/journeys/index'
+import { judgeStranger as judge, loadJob, shows, strangerCheck, type StrangerFacts, type StrangerResult } from '../../src/journeys/index'
 // @ts-expect-error a plain script, so that it also runs as a command
 import { script } from '../fixtures/stranger/script.mjs'
 
