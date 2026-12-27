@@ -196,6 +196,8 @@ export interface ReachFile {
   size: number
   sha256: string
   scan: 'clean' | 'blocked' | 'unavailable' | 'none'
+  /** What is kept is sealed. `reach.read(file)` gives the bytes either way. */
+  sealed?: true
 }
 
 /** One thing that came back. `held` waits for a person, with the reason. `dismissed` needs nobody: a person said so, or it was an automatic reply. */

@@ -7,6 +7,7 @@ import {
   addressKey, addressOf, askFor, CONSENT_NEEDED, consentOf, contentHashOf, DAY, fileType, hasEnded, isSpanish, linkFits, matchReply, newLink, newReachId, noticeText,
   onlyKey, openAsks, prepare, reachAddress, readQuiet, standing, takesAnswers, tokenId, type ReachConsentNeed,
 } from './rules'
+import { createVault, type ReachSeal } from './seal'
 import { claimMessage, dueAt, ended, finishAs, gave, heard, LEASE, messageFor, nextReminder, resumed, type Change, type Step } from './state'
 import type {
   InboundReach, NewReach, ReachAsk, ReachBlock, ReachChannel, ReachEvent, ReachFile, ReachNotice, ReachOutcome, ReachReason, ReachReceipt, ReachReceived, ReachRequest, ReachResult, ReachSender, ReachTemplate, ReachUpload,
@@ -20,6 +21,11 @@ export interface ReachOptions {
   senders?: Partial<Record<Exclude<ReachChannel, 'link'>, ReachSender>>
   /** Where files are kept, private. */
   objects: ObjectStore
+  /**
+   * Encrypts files, and everything a person wrote or that names them, before it is kept. It is all or nothing, and it is
+   * tried before anything is saved. Ids, states, times and the address a reply is matched by stay readable.
+   */
+  seal?: ReachSeal
   /** The private page's address, such as `https://app.example/r/${token}`. */
   linkUrl(token: string): string
   /**
@@ -99,7 +105,7 @@ const withLink = <T>(value: T, url: string): T => typeof value === 'string' ? va
 
 export function createReach(options: ReachOptions) {
   const { senders = {}, objects, maxBytes = 25 * 1024 * 1024 } = options
-  const store = createD1ReachStore(options.db), clock = options.now ?? Date.now
+  const vault = createVault(options.seal), store = createD1ReachStore(options.db, vault), clock = options.now ?? Date.now
   const rules = { quiet: options.quiet === null ? null : readQuiet(options.quiet ?? { start: '21:00', end: '08:00' }), needed: { ...CONSENT_NEEDED, ...options.consent } }
   const background = async (work: Promise<unknown>) => { if (options.waitUntil) options.waitUntil(work); else await work }
 
@@ -303,14 +309,15 @@ export function createReach(options: ReachOptions) {
         if (small && (arrival.words.length || arrival.files.length > 1)) continue
         const no = (reason: keyof typeof REFUSED) => { refused.push({ name, reason: REFUSED[reason][es]! }); if (askId) lacking.add(askId) }
         if ('refused' in checked) { no(checked.refused); continue }
-        const id = await idOf(rows.length), file: ReachFile = { key: '', name: name.slice(0, 255), type: checked.type, size: bytes.length, sha256: await sha256Hex(bytes), scan: 'none' }
+        const id = await idOf(rows.length), file: ReachFile = { key: '', name: name.slice(0, 255), type: checked.type, size: bytes.length, sha256: await sha256Hex(bytes), scan: 'none', ...vault.sealed && { sealed: true } }
         if (options.scan) file.scan = await options.scan(file, bytes).catch(() => 'unavailable' as const)
         if (file.scan === 'blocked') no('blocked')
         else {
           // The name is the sender's, so it is kept beside the file and never in its key.
           file.key = objectKey({ operatorId: workspaceId, customerId: request?.id, uploadId: id, filename: 'file' })
           stored.push(file.key)
-          await objects.put(file.key, bytes, { contentType: file.type, contentLength: file.size })
+          const body = await vault.close(bytes)
+          await objects.put(file.key, body, { contentType: vault.sealed ? 'application/octet-stream' : file.type, contentLength: body.length })
         }
         add({ askId: ask?.id ?? null, file }, file.scan === 'blocked' ? 'scan_blocked' : hold ?? (file.scan === 'unavailable' ? 'scan_unavailable' : small ? 'signature_picture' : ask ? undefined : 'which_ask'), id)
       }
@@ -552,6 +559,8 @@ export function createReach(options: ReachOptions) {
       return ok(null)
     },
 
+    /** The bytes of a file that came back, opened when it was sealed. Null when it is no longer kept. */
+    read,
     /** One request with its whole trace and everything that came back. */
     async get(ref: ReachRef): Promise<{ request: ReachRequest; events: ReachEvent[]; received: ReachReceived[] } | null> {
       const request = await find(ref)
@@ -632,10 +641,9 @@ export function createReach(options: ReachOptions) {
     },
   }
 
-  /** The bytes of a kept file. */
   async function read(file: ReachFile): Promise<Uint8Array | null> {
-    const body = file.key ? await objects.get(file.key) : null
-    return body && new Uint8Array(await new Response(body.stream()).arrayBuffer())
+    const body = file.key ? await objects.get(file.key) : null, bytes = body && new Uint8Array(await new Response(body.stream()).arrayBuffer())
+    return bytes && file.sealed ? vault.open(bytes) : bytes
   }
   /** Reminders go on once nothing else of this request waits for a person. */
   async function unpaused(request: ReachRequest, settled: string): Promise<Partial<ReachRequest>> {

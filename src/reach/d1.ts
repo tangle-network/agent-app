@@ -1,5 +1,6 @@
 import type { TaskD1Database, TaskD1Statement } from '../tasks'
 import { addressKey, addressOf, hasEnded } from './rules'
+import type { ReachVault } from './seal'
 import type { ReachChannel, ReachConsent, ReachEvent, ReachReceived, ReachRequest, ReachState, ReachWhy } from './types'
 
 /** Apply once through the app's migration runner. */
@@ -61,8 +62,11 @@ type Value = string | number | null
 const FREE = 'CASE WHEN EXISTS (SELECT 1 FROM reach_request o WHERE o.only_key = ? AND o.id <> ?) THEN NULL ELSE ? END'
 export type ReachStore = ReturnType<typeof createD1ReachStore>
 
-/** The six tables in {@link REACH_D1_SCHEMA_SQL}. */
-export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1Database<Statement>) {
+/**
+ * The six tables in {@link REACH_D1_SCHEMA_SQL}. Every `record` goes through the vault but an event's, which holds ids and
+ * fixed words. The other columns stay readable, because the database searches them.
+ */
+export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1Database<Statement>, vault: ReachVault) {
   const bind = (sql: string, ...values: Value[]) => db.prepare(sql).bind(...values) as Statement
   const run = async (...statements: Statement[]) => (await db.batch(statements)).map((result) => result.meta.changes)
   /** Each test is a column, or SQL with its own `?`s. Undefined leaves it out. */
@@ -71,14 +75,15 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
     const sql = `SELECT * FROM ${table} WHERE ${given.map(([test]) => /[?]| /.test(test) ? test : `${test} = ?`).join(' AND ')} ORDER BY ${order} LIMIT ?`
     const { results } = await bind(sql, ...given.flatMap(([, ...values]) => values as Value[]), limit).all<{ record: string; request_id: string | null; state: string }>()
     // What came back can move to the request that replaces its own, so the columns say where it is.
-    return results.map((row) => ({ ...JSON.parse(row.record) as T, ...table === 'reach_received' && { requestId: row.request_id, state: row.state } }))
+    return Promise.all(results.map(async (row) => ({ ...await vault.read<T>(row.record), ...table === 'reach_received' && { requestId: row.request_id, state: row.state } })))
   }
-  const saveReceived = (rows: ReachReceived[], guard: string, ...values: Value[]) => bind(`INSERT INTO reach_received (id, workspace_id, request_id, state, at, record)
+  const saveReceived = async (rows: ReachReceived[], guard: string, ...values: Value[]) => bind(`INSERT INTO reach_received (id, workspace_id, request_id, state, at, record)
     SELECT e.value ->> 0, e.value ->> 1, e.value ->> 2, e.value ->> 3, e.value ->> 4, e.value ->> 5 FROM json_each(?) e WHERE ${guard}
     ON CONFLICT (id) DO UPDATE SET request_id = excluded.request_id, state = excluded.state, record = excluded.record`,
-  JSON.stringify(rows.map((row) => [row.id, row.workspaceId, row.requestId, row.state, row.at, JSON.stringify(row)])), ...values)
-  const saveNotices = (notices: ReachPending[], at: number, guard: string, ...values: Value[]) => bind(`INSERT INTO reach_notice (id, workspace_id, request_id, next_at, record)
-    SELECT e.value ->> '$.id', e.value ->> '$.workspaceId', e.value ->> '$.requestId', ?, e.value FROM json_each(?) e WHERE ${guard}`, at, JSON.stringify(notices), ...values)
+  JSON.stringify(await Promise.all(rows.map(async (row) => [row.id, row.workspaceId, row.requestId, row.state, row.at, await vault.write(row)]))), ...values)
+  const saveNotices = async (notices: ReachPending[], at: number, guard: string, ...values: Value[]) => bind(`INSERT INTO reach_notice (id, workspace_id, request_id, next_at, record)
+    SELECT e.value ->> 0, e.value ->> 1, e.value ->> 2, ?, e.value ->> 3 FROM json_each(?) e WHERE ${guard}`,
+  at, JSON.stringify(await Promise.all(notices.map(async (notice) => [notice.id, notice.workspaceId, notice.requestId, await vault.write(notice)]))), ...values)
 
   return {
     /**
@@ -88,10 +93,11 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
      */
     async commit(writes: ReachWrite[], { fresh = [], notices = [], heard, only = false }: { fresh?: string[]; notices?: ReachPending[]; heard?: number; only?: boolean } = {}): Promise<boolean> {
       const writeId = crypto.randomUUID(), first = writes[0]!, about = writes.at(-1)!.next, mine = 'EXISTS (SELECT 1 FROM reach_request WHERE id = ? AND write_id = ?)', own: [string, string] = [first.next.id, writeId]
+      const records = await Promise.all(writes.map(({ next }) => vault.write(next)))
       const statements = writes.flatMap(({ next, expected, events }, index) => {
         const { workspaceId, channel, state, revision } = next, key = hasEnded(next) ? null : next.only
         // A request that replaces an open one gets its place when that one ends, and not before.
-        const columns = [state, channel, addressKey(channel, addressOf(next)) ?? '', revision, next.nextAt, next.updatedAt, writeId, JSON.stringify(next), key, next.id, key]
+        const columns = [state, channel, addressKey(channel, addressOf(next)) ?? '', revision, next.nextAt, next.updatedAt, writeId, records[index]!, key, next.id, key]
         // The first write stands only if everything it rests on still holds. The rest stand only beside it.
         const tests: [string, ...Value[]][] = index ? [[mine, ...own]] : [
           ...writes.slice(1).map((other): [string, ...Value[]] => ['EXISTS (SELECT 1 FROM reach_request o WHERE o.id = ? AND o.revision = ?)', other.next.id, other.expected]),
@@ -113,7 +119,7 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
           bind(`INSERT INTO reach_record (workspace_id, name, value, request_id) SELECT ?, e.key, e.value, ? FROM json_each(?) e WHERE ${mine}`, workspaceId, next.id, JSON.stringify(next.record), ...own)]
       })
       const received = writes.flatMap((write) => write.received ?? [])
-      const [changed] = await run(...statements, ...received.length ? [saveReceived(received, mine, ...own)] : [], ...notices.length ? [saveNotices(notices, first.next.updatedAt, mine, ...own)] : [])
+      const [changed] = await run(...statements, ...received.length ? [await saveReceived(received, mine, ...own)] : [], ...notices.length ? [await saveNotices(notices, first.next.updatedAt, mine, ...own)] : [])
       return changed === 1
     },
     load: async (id: string) => (await read<ReachRequest>('reach_request', [['id', id]], 'id', 1))[0] ?? null,
@@ -134,10 +140,10 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
     /** The newest things an address said. The last yes or stop is always among them, because a repeat of a yes is not saved. */
     async consent(workspaceId: string, channel: ReachChannel, address: string): Promise<{ rows: ReachConsent[]; heard: number }> {
       const { results } = await bind('SELECT seq, record FROM reach_consent WHERE workspace_id = ? AND channel = ? AND address = ? ORDER BY seq DESC LIMIT 20', workspaceId, channel, address).all<{ seq: number; record: string }>()
-      return { rows: results.map((row) => JSON.parse(row.record) as ReachConsent), heard: results[0]?.seq ?? 0 }
+      return { rows: await Promise.all(results.map((row) => vault.read<ReachConsent>(row.record))), heard: results[0]?.seq ?? 0 }
     },
     async addConsent(row: ReachConsent, address: string, notice?: ReachPending): Promise<void> {
-      await run(bind('INSERT INTO reach_consent (workspace_id, channel, address, record) VALUES (?, ?, ?, ?)', row.workspaceId, row.channel, address, JSON.stringify(row)), ...notice ? [saveNotices([notice], row.at, 'true')] : [])
+      await run(bind('INSERT INTO reach_consent (workspace_id, channel, address, record) VALUES (?, ?, ?, ?)', row.workspaceId, row.channel, address, await vault.write(row)), ...notice ? [await saveNotices([notice], row.at, 'true')] : [])
     },
     /** What came back for one request, oldest first. */
     receivedFor: (request: { workspaceId: string; id: string }, state?: ReachReceived['state']) =>
@@ -148,11 +154,11 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
       read<ReachReceived>('reach_received', [['workspace_id', workspaceId], ['state', 'held'], ['(at, id) < (?, ?)', before?.at, before?.id]], 'at DESC, id DESC', limit),
     /** Keep what matches no request. False when it was already there. */
     async keep(rows: ReachReceived[], notices: ReachPending[], now: number): Promise<boolean> {
-      const fresh = 'NOT EXISTS (SELECT 1 FROM reach_received WHERE id = ?)', first = rows[0]!.id, [told, kept] = await run(saveNotices(notices, now, fresh, first), saveReceived(rows, fresh, first))
+      const fresh = 'NOT EXISTS (SELECT 1 FROM reach_received WHERE id = ?)', first = rows[0]!.id, [told, kept] = await run(await saveNotices(notices, now, fresh, first), await saveReceived(rows, fresh, first))
       return told! + kept! > 0
     },
     /** Settles a held item that belongs to no request. */
-    settle: async (row: ReachReceived) => (await run(bind(`UPDATE reach_received SET state = ?, record = ? WHERE id = ? AND request_id IS NULL AND state = 'held'`, row.state, JSON.stringify(row), row.id)))[0] === 1,
+    settle: async (row: ReachReceived) => (await run(bind(`UPDATE reach_received SET state = ?, record = ? WHERE id = ? AND request_id IS NULL AND state = 'held'`, row.state, await vault.write(row), row.id)))[0] === 1,
     dueNotices: (now: number, limit: number) => read<ReachPending>('reach_notice', [['next_at <= ?', now]], 'next_at', limit),
     /** Takes a notice, so two workers never tell the same one. */
     async takeNotice(id: string, now: number, until: number): Promise<ReachPending | null> {
@@ -160,7 +166,7 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
       return taken ? (await read<ReachPending>('reach_notice', [['id', id]], 'id', 1))[0] ?? null : null
     },
     async putNotice(notice: ReachPending, nextAt: number | null): Promise<void> {
-      await run(bind('UPDATE reach_notice SET next_at = ?, record = ? WHERE id = ?', nextAt, JSON.stringify(notice), notice.id))
+      await run(bind('UPDATE reach_notice SET next_at = ?, record = ? WHERE id = ?', nextAt, await vault.write(notice), notice.id))
     },
     async dropNotice(id: string): Promise<void> { await run(bind('DELETE FROM reach_notice WHERE id = ?', id)) },
     /** Removes a request and everything kept for it, or one received item. What an address said stays, so a stop still counts. */

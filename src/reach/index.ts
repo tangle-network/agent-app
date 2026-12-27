@@ -16,6 +16,7 @@ export { DEFAULT_REACH_ACCEPT, reachBrief, reachReplyAddress, reachRequestId, ty
 export { asksToStop, isAutomaticMail } from './words'
 export { createReach, type ReachCurrent, type ReachDraft, type ReachOptions, type ReachRef, type ReachService } from './service'
 export { REACH_D1_SCHEMA_SQL, type ReachBefore } from './d1'
+export type { ReachSeal } from './seal'
 export { createReachPage, type ReachPageOptions } from './page'
 export { createEmailSender, createLineSender, type ReachLine, type ReachLineOptions, type ReachMailClient } from './senders'
 export { createReachTool, type ReachToolArgs, type ReachToolOptions } from './tool'
