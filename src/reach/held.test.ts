@@ -64,6 +64,7 @@ describe('who may read what is held', () => {
     expect([(await look())!.unread, (await look('u_ben'))!.unread, await t.reach.held(ben)]).toEqual([[], [], []])
     expect((await look('u_ana'))!.unread).toHaveLength(1)
     for (const action of [{ do: 'dismiss', item: item.id }, { do: 'dismiss', item: item.id, stop: true }, { do: 'file', id: leak.id, item: item.id }, { do: 'approve', id: leak.id, contentHash, read: [item.id] }]) expect((await t.reach.act(ben, action)).succeeded).toBe(false)
+    expect(await t.reach.act(ben, { do: 'approve', id: leak.id, contentHash })).toMatchObject({ error: expect.stringContaining('not yours') })
     expect(await t.held()).toHaveLength(1)
     expect(t.texts).toHaveLength(2)
   })

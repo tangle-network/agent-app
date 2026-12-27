@@ -441,8 +441,8 @@ export function createReach(options: ReachOptions) {
         if (blocked) { decline('blocked', blocked.reason); no = { ...no!, instead: blocked.instead }; return null }
         const words = await unreadFor(asked)
         if (words.some((item) => item.mayStop)) return decline('blocked', 'They may be asking for no more messages. Say first what those words are.')
+        if ((await readableBy(by, asked, words)).length < words.length) return decline('blocked', 'They wrote something that may be about a record that is not yours. Someone who can file there has to read it first.')
         if (words.some((item) => !shown.includes(item.id))) return decline('changed', 'They wrote something you have not seen here. Read it before approving.')
-        if ((await readableBy(by, asked, words)).length < words.length) return decline('blocked', 'They wrote about a record that is not yours. Someone who can file there has to read it first.')
         const next = { state: 'approved' as const, approval: { contentHash, by, ...policy && { policy }, at }, filer: by, reason: null, retryAt: at }
         const settles = (item: ReachReceived) => item.requestId === request.id || !item.requestId && !item.could?.length
         return { next: request.change ? { change: { ...request.change, ...next } } : next, held: words.map((item) => item.id),
