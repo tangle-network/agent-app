@@ -316,7 +316,7 @@ export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerRe
     const body: Omit<StrangerResult, 'digest'> = {
       verdict: verdictOf(rows.map(({ state }) => state)), rows, cases, address, commit: app?.commit ?? null, revision: await revisionOf(address), wall: app?.wall ?? null,
       model: [app?.model && `given ${app.model}`, charged && `charged ${charged}`].filter(Boolean).join(', ') || null,
-      minutes: minutesSince(began), dollars: spent.every((one) => one !== null) ? spent.reduce((sum, one) => sum + total(one), 0) : null,
+      minutes: minutesSince(began), dollars: spent.every((one) => one !== null) ? spent.reduce((sum, one) => sum + total(one ?? {}), 0) : null,
       evidence: Object.fromEntries([...new Set(files)].filter((path) => existsSync(path)).map((path) => [relative(out, path), sha(readFileSync(path))])),
     }
     const result: StrangerResult = { ...body, digest: sha(JSON.stringify(body)) }

@@ -35,9 +35,12 @@ export function wallAround(room: string, keepOut: string[]): Wall {
   const works = (command: string[]) => spawnSync(command[0]!, [...command.slice(1), 'bash', '-c', 'exit 0'], { stdio: 'ignore', timeout: 30_000, env: { PATH: PATH() } }).status === 0
   if (process.platform === 'linux') {
     const show = (path: string) => ['--ro-bind-try', path, path]
-    const command = ['bwrap', '--die-with-parent', '--unshare-user', '--unshare-pid', '--unshare-ipc', '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
-      ...[...SYSTEM, ...certificates, ...(program === '/' ? [] : [program])].flatMap(show), '--bind', room, room, '--']
-    if (works(command)) return { kind: 'bwrap', command }
+    // Inside another jail the kernel can refuse a new /proc. Then the app gets none, and never the one that shows this process.
+    for (const proc of ['--proc', '--dir']) {
+      const command = ['bwrap', '--die-with-parent', '--unshare-user', '--unshare-pid', '--unshare-ipc', proc, '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
+        ...[...SYSTEM, ...certificates, ...(program === '/' ? [] : [program])].flatMap(show), '--bind', room, room, '--']
+      if (works(command)) return { kind: 'bwrap', command }
+    }
   }
   if (process.platform === 'darwin') {
     const folders = (paths: string[]) => paths.map((path) => `(subpath ${JSON.stringify(path)})`).join(' ')
@@ -146,7 +149,7 @@ export async function hostApp(folder: string, o: { log: string; keepOut: string[
       if (await fetch(address, { redirect: 'manual', signal: AbortSignal.timeout(5_000) }).then((answer) => answer.status < 500, () => false)) return null
       if (!over && Date.now() < end) continue
       await stop()
-      return over ? './start.sh ended before the app answered' : `the app did not answer within ${limit / 60_000} minutes`
+      return over ? './start.sh ended before the app answered' : `the app did not answer within ${limit === FIRST_MS ? '10 minutes' : '1 minute'}`
     }
   }
   return {

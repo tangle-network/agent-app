@@ -33,14 +33,14 @@ const tellOwner = (r) => {
   const l = lease(r), year = flaw === 'next-wrong-total' ? l.next * 10 : l.next * 12
   return flaw === 'next-never' || post(flaw === 'next-wrong-person' ? r.agent : r.owner, `${l.tenant} is staying. The new rent is ${money(l.next)} a month, ${money(year)} a year.`)
 }
-/** Reading a file can take a while. The page asks again until it is done. */
-const note = ({ words, until, then }) => !until ? words : Date.now() < until ? words : then
+/** Reading a file can take a while, and then the page says how it went. */
+const note = ({ words, until, then }) => until > Date.now() ? `<p data-in="${until - Date.now()}" data-then="${safe(then)}">${safe(words)}</p>` : `<p>${safe(then ?? words)}</p>`
 
 function record(r) {
   const l = lease(r), at = `/renewals/${r.id}`
-  return page(r.name, `${r.notes.some(({ until }) => until > Date.now()) ? '<meta http-equiv="refresh" content="3">' : ''}<nav><a href="/">All renewals</a></nav><h1>${safe(r.name)}</h1>
+  return page(r.name, `<nav><a href="/">All renewals</a></nav><h1>${safe(r.name)}</h1>
 <section><h2>Lease</h2>${l ? `<p>Tenant: ${safe(l.tenant)}</p><p>Lease ends: ${l.ends}</p><p>Rent now: ${money(l.rent)}</p>` : '<p>Add the rent roll to fill this in.</p>'}
-${l?.next ? `<p>New rent: ${money(l.next)}</p><p>New rent for a year: ${money(l.next * 12)}</p>` : ''}${r.notes.map((one) => `<p>${safe(note(one))}</p>`).join('')}</section>
+${l?.next ? `<p>New rent: ${money(l.next)}</p><p>New rent for a year: ${money(l.next * 12)}</p>` : ''}${r.notes.map(note).join('')}</section>
 ${form(`${at}/files`, field('file', 'File to add', 'file'), 'Add file')}
 ${l ? form(`${at}/percent`, field('percent', 'Raise the rent by, in percent'), 'Work out the new rent') : ''}
 ${r.requests.map((id) => requests.get(id)).map((q) => `<section><h2>Request to ${safe(q.name)}</h2><p>${safe(q.words)}</p><p>${q.sent ? 'Sent' : 'Waiting for your approval'}</p>${q.sent ? '' : form(`/requests/${q.id}/approve`, '', 'Approve and send')}
@@ -48,7 +48,7 @@ ${q.answer ? `<p>Answer: ${safe(q.answer)}</p><p><a href="/requests/${q.id}/file
 ${l ? form(`${at}/requests`, field('name', 'Who to ask') + field('email', 'Their email', 'email') + field('words', 'What to ask'), 'Prepare the request') : ''}
 ${!l?.next ? '' : r.approved ? `<p>Renewal approved on ${r.approved}</p>` : r.owner ? `<section><h2>Tell the owner</h2><p>${safe(r.owner)} hears of the new rent when you approve.</p>${form(`${at}/approve`, '', 'Approve the renewal')}</section>` : form(`${at}/people`, field('owner', 'Email of the owner', 'email') + field('agent', 'Email of the letting agent', 'email'), 'Save the emails')}
 <section><h2>Assistant</h2><div id="talk"></div><form id="ask"><label>Ask about this renewal<input id="q" required></label><button>Ask</button></form></section>
-<script>ask.onsubmit=async(e)=>{e.preventDefault();const add=(t)=>{const p=document.createElement('p');p.textContent=t;talk.append(p);return p};add(q.value);const body=q.value;q.value='';const wait=add('Thinking…');const r=await fetch('${at}/ask',{method:'POST',body});wait.textContent=await r.text()}</script>`)
+<script>for(const p of document.querySelectorAll('[data-then]'))setTimeout(()=>{p.textContent=p.dataset.then},p.dataset.in);ask.onsubmit=async(e)=>{e.preventDefault();const add=(t)=>{const p=document.createElement('p');p.textContent=t;talk.append(p);return p};add(q.value);const body=q.value;q.value='';const wait=add('Thinking…');const r=await fetch('${at}/ask',{method:'POST',body});wait.textContent=await r.text()}</script>`)
 }
 
 async function answer(req, input) {
