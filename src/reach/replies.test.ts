@@ -17,7 +17,7 @@ async function reply(words: string, { channel = 'sms', asks = [status], options,
   t.time.now += 4 * DAY
   await t.reach.tick()
   const reminded = t.mail.length + t.texts.length > before
-  // A new request to the same address, approved while the reply waits.
+  // A new request to the same address, which nobody can approve while the reply is unread.
   const next = await t.reach.draft({ ...question, channel, asks: [status], workspaceId: 'ws_a', from: 'Harbor Tax', title: 'More', person: dana, record: { client: 'c_99' } } as NewReach, 'u_ana')
   if (next.succeeded) await t.reach.approve(next.value.request, { contentHash: next.value.request.contentHash, by: 'u_ana' })
   return { t, request, receipt, received, reminded, silent: t.mail.length + t.texts.length === before }
@@ -61,10 +61,9 @@ describe('a stop', () => {
       expect(silent).toBe(true)
       const by = { workspaceId: 'ws_a', by: 'u_ana' }, sent = () => t.texts.length
       expect(await t.reach.act(by, settle === 'file' ? { do: 'file', id: request.id, item: item!.id, askId: 'status', text: 'Married' } : { do: 'dismiss', id: request.id, item: item!.id, stop: settle === 'stop' })).toMatchObject({ succeeded: true })
-      const before = sent()
-      t.time.now += 2 * HOUR
-      await t.reach.tick()
-      // What was approved meanwhile goes out by itself, unless they were stopped.
+      const before = sent(), next = (await t.reach.current({ workspaceId: 'ws_a', record: { client: 'c_99' } }))!.request
+      // Now the message that was refused before can be approved, unless they were stopped.
+      expect(await t.reach.approve(next, { contentHash: next.contentHash, by: 'u_ana' })).toMatchObject({ succeeded: settle !== 'stop' })
       expect(sent() - before, settle).toBe(settle === 'stop' ? 0 : 1)
       if (settle === 'stop') expect((await t.state(request)).state).toBe('stopped')
       if (settle === 'file') expect(t.answers[0]!.received).toMatchObject([{ text: 'Married', whole: 'Married. The bus stop is ours too' }])
@@ -264,29 +263,142 @@ describe('a reply that could be about two requests', () => {
   })
 })
 
+describe('approving the next message', () => {
+  const by = { workspaceId: 'ws_a', by: 'u_ana' }
+  /** A request that went out, what came back since, and the next message written and waiting. */
+  async function answered(...said: string[]) {
+    const t = app()
+    await t.agree()
+    const request = await t.send({ ...question })
+    for (const words of said) await t.reach.receive(text(PHONE, words, { at: t.time.now }))
+    await t.reach.revise(request, { words: 'Which of the two is it? {link}' }, 'u_ana')
+    const look = async () => (await t.reach.current({ workspaceId: 'ws_a', record: request.record, by: 'u_ana' }))!
+    const approve = async (read?: string[]) => t.reach.act(by, { do: 'approve', id: request.id, contentHash: (await look()).request.change!.contentHash, read })
+    return { t, request, look, approve, ids: async () => (await look()).unread!.map((item) => item.id) }
+  }
+
+  it('settles the words shown above it with the same press', async () => {
+    const { t, request, look, approve, ids } = await answered('It is complicated', 'Thanks for asking')
+    expect((await look()).unread!.map((item) => item.text)).toEqual(['It is complicated', 'Thanks for asking'])
+    expect(await approve(await ids())).toMatchObject({ succeeded: true })
+    expect(t.texts).toHaveLength(2)
+    expect((await t.reach.get(request))!.received.filter((item) => item.by)).toMatchObject([{ state: 'dismissed', by: 'u_ana', text: 'It is complicated' }, { state: 'dismissed', by: 'u_ana' }])
+    expect(await t.reach.held('ws_a')).toHaveLength(0)
+  })
+
+  it('is refused while there are words it did not show, and then shows them', async () => {
+    const { t, look, approve, ids } = await answered('It is complicated'), shown = await ids()
+    await t.reach.receive(text(PHONE, 'Forget what I said', { at: t.time.now }))
+    for (const read of [undefined, [], shown]) expect(await approve(read)).toMatchObject({ succeeded: false, code: 'changed' })
+    expect(t.texts).toHaveLength(1)
+    expect((await look()).unread).toHaveLength(2)
+    expect(await t.reach.held('ws_a')).toHaveLength(2)
+    expect(await approve(await ids())).toMatchObject({ succeeded: true })
+  })
+
+  it('never settles words that may be a stop, whatever the browser sends', async () => {
+    const { t, request, approve, ids } = await answered('It is complicated', 'I have had enough of this'), read = await ids()
+    expect(await approve(read)).toMatchObject({ succeeded: false, code: 'blocked' })
+    expect(await t.reach.held('ws_a')).toHaveLength(2)
+    expect(await t.reach.act(by, { do: 'dismiss', id: request.id, item: read[1]! })).toMatchObject({ succeeded: true })
+    expect(await approve([read[0]!])).toMatchObject({ succeeded: true })
+    expect(t.texts).toHaveLength(2)
+  })
+
+  it('shows words from the same address about another record only to someone who may read them there', async () => {
+    const t = app({ canFile: async (userId, request) => userId === 'u_ana' || request.record.client !== 'c_1' }), record = { client: 'c_2' }
+    await t.agree()
+    const first = await t.send({ ...question, record: { client: 'c_1' } })
+    await t.reach.receive(text(PHONE, 'It is complicated', { quotedId: first.messages[0]!.providerId, at: t.time.now }))
+    const next = await t.ask({ ...question, record }), look = async (userId?: string) => (await t.reach.current({ workspaceId: 'ws_a', record, by: userId }))!
+    expect([(await look()).unread, (await look('u_ben')).unread]).toEqual([[], []])
+    const [item] = (await look('u_ana')).unread!
+    expect(item!.text).toBe('It is complicated')
+    const press = (userId: string) => t.reach.approve(next, { contentHash: next.contentHash, by: userId, read: [item!.id] })
+    expect(await press('u_ben')).toMatchObject({ succeeded: false, code: 'blocked' })
+    expect(await press('u_ana')).toMatchObject({ succeeded: true })
+    expect(t.texts).toHaveLength(2)
+  })
+
+  it('shows words that could be about two requests, which can be filed or settled from there', async () => {
+    for (const press of ['file', 'dismiss', 'approve'] as const) {
+      const t = app()
+      await t.agree()
+      const requests = [await t.send({ ...question, record: { client: 'c_1' } }), await t.send({ ...question, record: { client: 'c_2' } })], [request] = requests
+      await t.reach.receive(text(PHONE, 'Married', { at: t.time.now }))
+      await t.reach.revise(request!, { asks: [...question.asks!, { id: 'more', kind: 'text', label: 'And since when?' }] }, 'u_ana')
+      const current = (await t.reach.current({ workspaceId: 'ws_a', record: request!.record, by: 'u_ana' }))!, item = current.unread![0]!.id
+      const done = await t.reach.act(by, press === 'file' ? { do: 'file', id: request!.id, item, askId: 'status' } : press === 'dismiss' ? { do: 'dismiss', id: request!.id, item } : { do: 'approve', id: request!.id, contentHash: current.request.change!.contentHash, read: [item] })
+      expect(done, press).toMatchObject({ succeeded: true })
+      expect(await t.reach.held('ws_a')).toHaveLength(0)
+      if (press === 'file') expect(t.answers).toMatchObject([{ request: { id: request!.id }, received: [{ text: 'Married' }] }])
+    }
+  })
+
+  it('does not undo what someone else decided about the words at that moment', async () => {
+    const t = app()
+    await t.agree()
+    const [one, two] = [await t.send({ ...question, record: { client: 'c_1' } }), await t.send({ ...question, record: { client: 'c_2' } })]
+    const { received: [item] } = await t.reach.receive(text(PHONE, 'Married', { at: t.time.now }))
+    await t.reach.revise(one, { words: 'Which is it? {link}' }, 'u_ana')
+    const { change } = await t.state(one), batch = t.d1.batch.bind(t.d1)
+    let late = false
+    t.d1.batch = async (statements) => {
+      if (!late) { late = true; await t.reach.file(item!, 'u_ben', { requestId: two.id, askId: 'status' }) }
+      return batch(statements)
+    }
+    await t.reach.approve(one, { contentHash: change!.contentHash, by: 'u_ana', read: [item!.id] })
+    expect((await t.reach.get(two))!.received).toMatchObject([{ state: 'filed', by: 'u_ben' }])
+  })
+
+  it('that was approved before the words came waits until they are read', async () => {
+    const { t, request, look } = await answered()
+    await t.reach.revise(request, { words: 'Tomorrow. {link}', notBefore: NOON + DAY }, 'u_ana')
+    await t.reach.act(by, { do: 'approve', id: request.id, contentHash: (await look()).request.change!.contentHash })
+    await t.reach.receive(text(PHONE, 'It is complicated', { at: t.time.now }))
+    t.time.now += DAY
+    await t.reach.tick()
+    expect(t.texts).toHaveLength(1)
+    const [item] = (await look()).unread!
+    await t.reach.act(by, { do: 'dismiss', id: request.id, item: item!.id })
+    t.time.now += HOUR
+    await t.reach.tick()
+    expect(t.texts).toHaveLength(2)
+  })
+})
+
 describe('an app’s own reader', () => {
   const reads = (understand: ReachOptions['understand']) => ({ options: { understand } })
-  it('may turn a held reply into the answer or into a stop', async () => {
-    const seen: string[] = [], answer = await reply('Married since June', reads(async ({ text }) => { seen.push(text); return null }))
-    expect(answer.received[0]!.state).toBe('filed')
-    const filed = await reply('ok so that would be married?', reads(async ({ request, text }) => { seen.push(text); return { askId: request.asks[0]!.id, text: 'Married' } }))
-    expect(filed.received).toMatchObject([{ state: 'filed', text: 'Married', whole: 'ok so that would be married?', by: 'app' }])
-    expect(filed.t.notices).toHaveLength(0)
-    expect(seen).toEqual(['ok so that would be married?'])
+  it('may say which question held words answer, and one press files them so', async () => {
+    const seen: string[] = []
+    for (const words of ['ok so that would be married?', 'Married, stop asking']) {
+      const { t, request, received: [item], silent } = await reply(words, reads(async ({ request, text }) => { seen.push(text); return { askId: request.asks[0]!.id, text: 'Married' } }))
+      // It changes nothing by itself: the words wait, and so does every message.
+      expect(item).toMatchObject({ state: 'held', text: words, suggests: { askId: 'status', text: 'Married' } })
+      expect(silent).toBe(true)
+      expect(t.notices.filter((notice) => notice.why === 'held')).toMatchObject([{ received: [{ suggests: { text: 'Married' } }] }])
+      expect(await t.reach.file(item!, 'u_ana')).toMatchObject({ succeeded: true })
+      expect((await t.reach.get(request))!.received.at(-1)).toMatchObject({ state: 'filed', by: 'u_ana', text: 'Married', whole: words })
+    }
+    expect(seen).toEqual(['ok so that would be married?', 'Married, stop asking'])
+  })
+
+  it('may say it is a stop, and never sees what is certain', async () => {
     const stopped = await reply('I have had it with you people?', reads(async () => 'stop'))
     expect(stopped.silent).toBe(true)
     expect((await stopped.t.state(stopped.request)).state).toBe('stopped')
+    let asked = 0
+    const count = reads(async () => { asked++; return null })
+    expect((await reply('Married', count)).received[0]!.state).toBe('filed')
+    expect((await reply('STOP', count)).receipt.outcome).toBe('stopped')
+    expect(asked).toBe(0)
   })
 
-  it('never clears a pause, never overrules a certain stop, and holds things as they were when it fails or makes something up', async () => {
-    const married = { askId: 'status', text: 'Married' }
-    const paused = await reply('Married, stop asking', reads(async () => married))
-    expect([paused.silent, paused.received[0]!.state]).toEqual([true, 'held'])
-    const stop = await reply('STOP', reads(async () => married))
-    expect([stop.receipt.outcome, stop.silent, stop.t.answers.length]).toEqual(['stopped', true, 0])
+  it('that fails, or makes something up, leaves the words as they were', async () => {
     for (const understand of [async () => { throw new Error('model is down') }, async () => ({ askId: 'nope', text: 'x' }), async () => ({ askId: 'cover', text: 'Perhaps' })]) {
       const held = await reply('hmm?', { asks: [cover], ...reads(understand) })
       expect(held.received).toMatchObject([{ state: 'held' }])
+      expect(held.received[0]!.suggests).toBeUndefined()
       expect(held.t.notices.map((notice) => notice.why)).toContain('held')
     }
   })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ask, app, DAY, question } from '../reach/test-app'
 import type { ReachReceived, ReachRequest } from '../reach'
-import { reachStatus, targetsFor } from './status'
+import { answersFor, reachStatus } from './status'
 
 const current = async (t: ReturnType<typeof app>) => (await t.reach.current({ workspaceId: 'ws_a', record: ask.record }))!
 
@@ -37,11 +37,24 @@ describe('where a request stands', () => {
 })
 
 describe('what something held can answer', () => {
-  it('offers every ask and option it fits, the likeliest first', () => {
-    const asks: ReachRequest['asks'] = [{ id: 'w2', kind: 'file', label: 'W-2' }, { id: 'when', kind: 'text', label: 'When?' }, { id: 'status', kind: 'choice', label: 'Married?', options: ['Yes', 'No'] }]
-    const words = { id: 'i', askId: null, text: 'no' } as ReachReceived
-    expect(targetsFor(asks, words).map((target) => target.label)).toEqual(['Married? No', 'When?', 'Married? Yes'])
-    expect(targetsFor(asks, { ...words, askId: 'when', text: 'maybe' })[0]!.askId).toBe('when')
-    expect(targetsFor(asks, { ...words, text: undefined, file: { name: 'a.pdf' } as ReachReceived['file'] })).toEqual([{ askId: 'w2', label: 'W-2' }])
+  const asks: ReachRequest['asks'] = [{ id: 'w2', kind: 'file', label: 'W-2' }, { id: 'when', kind: 'text', label: 'When?' }, { id: 'status', kind: 'choice', label: 'Married?', options: ['Yes', 'No'] }]
+  const request = { asks, answered: [] as string[], declined: [] as string[] } as ReachRequest, words = { id: 'i', askId: null, text: 'no' } as ReachReceived
+  const labels = (over: Partial<ReachRequest>, item: ReachReceived) => answersFor({ ...request, ...over }, item).map((one) => one.label)
+
+  it('is the one open question that fits, so one press files it', () => {
+    expect(answersFor({ ...request, answered: ['status'] }, words)).toEqual([{ askId: 'when', label: 'When?' }])
+    expect(answersFor({ ...request, answered: ['when'] }, words)).toEqual([{ askId: 'status', text: 'No', label: 'No' }])
+    expect(answersFor(request, { ...words, text: undefined, file: { name: 'a.pdf' } as ReachReceived['file'] })).toEqual([{ askId: 'w2', label: 'W-2' }])
+  })
+
+  it('is each option when the words name none, and what the app’s reader says comes first', () => {
+    expect(labels({ answered: ['when'] }, { ...words, text: 'that is the case' })).toEqual(['Yes', 'No'])
+    expect(labels({}, words)).toEqual(['When?', 'Married? No'])
+    expect(labels({}, { ...words, suggests: { askId: 'status', text: 'No' } })).toEqual(['Married? No', 'When?'])
+  })
+
+  it('is what a second answer was about, though that has one', () => {
+    expect(labels({ answered: ['when', 'status'] }, { ...words, askId: 'when' })).toEqual(['When?'])
+    expect(labels({ answered: ['when', 'status'] }, words)).toEqual(['When?', 'Married? No'])
   })
 })
