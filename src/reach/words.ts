@@ -93,18 +93,20 @@ export function readWords(channel: ReachChannel, text: string, sent: string[]): 
   // A stop on a line of its own at the top counts, because people sign what they send. One word there could begin something else.
   const certain = all || asksToStop(top) && (rest < 4 || /^(stop|unsubscribe|alto)$|\s/.test(plainly(top)))
   return {
-    whole, words: own, said, clear: own !== '' && !left && typed === words(own), asks: /[?¿]/.test(said), stop: certain ? 'certain' : MAY_STOP.test(typed) || MAY_STOP.test(left) ? 'possible' : null,
+    whole, words: own, said, clear: own !== '' && !left && typed === words(own), asks: /[?¿？؟]/.test(said), stop: certain ? 'certain' : MAY_STOP.test(typed) || MAY_STOP.test(left) ? 'possible' : null,
     more: certain && !all && rest > 5, double: certain && !/^s t o p|\b(stop|unsub\w*|alto|text\w*|e?mail\w*|contact\w*|call\w*|writ\w*)\b(?! it$)|( \S+){3}/.test(plainly(said)),
   }
 }
 
 /**
- * Whether a few words surely answer a question: they carry a number or a date, or one of the two things it offers ("single
- * or married"), with hardly anything beside it. Everything else is for a person, however likely it looks.
+ * Whether a few words surely answer a question. When it offers two things ("single or married") they name one of them.
+ * Otherwise they carry a number or a date. Hardly anything may stand beside it, in letters whose words we can count.
+ * Everything else is for a person, however likely it looks.
  */
 export function surelyAnswers({ said, asks, clear, stop }: ReachWords, question: string): boolean {
-  const all = bare(said).split(' '), offered = [...bare(question).matchAll(/(?<=(\S+) (?:or|o) )\S+/g)].flatMap((two) => [two[1]!, two[0]]), named = all.filter((word) => offered.includes(word))
-  return clear && !asks && !stop && !/["“”«»]/.test(said) && !UNSURE.test(all.join(' ')) && named.length < 2 && all.filter((word) => !/\d/.test(word) && !named.includes(word)).length <= 3 && (named.length === 1 || all.some((word) => /\d/.test(word)))
+  if (!clear || asks || stop || /["“”«»!¡]|(?!\p{Script=Latin})\p{L}/u.test(said) || UNSURE.test(bare(said))) return false
+  const offered = [...bare(question).matchAll(/(?<=(\S+) (?:or|o) )\S+/g)].flatMap((two) => [two[1]!, two[0]]), all = bare(said).split(' '), gives = all.filter((word) => offered.length ? offered.includes(word) : /\d/.test(word))
+  return (offered.length ? gives.length === 1 : gives.length > 0) && all.filter((word) => !gives.includes(word) && !/^\d+$/.test(word)).length <= 3
 }
 /** Whether words beside a file only say that it is there. */
 export const onlyBeside = ({ said, clear, asks }: ReachWords) => clear && !asks && BESIDE.test(bare(said))
