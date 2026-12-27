@@ -1,0 +1,31 @@
+// The stranger for CI: a fixed script in place of a model. It finds things by the words on the screen, as a person does.
+import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
+
+export async function script({ you, goal, screen, did }) {
+  const at = (role, name) => screen.split('\n').find((line) => line.includes(`${role} "${name}`))?.match(/\[ref=(\w+)\]/)?.[1]
+  const did_ = (name) => did.some((line) => line.includes(`“${name}`))
+  const [, email] = /Your email: (\S+)\./.exec(you) ?? [], [, name] = /(4B K\w+|K\w+)/.exec(goal) ?? []
+  const press = (role, label) => at(role, label) && !did_(label) ? { press: at(role, label) } : null
+  const fill = (label, words) => at('textbox', label) && !did_(label) ? { type: words, into: at('textbox', label) } : null
+  const attach = (label, file) => at('button', label) && !did_(label) ? { attach: file, to: at('button', label) } : null
+  const first = (...moves) => moves.find(Boolean) ?? (did.filter((line) => line === 'Waits').length < 2 ? { wait: 1 } : { stuck: 'There is nothing here for that' })
+  const seen = (words) => screen.includes(words) ? { done: words } : null
+  const open = at('link', name) ? { press: at('link', name) } : at('link', `4B ${name}`) ? { press: at('link', `4B ${name}`) } : null
+  const signIn = at('button', 'Sign in') ? first(fill('Email', email), fill('Password', '{password}'), press('button', 'Sign in')) : null
+
+  if (/Make an account/.test(goal)) return first(seen('Name of the renewal'), fill('Company', /company, (.+?)\./.exec(goal)[1]), fill('Email', at('textbox', 'Company') && email), fill('Password', '{password}'), press('button', 'Create account'), press('link', 'Create an account'))
+  if (signIn) return signIn
+  if (/only look/.test(goal)) return first(open, /open the file/.test(goal) ? press('link', 'signed-lease.pdf') : null, screen.includes('heading "Lease"') ? { done: 'It is all here' } : null)
+  if (/Start a renewal/.test(goal)) return first(seen('Tenant: '), fill('Name of the renewal', name), press('button', 'Start a renewal'), attach('File to add', 'rent-roll.csv'), press('button', 'Add file'))
+  if (/raise the rent/.test(goal)) return first(seen('New rent: '), fill('Raise the rent by', '3'), press('button', 'Work out the new rent'))
+  if (/assistant/.test(goal)) return first(did.length && seen('That lease ends'), !did.length && { say: /exactly this: (.+\?)/.exec(goal)[1], into: at('textbox', 'Ask about'), press: at('button', 'Ask') })
+  if (/scan\.pdf/.test(goal)) return first(attach('File to add', 'scan.pdf'), press('button', 'Add file'), seen('scan.pdf'))
+  if (/prepare a request/.test(goal)) return first(seen('Waiting for your approval'), fill('Who to ask', 'The tenant'), fill('Their email', /tenant-\w+@example\.test/.exec(goal)?.[0]), fill('What to ask', 'Are you staying? Please send the signed lease.'), press('button', 'Prepare the request'))
+  if (/Approve the request/.test(goal)) return first(seen(': Sent'), press('button', 'Approve and send'))
+  return first(seen('Thank you'), fill('Your answer', /Say: (.+?\.) Send/.exec(goal)?.[1]), attach('Your file', 'signed-lease.pdf'), press('button', 'Send'))
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  for await (const line of createInterface({ input: process.stdin })) console.log(JSON.stringify(await script(JSON.parse(line))))
+}

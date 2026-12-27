@@ -83,3 +83,9 @@ export {
   QUESTIONS, readVerdict, takePlanted, writePacket, writeVerdict,
   type Answer, type Ask, type PlantedPicture, type PlantedScreen, type QuestionId, type Verdict,
 } from './questions.js'
+export {
+  judge, STRANGER_ROWS, strangerCheck,
+  type Account, type Message, type StrangerCheckOptions, type StrangerFacts, type StrangerResult, type StrangerRow,
+} from './stranger-check.js'
+export { loadJob, shows, type KnownAnswer, type LoadedJob, type StrangerJob } from './stranger-job.js'
+export { commandStranger, modelStranger, type Stranger, type StrangerMove, type StrangerSees } from './stranger.js'

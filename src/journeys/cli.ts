@@ -24,8 +24,12 @@
  *                                                      pictures and yes/no questions for an agent to answer, off CI
  *   agent-app-journeys verdict <packet> <answers.json> --reader <name>
  *                                                      what the answers say, and which questions to believe
+ *   agent-app-journeys stranger <job.json> --address <url> | --start <command> --out <folder> [--stranger <command>]
+ *            [--messages <command>] [--cost <command>] [--model <name>]
+ *                                                      whether someone who has never seen the app can do the job (docs/stranger-check.md)
  *
- * Exits 0 on success, 1 on a failed run or a refused folder, 2 on a usage error.
+ * Exits 0 on success, 1 on a failed run or a refused folder, 2 on a usage error. `stranger` exits 3 when nothing failed
+ * and something was not checked.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -38,6 +42,8 @@ import { collectJourneyFiles, renderIndex, type CriticResult } from './report.js
 import { scoreboardRows, type JourneySummary } from './scoreboard.js'
 import { assertNoSecrets, scrubTrace } from './scrub.js'
 import { secretNeedles, storageStateFor } from './session.js'
+import { printed, strangerCheck, type Account, type Message } from './stranger-check.js'
+import { commandStranger, modelStranger } from './stranger.js'
 import { writeTeardown } from './teardown.js'
 import { extractFrames, probeSeconds, rebuildVideo } from './video.js'
 import { readWalks, WALK_KINDS } from './walk.js'
@@ -55,6 +61,8 @@ const USAGE = [
   '       agent-app-journeys teardown <folder> [--against <folder>] [--plants <folder>] [--title <text>] [--out <file>]',
   '       agent-app-journeys questions <folder> --planted <folder> --out <packet> [--kinds <kinds>] [--paths <paths>]',
   '       agent-app-journeys verdict <packet> <answers.json> --reader <name>',
+  '       agent-app-journeys stranger <job.json> --address <url> | --start <command> --out <folder> [--stranger <command>]',
+  '                [--messages <command>] [--cost <command>] [--model <name>]',
 ].join('\n')
 
 class UsageError extends Error {}
@@ -252,6 +260,30 @@ export async function main(argv: readonly string[]): Promise<number> {
         for (const { item, why } of no) console.log(`  - ${item}: ${why}`)
       }
       return 0
+    }
+    case 'stranger': {
+      const [address, start, out, command, messages, cost, model] = ['--address', '--start', '--out', '--stranger', '--messages', '--cost', '--model'].map((name) => option(args, name))
+      const [job] = args
+      if (!job || !out || Boolean(address) === Boolean(start)) throw new UsageError('stranger needs the job, --out, and either --address or --start')
+      const env = (name: string) => process.env[`STRANGER_${name}`]?.trim() ?? ''
+      if (!command && !(env('MODEL_URL') && env('MODEL'))) throw new UsageError('stranger needs --stranger, or STRANGER_MODEL_URL and STRANGER_MODEL')
+      const stranger = command ? commandStranger(command) : modelStranger({ url: env('MODEL_URL'), key: env('MODEL_KEY'), model: env('MODEL') })
+      const accounts = ['FIRST', 'SECOND'].map((who): Account => ({ email: env(`${who}_EMAIL`), password: env(`${who}_PASSWORD`) }))
+      try {
+        const { verdict } = await strangerCheck({
+          job: resolve(job), out, address, start, stranger, model,
+          ...(messages ? { messages: async () => JSON.parse(await printed(messages)) as Message[] } : {}),
+          ...(cost ? { cost: async () => {
+            const spent = Number.parseFloat(await printed(cost))
+            if (!Number.isFinite(spent)) throw new Error('--cost must print the dollars spent so far')
+            return spent
+          } } : {}),
+          ...(accounts.every(({ email, password }) => email && password) ? { accounts: accounts as [Account, Account] } : {}),
+        })
+        return verdict === 'passed' ? 0 : verdict === 'failed' ? 1 : 3
+      } finally {
+        if ('close' in stranger) stranger.close()
+      }
     }
     case undefined:
     case '--help':

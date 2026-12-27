@@ -1,0 +1,102 @@
+// A small lease renewals app, and one planted fault at a time (FLAW). The outside check must pass the first and fail each other.
+import { randomUUID } from 'node:crypto'
+import { createServer } from 'node:http'
+
+const flaw = process.env.FLAW ?? ''
+const { PORT, HOST, APP_URL, MESSAGES_URL } = process.env
+const users = new Map(), sessions = new Map(), renewals = new Map(), requests = new Map()
+
+const safe = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+const money = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
+const page = (title, body) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4f2;color:#1a1a1a;font:16px/1.5 sans-serif}main{max-width:640px;margin:auto;padding:24px;display:grid;gap:24px}h1{font-size:32px;margin:0}h2{font-size:20px;margin:0}p{margin:0}
+section,form{display:grid;gap:16px}label{display:grid;gap:8px}input,textarea{font:inherit;min-height:48px;padding:8px 12px;border:1px solid #767676;border-radius:8px;background:#fff;width:100%}
+button{font:inherit;min-height:48px;padding:0 20px;border:0;border-radius:8px;background:#1d4d3a;color:#fff;justify-self:start}nav{display:flex;gap:24px}a{color:#1d4d3a;display:inline-block;min-height:44px;line-height:44px}
+${flaw === 'wide' ? 'section{width:720px}' : ''}</style><main>${body}</main></html>`
+const field = (name, label, type = 'text') => `<label>${label}<input name="${name}" type="${type}" required></label>`
+const form = (action, fields, button) => `<form method="post" action="${action}" enctype="multipart/form-data">${fields}<button>${button}</button></form>`
+const lease = (r) => r.lease && { ...r.lease, next: r.percent && (flaw === 'wrong-sum' ? r.lease.rent + r.percent : r.lease.rent * (1 + r.percent / 100)) }
+
+const send = (request) => fetch(MESSAGES_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: request.email, subject: 'About your lease', html: `<p>${safe(request.words)}</p><a href="${APP_URL}/answer/${request.id}">Answer here</a>` }) })
+
+function record(r) {
+  const l = lease(r), at = `/renewals/${r.id}`
+  return page(r.name, `<nav><a href="/">All renewals</a></nav><h1>${safe(r.name)}</h1>
+<section><h2>Lease</h2>${l ? `<p>Tenant: ${safe(l.tenant)}</p><p>Lease ends: ${l.ends}</p><p>Rent now: ${money(l.rent)}</p>` : '<p>Add the rent roll to fill this in.</p>'}
+${l?.next ? `<p>New rent: ${money(l.next)}</p><p>New rent for a year: ${money(l.next * 12)}</p>` : ''}${r.notes.map((note) => `<p>${safe(note)}</p>`).join('')}</section>
+${form(`${at}/files`, field('file', 'File to add', 'file'), 'Add file')}
+${l ? form(`${at}/percent`, field('percent', 'Raise the rent by, in percent'), 'Work out the new rent') : ''}
+${r.requests.map((id) => requests.get(id)).map((q) => `<section><h2>Request to ${safe(q.name)}</h2><p>${safe(q.words)}</p><p>${q.sent ? 'Sent' : 'Waiting for your approval'}</p>${q.sent ? '' : form(`/requests/${q.id}/approve`, '', 'Approve and send')}
+${q.answer ? `<p>Answer: ${safe(q.answer)}</p><p><a href="/requests/${q.id}/file" download>${safe(q.file.name)}</a></p>` : ''}</section>`).join('')}
+${l ? form(`${at}/requests`, field('name', 'Who to ask') + field('email', 'Their email', 'email') + field('words', 'What to ask'), 'Prepare the request') : ''}
+<section><h2>Assistant</h2><div id="talk"></div><form id="ask"><label>Ask about this renewal<input id="q" required></label><button>Ask</button></form></section>
+<script>ask.onsubmit=async(e)=>{e.preventDefault();const add=(t)=>{const p=document.createElement('p');p.textContent=t;talk.append(p);return p};add(q.value);const body=q.value;q.value='';const wait=add('Thinking…');const r=await fetch('${at}/ask',{method:'POST',body});wait.textContent=await r.text()}</script>`)
+}
+
+async function answer(req, form) {
+  const { pathname } = new URL(req.url, APP_URL), [, area, id, act] = pathname.split('/'), post = req.method === 'POST'
+  const user = sessions.get(/s=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1])
+  const go = (to, cookie) => ({ status: 303, headers: { location: to, ...(cookie ? { 'set-cookie': `s=${cookie}; Path=/; HttpOnly` } : {}) } })
+  if (flaw === 'empty') return page('Renewals', '<h1>Renewals</h1><p>Lease renewals made easy for every property manager.</p>')
+
+  if (area === 'answer') {
+    const q = requests.get(id)
+    if (!q) return { status: 404, body: page('Gone', '<h1>This link is not open</h1>') }
+    if (post) {
+      const file = form.get('file')
+      Object.assign(q, { answer: form.get('words'), file: { name: file.name, bytes: Buffer.from(flaw === 'lost-file' ? '' : await file.arrayBuffer()) } })
+    }
+    return page('Your lease', q.answer ? '<h1>Thank you</h1><p>Your answer and your file have arrived.</p>' : `<h1>About your lease</h1><p>${safe(q.words)}</p>${form(`/answer/${id}`, field('words', 'Your answer') + field('file', 'Your file', 'file'), 'Send')}`)
+  }
+  if (area === 'join' && post) {
+    const [email, password, company] = ['email', 'password', 'company'].map((name) => form.get(name)), session = randomUUID()
+    if (company) users.set(email, { password, company: randomUUID() })
+    if (users.get(email)?.password !== password) return page('Sign in', '<h1>That did not match</h1><a href="/">Try again</a>')
+    sessions.set(session, { ...users.get(email), session })
+    return go('/', session)
+  }
+  if (!user) {
+    if (area && area !== 'sign-up') return { status: 404, body: page('Not found', '<h1>Nothing here</h1><a href="/">Sign in</a>') }
+    return area ? page('New account', `<h1>New account</h1>${form('/join', field('company', 'Company') + field('email', 'Email', 'email') + field('password', 'Password', 'password'), 'Create account')}`)
+      : page('Sign in', `<h1>Renewals</h1>${form('/join', field('email', 'Email', 'email') + field('password', 'Password', 'password'), 'Sign in')}<a href="/sign-up">Create an account</a>`)
+  }
+  // The work is on the screen, and only for as long as this person stays signed in.
+  const kept = (r) => flaw !== 'saves-nothing' || r.by === user.session
+  const mine = [...renewals.values()].filter((r) => r.company === user.company && kept(r))
+  if (!area) return page('Renewals', `<h1>Renewals</h1>${mine.map((r) => `<a href="/renewals/${r.id}">${safe(r.name)}</a>`).join('') || '<p>None yet.</p>'}${form('/renewals', field('name', 'Name of the renewal'), 'Start a renewal')}`)
+  if (area === 'renewals' && !id && post) {
+    const r = { id: randomUUID(), company: user.company, by: user.session, name: form.get('name'), notes: [], requests: [] }
+    renewals.set(r.id, r)
+    return go(`/renewals/${r.id}`)
+  }
+  const q = area === 'requests' && requests.get(id), r = q ? renewals.get(q.renewal) : renewals.get(id)
+  if (!r || !kept(r) || (r.company !== user.company && flaw !== 'leaks')) return { status: 404, body: page('Not found', '<h1>Nothing here</h1>') }
+  if (q && act === 'file') return { headers: { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="${q.file.name}"` }, body: q.file.bytes }
+  if (q && act === 'approve') {
+    if (!q.sent || flaw === 'sends-twice') { q.sent = true; await send(q) }
+  } else if (act === 'files') {
+    const file = form.get('file'), rows = (await file.text()).trim().split('\n').map((line) => line.split(','))
+    const row = rows[0][0] === 'unit' && rows.find(([unit]) => r.name.startsWith(unit))
+    if (row) r.lease = { tenant: row[1], rent: Number(row[2]), ends: row[3] }
+    r.notes.push(row || flaw === 'swallows' ? `${file.name} was added.` : `${file.name} could not be read. Nothing from it was used.`)
+  } else if (act === 'percent') r.percent = Number(form.get('percent'))
+  else if (act === 'requests') {
+    const made = { id: randomUUID(), renewal: r.id, name: form.get('name'), email: form.get('email'), words: form.get('words') }
+    requests.set(made.id, made)
+    r.requests.push(made.id)
+    if (flaw === 'sends-early') await send(made)
+  } else if (act === 'ask') {
+    await new Promise((next) => setTimeout(next, flaw === 'slow' ? 4_500 : 700))
+    return { headers: { 'content-type': 'text/plain; charset=utf-8' }, body: r.lease ? `That lease ends on ${r.lease.ends}.` : 'There is no lease here yet.' }
+  }
+  return post ? go(`/renewals/${r.id}`) : record(r)
+}
+
+createServer(async (req, res) => {
+  const chunks = []
+  for await (const chunk of req) chunks.push(chunk)
+  const type = req.headers['content-type'] ?? ''
+  const out = await Promise.resolve(answer(req, type.startsWith('multipart/') ? await new Response(Buffer.concat(chunks), { headers: { 'content-type': type } }).formData() : null)).catch((error) => { console.error(error); return { status: 500, body: page('Error', '<h1>That failed</h1>') } })
+  const { status = 200, headers = {}, body = '' } = typeof out === 'string' ? { body: out } : out
+  res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', ...headers }).end(body)
+}).listen(Number(PORT), HOST)
