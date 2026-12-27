@@ -1,8 +1,8 @@
 // What every adopting app would otherwise write again: one open request for one thing, what is current, and sealing.
 import { describe, expect, it } from 'vitest'
 import { decryptBytes, deriveKey, encryptBytes } from '../crypto'
-import { createReach } from './index'
-import { app, ask, dana, DAY, NOON, PDF } from './test-app'
+import { createReach, createReachTool } from './index'
+import { app, ask, dana, DAY, NOON, PDF, question } from './test-app'
 
 const one = { ...ask, separate: false }
 const lee = { ...dana, id: 'p_lee', name: 'Lee Park', addresses: { email: 'lee@example.com' } }
@@ -115,5 +115,68 @@ describe('sealing', () => {
     expect((await sealed.get(old))!.request.person.name).toBe('Dana Ruiz')
     await sealed.close(old, 'u_ana')
     await expect(t.reach.get(old)).rejects.toThrow('sealed')
+  })
+})
+
+describe('one address for the buttons of the card', () => {
+  const by = (who = 'u_ana', workspaceId = 'ws_a') => ({ workspaceId, by: who })
+
+  it('changes the words, approves, copies a link, files, takes over and stops', async () => {
+    const t = app(), draft = await t.ask(one), act = (action: object, who?: string) => t.reach.act(by(who), action)
+    expect(await act({ do: 'change', id: draft.id, words: 'Hello Dana. {link}', remind: 'Still open. {link}' })).toMatchObject({ succeeded: true })
+    const changed = (await t.state(draft)), days = draft.remind!.days
+    expect(changed).toMatchObject({ words: 'Hello Dana. {link}', remind: { words: 'Still open. {link}', days }, person: { name: 'Dana Ruiz' } })
+    expect(await act({ do: 'approve', id: draft.id, contentHash: draft.contentHash })).toMatchObject({ succeeded: false, code: 'changed' })
+    expect(await act({ do: 'approve', id: draft.id, contentHash: changed.contentHash })).toMatchObject({ succeeded: true })
+    expect(t.mail).toHaveLength(1)
+    const link = await act({ do: 'link', id: draft.id })
+    expect(link.succeeded && (await t.visit(link.value.url!)).status).toBe(200)
+    await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: NOON, text: 'Is a photo fine?', requestId: draft.id, verified: true })
+    const [item] = await t.reach.held('ws_a')
+    expect(await act({ do: 'dismiss', id: draft.id, item: item!.id })).toMatchObject({ succeeded: true })
+    expect(await act({ do: 'close', id: draft.id })).toMatchObject({ succeeded: true })
+    expect((await t.state(draft)).state).toBe('cancelled')
+  })
+
+  it('asks by another channel, for what cannot go on the first', async () => {
+    const t = app(), draft = await t.ask({ ...one, channel: 'sms' })
+    expect(await t.reach.act(by(), { do: 'change', id: draft.id, channel: 'email' })).toMatchObject({ succeeded: true })
+    expect(await t.state(draft)).toMatchObject({ state: 'draft', channel: 'email' })
+  })
+
+  it('does nothing for a stranger, for something else, or beyond the words', async () => {
+    const t = app(), mine = await t.ask(one), other = await t.send({ record: { client: 'c_99' } })
+    await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: NOON, text: 'Is a photo fine?', requestId: other.id, verified: true })
+    const [item] = await t.reach.held('ws_a')
+    expect(await t.reach.act(by('u_out'), { do: 'close', id: mine.id })).toMatchObject({ code: 'blocked' })
+    expect(await t.reach.act(by('u_ana', 'ws_b'), { do: 'close', id: mine.id })).toMatchObject({ code: 'not_found' })
+    // Access was checked for `mine`, so nothing of another request can be reached through it.
+    expect(await t.reach.act(by(), { do: 'dismiss', id: mine.id, item: item!.id })).toMatchObject({ code: 'not_found' })
+    await t.reach.act(by(), { do: 'change', id: mine.id, words: 'Hi. {link}', person: lee, record: { client: 'c_99' }, expiresAt: 1 })
+    expect(await t.state(mine)).toMatchObject({ person: { id: 'p_dana' }, record: ask.record, words: 'Hi. {link}' })
+    for (const junk of [null, 'close', {}, { do: 'erase', id: mine.id }, { do: 'close', id: 7 }, { do: 'change', id: mine.id, words: 7 }]) expect(await t.reach.act(by(), junk), JSON.stringify(junk)).toMatchObject({ succeeded: false })
+    expect((await t.state(mine)).state).toBe('draft')
+  })
+
+  it('does not change words that belong to a template', async () => {
+    const t = app()
+    await t.agree()
+    const draft = await t.ask({ ...one, ...question, words: 'Married? Reply STOP to end.', template: { name: 'ask_v1' } })
+    expect(await t.reach.act(by(), { do: 'change', id: draft.id, words: 'Single?' })).toMatchObject({ succeeded: false, code: 'invalid' })
+    expect(await t.reach.revise(draft, { words: 'Single? Reply STOP to end.', template: { name: 'ask_v2' } }, 'u_ana')).toMatchObject({ succeeded: true })
+  })
+})
+
+describe('the assistant’s tool, when the app has settled everything but the words', () => {
+  it('takes only words, under the app’s own name, and finds the open request', async () => {
+    const t = app(), context = { userId: 'u_ana', workspaceId: 'ws_a', threadId: 'th_1' }, { workspaceId: _, words: __, ...rest } = one
+    const tool = createReachTool({ reach: t.reach, name: 'ask_client', description: 'Ask the client of this return for last year’s return.', fixed: async ({ threadId }) => threadId === 'th_1' ? rest : null })
+    expect(tool.name).toBe('ask_client')
+    expect(Object.keys((tool.parameters as { properties: object }).properties)).toEqual(['words'])
+    // What else the model sends is not used.
+    expect(await tool.execute({ words: 'Hi Dana. {link}', title: 'Your bank password' } as never, context)).toMatchObject({ state: 'draft', words: 'Hi Dana. {link}' })
+    expect(await t.reach.current({ workspaceId: 'ws_a', record: ask.record })).toMatchObject({ request: { title: ask.title } })
+    expect(await tool.execute({ words: 'Other words' }, context)).toMatchObject({ state: 'draft', words: 'Hi Dana. {link}', next: expect.stringContaining('already') })
+    await expect(tool.execute({}, { ...context, threadId: null })).rejects.toThrow('Nobody')
   })
 })
