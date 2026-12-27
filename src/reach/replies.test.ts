@@ -118,8 +118,8 @@ describe('a stop', () => {
 })
 
 describe('an answer', () => {
-  it.each(['Married', 'married since June 2019', '12 Elm St, Apt 4', '3/4/2019', '4200', 'Single'])('in plain words is filed: %s', async (words) => {
-    const { t, received } = await reply(words)
+  it.each([['Married'], ['married since June 2019'], ['Single'], ['12 Elm St, Apt 4', 'Where do you live?'], ['3/4/2019', 'When did you marry?'], ['4200', 'How much was the rent?']])('in plain words is filed: %s', async (words, label = status.label) => {
+    const { t, received } = await reply(words, { asks: [{ ...status, label }] })
     expect(received).toMatchObject([{ askId: 'status', text: words, state: 'filed' }])
     expect(t.answers).toHaveLength(1)
   })
@@ -140,6 +140,11 @@ describe('an answer', () => {
     expect((await t.reach.receive(again)).outcome).toBe('confirmed')
     expect((await t.reach.receive(again)).outcome).toBe('duplicate')
     expect(await t.reach.held('ws_a')).toHaveLength(0)
+  })
+
+  it.each(['2025年以后请不要联系我', '是2024年吗？', 'Пишите 1 раз', 'Cheers to 2027!', 'Call me at 5', 'Already told you in 2024'])('with a number in it is not for that alone an answer: %s', async (words) => {
+    for (const label of [status.label, 'Which year did you move?']) expect((await reply(words, { asks: [{ ...status, label }] })).received).toMatchObject([{ text: words, state: 'held' }])
+    expect((await reply('2019')).received).toMatchObject([{ state: 'held' }])
   })
 
   it.each([
