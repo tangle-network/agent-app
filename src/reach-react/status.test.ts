@@ -15,7 +15,7 @@ describe('where a request stands', () => {
     await look()
     await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: t.time.now, text: 'Is a photo fine?', requestId: draft.id, verified: true })
     await look()
-    await t.reach.dismiss((await t.reach.held('ws_a'))[0]!, 'u_ana')
+    await t.reach.dismiss((await t.held())[0]!, 'u_ana')
     await t.reach.revise(draft, { words: 'Again. {link}' }, 'u_ana')
     await look()
     t.time.now += 20 * DAY

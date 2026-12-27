@@ -154,7 +154,7 @@ describe('reminders', () => {
     await t.send()
     const { html } = await t.submit(t.url(), { note: 'I never filed one' })
     expect(html).toContain('Saved. Harbor Tax has it.')
-    expect(await t.reach.held('ws_a')).toMatchObject([{ text: 'I never filed one', reason: 'It does not answer what was asked.' }])
+    expect(await t.held()).toMatchObject([{ text: 'I never filed one', reason: 'It does not answer what was asked.' }])
     t.time.now += 8 * DAY
     await t.reach.tick()
     expect(t.mail).toHaveLength(1)
@@ -231,7 +231,7 @@ describe('the rules proven in the live app', () => {
     await t.reach.tick()
     expect(t.texts).toHaveLength(1)
     await t.agree()
-    expect((await t.reach.approve(again, { contentHash: again.contentHash, by: 'u_ana', read: (await t.reach.held('ws_a')).map((item) => item.id) })).succeeded).toBe(true)
+    expect((await t.reach.approve(again, { contentHash: again.contentHash, by: 'u_ana', read: (await t.held()).map((item) => item.id) })).succeeded).toBe(true)
   })
 
   it('5. a number that moved to someone else keeps nothing the last holder said', async () => {
@@ -253,13 +253,13 @@ describe('the rules proven in the live app', () => {
     }
     expect(t.answers).toHaveLength(0)
     expect(await t.state(request)).toMatchObject({ state: 'sent', remindAt: expect.any(Number) })
-    const held = await t.reach.held('ws_a')
+    const held = await t.held()
     expect(new Set(held.map((item) => item.reason))).toEqual(new Set(['The sender’s address could not be verified.', 'It came from another address.']))
     expect(await t.reach.file(held.find((item) => item.file)!, 'u_ben')).toMatchObject({ succeeded: true })
     expect(t.answers).toMatchObject([{ received: [{ file: { name: 'a.pdf' } }] }])
 
     // Their words may ask for no more messages, so nothing goes there until someone has read them.
-    for (const item of await t.reach.held('ws_a')) await t.reach.dismiss(item, 'u_ben')
+    for (const item of await t.held()) await t.reach.dismiss(item, 'u_ben')
     const honest = await t.send()
     expect((await t.reach.receive(text('Dana Ruiz <Dana@example.com>', 'Attached\n\nOn Tue, Harbor Tax wrote:\n> stop', { ...mail, requestId: honest.id, verified: true }))).outcome).toBe('filed')
   })
@@ -347,7 +347,7 @@ describe('replies', () => {
     const t = app(), request = await t.send()
     const receipt = await t.reach.receive(text('dana@example.com', '', { channel: 'email', requestId: request.id, verified: true, files: [{ name: 'return.pdf', bytes: new Uint8Array() }] }))
     expect(receipt).toMatchObject({ outcome: 'held', refused: [{ name: 'return.pdf' }] })
-    expect((await t.reach.held(request.workspaceId)).map((item) => item.text)).toEqual(['return.pdf: The file is empty.'])
+    expect((await t.held()).map((item) => item.text)).toEqual(['return.pdf: The file is empty.'])
     expect(t.files.size).toBe(0)
   })
 
@@ -406,7 +406,7 @@ describe('files', () => {
     verdict = 'unavailable'
     await t.submit(t.url(), { 'ask-return': ['b.pdf', PDF] })
     expect((await t.state(request)).state).toBe('opened')
-    const held = await t.reach.held('ws_a'), waiting = held.find((item) => item.file!.name === 'b.pdf')!
+    const held = await t.held(), waiting = held.find((item) => item.file!.name === 'b.pdf')!
     expect(await t.reach.file(waiting, 'u_ana')).toMatchObject({ code: 'blocked' })
     verdict = 'clean'
     expect(await t.reach.file(waiting, 'u_ana')).toMatchObject({ succeeded: true })

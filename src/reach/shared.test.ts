@@ -125,7 +125,7 @@ describe('one address for the buttons of the card', () => {
     const link = await act({ do: 'link', id: draft.id })
     expect(link.succeeded && (await t.visit(link.value.url!)).status).toBe(200)
     await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: NOON, text: 'Is a photo fine?', requestId: draft.id, verified: true })
-    const [item] = await t.reach.held('ws_a')
+    const [item] = await t.held()
     expect(await act({ do: 'dismiss', id: draft.id, item: item!.id })).toMatchObject({ succeeded: true })
     expect(await act({ do: 'close', id: draft.id })).toMatchObject({ succeeded: true })
     expect((await t.state(draft)).state).toBe('cancelled')
@@ -140,7 +140,7 @@ describe('one address for the buttons of the card', () => {
   it('does nothing for a stranger, for something else, or beyond the words', async () => {
     const t = app(), mine = await t.ask(one), other = await t.send({ person: lee, record: { client: 'c_99' } })
     await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'lee@example.com', at: NOON, text: 'Is a photo fine?', requestId: other.id, verified: true })
-    const [item] = await t.reach.held('ws_a')
+    const [item] = await t.held()
     expect(await t.reach.act(by('u_out'), { do: 'close', id: mine.id })).toMatchObject({ code: 'blocked' })
     expect(await t.reach.act(by('u_ana', 'ws_b'), { do: 'close', id: mine.id })).toMatchObject({ code: 'not_found' })
     // Access was checked for `mine`, so nothing someone else wrote can be reached through it.

@@ -109,7 +109,7 @@ describe('a stop', () => {
     }
     await t.reach.approve(draft, { contentHash: draft.contentHash, by: 'u_ana' })
     expect(late).toBe(true)
-    expect(await t.reach.held('ws_a')).toMatchObject([{ requestId: null }])
+    expect(await t.held()).toMatchObject([{ requestId: null }])
     expect(t.texts).toHaveLength(0)
   })
 
@@ -125,7 +125,7 @@ describe('a stop', () => {
     const t = app()
     await t.send({ asks: [status], remind: { days: [3] } })
     await t.submit(t.url(), { note: 'Please leave me alone' })
-    expect(await t.reach.held('ws_a')).toMatchObject([{ mayStop: true, pauses: [{ channel: 'email', address: 'dana@example.com' }] }])
+    expect(await t.held()).toMatchObject([{ mayStop: true, pauses: [{ channel: 'email', address: 'dana@example.com' }] }])
   })
 })
 
@@ -155,7 +155,7 @@ describe('an answer', () => {
     const again = text(PHONE, 'Yes')
     expect((await t.reach.receive(again)).outcome).toBe('confirmed')
     expect((await t.reach.receive(again)).outcome).toBe('duplicate')
-    expect(await t.reach.held('ws_a')).toHaveLength(0)
+    expect(await t.held()).toHaveLength(0)
   })
 
   it.each([['Married to the sea', status.label], ['Single file please', status.label], ['Married 😂', status.label], ['Single and married', status.label], ['Rent is late', 'Do you own or rent?'], ['Both, own and rent', 'Do you own or rent?'], ['Hasta mañana', '¿Mañana o tarde?'], ['Elm St is closed', 'Where do you live?']])('that names what was offered but says something else is held: %s', async (words, label) => {
@@ -222,7 +222,7 @@ describe('an email', () => {
       await t.reach.receive({ ...text('dana@example.com', `Is this it ${form}\nMarried?`, { channel: 'email', requestId: request.id, verified: true }), at: NOON + index })
       const kept = JSON.stringify(t.sqlite.prepare('SELECT * FROM reach_received').all())
       for (const part of [secret, secret.slice(0, 12), secret.slice(-12), btoa(url).slice(20, 60)]) expect(kept, form).not.toContain(part)
-      expect((await t.reach.held('ws_a'))[0]!.text).toMatch(/Married\?$/)
+      expect((await t.held())[0]!.text).toMatch(/Married\?$/)
     }
   })
 
@@ -281,7 +281,7 @@ describe('approving the next message', () => {
     expect(await approve(await ids())).toMatchObject({ succeeded: true })
     expect(t.texts).toHaveLength(2)
     expect((await t.reach.get(request))!.received.filter((item) => item.by)).toMatchObject([{ state: 'dismissed', by: 'u_ana', text: 'It is complicated' }, { state: 'dismissed', by: 'u_ana' }])
-    expect(await t.reach.held('ws_a')).toHaveLength(0)
+    expect(await t.held()).toHaveLength(0)
   })
 
   it('settles words that can still be filed afterwards, once', async () => {
@@ -321,14 +321,14 @@ describe('approving the next message', () => {
     for (const read of [undefined, [], shown]) expect(await approve(read)).toMatchObject({ succeeded: false, code: 'changed' })
     expect(t.texts).toHaveLength(1)
     expect((await look()).unread).toHaveLength(2)
-    expect(await t.reach.held('ws_a')).toHaveLength(2)
+    expect(await t.held()).toHaveLength(2)
     expect(await approve(await ids())).toMatchObject({ succeeded: true })
   })
 
   it('never settles words that may be a stop, whatever the browser sends', async () => {
     const { t, request, approve, ids } = await answered('It is complicated', 'I have had enough of this'), read = await ids()
     expect(await approve(read)).toMatchObject({ succeeded: false, code: 'blocked' })
-    expect(await t.reach.held('ws_a')).toHaveLength(2)
+    expect(await t.held()).toHaveLength(2)
     expect(await t.reach.act(by, { do: 'dismiss', id: request.id, item: read[1]! })).toMatchObject({ succeeded: true })
     expect(await approve([read[0]!])).toMatchObject({ succeeded: true })
     expect(t.texts).toHaveLength(2)
@@ -359,7 +359,7 @@ describe('approving the next message', () => {
       const current = (await t.reach.current({ workspaceId: 'ws_a', record: request!.record, by: 'u_ana' }))!, item = current.unread![0]!.id
       const done = await t.reach.act(by, press === 'file' ? { do: 'file', id: request!.id, item, askId: 'status' } : press === 'dismiss' ? { do: 'dismiss', id: request!.id, item } : { do: 'approve', id: request!.id, contentHash: current.request.change!.contentHash, read: [item] })
       expect(done, press).toMatchObject({ succeeded: true })
-      expect(await t.reach.held('ws_a')).toHaveLength(0)
+      expect(await t.held()).toHaveLength(0)
       if (press === 'file') expect(t.answers).toMatchObject([{ request: { id: request!.id }, received: [{ text: 'Married' }] }])
     }
   })

@@ -3,7 +3,7 @@ import { sqliteD1 } from '../../tests/launch-invariants/sqlite-d1'
 import { createR2ObjectStore, type R2LikeBucket } from '../object-store'
 import {
   createEmailSender, createReach, createReachPage, REACH_D1_SCHEMA_SQL,
-  type InboundReach, type NewReach, type ReachEvent, type ReachMailClient, type ReachMessage, type ReachNotice, type ReachOptions, type ReachOutcome, type ReachReceived, type ReachRequest,
+  type InboundReach, type NewReach, type ReachBefore, type ReachEvent, type ReachMailClient, type ReachMessage, type ReachNotice, type ReachOptions, type ReachOutcome, type ReachReceived, type ReachRequest,
 } from './index'
 
 export const HOUR = 3_600_000
@@ -73,9 +73,11 @@ export function app(options: Partial<ReachOptions> = {}) {
     },
     /** Dana's own yes, and the text that proves it is that phone. */
     async agree(workspaceId = 'ws_a', personId = 'p_dana', channel: 'sms' | 'whatsapp' = 'sms') {
-      await reach.allow({ workspaceId, personId, channel, address: '+12025550142', wording: 'Harbor Tax may text me about my return.', source: 'form 7' })
+      await reach.allow({ workspaceId, personId, channel, address: '+12025550142', wording: 'Harbor Tax may text me about my return.', source: 'form 7', at: time.now })
       await reach.receive({ externalId: `yes-${crypto.randomUUID()}`, workspaceId, channel, from: '+12025550142', at: time.now, text: 'Yes' })
     },
+    /** Everything that waits, as someone who may see all of it. */
+    held: async (page?: { limit?: number; before?: ReachBefore }) => (await reach.held({ workspaceId: 'ws_a', by: 'u_ana' }, page)).map(({ item }) => item),
     state: async (request: ReachRequest) => (await reach.get(request))!.request,
     url: () => mail.at(-1)![0].text.match(/https:\/\/app\.example\/r\/[\w-]+/)![0],
     /** Presses Send on the page, as a browser would. */

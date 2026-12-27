@@ -103,7 +103,7 @@ describe('ReachCard', () => {
   it('files words that were already settled as read', async () => {
     const t = app(), request = await t.send({ asks: [{ id: 'when', kind: 'text', label: 'When can you come?' }] })
     await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: t.time.now, text: 'Any morning', requestId: request.id, verified: true })
-    await t.reach.dismiss((await t.reach.held('ws_a'))[0]!, 'u_ana')
+    await t.reach.dismiss((await t.held())[0]!, 'u_ana')
     const card = await mount(t)
     expect(card.text()).toContain('Any morning')
     expect(screen.queryByRole('button', { name: 'Not an answer' })).toBeNull()
