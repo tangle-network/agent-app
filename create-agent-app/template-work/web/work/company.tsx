@@ -46,7 +46,7 @@ export function CompanyPage({ title, view, action, children }: {
   if (open) localStorage.setItem(LAST, open.id)
   return (
     <main className="mx-auto w-full max-w-3xl pb-10">
-      <div className="px-4 pt-6 sm:px-5"><PageHeader title={title} titleAs="h1" actions={open && action?.(open)} /></div>
+      <div className="px-4 pt-6 sm:px-5"><PageHeader level={2} titleAs="h1" title={title} actions={open && action?.(open)} /></div>
       {list.length > 1 && <nav aria-label="Companies" className="flex flex-wrap gap-2 px-4 py-2 sm:px-5">
         {list.map((company) => <Button key={company.id} type="button" size="sm" variant={company.id === open?.id ? 'outline' : 'ghost'} aria-current={company.id === open?.id ? 'true' : undefined} onClick={() => go(company)}>{company.name}</Button>)}
       </nav>}
