@@ -1,7 +1,7 @@
 // Faults that reviewers reproduced against the first version, one group for each cause.
 import { describe, expect, it } from 'vitest'
 import { signObjectUrl } from '../object-store'
-import { asksToStop, createLineSender, type InboundReach, type ReachAsk, type ReachChannel, type ReachLine, type ReachOutcome } from './index'
+import { asksToStop, createLineSender, isAutomaticMail, reachReport, type InboundReach, type ReachAsk, type ReachChannel, type ReachLine, type ReachOutcome } from './index'
 import { app, ask, dana, DAY, HOUR, NOON, PDF, PNG, question, text } from './test-app'
 
 const PHONE = '+12025550142'
@@ -80,6 +80,42 @@ describe('1. stop must stop', () => {
     await t.reach.receive(text(PHONE, 'STOP'))
     expect(t.notices.map((notice) => notice.why)).toContain('stopped')
   })
+
+  it('stops a message that was about to leave', async () => {
+    const t = app()
+    await t.agree()
+    await t.send({ ...question, notBefore: NOON + HOUR })
+    t.time.now += HOUR
+    // The stop is saved after the send looked, and before it claimed the message.
+    const batch = t.d1.batch.bind(t.d1)
+    t.d1.batch = async (statements) => { t.d1.batch = batch; await t.reach.stop({ workspaceId: 'ws_a', channel: 'sms', address: PHONE, source: 'desk' }); return batch(statements) }
+    await t.reach.tick()
+    expect(t.texts).toHaveLength(0)
+  })
+
+  it('is told to the phone line too, again when the line does not answer', async () => {
+    const told: string[] = []
+    const t = app({ senders: { sms: { send: async () => ({ state: 'sent', providerId: 'x' }), stop: async (address) => { told.push(address); if (told.length === 1) throw new Error('line is down') } } } })
+    await t.agree()
+    await t.send(question)
+    await t.reach.receive(text(PHONE, 'STOP'))
+    t.time.now += HOUR
+    await t.reach.tick()
+    expect(told).toEqual([PHONE, PHONE])
+    expect(t.notices).toMatchObject([{ why: 'stopped', stop: { channel: 'sms', address: PHONE } }])
+  })
+
+  it('keeps what else they wrote for a person', async () => {
+    const t = app(), request = await t.send({ asks: [status] })
+    expect((await t.reach.receive(mail(request.id, 'Stop\n\nI already gave all of this to your office in March.'))).outcome).toBe('held')
+    expect(await cannotReach(t, 'email')).toContain('asked for no more messages')
+    expect((await t.reach.held('ws_a'))[0]!.text).toContain('office in March')
+  })
+
+  it('cannot hide in the options of a choice', async () => {
+    const t = app()
+    expect(await t.reach.draft({ ...ask, asks: [{ id: 'visit', kind: 'choice', label: 'The visit?', options: ['Keep it', 'Cancel'] }] }, 'u_ana')).toMatchObject({ succeeded: false, error: expect.stringContaining('“Cancel”') })
+  })
 })
 
 describe('2. an answer is never thrown away', () => {
@@ -145,6 +181,23 @@ describe('2. an answer is never thrown away', () => {
     const [held] = await t.reach.held('ws_a')
     expect(await t.reach.file(held!, 'u_ana', { askId: 'status' })).toMatchObject({ succeeded: true })
   })
+
+  it('a reply to the message of a replaced request goes to the one that took its place', async () => {
+    const t = app(), old = await t.send({ asks: [status] }), next = await t.replace(old, { words: 'Again: {link}' })
+    expect(await t.reach.receive(mail(old.id, 'Married'))).toMatchObject({ outcome: 'filed', request: { id: next.id } })
+  })
+
+  it('a reply after the end stays with its request, and what it quotes does not keep the private link', async () => {
+    const t = app(), request = await t.send({ asks: [status] }), url = t.url()
+    t.time.now += 15 * DAY
+    await t.reach.tick()
+    await t.reach.receive(mail(request.id, `See below\n> ${url}\nMarried`, { at: t.time.now }))
+    const [item] = await t.reach.held('ws_a')
+    expect(item).toMatchObject({ requestId: request.id, reason: 'It came after this request had ended.' })
+    expect(item!.text).not.toContain(url.split('/').at(-1)!)
+    expect(await t.reach.file(item!, 'u_ana', { text: 'Married' })).toMatchObject({ succeeded: true })
+    expect(t.answers).toMatchObject([{ request: { complete: true }, received: [{ text: 'Married' }] }])
+  })
 })
 
 describe('3. not every reply is an answer', () => {
@@ -168,7 +221,7 @@ describe('3. not every reply is an answer', () => {
 
   it('an automatic reply closes nothing and does not quiet the reminders', async () => {
     const t = app(), request = await t.send({ asks: [status], remind: { days: [3] } })
-    await t.reach.receive(mail(request.id, 'I am out of the office until Monday.', { automatic: true } as Partial<InboundReach>))
+    await t.reach.receive(mail(request.id, 'I am out of the office until Monday.', { automatic: true }))
     expect(t.answers).toHaveLength(0)
     t.time.now += 4 * DAY
     await t.reach.tick()
@@ -180,6 +233,25 @@ describe('3. not every reply is an answer', () => {
     await t.reach.receive(mail(request.id, 'I will send it tonight', { files: [logo] }))
     expect(t.answers).toHaveLength(0)
     expect((await t.submit(t.url(), { 'ask-return': ['a.pdf', PDF] })).html).toContain('Done, thank you')
+  })
+
+  it('a signature picture alone waits for a person, and a real photo in the message still answers', async () => {
+    const t = app(), request = await t.send()
+    await t.reach.receive(mail(request.id, '', { files: [{ name: 'image001.png', bytes: PNG, inline: true }] }))
+    expect(t.answers).toHaveLength(0)
+    expect((await t.reach.held('ws_a'))[0]!.reason).toContain('signature')
+    const photo = new Uint8Array(30_000)
+    photo.set(PNG)
+    expect((await t.reach.receive(mail(request.id, 'Here it is', { files: [{ name: 'IMG_1.png', bytes: photo, inline: true }] }))).outcome).toBe('filed')
+  })
+
+  it('knows a machine by its headers, and tells nobody about it', async () => {
+    for (const headers of [{ 'Auto-Submitted': 'auto-replied' }, { 'X-Autoreply': 'yes' }, { 'Return-Path': '<>' }] as Record<string, string>[]) expect(isAutomaticMail(headers), JSON.stringify(headers)).toBe(true)
+    for (const headers of [{ 'Auto-Submitted': 'no' }, { Precedence: 'list' }, {}] as Record<string, string>[]) expect(isAutomaticMail(headers), JSON.stringify(headers)).toBe(false)
+    const t = app(), request = await t.send({ asks: [status] })
+    expect((await t.reach.receive(mail(request.id, 'Out until Monday.', { automatic: true }))).outcome).toBe('automatic')
+    expect(t.notices).toHaveLength(0)
+    expect((await t.reach.get(request))!.received).toMatchObject([{ state: 'dismissed', text: 'Out until Monday.' }])
   })
 })
 
@@ -218,6 +290,54 @@ describe('4. half an answer reaches the app', () => {
     await t.reach.tick()
     expect(t.mail).toHaveLength(1)
   })
+
+  it('“I don’t have this” on the page ends the wait and hands over the rest', async () => {
+    const t = app()
+    await t.send(two)
+    const { html } = await t.submit(t.url(), { 'ask-status': 'Married', 'none-return': '1' })
+    expect(html).toContain('knows you do not have the rest')
+    expect(t.answers).toMatchObject([{ request: { complete: false } }])
+    expect(t.answers[0]!.received).toMatchObject([{ askId: 'return', declined: true }, { askId: 'status', text: 'Married' }])
+  })
+
+  it('a person can take what there is, and closing hands it over too', async () => {
+    const t = app()
+    for (const end of ['accept', 'close'] as const) {
+      const request = await t.send(two)
+      expect(await t.reach.accept(request, 'u_ben')).toMatchObject({ succeeded: false })
+      await t.submit(t.url(), { 'ask-status': 'Married' })
+      expect(await t.reach[end](request, 'u_ben')).toMatchObject({ succeeded: true })
+      expect(t.answers.at(-1), end).toMatchObject({ request: { id: request.id, complete: false }, received: [{ text: 'Married' }] })
+      expect((await t.state(request)).state).toBe('done')
+    }
+  })
+
+  it('a request that ran out can be asked again for the rest', async () => {
+    const t = app(), request = await t.send(two)
+    await t.submit(t.url(), { 'ask-status': 'Married' })
+    t.time.now += 15 * DAY
+    await t.reach.tick()
+    const next = await t.replace(request, { words: 'Still need it: {link}' })
+    await t.submit(t.url(), { 'ask-return': ['a.pdf', PDF] })
+    expect(t.answers.at(-1)).toMatchObject({ request: { id: next.id, complete: true } })
+    expect(t.answers.at(-1)!.received.map((item) => item.askId).sort()).toEqual(['return', 'status'])
+  })
+
+  it('an answer to a question that was changed is for a person to place', async () => {
+    const t = app(), request = await t.send(two)
+    await t.submit(t.url(), { 'ask-status': 'Married' })
+    const next = await t.replace(request, { asks: [{ ...status, label: 'Were you married all year?' }, ask.asks[0]!] })
+    expect(await t.reach.held('ws_a')).toMatchObject([{ requestId: next.id, text: 'Married', reason: 'It answered this before the question was changed.' }])
+    expect((await t.state(next)).answered).toEqual([])
+  })
+
+  it('asking someone else hands over what the first person gave, as theirs', async () => {
+    const t = app(), request = await t.send(two)
+    await t.submit(t.url(), { 'ask-status': 'Married' })
+    const next = await t.replace(request, { person: { ...dana, id: 'p_lee', name: 'Lee Park', addresses: { email: 'lee@example.com' } } })
+    expect(t.answers).toMatchObject([{ request: { id: request.id, complete: false, person: { id: 'p_dana' } } }])
+    expect((await t.reach.get(next))!.received).toHaveLength(0)
+  })
 })
 
 describe('5. a person is told about everything that waits for them', () => {
@@ -247,6 +367,42 @@ describe('5. a person is told about everything that waits for them', () => {
     expect(calls).toBeLessThan(8)
     expect(whys(t)).toEqual(['stuck'])
     expect((await t.state(request)).state).toBe('answered')
+  })
+
+  it('a dismissed item is gone from the list, and reminders go on', async () => {
+    const t = app()
+    await t.send({ remind: { days: [3] } })
+    await t.submit(t.url(), { note: 'Which year?' })
+    const [item] = await t.reach.held('ws_a')
+    expect(await t.reach.dismiss(item!, 'u_ben')).toMatchObject({ succeeded: true })
+    expect(await t.reach.dismiss(item!, 'u_ben')).toMatchObject({ succeeded: false, code: 'closed' })
+    expect(await t.reach.held('ws_a')).toHaveLength(0)
+    t.time.now += 3 * DAY
+    await t.reach.tick()
+    expect(t.mail).toHaveLength(2)
+    await t.reach.receive(text('+15550001111', 'thanks'))
+    const [stray] = await t.reach.held('ws_a')
+    expect(await t.reach.dismiss(stray!, 'u_ben')).toMatchObject({ succeeded: true })
+    expect(await t.reach.held('ws_a')).toHaveLength(0)
+  })
+
+  it('a notice that fails is tried again, then reported and left', async () => {
+    let tries = 0
+    const errors: string[] = [], t = app({ notify: async () => { tries++; throw new Error('chat is down') } })
+    await t.send()
+    await t.submit(t.url(), { note: 'Which year?' })
+    for (let hour = 0; hour < 24 * 10; hour++) { t.time.now += HOUR; errors.push(...(await t.reach.tick()).errors) }
+    expect(tries).toBe(6)
+    expect(errors.at(-1)).toContain('given up')
+  })
+
+  it('what got stuck can be started again', async () => {
+    let down = true
+    const t = app({ onAnswer: async () => { if (down) throw new Error('drive is down') } }), request = await t.send()
+    await t.submit(t.url(), { 'ask-return': ['a.pdf', PDF] })
+    for (let day = 0; day < 9; day++) { t.time.now += DAY; await t.reach.tick() }
+    down = false
+    expect(await t.reach.takeOver(request, 'u_ben')).toMatchObject({ succeeded: true, value: { state: 'done', filer: 'u_ben' } })
   })
 })
 
@@ -292,6 +448,47 @@ describe('6. each message has its own outcome', () => {
     const t = app({ senders: { sms: createLineSender({ lines, lineId: 'line_1', member: async () => 'member_1' }) } })
     await t.agree()
     expect((await t.send(question)).state).toBe(state)
+  })
+
+  it('a report that comes before the sender returns is kept, by key and without a company', async () => {
+    const t = app({ senders: { sms: { send: async ({ key, request }) => {
+      expect(await t.reach.settle({ id: request.id }, { key, state: 'delivered' })).toMatchObject({ succeeded: true })
+      return { state: 'sent', providerId: 'late' }
+    } } } })
+    await t.agree()
+    expect((await t.send(question))).toMatchObject({ state: 'delivered', messages: [{ state: 'delivered', providerId: 'late' }] })
+  })
+
+  it('a person who does not say which of two messages failed is asked to', async () => {
+    const t = app()
+    await t.agree()
+    const request = await t.send({ ...question, remind: { days: [3] } })
+    t.time.now += 3 * DAY
+    await t.reach.tick()
+    expect(await t.reach.settle(request, { state: 'failed' }, 'u_ana')).toMatchObject({ succeeded: false, code: 'invalid' })
+    expect(await t.reach.settle(request, { state: 'failed', key: `${request.id}:first` }, 'u_ana')).toMatchObject({ succeeded: true, value: { state: 'sent' } })
+  })
+
+  it('opening the page settles an unknown result, so reminders go on', async () => {
+    const t = app({ senders: { email: { send: async ({ url, reminder }) => { urls.push(url); if (!reminder) throw new Error('socket closed'); return { state: 'sent', providerId: 'r' } } } } }), urls: string[] = []
+    const request = await t.send({ remind: { days: [3] } })
+    expect(request).toMatchObject({ state: 'uncertain', remindAt: null })
+    await t.visit(urls[0]!)
+    t.time.now += 3 * DAY
+    await t.reach.tick()
+    expect(urls).toHaveLength(2)
+  })
+
+  it('an approved template travels with its words and the link', async () => {
+    const sent: unknown[] = [], receipt = { message: { id: 'hub_1', status: 'replied' } }
+    const lines: ReachLine = { send: async (_line, input) => { sent.push(input); return receipt }, sentMessage: async () => receipt }
+    const t = app({ senders: { whatsapp: createLineSender({ lines, lineId: 'line_1', member: async () => 'member_1' }) } })
+    await t.agree('ws_a', 'p_dana', 'whatsapp')
+    const template = { name: 'ask_v1', language: 'en', parameters: [{ name: 'link', value: '{link}' }] }, request = await t.send({ ...question, channel: 'whatsapp', words: 'We need one thing: {link}', template })
+    expect(sent).toMatchObject([{ template: { name: 'ask_v1', parameters: [{ value: expect.stringContaining('https://app.example/r/') }] } }])
+    t.sqlite.prepare(`UPDATE reach_request SET record = json_set(record, '$.template.name', 'other', '$.state', 'approved', '$.retryAt', 1), next_at = 1 WHERE id = ?`).run(request.id)
+    await t.reach.tick()
+    expect(sent).toHaveLength(1)
   })
 })
 
@@ -343,6 +540,42 @@ describe('7. a link lives as long as its request', () => {
     expect(next.value.request.id === request.id).toBe(false)
     expect((await t.reach.get(next.value.request))!.received).toHaveLength(0)
   })
+
+  it('a replacement that fails leaves the old request as it was', async () => {
+    const t = app()
+    await t.agree()
+    const old = await t.send({ remind: { days: [3] } }), url = t.url()
+    t.outcome.next = () => ({ state: 'failed', reason: 'no such number' })
+    const next = await t.replace(old, { channel: 'sms' })
+    expect(next.state).toBe('failed')
+    expect((await t.visit(url)).status).toBe(200)
+    t.time.now += 3 * DAY
+    await t.reach.tick()
+    expect(t.mail).toHaveLength(2)
+    // And another change can still win.
+    expect((await t.replace(old, { words: 'Again: {link}' })).state).toBe('sent')
+  })
+
+  it('a replacement nobody can be sure of closes the old one once it is opened', async () => {
+    const t = app()
+    await t.agree()
+    t.outcome.next = () => { throw new Error('socket closed') }
+    const old = await t.send(), url = t.url(), next = await t.replace(old, { channel: 'sms' })
+    expect(next.state).toBe('uncertain')
+    expect((await t.visit(url)).status).toBe(200)
+    await t.visit(t.texts[0]!.url)
+    expect((await t.visit(url)).status).toBe(410)
+    expect(await (await t.visit(url)).text()).toContain('replaced this link')
+  })
+
+  it('a waiting request that is replaced does not go out as well', async () => {
+    const t = app(), old = await t.send({ notBefore: NOON + DAY })
+    await t.reach.link(old)
+    await t.replace(old, { words: 'Now: {link}' })
+    t.time.now += 2 * DAY
+    await t.reach.tick()
+    expect(t.mail.map(([message]) => message.text.includes('Now:'))).toEqual([true])
+  })
 })
 
 describe('8. settings are checked at the start', () => {
@@ -356,10 +589,41 @@ describe('8. settings are checked at the start', () => {
 })
 
 describe('9. reads stay right as data grows', () => {
-  it('the newest held item is there after 600 older ones', async () => {
+  it('the newest held item comes first, however many are older', async () => {
     const t = app()
-    for (let turn = 0; turn < 600; turn++) await t.reach.receive(text('+15550001111', `hello ${turn}`, { at: NOON + turn }))
-    expect((await t.reach.held('ws_a'))[0]!.text).toBe('hello 599')
+    for (let turn = 0; turn < 120; turn++) await t.reach.receive(text('+15550001111', `hello ${turn}`, { at: NOON + turn }))
+    expect((await t.reach.held('ws_a'))[0]!.text).toBe('hello 119')
+  })
+
+  it('goes through all of them in pages', async () => {
+    const t = app(), seen: string[] = []
+    for (let turn = 0; turn < 25; turn++) await t.reach.receive(text('+15550001111', `hello ${turn}`))
+    for (let page = await t.reach.held('ws_a', { limit: 10 }); page.length; page = await t.reach.held('ws_a', { limit: 10, before: page.at(-1)! })) seen.push(...page.map((item) => item.id))
+    expect(new Set(seen).size).toBe(25)
+    for (let turn = 0; turn < 5; turn++) await t.ask({ record: { client: `c_${turn}` } })
+    const [newest] = await t.reach.list({ workspaceId: 'ws_a', limit: 1 })
+    expect(await t.reach.list({ workspaceId: 'ws_a', before: newest! })).toHaveLength(4)
+  })
+
+  it('finds one request’s steps and one record’s requests by key, however large the company', async () => {
+    const t = app(), request = await t.send(), plans: string[] = [], prepare = t.d1.prepare.bind(t.d1)
+    t.d1.prepare = (sql) => {
+      if (/^SELECT/.test(sql)) plans.push((t.sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...Array(sql.split('?').length - 1).fill(1)) as { detail: string }[]).map((row) => row.detail).join('; '))
+      return prepare(sql)
+    }
+    await t.reach.get(request)
+    await t.reach.list({ workspaceId: 'ws_a', record: { client: 'c_12' } })
+    await t.reach.held('ws_a')
+    for (const plan of plans) expect(plan).toMatch(/SEARCH/)
+    expect(plans.join('\n')).not.toMatch(/reach_event_workspace|reach_request_workspace/)
+  })
+
+  it('a report says when it left older steps out', async () => {
+    const t = app()
+    await t.send()
+    const events = [...t.events].reverse()
+    expect(reachReport(events)).toMatchObject({ partial: false, drafted: 1 })
+    expect(reachReport(events, 2)).toMatchObject({ partial: true, drafted: 0 })
   })
 })
 
@@ -385,5 +649,25 @@ describe('10. personal data', () => {
     await unsafe.send()
     await unsafe.submit(unsafe.url(), { 'ask-return': ['a.pdf', PDF] })
     expect(unsafe.files.size).toBe(0)
+  })
+
+  it('goes with its request in one call, and a stop stays', async () => {
+    const t = app(), request = await t.send()
+    await t.submit(t.url(), { 'ask-return': ['a.pdf', PDF], note: 'for Dana' })
+    await t.visit(`${t.url()}?stop=1`, { method: 'POST' })
+    expect(t.files.size).toBe(1)
+    expect(await t.reach.erase({ workspaceId: 'ws_b', id: request.id })).toMatchObject({ succeeded: false })
+    expect(await t.reach.erase(request)).toMatchObject({ succeeded: true })
+    expect(t.files.size).toBe(0)
+    for (const table of ['reach_request', 'reach_record', 'reach_event', 'reach_received']) expect(t.sqlite.prepare(`SELECT * FROM ${table}`).all(), table).toHaveLength(0)
+    expect(await cannotReach(t, 'email')).toContain('asked for no more messages')
+  })
+
+  it('an email can carry only so much', async () => {
+    const t = app({ maxBytes: 100 }), request = await t.send()
+    const big = new Uint8Array(200)
+    big.set(PDF)
+    expect((await t.reach.receive(mail(request.id, '', { files: [{ name: 'a.pdf', bytes: big }] }))).refused).toMatchObject([{ name: 'a.pdf', reason: expect.stringContaining('too large') }])
+    expect(t.files.size).toBe(0)
   })
 })

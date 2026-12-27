@@ -1,6 +1,6 @@
 import type { TaskD1Database, TaskD1Statement } from '../tasks'
-import { addressOf } from './rules'
-import type { ReachChannel, ReachConsent, ReachEvent, ReachReceived, ReachRequest, ReachState } from './types'
+import { addressKey, addressOf } from './rules'
+import type { ReachChannel, ReachConsent, ReachEvent, ReachReceived, ReachRequest, ReachState, ReachWhy } from './types'
 
 /** Apply once through the app's migration runner. */
 export const REACH_D1_SCHEMA_SQL = `
@@ -10,8 +10,13 @@ CREATE TABLE reach_request (
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, write_id TEXT NOT NULL, record TEXT NOT NULL
 );
 CREATE INDEX reach_request_due ON reach_request (next_at) WHERE next_at IS NOT NULL;
-CREATE INDEX reach_request_workspace ON reach_request (workspace_id, updated_at);
-CREATE INDEX reach_request_address ON reach_request (workspace_id, channel, address);
+CREATE INDEX reach_request_workspace ON reach_request (workspace_id, created_at, id);
+CREATE INDEX reach_request_address ON reach_request (workspace_id, channel, address, created_at);
+CREATE TABLE reach_record (
+  workspace_id TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, request_id TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, name, value, request_id)
+) WITHOUT ROWID;
+CREATE INDEX reach_record_request ON reach_record (request_id);
 CREATE TABLE reach_event (
   request_id TEXT NOT NULL, revision INTEGER NOT NULL, position INTEGER NOT NULL,
   workspace_id TEXT NOT NULL, at INTEGER NOT NULL, record TEXT NOT NULL,
@@ -21,73 +26,138 @@ CREATE INDEX reach_event_workspace ON reach_event (workspace_id, at);
 CREATE TABLE reach_consent (
   seq INTEGER PRIMARY KEY, workspace_id TEXT NOT NULL, channel TEXT NOT NULL, address TEXT NOT NULL, record TEXT NOT NULL
 );
-CREATE INDEX reach_consent_address ON reach_consent (workspace_id, channel, address);
+CREATE INDEX reach_consent_address ON reach_consent (workspace_id, channel, address, seq);
 CREATE TABLE reach_received (
   id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, request_id TEXT, state TEXT NOT NULL, at INTEGER NOT NULL, record TEXT NOT NULL
 );
-CREATE INDEX reach_received_request ON reach_received (request_id) WHERE request_id IS NOT NULL;
-CREATE INDEX reach_received_workspace ON reach_received (workspace_id, state, at);
+CREATE INDEX reach_received_request ON reach_received (request_id, at) WHERE request_id IS NOT NULL;
+CREATE INDEX reach_received_workspace ON reach_received (workspace_id, state, at, id);
+CREATE TABLE reach_notice (
+  id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, request_id TEXT, next_at INTEGER, record TEXT NOT NULL
+);
+CREATE INDEX reach_notice_due ON reach_notice (next_at) WHERE next_at IS NOT NULL;
+CREATE INDEX reach_notice_request ON reach_notice (request_id) WHERE request_id IS NOT NULL;
 `
 
-// Events and answers land only beside the write that carries this write_id, so a lost race leaves no trace.
-const APPEND_EVENTS = `INSERT INTO reach_event (request_id, revision, position, workspace_id, at, record)
-  SELECT r.id, r.revision, e.key, r.workspace_id, json_extract(e.value, '$.at'), e.value
-  FROM reach_request r, json_each(?) e WHERE r.id = ? AND r.write_id = ?`
-const SAVE_RECEIVED = `INSERT INTO reach_received (id, workspace_id, request_id, state, at, record)
-  SELECT json_extract(e.value, '$.id'), json_extract(e.value, '$.workspaceId'), json_extract(e.value, '$.requestId'),
-    json_extract(e.value, '$.state'), json_extract(e.value, '$.at'), e.value FROM json_each(?) e`
-// A filed item is never filed again, whichever request the second press names.
-const UNFILED = `NOT EXISTS (SELECT 1 FROM reach_received s JOIN json_each(?) e ON s.id = json_extract(e.value, '$.id') WHERE s.state = 'filed')`
+/** A notice still to be given. It names what it is about; the words are made when it is told, so none are kept here. */
+export interface ReachPending {
+  id: string
+  workspaceId: string
+  requestId: string | null
+  why: ReachWhy
+  received?: string[]
+  stop?: { channel: ReachChannel; address: string }
+  tries: number
+  /** The hash of the link the last try carried. The next try replaces it. */
+  link?: string
+}
+export interface ReachWrite { next: ReachRequest; expected: number | null; events: ReachEvent[]; received?: ReachReceived[] }
+/** A position in a list, newest first: pass the last item of one page to get the next. */
+export type ReachBefore = { at: number; id: string }
 
 type Value = string | number | null
 export type ReachStore = ReturnType<typeof createD1ReachStore>
 
-/** The four tables in {@link REACH_D1_SCHEMA_SQL}. */
+/** The six tables in {@link REACH_D1_SCHEMA_SQL}. */
 export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1Database<Statement>) {
   const bind = (sql: string, ...values: Value[]) => db.prepare(sql).bind(...values) as Statement
-  const read = async <T>(table: string, where: Record<string, Value | undefined>, order: string, limit = 500): Promise<T[]> => {
-    const given = Object.entries(where).filter((entry): entry is [string, Value] => entry[1] !== undefined)
-    const sql = `SELECT record FROM ${table} WHERE ${given.map(([test]) => test.includes('?') ? test : `${test} = ?`).join(' AND ')} ORDER BY ${order} LIMIT ?`
-    return (await bind(sql, ...given.map(([, value]) => value), limit).all<{ record: string }>()).results.map((row) => JSON.parse(row.record) as T)
+  const run = async (...statements: Statement[]) => (await db.batch(statements)).map((result) => result.meta.changes)
+  /** Each test is a column, or SQL with its own `?`s. Undefined leaves it out. */
+  const read = async <T>(table: string, where: [test: string, ...values: (Value | undefined)[]][], order: string, limit: number): Promise<T[]> => {
+    const given = where.filter(([, ...values]) => !values.includes(undefined))
+    const sql = `SELECT * FROM ${table} WHERE ${given.map(([test]) => /[?]| /.test(test) ? test : `${test} = ?`).join(' AND ')} ORDER BY ${order} LIMIT ?`
+    const { results } = await bind(sql, ...given.flatMap(([, ...values]) => values as Value[]), limit).all<{ record: string; request_id: string | null; state: string }>()
+    // What came back can move to the request that replaces its own, so the columns say where it is.
+    return results.map((row) => ({ ...JSON.parse(row.record) as T, ...table === 'reach_received' && { requestId: row.request_id, state: row.state } }))
   }
+  const saveReceived = (rows: ReachReceived[], guard: string, ...values: Value[]) => bind(`INSERT INTO reach_received (id, workspace_id, request_id, state, at, record)
+    SELECT e.value ->> 0, e.value ->> 1, e.value ->> 2, e.value ->> 3, e.value ->> 4, e.value ->> 5 FROM json_each(?) e WHERE ${guard}
+    ON CONFLICT (id) DO UPDATE SET request_id = excluded.request_id, state = excluded.state, record = excluded.record`,
+  JSON.stringify(rows.map((row) => [row.id, row.workspaceId, row.requestId, row.state, row.at, JSON.stringify(row)])), ...values)
+  const saveNotices = (notices: ReachPending[], at: number, guard: string, ...values: Value[]) => bind(`INSERT INTO reach_notice (id, workspace_id, request_id, next_at, record)
+    SELECT e.value ->> '$.id', e.value ->> '$.workspaceId', e.value ->> '$.requestId', ?, e.value FROM json_each(?) e WHERE ${guard}`, at, JSON.stringify(notices), ...values)
+
   return {
-    /** Saves the request, its events and what came back together, or nothing when `expected` is no longer the revision (null: new). */
-    async commit(next: ReachRequest, expected: number | null, events: ReachEvent[], received: ReachReceived[] = []): Promise<boolean> {
-      const writeId = crypto.randomUUID(), items = JSON.stringify(received), record = JSON.stringify(next)
-      const columns = [next.state, next.channel, addressOf(next), next.revision, next.nextAt, next.updatedAt, writeId, record]
-      const write = expected === null
-        ? bind(`INSERT INTO reach_request (state, channel, address, revision, next_at, updated_at, write_id, record, id, workspace_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`, ...columns, next.id, next.workspaceId, next.createdAt)
-        : bind(`UPDATE reach_request SET state = ?, channel = ?, address = ?, revision = ?, next_at = ?, updated_at = ?, write_id = ?, record = ?
-            WHERE id = ? AND revision = ? AND ${UNFILED}`, ...columns, next.id, expected, items)
-      const [result] = await db.batch([write, bind(APPEND_EVENTS, JSON.stringify(events), next.id, writeId),
-        bind(`${SAVE_RECEIVED} WHERE EXISTS (SELECT 1 FROM reach_request WHERE id = ? AND write_id = ?)
-          ON CONFLICT (id) DO UPDATE SET request_id = excluded.request_id, state = excluded.state, record = excluded.record`, items, next.id, writeId)])
-      return result!.meta.changes === 1
+    /**
+     * Saves every write with its events, what came back and its notices, or nothing. It saves nothing when a request has
+     * moved on, when an item in `fresh` is already filed, or when the address has said something newer than `heard`.
+     */
+    async commit(writes: ReachWrite[], { fresh = [], notices = [], heard }: { fresh?: string[]; notices?: ReachPending[]; heard?: number } = {}): Promise<boolean> {
+      const writeId = crypto.randomUUID(), [first] = writes as [ReachWrite], mine = 'EXISTS (SELECT 1 FROM reach_request WHERE id = ? AND write_id = ?)', own: [string, string] = [first.next.id, writeId]
+      const statements = writes.flatMap(({ next, expected, events }, index) => {
+        const { workspaceId, channel, state, revision } = next, address = addressKey(channel, addressOf(next)) ?? ''
+        const columns = [state, channel, address, revision, next.nextAt, next.updatedAt, writeId, JSON.stringify(next)]
+        // The first write stands only if everything it rests on still holds. The rest stand only beside it.
+        const tests: [string, ...Value[]][] = index ? [[mine, ...own]] : [
+          ...writes.slice(1).map((other): [string, ...Value[]] => ['EXISTS (SELECT 1 FROM reach_request o WHERE o.id = ? AND o.revision = ?)', other.next.id, other.expected]),
+          ...fresh.length ? [[`NOT EXISTS (SELECT 1 FROM reach_received s JOIN json_each(?) e ON s.id = e.value WHERE s.state = 'filed')`, JSON.stringify(fresh)] as [string, ...Value[]]] : [],
+          ...heard === undefined ? [] : [['COALESCE((SELECT MAX(seq) FROM reach_consent WHERE workspace_id = ? AND channel = ? AND address = ?), 0) = ?', workspaceId, channel, address, heard] as [string, ...Value[]]],
+        ]
+        const where = tests.map(([test]) => ` AND ${test}`).join(''), given = tests.flatMap(([, ...values]) => values)
+        const write = expected === null
+          ? bind(`INSERT INTO reach_request (state, channel, address, revision, next_at, updated_at, write_id, record, id, workspace_id, created_at)
+              SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE true${where} ON CONFLICT (id) DO NOTHING`, ...columns, next.id, workspaceId, next.createdAt, ...given)
+          : bind(`UPDATE reach_request SET state = ?, channel = ?, address = ?, revision = ?, next_at = ?, updated_at = ?, write_id = ?, record = ?
+              WHERE id = ? AND revision = ?${where}`, ...columns, next.id, expected, ...given)
+        const saved = bind(`INSERT INTO reach_event (request_id, revision, position, workspace_id, at, record)
+          SELECT r.id, r.revision, e.key, r.workspace_id, e.value ->> '$.at', e.value FROM reach_request r, json_each(?) e WHERE r.id = ? AND r.write_id = ?`, JSON.stringify(events), next.id, writeId)
+        if (state !== 'draft') return [write, saved]
+        // Only a draft can change its record.
+        return [write, saved, bind(`DELETE FROM reach_record WHERE request_id = ? AND ${mine}`, next.id, ...own),
+          bind(`INSERT INTO reach_record (workspace_id, name, value, request_id) SELECT ?, e.key, e.value, ? FROM json_each(?) e WHERE ${mine}`, workspaceId, next.id, JSON.stringify(next.record), ...own)]
+      })
+      const received = writes.flatMap((write) => write.received ?? [])
+      const [changed] = await run(...statements, ...received.length ? [saveReceived(received, mine, ...own)] : [], ...notices.length ? [saveNotices(notices, first.next.updatedAt, mine, ...own)] : [])
+      return changed === 1
     },
-    load: async (id: string) => (await read<ReachRequest>('reach_request', { id }, 'id', 1))[0] ?? null,
+    load: async (id: string) => (await read<ReachRequest>('reach_request', [['id', id]], 'id', 1))[0] ?? null,
     /** Newest first. `record` may name only some of the keys: `{ client }` finds every year. */
-    list: ({ workspaceId, record = {}, state, limit = 100 }: { workspaceId: string; record?: Record<string, string>; state?: ReachState; limit?: number }) =>
-      read<ReachRequest>('reach_request', { workspace_id: workspaceId, state,
-        "NOT EXISTS (SELECT 1 FROM json_each(?) k WHERE NOT EXISTS (SELECT 1 FROM json_each(reach_request.record, '$.record') r WHERE r.key = k.key AND r.value = k.value))": JSON.stringify(record) }, 'updated_at DESC, id', limit),
-    /** Requests to this address that have not ended, oldest first. Drafts are among them. */
-    open: (workspaceId: string, channel: ReachChannel, address: string) =>
-      read<ReachRequest>('reach_request', { workspace_id: workspaceId, channel, address, 'next_at > ?': 0 }, 'created_at, id'),
-    due: (now: number, limit: number) => read<ReachRequest>('reach_request', { 'next_at <= ?': now }, 'next_at', limit),
-    events: ({ workspaceId, requestId, since }: { workspaceId: string; requestId?: string; since?: number }) =>
-      read<ReachEvent>('reach_event', { request_id: requestId, workspace_id: workspaceId, 'at >= ?': since }, 'at, request_id, revision, position', 50_000),
-    /** Oldest first. */
-    consent: (workspaceId: string, channel: ReachChannel, address: string) =>
-      read<ReachConsent>('reach_consent', { workspace_id: workspaceId, channel, address }, 'seq'),
-    async addConsent(row: ReachConsent): Promise<void> {
-      await db.batch([bind('INSERT INTO reach_consent (workspace_id, channel, address, record) VALUES (?, ?, ?, ?)', row.workspaceId, row.channel, row.address, JSON.stringify(row))])
+    list: ({ workspaceId, record = {}, state, limit = 100, before }: { workspaceId: string; record?: Record<string, string>; state?: ReachState; limit?: number; before?: { createdAt: number; id: string } }) =>
+      read<ReachRequest>('reach_request', [[Object.keys(record).length ? '+workspace_id = ?' : 'workspace_id', workspaceId], ['state', state], ['(created_at, id) < (?, ?)', before?.createdAt, before?.id],
+        ...Object.entries(record).map(([name, value]): [string, ...Value[]] => ['id IN (SELECT request_id FROM reach_record WHERE workspace_id = ? AND name = ? AND value = ?)', workspaceId, name, value])], 'created_at DESC, id DESC', limit),
+    /** Requests to this address, newest first. */
+    at: (workspaceId: string, channel: ReachChannel, address: string, open: boolean) =>
+      read<ReachRequest>('reach_request', [['workspace_id', workspaceId], ['channel', channel], ['address', address], [open ? 'next_at > ?' : 'created_at > ?', 0]], 'created_at DESC', open ? 200 : 1),
+    due: (now: number, limit: number) => read<ReachRequest>('reach_request', [['next_at <= ?', now]], 'next_at', limit),
+    /** One request's steps, oldest first. */
+    trace: ({ workspaceId, id }: { workspaceId: string; id: string }) => read<ReachEvent>('reach_event', [['request_id', id], ['+workspace_id = ?', workspaceId]], 'revision, position', 10_000),
+    /** A company's newest steps. */
+    events: ({ workspaceId, since }: { workspaceId: string; since?: number }, limit: number) => read<ReachEvent>('reach_event', [['workspace_id', workspaceId], ['at >= ?', since]], 'at DESC', limit),
+    /** The newest things an address said. The last yes or stop is always among them, because a repeat of a yes is not saved. */
+    async consent(workspaceId: string, channel: ReachChannel, address: string): Promise<{ rows: ReachConsent[]; heard: number }> {
+      const { results } = await bind('SELECT seq, record FROM reach_consent WHERE workspace_id = ? AND channel = ? AND address = ? ORDER BY seq DESC LIMIT 20', workspaceId, channel, address).all<{ seq: number; record: string }>()
+      return { rows: results.map((row) => JSON.parse(row.record) as ReachConsent), heard: results[0]?.seq ?? 0 }
     },
-    received: ({ workspaceId, requestId, id, state }: { workspaceId: string; requestId?: string; id?: string; state?: ReachReceived['state'] }) =>
-      read<ReachReceived>('reach_received', { id, request_id: requestId, workspace_id: workspaceId, state }, 'at, id'),
+    async addConsent(row: ReachConsent, address: string, notice?: ReachPending): Promise<void> {
+      await run(bind('INSERT INTO reach_consent (workspace_id, channel, address, record) VALUES (?, ?, ?, ?)', row.workspaceId, row.channel, address, JSON.stringify(row)), ...notice ? [saveNotices([notice], row.at, 'true')] : [])
+    },
+    /** What came back for one request, oldest first. */
+    receivedFor: (request: { workspaceId: string; id: string }, state?: ReachReceived['state']) =>
+      read<ReachReceived>('reach_received', [['request_id', request.id], ['+workspace_id = ?', request.workspaceId], ['+state = ?', state]], 'at, id', 10_000),
+    item: async (workspaceId: string, id: string) => (await read<ReachReceived>('reach_received', [['id', id], ['+workspace_id = ?', workspaceId]], 'id', 1))[0] ?? null,
+    /** Newest first. */
+    held: (workspaceId: string, { limit = 100, before }: { limit?: number; before?: ReachBefore } = {}) =>
+      read<ReachReceived>('reach_received', [['workspace_id', workspaceId], ['state', 'held'], ['(at, id) < (?, ?)', before?.at, before?.id]], 'at DESC, id DESC', limit),
     /** Keep what matches no request. False when it was already there. */
-    async keep(rows: ReachReceived[]): Promise<boolean> {
-      const [result] = await db.batch([bind(`${SAVE_RECEIVED} WHERE true ON CONFLICT (id) DO NOTHING`, JSON.stringify(rows))])
-      return result!.meta.changes > 0
+    async keep(rows: ReachReceived[], notices: ReachPending[], now: number): Promise<boolean> {
+      const fresh = 'NOT EXISTS (SELECT 1 FROM reach_received WHERE id = ?)', first = rows[0]!.id, [told, kept] = await run(saveNotices(notices, now, fresh, first), saveReceived(rows, fresh, first))
+      return told! + kept! > 0
+    },
+    /** Settles a held item that belongs to no request. */
+    settle: async (row: ReachReceived) => (await run(bind(`UPDATE reach_received SET state = ?, record = ? WHERE id = ? AND request_id IS NULL AND state = 'held'`, row.state, JSON.stringify(row), row.id)))[0] === 1,
+    dueNotices: (now: number, limit: number) => read<ReachPending>('reach_notice', [['next_at <= ?', now]], 'next_at', limit),
+    /** Takes a notice, so two workers never tell the same one. */
+    async takeNotice(id: string, now: number, until: number): Promise<ReachPending | null> {
+      const [taken] = await run(bind('UPDATE reach_notice SET next_at = ? WHERE id = ? AND next_at <= ?', until, id, now))
+      return taken ? (await read<ReachPending>('reach_notice', [['id', id]], 'id', 1))[0] ?? null : null
+    },
+    async putNotice(notice: ReachPending, nextAt: number | null): Promise<void> {
+      await run(bind('UPDATE reach_notice SET next_at = ?, record = ? WHERE id = ?', nextAt, JSON.stringify(notice), notice.id))
+    },
+    async dropNotice(id: string): Promise<void> { await run(bind('DELETE FROM reach_notice WHERE id = ?', id)) },
+    /** Removes a request and everything kept for it, or one received item. What an address said stays, so a stop still counts. */
+    async erase(id: string): Promise<void> {
+      await run(...['reach_request WHERE id', 'reach_record WHERE request_id', 'reach_event WHERE request_id', 'reach_received WHERE request_id', 'reach_received WHERE id', 'reach_notice WHERE request_id'].map((rows) => bind(`DELETE FROM ${rows} = ?`, id)))
     },
   }
 }

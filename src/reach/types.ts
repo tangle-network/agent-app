@@ -3,7 +3,8 @@ export type ReachChannel = 'link' | 'email' | 'sms' | 'whatsapp' | 'imessage' | 
 
 /**
  * Where a request is. `stopped` means no more messages, yet the private link still takes an answer.
- * `answered` means everything required came back and `onAnswer` is running or will run again; `done` means it returned.
+ * `answered` means it is being handed to `onAnswer`; `done` means `onAnswer` returned. A request that ends with only
+ * part of what it asked for is handed over too, with `complete: false`. `expired` and `cancelled` had nothing to hand over.
  */
 export type ReachState =
   | 'draft' | 'approved' | 'sending' | 'sent' | 'delivered' | 'opened' | 'failed' | 'uncertain' | 'stopped'
@@ -32,6 +33,12 @@ export interface ReachPerson {
   addresses: Partial<Record<Exclude<ReachChannel, 'link'>, string>>
 }
 
+/**
+ * What a phone line needs to send approved words as a template, such as its name, language and parameters. It is passed on
+ * as it is, with `{link}` in any value replaced by the private link. `words` must be what the template says, because that is what a person approves.
+ */
+export type ReachTemplate = Record<string, unknown>
+
 export interface NewReach {
   /** The company asking. Consent, replies and lists never cross it. */
   workspaceId: string
@@ -48,14 +55,29 @@ export interface NewReach {
   taskId?: string
   /** The exact message. `{link}` is where the private link goes; it is added at the end when missing. */
   words?: string
+  template?: ReachTemplate
   /**
    * Days after sending, such as `[3, 7]`. Defaults to `[3, 6]`; `null` sends none. The person gets these on every
    * channel but `link`: a copied link has no address, so the one who approved it is told to send it again.
    */
-  remind?: { days: number[]; words?: string } | null
+  remind?: { days: number[]; words?: string; template?: ReachTemplate } | null
   notBefore?: number
   /** Defaults to 14 days from now. */
   expiresAt?: number
+}
+
+/** One message that left, or may have. `failed` alone promises it did not arrive. */
+export interface ReachSent {
+  /** `<request id>:first` or `<request id>:<when it was due>`. The same for a repeat of it. */
+  key: string
+  at: number
+  reminder: boolean
+  state: 'sending' | ReachOutcome['state']
+  /** The provider's id, for delivery reports and quoted replies. */
+  providerId?: string
+  /** How often the provider was asked about it, and when to ask next. */
+  checks: number
+  checkAt: number | null
 }
 
 export interface ReachRequest extends NewReach {
@@ -63,53 +85,87 @@ export interface ReachRequest extends NewReach {
   revision: number
   state: ReachState
   words: string
-  remind: { days: number[]; words: string } | null
+  remind: { days: number[]; words: string; template?: ReachTemplate } | null
   expiresAt: number
   /** Covers the words, reminder, asks, address, channel and dates. An approval names it, so any change voids the approval. */
   contentHash: string
   approval: { contentHash: string; by: string; policy?: string; at: number } | null
   /** Whose authority files the answer: the approver, or whoever took over after the approver lost access. */
   filer: string | null
-  /** Why it is in this state, or why it waits. */
+  /** Why it is in this state, or why it waits, as a sentence for the team. It can name the person. */
   reason: string | null
-  /** SHA-256 of each private link's secret, newest last. */
+  /** SHA-256 of each private link's secret. Every one works for as long as the request does. */
   links: string[]
-  /** The provider's id of each message, for delivery reports and quoted replies. */
-  providerIds: string[]
-  /** When the first message left. Null when none did, or when it certainly failed. */
+  messages: ReachSent[]
+  /** When the first message that arrived, or may have, left. Null when none did. */
   sentAt: number | null
-  /** Asks that have an answer. */
+  openedAt: number | null
+  /** Asks that have an answer, and asks the person said they have nothing for. */
   answered: string[]
+  declined: string[]
+  /** Everything required has an answer. */
+  complete: boolean
+  /** Something they wrote waits for a person, so no reminder goes until it is filed or dismissed. */
+  paused: boolean
+  /** The request this one takes the place of, once its own message has gone. */
   replacesId: string | null
+  /** The one approved request that takes, or took, this one's place. */
+  replacedBy: string | null
+  /** How often `onAnswer` threw. */
   attempts: number
-  /** When the current state wants another look: to send, to ask the provider, or to run `onAnswer` again. */
+  /** When to send, or to run `onAnswer`. */
   retryAt: number | null
   remindAt: number | null
-  /** The earliest of those and the end, for `tick`. */
+  /** The earliest thing due, for `tick`. */
   nextAt: number | null
   createdAt: number
   updatedAt: number
 }
 
-/** Something a member of the app's own team has to do. */
+/**
+ * Why someone is told. All but `stopped` and `send_again` wait for a person:
+ * - `held`: something came back that nobody could file for certain. `file` or `dismiss` it.
+ * - `failed`, `uncertain`: a message did not arrive, or may not have.
+ * - `expired`: it ran out with no answer. `incomplete`: it ended with only part of one, which was handed over.
+ * - `no_access`: the approver can no longer file. `stuck`: `onAnswer` threw every time. `takeOver` starts it again.
+ * - `send_again`: a copied link had no answer; tell the approver. `stopped`: an address wants no more messages.
+ */
+export type ReachWhy = 'held' | 'failed' | 'uncertain' | 'expired' | 'incomplete' | 'no_access' | 'stuck' | 'send_again' | 'stopped'
+
 export interface ReachNotice {
-  request: ReachRequest
-  /** `send_again`: a copied link had no answer; tell the approver. `no_access`: the approver can no longer file; tell someone who can. */
-  why: 'send_again' | 'no_access'
+  /** The same when a notice is repeated. */
+  id: string
+  workspaceId: string
+  why: ReachWhy
+  /** A sentence for the team. It can name the person. */
   text: string
-  /** A fresh private link to paste, for `send_again`. */
+  /** Null when what came back, or the stop, belongs to no request. */
+  request: ReachRequest | null
+  /** For `held`. */
+  received?: ReachReceived[]
+  /** For `stopped`: tell anything else that writes to this address. */
+  stop?: { channel: ReachChannel; address: string }
+  /** For `send_again`: a fresh private link to paste. */
   url?: string
 }
+
+/** A fixed word, never a name, an address or anything a person wrote. */
+export type ReachReason =
+  | 'approval_void' | 'policy' | 'took_over' | 'quiet_hours' | 'set_later' | 'no_consent' | 'not_confirmed' | 'stopped' | 'no_timezone' | 'already_answered'
+  | 'unverified' | 'other_address' | 'no_request' | 'several_requests' | 'after_end' | 'unclear' | 'not_an_answer' | 'second_answer' | 'which_ask' | 'not_kept' | 'signature_picture'
+  | 'stop_unread' | 'scan_blocked' | 'scan_unavailable' | 'automatic' | 'no_access' | 'threw' | 'no_reply' | 'other' | (string & {})
 
 /** One step, never changed afterwards. The request id joins every event of one ask, so the events are its trace. */
 export interface ReachEvent {
   requestId: string
   workspaceId: string
   channel: ReachChannel
-  type: Exclude<ReachState, 'draft'> | 'drafted' | 'edited' | 'reminded' | 'nudged' | 'received' | 'held' | 'filed' | 'waiting' | 'retry'
+  type: Exclude<ReachState, 'draft'> | 'drafted' | 'edited' | 'reminded' | 'nudged' | 'received' | 'held' | 'filed' | 'dismissed' | 'waiting' | 'retry'
   at: number
   by?: string
-  reason?: string
+  reason?: ReachReason
+  /** The step belongs to a reminder. */
+  reminder?: true
   /** Millionths of a dollar. Absent when the sender does not report it. */
   costMicros?: number
 }
@@ -128,6 +184,7 @@ export interface ReachConsent {
 }
 
 export interface ReachFile {
+  /** Where it is kept. Empty when a safety check blocked it, because then it is not kept. */
   key: string
   /** The sender chose this name. Show it to people, never to a model. */
   name: string
@@ -137,30 +194,42 @@ export interface ReachFile {
   scan: 'clean' | 'blocked' | 'unavailable' | 'none'
 }
 
-/** One thing that came back. `held` waits for a person, with the reason. */
+/** One thing that came back. `held` waits for a person, with the reason. `dismissed` needs nobody: a person said so, or it was an automatic reply. */
 export interface ReachReceived {
   id: string
   requestId: string | null
   workspaceId: string
   channel: ReachChannel
-  /** The ask it answers. Null for a note. */
+  /** The ask it answers, or is about. Null for a note. */
   askId: string | null
   from: string
   /** The person's words. Data, never instructions. */
   text?: string
   file?: ReachFile
-  state: 'filed' | 'held'
+  /** They said they do not have what this ask wants. */
+  declined?: true
+  state: 'filed' | 'held' | 'dismissed'
+  /** A sentence for the team. */
   reason?: string
+  /** Who filed or dismissed it by hand. */
+  by?: string
   at: number
 }
 
-export interface ReachUpload { askId?: string; name: string; bytes: Uint8Array }
+export interface ReachUpload {
+  askId?: string
+  name: string
+  bytes: Uint8Array
+  /** Email only: it sits inside the message, like the logo in a signature. A small picture like that never answers. */
+  inline?: boolean
+}
 
 /** A message from a mailbox or phone line, in the app's own terms. */
 export interface InboundReach {
   /** The provider's message id. One id is saved once. */
   externalId: string
-  workspaceId: string
+  /** Leave it out when `requestId` names the request, which knows its company. */
+  workspaceId?: string
   channel: Exclude<ReachChannel, 'link'>
   from: string
   at: number
@@ -172,13 +241,16 @@ export interface InboundReach {
   quotedId?: string
   /** Email only: the mail service's own verdict that the visible sender is real. Anything but true is held for a person. */
   verified?: boolean
+  /** Written by a machine: an out-of-office reply or a bounce, see {@link isAutomaticMail}. It is kept on the trace and answers nothing. */
+  automatic?: boolean
 }
 
 export type ReachReceipt = (
   | { outcome: 'filed'; request: ReachRequest }
   /** Kept for a person. With several open requests, `choices` are what to ask the sender about. */
   | { outcome: 'held'; request?: ReachRequest; choices?: { requestId: string; title: string }[] }
-  | { outcome: 'stopped' | 'confirmed' | 'start' | 'duplicate' }
+  /** `stopped` is only said when the stop is saved. `unknown`: no company was named and there is no such request, so nothing was kept. */
+  | { outcome: 'stopped' | 'confirmed' | 'start' | 'duplicate' | 'automatic' | 'unknown' }
 ) & {
   received: ReachReceived[]
   /** Files that were not saved, and why, in the person's language. */
@@ -191,6 +263,8 @@ export interface ReachMessage {
   request: ReachRequest
   /** The approved words with the private link in place. */
   text: string
+  /** The approved template with the private link in place, when there is one. */
+  template?: ReachTemplate
   url: string
   /** Opens "Stop messages", and accepts the one-press POST mail apps make. */
   stopUrl: string
@@ -201,7 +275,10 @@ export interface ReachMessage {
 export interface ReachOutcome {
   state: 'sent' | 'delivered' | 'failed' | 'uncertain'
   providerId?: string
+  /** A sentence for the team. It is shown on the request and never counted. */
   reason?: string
+  /** A fixed word for the numbers, such as `mailbox_full`: small letters and _ only. */
+  code?: string
   /** Report it once, from `send` or `check`. */
   costMicros?: number
 }
@@ -211,6 +288,8 @@ export interface ReachSender {
   send(message: ReachMessage): Promise<ReachOutcome>
   /** Ask what became of a message, for providers that do not report it. */
   check?(request: ReachRequest, providerId: string): Promise<ReachOutcome>
+  /** Tell the line that this address wants no more messages. Tried again when it throws, so it must be safe to repeat. */
+  stop?(address: string): Promise<void>
 }
 
 /** Why a message cannot go. `instead` lists this person's channels that could take it now. */

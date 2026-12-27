@@ -2,7 +2,7 @@
 import { sqliteD1 } from '../../tests/launch-invariants/sqlite-d1'
 import { createR2ObjectStore, type R2LikeBucket } from '../object-store'
 import {
-  createD1ReachStore, createEmailSender, createReach, createReachPage, REACH_D1_SCHEMA_SQL,
+  createEmailSender, createReach, createReachPage, REACH_D1_SCHEMA_SQL,
   type InboundReach, type NewReach, type ReachEvent, type ReachMailClient, type ReachMessage, type ReachNotice, type ReachOptions, type ReachOutcome, type ReachReceived, type ReachRequest,
 } from './index'
 
@@ -32,14 +32,14 @@ function bucket() {
 }
 
 export function app(options: Partial<ReachOptions> = {}) {
-  const { d1, sqlite } = sqliteD1(REACH_D1_SCHEMA_SQL), store = createD1ReachStore(d1), { files, objects } = bucket()
+  const { d1, sqlite } = sqliteD1(REACH_D1_SCHEMA_SQL), { files, objects } = bucket()
   const mail: Parameters<ReachMailClient['send']>[] = [], texts: ReachMessage[] = [], notices: ReachNotice[] = [], events: ReachEvent[] = []
   const answers: { request: ReachRequest; received: ReachReceived[]; filer: string }[] = [], members = new Set(['u_ana', 'u_ben'])
   const time = { now: NOON }
   const outcome = { next: (_message: ReachMessage): ReachOutcome => ({ state: 'sent', providerId: `t_${texts.length}`, costMicros: 7_900 }) }
   const phone = { send: async (message: ReachMessage) => { texts.push(message); return outcome.next(message) } }
   const reach = createReach({
-    store, objects, linkUrl: (token) => `${origin}/r/${token}`, now: () => time.now,
+    db: d1, objects, linkUrl: (token) => `${origin}/r/${token}`, now: () => time.now,
     senders: {
       email: createEmailSender({ from: 'Harbor Tax <ask@app.example>', product: { name: 'Books Agent', url: origin }, replyDomain: 'in.app.example',
         client: { send: async (...sent) => { mail.push(sent); return { id: `m_${mail.length}` } } } }),
@@ -51,7 +51,7 @@ export function app(options: Partial<ReachOptions> = {}) {
   const page = createReachPage({ reach, name: 'Books Agent' })
   const visit = (url: string, init?: RequestInit) => page(new Request(url, init), new URL(url).pathname.split('/').at(-1)!)
   return {
-    reach, store, sqlite, files, mail, texts, notices, events, answers, members, time, outcome, visit,
+    reach, d1, sqlite, files, mail, texts, notices, events, answers, members, time, outcome, visit,
     async ask(input: Partial<NewReach> = {}) {
       const drafted = await reach.draft({ ...ask, ...input }, 'u_ana')
       if (!drafted.succeeded) throw new Error(drafted.error)
@@ -62,12 +62,20 @@ export function app(options: Partial<ReachOptions> = {}) {
       if (!approved.succeeded) throw new Error(approved.error)
       return approved.value.request
     },
+    /** Changes a request that already went out, and approves the change. */
+    async replace(request: ReachRequest, changes: Partial<NewReach>) {
+      const next = await reach.revise(request, changes, 'u_ana')
+      if (!next.succeeded) throw new Error(next.error)
+      const approved = await reach.approve(next.value.request, { contentHash: next.value.request.contentHash, by: 'u_ana' })
+      if (!approved.succeeded) throw new Error(approved.error)
+      return approved.value.request
+    },
     /** Dana's own yes, and the text that proves it is that phone. */
     async agree(workspaceId = 'ws_a', personId = 'p_dana', channel: 'sms' | 'whatsapp' = 'sms') {
       await reach.allow({ workspaceId, personId, channel, address: '+12025550142', wording: 'Harbor Tax may text me about my return.', source: 'form 7' })
       await reach.receive({ externalId: `yes-${crypto.randomUUID()}`, workspaceId, channel, from: '+12025550142', at: time.now, text: 'Yes' })
     },
-    state: async (request: ReachRequest) => (await store.load(request.id))!,
+    state: async (request: ReachRequest) => (await reach.get(request))!.request,
     url: () => mail.at(-1)![0].text.match(/https:\/\/app\.example\/r\/[\w-]+/)![0],
     /** Presses Send on the page, as a browser would. */
     async submit(url: string, fields: Record<string, string | [string, Uint8Array]>, submission?: string) {

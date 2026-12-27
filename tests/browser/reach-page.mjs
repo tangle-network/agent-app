@@ -12,7 +12,7 @@ const root = resolve(import.meta.dirname, '../..')
 const work = await mkdtemp(join(root, 'node_modules/.reach-'))
 await build({ config: false, silent: true, entry: { reach: join(root, 'src/reach/index.ts'), d1: join(root, 'tests/launch-invariants/sqlite-d1.ts'), theme: join(root, 'src/theme/index.ts') }, outDir: work, format: ['esm'], outExtension: () => ({ js: '.mjs' }), skipNodeModulesBundle: true, dts: false })
 const load = (name) => import(pathToFileURL(join(work, `${name}.mjs`)).href)
-const { createReach, createReachPage, createD1ReachStore, REACH_D1_SCHEMA_SQL } = await load('reach')
+const { createReach, createReachPage, REACH_D1_SCHEMA_SQL } = await load('reach')
 const { sqliteD1 } = await load('d1')
 const { lightTheme, darkTheme } = await load('theme')
 
@@ -28,11 +28,11 @@ const apps = {
 const { d1 } = sqliteD1(REACH_D1_SCHEMA_SQL)
 let port = 0, sentUrl = ''
 const reach = createReach({
-  store: createD1ReachStore(d1), objects, linkUrl: (token) => `http://127.0.0.1:${port}/en/${token}`, canFile: async () => true, notify: async () => {},
+  db: d1, objects, maxBytes: 2 * 1024 * 1024, linkUrl: (token) => `http://127.0.0.1:${port}/en/${token}`, canFile: async () => true, notify: async () => {},
   onAnswer: async (request, received) => void answers.push({ request, received }),
   senders: { email: { send: async (message) => { sentUrl = message.url; return { state: 'sent', providerId: 'm1' } } } },
 })
-const pages = Object.fromEntries(Object.entries(apps).map(([lang, app]) => [lang, createReachPage({ reach, ...app, maxBytes: 2 * 1024 * 1024 })]))
+const pages = Object.fromEntries(Object.entries(apps).map(([lang, app]) => [lang, createReachPage({ reach, ...app })]))
 const server = createServer(async (incoming, outgoing) => {
   const chunks = []
   for await (const chunk of incoming) chunks.push(chunk)
@@ -45,8 +45,8 @@ await new Promise((done) => server.once('listening', done))
 port = server.address().port
 
 const words = {
-  en: { from: 'Harbor Tax', title: 'Last year’s tax return', file: 'Your 2025 federal return', choice: 'How did you file?', options: ['Single', 'Married, jointly', 'Head of household'], done: 'Done, thank you', closed: 'This link is closed', send: 'Send' },
-  es: { from: 'Construcciones Vega', title: 'Certificado de seguro vigente', file: 'Certificado de responsabilidad civil', choice: '¿Cubre a tus trabajadores?', options: ['Sí', 'No'], done: 'Listo, gracias', closed: 'Este enlace está cerrado', send: 'Enviar' },
+  en: { from: 'Harbor Tax', title: 'Last year’s tax return', file: 'Your 2025 federal return', choice: 'How did you file?', options: ['Single', 'Married, jointly', 'Head of household'], done: 'Done, thank you', none: 'I don’t have this', part: 'knows you do not have the rest', late: 'already has an answer here', closed: 'This link is closed', send: 'Send' },
+  es: { from: 'Construcciones Vega', title: 'Certificado de seguro vigente', file: 'Certificado de responsabilidad civil', choice: '¿Cubre a tus trabajadores?', options: ['Sí', 'No'], done: 'Listo, gracias', none: 'No lo tengo', part: 'sabe que no tienes lo demás', late: 'ya tiene una respuesta aquí', closed: 'Este enlace está cerrado', send: 'Enviar' },
 }
 const PDF = Buffer.from('%PDF-1.7\nlast year\n%%EOF')
 async function send(lang) {
@@ -70,6 +70,9 @@ try {
     // `evaluate` still works with page scripts off, so the measure above is the same in both.
     const page = await context.newPage(), t = words[lang], name = (state) => `${lang}-${width}-${colorScheme}-${state}.png`, button = page.getByRole('button', { name: t.send, exact: true })
     const { request, url } = await send(lang)
+    // The same page, left open in another tab.
+    const other = await context.newPage()
+    await other.goto(url)
     await page.goto(url)
     await shoot(page, name('open'))
     await page.locator('input[type=file]').setInputFiles({ name: 'return.pdf', mimeType: 'application/pdf', buffer: Buffer.from('MZ this is a program') })
@@ -87,6 +90,20 @@ try {
     await page.getByRole('heading', { name: t.done }).waitFor()
     await shoot(page, name('saved'))
     assert.deepEqual(answers.at(-1).received.map((item) => item.askId).sort(), ['doc', 'how'])
+    await other.getByLabel(t.options[1], { exact: true }).check()
+    await other.getByRole('button', { name: t.send, exact: true }).click()
+    await other.getByText(t.late).waitFor()
+    await shoot(other, name('late'))
+    await other.close()
+    const part = await send(lang)
+    await page.goto(part.url)
+    await page.getByLabel(t.options[0], { exact: true }).check()
+    await page.getByLabel(t.none, { exact: true }).check()
+    await shoot(page, name('none'))
+    await button.click()
+    await page.getByText(t.part).waitFor()
+    await shoot(page, name('part'))
+    assert.equal(answers.at(-1).request.complete, false)
     const second = await send(lang)
     await page.goto(second.url)
     await page.locator('textarea[name=note]').fill('Something typed as it closed')

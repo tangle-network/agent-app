@@ -319,7 +319,8 @@ describe('the rules proven in the live app', () => {
 
     // The process died between the claim and the provider's reply.
     const lost = await t.ask(question)
-    t.sqlite.prepare(`UPDATE reach_request SET state = 'sending', next_at = 1, record = json_set(record, '$.state', 'sending', '$.sentAt', 1, '$.approval', json_object('contentHash', ?)) WHERE id = ?`).run(lost.contentHash, lost.id)
+    t.sqlite.prepare(`UPDATE reach_request SET state = 'sending', next_at = 1, record = json_set(record, '$.state', 'sending', '$.sentAt', 1, '$.messages', json(?)) WHERE id = ?`)
+      .run(JSON.stringify([{ key: `${lost.id}:first`, at: 1, reminder: false, state: 'sending', checks: 0, checkAt: 1 }]), lost.id)
     await t.reach.tick()
     expect((await t.state(lost)).state).toBe('uncertain')
     expect(t.texts).toHaveLength(1)
@@ -339,7 +340,7 @@ describe('replies', () => {
     expect(await t.reach.file(unsure.received[0]!, 'u_ana', { requestId: two.id })).toMatchObject({ succeeded: true, value: { answered: ['address'] } })
     expect(await t.reach.file(unsure.received[0]!, 'u_ana', { requestId: one.id })).toMatchObject({ succeeded: false, code: 'closed' })
     const third = await t.send(question)
-    expect(await t.reach.receive(text('+12025550142', 'Married', { quotedId: one.providerIds[0] }))).toMatchObject({ outcome: 'filed', request: { id: one.id } })
+    expect(await t.reach.receive(text('+12025550142', 'Married', { quotedId: one.messages[0]!.providerId }))).toMatchObject({ outcome: 'filed', request: { id: one.id } })
     expect((await t.state(third)).state).toBe('sent')
   })
 
@@ -353,8 +354,8 @@ describe('replies', () => {
 
   it('after a bounce do not count, and the bounce is in the report', async () => {
     const t = app(), request = await t.send()
-    expect(await t.reach.settle(request, { state: 'failed', reason: 'mailbox full', providerId: request.providerIds[0] })).toMatchObject({ value: { state: 'failed', remindAt: null } })
-    expect((await t.reach.report({ workspaceId: 'ws_a' })).failures).toEqual([{ channel: 'email', reason: 'mailbox full', count: 1 }])
+    expect(await t.reach.settle(request, { state: 'failed', reason: 'mailbox full', code: 'mailbox_full', providerId: request.messages[0]!.providerId })).toMatchObject({ value: { state: 'failed', remindAt: null } })
+    expect((await t.reach.report({ workspaceId: 'ws_a' })).failures).toEqual([{ channel: 'email', reason: 'mailbox_full', count: 1 }])
     const moved = await t.reach.revise(request, { channel: 'link' }, 'u_ana')
     expect(moved).toMatchObject({ value: { request: { replacesId: request.id, state: 'draft' } } })
   })

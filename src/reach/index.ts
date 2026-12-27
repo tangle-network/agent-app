@@ -12,10 +12,11 @@
  * wake the task from `onAnswer`.
  */
 export * from './types'
-export { asksToStop, DEFAULT_REACH_ACCEPT, reachBrief, reachReplyAddress, reachRequestId, type ReachConsentNeed } from './rules'
+export { DEFAULT_REACH_ACCEPT, reachBrief, reachReplyAddress, reachRequestId, type ReachConsentNeed } from './rules'
+export { asksToStop, isAutomaticMail } from './words'
 export { createReach, type ReachDraft, type ReachOptions, type ReachRef, type ReachService } from './service'
-export { createD1ReachStore, REACH_D1_SCHEMA_SQL, type ReachStore } from './d1'
+export { REACH_D1_SCHEMA_SQL, type ReachBefore } from './d1'
 export { createReachPage, type ReachPageOptions } from './page'
-export { createEmailSender, createLineSender, type ReachLine, type ReachMailClient } from './senders'
+export { createEmailSender, createLineSender, type ReachLine, type ReachLineOptions, type ReachMailClient } from './senders'
 export { createReachTool, type ReachToolArgs, type ReachToolOptions } from './tool'
 export { reachReport, type ReachReport } from './report'

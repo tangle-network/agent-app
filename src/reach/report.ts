@@ -1,6 +1,11 @@
 import type { ReachChannel, ReachEvent } from './types'
 
+/** Most steps one report reads. */
+export const REPORT_LIMIT = 50_000
+
 export interface ReachReport {
+  /** There were more steps than one report reads, so this covers the newest of them. Ask for a shorter time. */
+  partial: boolean
   drafted: number
   sent: number
   answered: number
@@ -14,10 +19,11 @@ export interface ReachReport {
   reminders: { toPerson: number; toTeam: number }
 }
 
-/** Every number comes from the saved events, so a figure can always be traced to its steps. */
-export function reachReport(events: ReachEvent[]): ReachReport {
+/** Every number comes from the saved events, newest first, so a figure can always be traced to its steps. */
+export function reachReport(newest: ReachEvent[], limit = REPORT_LIMIT): ReachReport {
+  const events = newest.slice(0, limit).reverse()
   const requests = new Map<string, ReachEvent[]>()
-  for (const event of events) requests.set(event.requestId, [...requests.get(event.requestId) ?? [], event])
+  for (const event of events) requests.set(event.requestId, requests.get(event.requestId) ?? []).get(event.requestId)!.push(event)
   const all = [...requests.values()], reached = (type: ReachEvent['type']) => all.filter((steps) => steps.some((step) => step.type === type))
   const time = (type: ReachEvent['type']) => {
     const took = all.flatMap((steps) => {
@@ -28,7 +34,7 @@ export function reachReport(events: ReachEvent[]): ReachReport {
     return took.length ? { count: took.length, medianMs: at(0.5), p90Ms: at(0.9) } : null
   }
   const failures = new Map<string, ReachReport['failures'][number]>()
-  for (const { type, channel, reason = 'no reason given' } of events) {
+  for (const { type, channel, reason = 'other' } of events) {
     if (type !== 'failed') continue
     const row = failures.get(`${channel} ${reason}`) ?? { channel, reason, count: 0 }
     failures.set(`${channel} ${reason}`, { ...row, count: row.count + 1 })
@@ -36,6 +42,7 @@ export function reachReport(events: ReachEvent[]): ReachReport {
   const count = (type: ReachEvent['type']) => events.filter((event) => event.type === type).length, messages = count('sending') + count('reminded')
   const priced = events.filter((event) => event.costMicros !== undefined)
   return {
+    partial: newest.length > limit,
     drafted: reached('drafted').length, sent: reached('sent').length, answered: reached('answered').length, done: reached('done').length,
     times: { deliver: time('delivered'), open: time('opened'), answer: time('answered'), finish: time('done') },
     failures: [...failures.values()].sort((a, b) => b.count - a.count),
