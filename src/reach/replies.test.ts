@@ -33,14 +33,26 @@ describe('a stop', () => {
   })
 
   it.each([
-    'Hey there, would you please quit writing to this number, thx', 'I would rather you did not contact me any further', 'STPO', 'This number has to come off whatever list', 'You have the wrong number', 'Married. And no more of these texts',
-    'Ya estuvo, no quiero que me manden nada', 'Favor de no llamar', 'arrêtez de m’écrire', '退订', 'not interested', 'this is spam', 'Lose my number', 'unsuscribe', 'Married, stop asking',
+    'Hey there, would you please quit writing to this number, thx', 'I would rather you did not contact me any further', 'This number has to come off whatever list', 'You have the wrong number', 'Married. And no more of these texts',
+    'Ya estuvo, no quiero que me manden nada', 'Favor de no llamar', 'arrêtez de m’écrire', 'not interested', 'this is spam', 'Lose my number', 'unsuscribe', 'Married, stop asking',
   ])('that is only possible holds the reply and every message to that address: %s', async (words) => {
     const { t, receipt, received, silent } = await reply(words)
     expect(receipt.outcome).toBe('held')
     expect(received).toMatchObject([{ text: words, state: 'held', mayStop: true, pauses: [{ channel: 'sms', address: PHONE }] }])
     expect(silent).toBe(true)
     expect(t.notices.filter((notice) => notice.why === 'held')).toHaveLength(1)
+  })
+
+  it.each(['STPO', '退订', 'stahp', 'Tama na po', 'Đừng nhắn tin cho tôi nữa', 'sick of these', 'Hartelijk bedankt maar laat maar', '3 times I have told yall'])('in words no list knows cannot be missed, because nothing goes there while anything is unread: %s', async (words) => {
+    const { t, request, received, silent } = await reply(words)
+    expect(received).toMatchObject([{ text: words, state: 'held' }])
+    expect(silent).toBe(true)
+    expect(t.answers).toHaveLength(0)
+    // Erased unread, it counts as the stop it may have been.
+    await t.reach.erase(request)
+    t.time.now += DAY
+    await t.reach.tick()
+    expect(t.texts).toHaveLength(1)
   })
 
   it('that was possible is settled with one call: it was a stop, it was not, or it was the answer', async () => {
@@ -106,7 +118,7 @@ describe('a stop', () => {
 })
 
 describe('an answer', () => {
-  it.each(['Married', 'married since June 2019', '12 Elm St, Apt 4', '3/4/2019', '4200', 'Casada desde junio'])('in plain words is filed: %s', async (words) => {
+  it.each(['Married', 'married since June 2019', '12 Elm St, Apt 4', '3/4/2019', '4200', 'Single'])('in plain words is filed: %s', async (words) => {
     const { t, received } = await reply(words)
     expect(received).toMatchObject([{ askId: 'status', text: words, state: 'filed' }])
     expect(t.answers).toHaveLength(1)
@@ -132,7 +144,8 @@ describe('an answer', () => {
 
   it.each([
     'Who is this?', 'which year do you mean', 'ok', 'Thanks!', 'I’ll send it tonight', 'Let me check with my wife', 'not sure', 'Yes', '👍', 'Liked “We need: Your filing status.”', 'Reacted 👍 to “We need”', 'Le encantó “hola”',
-    'I’m driving, I’ll get back to you', 'Auto-reply: I am away until Monday', 'Fuera de la oficina', 'Fwd: from my bank, balance 400', 'estoy manejando', 'Замужем',
+    'I’m driving, I’ll get back to you', 'Auto-reply: I am away until Monday', 'Fuera de la oficina', 'Fwd: from my bank, balance 400', 'estoy manejando', 'Замужем', 'Thank you!! Have a great weekend', 'Missed voice call', 'Married or single', 'Not married', 'Casada desde junio',
+    'Your message could not be delivered. Error 2106', 'Call me at 5', 'Is it 2024', 'Dana is in hospital, this is her brother',
   ])('is not what this is, so a person looks and no reminder goes: %s', async (words) => {
     const { t, received, reminded } = await reply(words)
     expect(received).toMatchObject([{ text: words, state: 'held' }])
@@ -218,7 +231,7 @@ describe('a reply that could be about two requests', () => {
 describe('an app’s own reader', () => {
   const reads = (understand: ReachOptions['understand']) => ({ options: { understand } })
   it('may turn a held reply into the answer or into a stop', async () => {
-    const seen: string[] = [], answer = await reply('Married, since June or so', reads(async ({ text }) => { seen.push(text); return null }))
+    const seen: string[] = [], answer = await reply('Married since June', reads(async ({ text }) => { seen.push(text); return null }))
     expect(answer.received[0]!.state).toBe('filed')
     const filed = await reply('ok so that would be married?', reads(async ({ request, text }) => { seen.push(text); return { askId: request.asks[0]!.id, text: 'Married' } }))
     expect(filed.received).toMatchObject([{ state: 'filed', text: 'Married', whole: 'ok so that would be married?', by: 'app' }])

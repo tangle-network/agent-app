@@ -258,6 +258,8 @@ describe('the rules proven in the live app', () => {
     expect(await t.reach.file(held.find((item) => item.file)!, 'u_ben')).toMatchObject({ succeeded: true })
     expect(t.answers).toMatchObject([{ received: [{ file: { name: 'a.pdf' } }] }])
 
+    // Their words may ask for no more messages, so nothing goes there until someone has read them.
+    for (const item of await t.reach.held('ws_a')) await t.reach.dismiss(item, 'u_ben')
     const honest = await t.send()
     expect((await t.reach.receive(text('Dana Ruiz <Dana@example.com>', 'Attached\n\nOn Tue, Harbor Tax wrote:\n> stop', { ...mail, requestId: honest.id, verified: true }))).outcome).toBe('filed')
   })
@@ -329,7 +331,9 @@ describe('replies', () => {
     const one = await t.send(question)
     t.time.now += 1_000
     const two = await t.send({ ...question, title: 'Your address', asks: [{ id: 'address', kind: 'text', label: 'Where do you live?' }] })
-    expect((await t.reach.receive(text('+12025550142', 'Hello', { at: NOON - HOUR }))).received[0]!.reason).toBe('No open request matches it.')
+    const early = (await t.reach.receive(text('+12025550142', 'Hello', { at: NOON - HOUR }))).received[0]!
+    expect(early.reason).toBe('No open request matches it.')
+    await t.reach.dismiss(early, 'u_ana')
     const unsure = await t.reach.receive(text('+12025550142', '12 Elm St'))
     expect(unsure).toMatchObject({ outcome: 'held', choices: [{ requestId: one.id, title: 'Your filing status' }, { requestId: two.id, title: 'Your address' }] })
     expect(await t.reach.file(unsure.received[0]!, 'u_ana', { requestId: two.id })).toMatchObject({ succeeded: true, value: { answered: ['address'] } })

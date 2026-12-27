@@ -180,7 +180,7 @@ describe('a change to a request that is out', () => {
     await t.change(request, { asks: [{ id: 'all_year', kind: 'text', label: 'Were you married all year?' }] })
     // It could answer either, so nobody guesses. A quote settles it.
     expect((await t.reach.receive(text(PHONE, 'Married', { at: t.time.now }))).outcome).toBe('held')
-    expect((await t.reach.receive(text(PHONE, 'From June', { at: t.time.now, quotedId: 't_2' }))).outcome).toBe('filed')
+    expect((await t.reach.receive(text(PHONE, 'From June 2019', { at: t.time.now, quotedId: 't_2' }))).outcome).toBe('filed')
   })
 })
 
