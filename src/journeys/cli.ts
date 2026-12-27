@@ -24,7 +24,7 @@
  *                                                      pictures and yes/no questions for an agent to answer, off CI
  *   agent-app-journeys verdict <packet> <answers.json> --reader <name>
  *                                                      what the answers say, and which questions to believe
- *   agent-app-journeys stranger <job.json> --address <url> | --start <command> --out <folder> [--stranger <command>]
+ *   agent-app-journeys stranger <job.json…> --app <repository> | --address <url> --out <folder> [--stranger <command>]
  *            [--messages <command>] [--usage <command>]
  *                                                      whether someone who has never seen the app can do the job (docs/stranger-check.md)
  *
@@ -42,7 +42,8 @@ import { collectJourneyFiles, renderIndex, type CriticResult } from './report.js
 import { scoreboardRows, type JourneySummary } from './scoreboard.js'
 import { assertNoSecrets, scrubTrace } from './scrub.js'
 import { secretNeedles, storageStateFor } from './session.js'
-import { printed, strangerCheck, type Account, type Message, type Usage } from './stranger-check.js'
+import type { Message } from './stranger-app.js'
+import { printed, strangerCheck, type Account, type Usage } from './stranger-check.js'
 import { commandStranger, modelStranger } from './stranger.js'
 import { writeTeardown } from './teardown.js'
 import { extractFrames, probeSeconds, rebuildVideo } from './video.js'
@@ -61,7 +62,7 @@ const USAGE = [
   '       agent-app-journeys teardown <folder> [--against <folder>] [--plants <folder>] [--title <text>] [--out <file>]',
   '       agent-app-journeys questions <folder> --planted <folder> --out <packet> [--kinds <kinds>] [--paths <paths>]',
   '       agent-app-journeys verdict <packet> <answers.json> --reader <name>',
-  '       agent-app-journeys stranger <job.json> --address <url> | --start <command> --out <folder> [--stranger <command>]',
+  '       agent-app-journeys stranger <job.json…> --app <repository> | --address <url> --out <folder> [--stranger <command>]',
   '                [--messages <command>] [--usage <command>]',
 ].join('\n')
 
@@ -262,9 +263,8 @@ export async function main(argv: readonly string[]): Promise<number> {
       return 0
     }
     case 'stranger': {
-      const [address, start, out, command, messages, usage] = ['--address', '--start', '--out', '--stranger', '--messages', '--usage'].map((name) => option(args, name))
-      const [job] = args
-      if (!job || !out || Boolean(address) === Boolean(start)) throw new UsageError('stranger needs the job, --out, and either --address or --start')
+      const [address, app, out, command, messages, usage] = ['--address', '--app', '--out', '--stranger', '--messages', '--usage'].map((name) => option(args, name))
+      if (!args.length || args.some((arg) => arg.startsWith('--')) || !out || Boolean(address) === Boolean(app)) throw new UsageError('stranger needs one or more jobs, --out, and either --app or --address')
       const env = (name: string) => process.env[`STRANGER_${name}`]?.trim() ?? ''
       if (!command && !(env('MODEL_URL') && env('MODEL'))) throw new UsageError('stranger needs --stranger, or STRANGER_MODEL_URL and STRANGER_MODEL')
       const program = command ? commandStranger(command) : null
@@ -272,7 +272,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       const accounts = ['FIRST', 'SECOND'].map((who): Account => ({ email: env(`${who}_EMAIL`), password: env(`${who}_PASSWORD`) }))
       try {
         const { verdict } = await strangerCheck({
-          job: resolve(job), out, address, start, stranger,
+          jobs: args.map((job) => resolve(job)), out, address, app, stranger,
           ...(messages ? { messages: async () => JSON.parse(await printed(messages)) as Message[] } : {}),
           ...(usage ? { usage: async () => {
             const spent = JSON.parse(await printed(usage)) as Usage

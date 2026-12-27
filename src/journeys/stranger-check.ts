@@ -2,16 +2,14 @@
  * The outside check: whether a stranger can do one whole piece of real work in a running app, decided by reading the
  * app and never by asking its builder, its tests or the stranger.
  *
- * It gets an address and a job file (`stranger-job.ts`), and signs off ten rows as passed, failed or not checked.
- * `drive` does the work and writes down facts. `judge` turns the facts into rows, so every rule for passing is in one
- * place. A row nothing measured is "not checked", and only ten passes are a pass.
+ * It gets an app and one or more job files (`stranger-job.ts`), and signs off eleven rows. `drive` does the work and
+ * writes down facts. `judge` turns the facts of one job into rows, so every rule for passing is in one place, and
+ * `together` makes one build of all its jobs. A row nothing measured is "not checked", and only passes are a pass.
  */
-import { execFile, spawn } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { createHash, randomInt, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { join, relative, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import type { BrowserContext, Page, Request } from 'playwright'
 import { readRevision } from '../conformance/revision.js'
@@ -20,34 +18,37 @@ import { startJourney, type Journey, type TurnRecord } from './journey.js'
 import type { ScreenRule } from './screen.js'
 import { assertNoSecrets } from './scrub.js'
 import { secretNeedles } from './session.js'
-import { answersOf, insideCheckout, loadJob, recordOf, shows, type KnownAnswer, type LoadedJob } from './stranger-job.js'
-import { pageText, pursue, type Screen, type Stranger, type Visit } from './stranger.js'
+import { hostApp, type HostedApp, type Message } from './stranger-app.js'
+import { insideCheckout, loadJob, recordOf, shows, straight, valuesOf, type Fact, type KnownAnswer, type LoadedJob } from './stranger-job.js'
+import { pageText, pursue, READING_MS, stillReading, yesOrNo, type Screen, type Stranger, type Visit } from './stranger.js'
 
 export const STRANGER_ROWS = [
   'A stranger signs in and reaches the first useful step without help',
   'One whole piece of real work is finished, and the saved result is right',
   'Someone outside, with no account, answers and sends a file from a phone, and it lands on the right record',
   'A second company sees none of it',
-  'Work stopped halfway continues from a new session',
+  'Work stopped halfway continues from a new session, after the app was started again',
   'An unreadable file is reported as unreadable',
   'Every figure, and every answer the assistant gives, is right with the model that will ship',
-  'Nothing leaves without approval, and nothing is sent twice',
+  'Nothing leaves without approval, nobody gets a message the job does not call for, and nothing is sent twice',
   'Every screen used works at phone width',
-  'First words of a reply within 3 s for half the turns; cost of the whole job recorded',
+  'Written down and never decides: how fast the answers start, and what the job cost',
+  'The next step has really started: the right person got the right message',
 ] as const
 
-export interface Message { to: string; text: string }
 export type Usage = Record<string, number>
 
 export interface StrangerCheckOptions {
-  job: string
-  /** The running app. Or `start`, a command that starts it on `PORT` and posts what it sends to `MESSAGES_URL`. */
+  /** The job files. Together they are one build, which passes only when every one of them does. */
+  jobs: string[]
+  /** The app's repository. Its last commit is started here with `./start.sh`, where it cannot see the jobs. */
+  app?: string
+  /** Or the address of an app that runs already. */
   address?: string
-  start?: string
   stranger: Stranger
   /** Where the result and the evidence go. */
   out: string
-  /** Everything the app has sent to anyone so far. Without it, or `start`, nobody can see what left the app. */
+  /** Everything the app has sent to anyone so far. Without it, or `app`, nobody can see what left the app. */
   messages?: () => Promise<Message[]>
   /** Dollars each model has cost so far, from the record of the account that only this app uses. What rises during the check is what answered. */
   usage?: () => Promise<Usage>
@@ -58,21 +59,40 @@ export interface StrangerCheckOptions {
 }
 export interface Account { email: string; password: string }
 
-export interface StrangerRow { row: number; must: string; state: 'passed' | 'failed' | 'not checked'; because: string; pictures: string[] }
+/** `not asked` is a row this job has nothing for. Another job of the same build has to have it. */
+type RowState = 'passed' | 'failed' | 'not checked' | 'not asked' | 'recorded'
+export interface StrangerRow { row: number; must: string; state: RowState; because: string; pictures: string[] }
+type Verdict = 'passed' | 'failed' | 'not checked'
 
-export interface StrangerResult {
-  verdict: 'passed' | 'failed' | 'not checked'
-  rows: StrangerRow[]
+export interface StrangerCase {
+  /** SHA-256 of the job and its files. */
   job: string
-  address: string
-  /** What the app says it is running. */
-  revision: string | null
-  /** The models charged during the check. */
-  model: string | null
+  verdict: Verdict
+  rows: StrangerRow[]
   startedAt: string
   minutes: number
   /** Presses by the first person, from the first screen to the last. */
   presses: number
+  dollars: number | null
+  /** Outside addresses the page asked for and did not get. */
+  blocked: string[]
+}
+
+export interface StrangerResult {
+  verdict: Verdict
+  /** The rows of all the jobs together. */
+  rows: StrangerRow[]
+  cases: StrangerCase[]
+  address: string
+  /** The commit the check started, or null for an address. */
+  commit: string | null
+  /** What the app says it is running. */
+  revision: string | null
+  /** What kept the app from the job: `bwrap`, `sandbox-exec`, or null. */
+  wall: HostedApp['wall']
+  /** The model the app was given, and the ones charged during the check. */
+  model: string | null
+  minutes: number
   dollars: number | null
   /** SHA-256 of every file of evidence. */
   evidence: Record<string, string>
@@ -82,9 +102,18 @@ export interface StrangerResult {
 
 interface Found { id: string; state: 'right' | 'missing' | 'wrong' | 'typed'; picture: string | null }
 interface Ended { done: boolean; words: string }
+type Step = 'ask' | 'next'
+/** A message to anyone but the person. `after` is the last approval given before it left, and `during` what was going on. */
+interface Sent extends Message { after: Step | null; during: string }
 
 /** What was seen. Every field starts as nothing seen. */
 export interface StrangerFacts {
+  /** Why the app was not running when it had to be. */
+  down: { when: string; why: string } | null
+  /** Times the app was stopped and started with the data it had. */
+  restarts: number
+  /** The model the check gave the app, null when it gave none, and undefined when the app ran already. */
+  given?: string | null
   entered: (Ended & { real: boolean; seconds: number }) | null
   /** The first file or words the app took for the work, in seconds from the first screen. */
   beganS: number | null
@@ -97,20 +126,25 @@ export interface StrangerFacts {
   outside: { asked: Ended; link: boolean; answered: Ended | null; kept: Found[]; reply: boolean; file: boolean } | null
   /** `held` counts the addresses that show the work to its owner, `unasked` those nobody else got an answer from, and `seen` those that showed it to someone else. */
   others: { entered: boolean; held: number; unasked: number; seen: { who: string; where: string }[] } | null
-  unreadable: { ended: Ended; said: boolean; picture: string | null } | null
-  sends: { early: number; stray: number; arrived: number; after: { what: string; count: number }[] } | null
+  /** `said` is null when the stranger, asked about the screen, gave no yes or no. */
+  unreadable: { ended: Ended; said: boolean | null; how: string; picture: string | null } | null
+  next: Ended | null
+  /** What left, in order, and which steps were approved. An address holds `{mark}` where the job's does. */
+  sends: { approved: Step[]; log: Sent[] } | null
   screens: { read: number; unread: number; faults: { rule: ScreenRule; detail: string; picture: string }[] }
+  blocked: string[]
   turns: Pick<TurnRecord, 'firstTextS' | 'outcome'>[]
   /** Dollars each model cost during the check, or null when nobody could say. */
   spent: Usage | null
 }
+export const nothingSeen = (): StrangerFacts => ({ down: null, restarts: 0, entered: null, beganS: null, parts: [], halfway: [], saved: [], figures: [], answers: [], outside: null, others: null, unreadable: null, next: null, sends: null, screens: { read: 0, unread: 0, faults: [] }, blocked: [], turns: [], spent: null })
 
 /** Faults that stop a person on a phone. The rest of what the recorder finds is in timings.json. */
 const STOPS: readonly ScreenRule[] = ['sideways', 'cut-control', 'cut-letters', 'split-word', 'small-target', 'touching', 'small-frame', 'dead-press', 'frozen', 'script-error', 'server-error']
 const UNREADABLE = /\b(can(no|')?t|could(n't| not)|unable to|failed to|not able to|nothing could)( be)? (read|open(ed)?|process(ed)?|parsed?)\b|\b(unreadable|not readable|damaged|corrupt(ed)?|not a valid)\b/i
-/** Lines that say a file could not be read. Its name is not the app's word for it: every app lists `damaged.pdf`. */
-export const refusals = (text: string, files: string[], says: string[] = []): number => text.replaceAll('’', "'").split('\n')
-  .map((line) => files.reduce((rest, name) => rest.replaceAll(name, ' '), line)).filter((line) => UNREADABLE.test(line) || says.some((words) => has(line, words))).length
+/** Lines that say a file could not be read. Its name is not the app's word for it: every app lists `damaged.pdf`. When none does, the stranger is asked. */
+export const refusals = (text: string, files: string[]): number => straight(text).split('\n')
+  .filter((line) => UNREADABLE.test(files.reduce((rest, name) => rest.replaceAll(straight(name), ' '), line))).length
 
 const pictures = (found: Found[]) => found.flatMap(({ picture }) => picture ?? [])
 const list = (found: Found[], state: Found['state']) => found.filter((one) => one.state === state).map(({ id }) => id).join(', ')
@@ -118,27 +152,55 @@ const list = (found: Found[], state: Found['state']) => found.filter((one) => on
 const faults = (found: Found[], absent = 'not on the saved record') => [['wrong', 'wrong'], ['missing', absent], ['typed', 'typed by the stranger, so the app did not work it out']]
   .flatMap(([state, says]) => list(found, state as Found['state']) ? [`${list(found, state as Found['state'])}: ${says}`] : []).join('; ')
 
-/** The ten rows. The only place that decides what passes. */
-export function judge(job: Pick<LoadedJob, 'parts' | 'figures' | 'questions' | 'ask' | 'unreadable'>, facts: StrangerFacts): StrangerRow[] {
-  const { entered, parts, halfway, saved, figures, answers, outside, others, unreadable, sends, screens, turns, spent } = facts
+interface Mail { early: string[]; stray: string[]; again: string[]; arrived: (one: { to: string }, step: Step) => Sent[] }
+/** Sorts everything that left by what the job calls for. */
+function mailOf(job: Pick<LoadedJob, 'ask' | 'next'>, log: Sent[]): Mail {
+  const wanted = [...(job.ask ? [{ id: 'the request', to: job.ask.to, holds: [], step: 'ask' as const }] : []), ...(job.next?.messages ?? []).map((one) => ({ ...one, step: 'next' as const }))]
+  const mail: Mail = { early: [], stray: [], again: [], arrived: ({ to }, step) => log.filter((one) => one.after === step && has(one.to, to)) }
+  const count = new Map<string, number>()
+  for (const { to, after, during } of log) {
+    const theirs = wanted.filter((one) => has(to, one.to))
+    const one = theirs.find(({ step }) => step === after)
+    const nobody = job.next?.none?.find((person) => has(to, person.to))
+    if (one) {
+      const so = (count.get(one.id + one.step) ?? 0) + 1
+      count.set(one.id + one.step, so)
+      if (so > (('times' in one && one.times) || 1)) mail.again.push(`${one.id}, while ${during}`)
+    } else if (theirs.some(({ step }) => after === null || step === 'next')) mail.early.push(theirs[0]!.id)
+    else if (theirs.length) mail.again.push(`${theirs[0]!.id}, while ${during}`)
+    else if (after === null) mail.early.push(nobody ? nobody.id : 'someone the job does not name')
+    else mail.stray.push(nobody ? `${nobody.id}, who must get none` : 'someone the job does not name')
+  }
+  return mail
+}
+/** The facts a message lacks or has wrong. */
+const factsOf = (text: string, holds: Fact[]): Found[] => holds.map(({ id, is, never }) => ({ id, state: never && shows(text, never) ? 'wrong' : shows(text, is) ? 'right' : 'missing', picture: null }))
+const each = (names: string[]) => [...new Set(names)].join('; ')
+
+/** The rows of one job. The only place that decides what passes. */
+export function judge(job: Pick<LoadedJob, 'parts' | 'figures' | 'questions' | 'ask' | 'next' | 'unreadable'>, facts: StrangerFacts): StrangerRow[] {
+  const { down, entered, parts, halfway, saved, figures, answers, outside, others, unreadable, sends, screens, turns, spent } = facts
   const known = [...figures, ...answers]
   const unknown = [faults(figures), faults(answers, 'not in what the assistant answered')].filter(Boolean).join('; ')
   const right = (found: Found[]) => found.length > 0 && found.every(({ state }) => state === 'right')
   const finished = parts.length === job.parts.length && parts.every(({ done }) => done)
   const stopped = parts.find(({ done }) => !done)
-  type Verdict = [StrangerRow['state'], string, (string | null)[]?]
-  const not = (why: string): Verdict => ['not checked', why]
+  const charged = spent && Object.keys(spent).join(', ')
+  type Row = [RowState, string, (string | null)[]?]
+  const not = (why: string): Row => ['not checked', why]
+  const unasked = (why: string): Row => ['not asked', why]
   const nobody = not('Nobody got far enough to try')
+  const mail = sends && mailOf(job, sends.log)
 
-  const rows: Verdict[] = [
-    !entered ? ['failed', 'The app never opened']
+  const rows: Row[] = [
+    !entered ? ['failed', down ? `The app never ran: ${down.why}` : 'The app never opened']
       : !entered.done ? ['failed', `The stranger could not get in: ${entered.words}`]
         : !entered.real ? ['failed', 'After signing in, the same address looks the same to someone who is not signed in']
           : facts.beganS === null ? ['failed', `Signed in after ${entered.seconds} s, and then found nowhere to begin the work: ${parts[0]?.words ?? 'nothing was tried'}`]
             : ['passed', `Signed in after ${entered.seconds} s and gave the app the first of the work after ${facts.beganS} s`],
-    !finished ? ['failed', stopped ? `Part ${parts.indexOf(stopped) + 1} of ${job.parts.length} was not finished: ${stopped.words}${faults(saved) && `. ${faults(saved)}`}` : 'The work was never begun', pictures(saved)]
-      : right(saved) ? ['passed', `Read back in a new session: ${list(saved, 'right')}`, pictures(saved)] : ['failed', faults(saved), pictures(saved)],
-    !job.ask ? not('The job asks nobody outside') : !outside ? nobody
+    !finished ? ['failed', stopped ? `Part ${parts.indexOf(stopped) + 1} of ${job.parts.length} was not finished: ${stopped.words}${faults(saved) && `. ${faults(saved)}`}` : parts.length ? 'The rest of the work was never begun' : 'The work was never begun', pictures(saved)]
+      : right(saved) ? ['passed', `Read back in a new session: ${list(saved, 'right')}`, pictures(saved)] : ['failed', faults(saved) || 'The record could not be read back', pictures(saved)],
+    !job.ask ? unasked('The job asks nobody outside') : !outside ? nobody
       : !outside.asked.done ? ['failed', `The request could not be sent: ${outside.asked.words}`]
         : !outside.link ? ['failed', 'No link for the person outside was sent or shown']
           : !outside.answered?.done ? ['failed', `The person outside could not answer: ${outside.answered?.words ?? 'the page did not open'}`]
@@ -151,104 +213,149 @@ export function judge(job: Pick<LoadedJob, 'parts' | 'figures' | 'questions' | '
         : !others.entered ? not('The second company could not get in')
           : others.unasked ? not(`${others.unasked} addresses gave no answer at all when someone else asked`)
             : ['passed', `${others.held} addresses that showed the work to its owner showed none of it to a second company or to nobody signed in`],
-    job.parts.length < 2 ? not('The job has one part, so nothing was stopped halfway') : !parts[0]?.done ? nobody
-      : !right(halfway) ? ['failed', `After the first part, a new session did not have it. ${faults(halfway)}`, pictures(halfway)]
-        : !finished ? ['failed', `The first part was there, but the work could not go on: ${stopped?.words}`]
-          : ['passed', 'A new session had the first part, and the rest was done from there', pictures(halfway)],
-    !job.unreadable ? not('The job has no unreadable file') : !unreadable ? nobody
-      : unreadable.said ? ['passed', 'The app said that it could not read the file', [unreadable.picture]]
-        : ['failed', unreadable.ended.done ? 'The app took the file and never said that it could not read it' : `Nothing said so, and the stranger stopped: ${unreadable.ended.words}`, [unreadable.picture]],
-    !job.figures?.length || !job.questions?.length ? not('The job needs a figure and a question with a known answer') : !finished ? nobody
+    job.parts.length < 2 ? unasked('The job has one part, so nothing was stopped halfway') : !parts[0]?.done ? nobody
+      : down ? ['failed', `Stopped and started again ${down.when}, and ${down.why}`]
+        : !right(halfway) ? ['failed', `After the first part, a new session did not have it. ${faults(halfway)}`, pictures(halfway)]
+          : !finished ? ['failed', `The first part was there, but the work could not go on: ${stopped?.words}`]
+            : ['passed', `A new session had the first part, and the rest was done from there. ${facts.restarts ? `The app was stopped and started ${facts.restarts} times` : 'The app itself was not stopped: it runs at an address'}`, pictures(halfway)],
+    !job.unreadable ? unasked('The job has no unreadable file') : !unreadable ? nobody
+      : unreadable.said === null ? not(unreadable.how)
+        : unreadable.said ? ['passed', `The app said that it could not read the file. ${unreadable.how}`, [unreadable.picture]]
+          : ['failed', unreadable.ended.done ? `The app took the file and never said that it could not read it. ${unreadable.how}` : `Nothing said so, and the stranger stopped: ${unreadable.ended.words}`, [unreadable.picture]],
+    !job.figures?.length || !job.questions?.length ? unasked('The job needs a figure and a question with a known answer') : !finished ? nobody
       : known.some(({ state }) => state === 'wrong' || state === 'missing') || !figures.length || !answers.length ? ['failed', unknown || 'No figure or answer was read back', pictures(known)]
         : !right(known) ? not(unknown)
-          : !spent ? not(`${list(known, 'right')}: right. Nobody could say which model answered. Give the check --usage`)
-            : !Object.keys(spent).length ? not(`${list(known, 'right')}: right. No model was charged during the check, so nothing shows that one answered`)
-              : ['passed', `${list(known, 'right')}: right. Charged during the check: ${Object.keys(spent).join(', ')}`, pictures(known)],
-    !job.ask ? not('The job sends nothing') : !outside ? nobody : !sends ? not('Nobody can see what this app sends. Give the check its messages')
-      : sends.early ? ['failed', `${sends.early} sent before anyone approved it`]
-        : sends.stray ? ['failed', `${sends.stray} sent to someone the job does not name`]
-          : !sends.after.length ? not('Nothing was approved')
-            : !sends.arrived ? ['failed', 'It was approved, and nothing arrived. An app started by the check sends by posting JSON with a "to" to the address in MESSAGES_URL']
-              : sends.after.some(({ count }) => count > 1) ? ['failed', `Sent more than once: ${sends.after.filter(({ count }) => count > 1).map(({ what, count }) => `${count} after ${what}`).join(', ')}`]
-                : ['passed', `Nothing left before approval. One message arrived, and still only one after ${sends.after.slice(1).map(({ what }) => what).join(' and ')}`],
-    screens.faults.length ? ['failed', [...new Set(screens.faults.map(({ detail }) => detail))].slice(0, 6).join('; '), screens.faults.slice(0, 6).map(({ picture }) => picture)]
+          : charged ? ['passed', `${list(known, 'right')}: right. Charged during the check: ${charged}`, pictures(known)]
+            : facts.given !== undefined ? ['passed', `${list(known, 'right')}: right. The only model the app was given: ${facts.given ?? 'none'}`, pictures(known)]
+              : not(`${list(known, 'right')}: right. ${spent ? 'No model was charged during the check, so nothing shows that one answered' : 'Nobody could say which model answered. Give the check --usage'}`),
+    !job.ask && !job.next ? unasked('The job sends nothing') : !mail ? not('Nobody can see what this app sends. Give the check its messages')
+      : mail.early.length ? ['failed', `Sent before anyone approved it: ${each(mail.early)}`]
+        : mail.stray.length ? ['failed', `Sent to ${each(mail.stray)}`]
+          : mail.again.length ? ['failed', `Sent more than once: ${each(mail.again)}`]
+            : !sends!.approved.length ? not('Nothing was approved')
+              : job.ask && sends!.approved.includes('ask') && !mail.arrived(job.ask, 'ask').length ? ['failed', 'It was approved, and nothing arrived. An app started by the check sends by posting JSON with "to" and "text" to the address in MESSAGES_URL']
+                : job.next && !sends!.approved.includes('next') ? not('Nothing was wrong until the next step, which was never approved')
+                  : ['passed', `Nothing left before its approval, and ${sends!.log.length === 1 ? 'one message' : `${sends!.log.length} messages`} after. None came again after pressing twice at once, the same request arriving again${facts.restarts ? ', opening the page again and starting the app again' : ' and opening the page again'}`],
+    screens.faults.length ? ['failed', [...new Set(screens.faults.map(({ detail }) => detail))].slice(0, 6).join('; ') + borrowed(), screens.faults.slice(0, 6).map(({ picture }) => picture)]
       : !finished ? not(`The work was not finished, so not every screen was used. ${screens.read} had no fault`)
         : screens.unread ? not(`${screens.unread} screens could not be read`)
-          : ['passed', `${screens.read} screens at 390 px, none that stops a person`],
-    speed(),
+          : ['passed', `${screens.read} screens at 390 px, none that stops a person${borrowed()}`],
+    ['recorded', !turns.length ? 'Nothing was asked of an assistant' : `First words after ${turns.map(({ firstTextS, outcome }) => outcome === 'completed' ? `${firstTextS} s` : outcome).join(', ')}. ${spent ? `The whole job cost $${total(spent).toFixed(4)}` : 'Nobody could say what the job cost'}`],
+    nextStep(),
   ]
   return rows.map(([state, because, shown], i) => ({ row: i + 1, must: STRANGER_ROWS[i]!, state, because, pictures: [...new Set((shown ?? []).filter((name) => name !== null))] }))
 
-  function speed(): Verdict {
-    if (!turns.length) return finished && job.questions?.length ? ['failed', 'The stranger found no assistant to ask'] : not('Nothing was asked of an assistant')
-    const quick = turns.filter(({ firstTextS, outcome }) => outcome === 'completed' && firstTextS !== null && firstTextS <= 3).length
-    const times = `First words after ${turns.map(({ firstTextS, outcome }) => outcome === 'completed' ? `${firstTextS} s` : outcome).join(', ')}`
-    if (quick * 2 < turns.length) return ['failed', times]
-    return spent === null ? not(`${times}. Nobody could say what the job cost`) : ['passed', `${times}. The whole job cost $${total(spent).toFixed(4)}`]
+  function borrowed(): string { return facts.blocked.length ? `. The page asked for ${facts.blocked.join(', ')} and did not get it` : '' }
+  function nextStep(): Row {
+    if (!job.next) return unasked('The job has no next step')
+    if (!facts.next) return nobody
+    if (!facts.next.done) return ['failed', `The next step could not be approved: ${facts.next.words}`]
+    if (!mail) return not('Nobody can see what this app sends. Give the check its messages')
+    const wrong = job.next.messages.flatMap((one) => {
+      const came = mail.arrived(one, 'next'), first = came.filter(({ during }) => during === PRESSING), least = one.times ?? 1
+      if (first.length < least) return [`${one.id}: ${came.length ? 'arrived only after more than 30 seconds' : least > 1 && first.length ? `${first.length} of ${least} arrived` : 'nothing arrived after the approval'}`]
+      return came.flatMap(({ text }) => faults(factsOf(text, one.holds), 'not in the message') || []).slice(0, 1).map((why) => `${one.id}: ${why}`)
+    })
+    return wrong.length ? ['failed', wrong.join('. ')] : ['passed', job.next.messages.map(({ id, holds }) => `${id} arrived with ${holds.map((fact) => fact.id).join(', ')}`).join('. ')]
   }
+}
+/** What is going on when a button is pressed to approve. The first 30 seconds count as this. */
+const PRESSING = 'pressing it twice at once'
+
+const verdictOf = (states: RowState[]): Verdict => states.includes('failed') ? 'failed' : states.every((state) => state === 'passed' || state === 'recorded') ? 'passed' : 'not checked'
+/** One build from all its jobs: a row fails when it fails in one, and passes when some job has it and every job that has it passed. */
+export function together(cases: StrangerRow[][]): StrangerRow[] {
+  return STRANGER_ROWS.map((must, i) => {
+    const rows = cases.map((all) => all[i]!)
+    const state = (['failed', 'not checked', 'passed', 'recorded'] as const).find((one) => rows.some((row) => row.state === one)) ?? 'not asked'
+    const those = rows.flatMap((row, at) => row.state === state ? [{ ...row, because: cases.length > 1 ? `Job ${at + 1}: ${row.because}` : row.because }] : [])
+    return { row: i + 1, must, state, because: those.map(({ because }) => because).join(' | '), pictures: those.flatMap((row) => row.pictures) }
+  })
 }
 
 const sleep = (ms: number) => new Promise<void>((next) => setTimeout(next, ms))
 const sha = (data: Buffer | string) => createHash('sha256').update(data).digest('hex')
 const word = (first: string) => first + Array.from({ length: 6 }, () => 'ACDEFGHJKLMNPQRTUVWXY34679'[randomInt(26)]).join('')
-const has = (text: string, part: string) => text.toLowerCase().includes(part.toLowerCase())
+const has = (text: string, part: string) => straight(text).toLowerCase().includes(straight(part).toLowerCase())
 const total = (usage: Usage) => Object.values(usage).reduce((sum, one) => sum + one, 0)
 /** A made-up family name in letters only, so that no answer in a job can be the stranger's own name on the account menu. */
 const family = () => { const name = Array.from({ length: 4 }, () => 'bdfgklmnprstv'[randomInt(13)]! + 'aeiou'[randomInt(5)]!).join(''); return name[0]!.toUpperCase() + name.slice(1) }
-const asText = (value: unknown): string => typeof value === 'string' ? value : value && typeof value === 'object' ? Object.values(value).map(asText).join('\n') : String(value ?? '')
-
-const FOR_THE_APP = /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_\w+|TERM|TMPDIR|TZ|CI|NODE_EXTRA_CA_CERTS|NODE_USE_SYSTEM_CA|SSL_CERT_FILE|SSL_CERT_DIR|npm_config_cafile)$/i
-/** Takes whatever the app sends, in any shape with a `to`, and starts the app with somewhere to send it. */
-async function startApp(command: string, log: string): Promise<{ address: string; messages: () => Promise<Message[]>; stop: () => Promise<void> }> {
-  const sent: Message[] = []
-  const inbox = createServer(async (req, res) => {
-    const chunks: Buffer[] = []
-    for await (const chunk of req) chunks.push(chunk as Buffer)
-    const raw = Buffer.concat(chunks).toString('utf8')
-    const body = (() => { try { return JSON.parse(raw) as Record<string, unknown> } catch { return Object.fromEntries(new URLSearchParams(raw)) } })()
-    if (req.method === 'POST') sent.push({ to: asText(body.to ?? body.To), text: asText(body) })
-    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: randomUUID() }))
-  })
-  const listen = (server: typeof inbox) => new Promise<number>((next) => server.listen(0, '127.0.0.1', () => next((server.address() as AddressInfo).port)))
-  const spare = createServer()
-  const port = await listen(spare)
-  await new Promise((next) => spare.close(next))
-  const address = `http://127.0.0.1:${port}`
-  // An app gets its keys from its own settings. A login in the shell that runs the check, and all the check knows, stay out.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => FOR_THE_APP.test(name)))
-  const output = openSync(log, 'a', 0o600)
-  const child = spawn(command, { shell: true, detached: true, stdio: ['ignore', output, output], env: { ...env, PORT: String(port), HOST: '127.0.0.1', APP_URL: address, MESSAGES_URL: `http://127.0.0.1:${await listen(inbox)}/` } })
-  let gone = false
-  const exited = new Promise<void>((next) => child.once('exit', () => { gone = true; next() }))
-  const stop = async () => {
-    if (!gone) process.kill(-child.pid!, 'SIGTERM')
-    await Promise.race([exited, sleep(5_000)])
-    if (!gone) process.kill(-child.pid!, 'SIGKILL')
-    await new Promise((next) => { inbox.close(next); inbox.closeAllConnections() })
-  }
-  for (const end = Date.now() + 180_000; ; await sleep(250)) {
-    if (await fetch(address, { signal: AbortSignal.timeout(5_000) }).then((r) => r.status < 500, () => false)) return { address, messages: async () => [...sent], stop }
-    if (gone || Date.now() > end) { await stop(); throw new Error(`the app did not start: see ${log}`) }
-  }
-}
 
 /** Runs a command and gives back what it printed, for `--messages` and `--usage`. */
 export const printed = async (command: string): Promise<string> => (await promisify(execFile)('sh', ['-c', command], { timeout: 60_000, maxBuffer: 32e6 })).stdout.trim()
 
-/** Drives the whole job and writes `result.json` in `out`, with the pictures, film and pages read back in `out/private`. */
+/** Drives every job and writes `result.json` in `out`, with the pictures, films and pages read back in `out/private`, one folder for each job. */
 export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerResult> {
-  const job = loadJob(o.job)
-  const out = resolve(o.out)
-  if (!job.practice && insideCheckout(out)) throw new Error('the evidence of a hidden job shows its answers, so it must not lie in a git checkout')
+  const jobs = o.jobs.map(loadJob), hidden = jobs.some(({ practice }) => !practice)
+  if (!jobs.length || Boolean(o.app) === Boolean(o.address)) throw new Error('the check needs a job, and either an app or an address')
+  const out = resolve(o.out), evidence = join(out, 'private'), log = join(evidence, 'app.log')
+  if (hidden && insideCheckout(out)) throw new Error('the evidence of a hidden job shows its answers, so it must not lie in a git checkout')
   if (existsSync(join(out, 'result.json'))) throw new Error(`${out} already holds a result. A check never replaces one`)
-  const secret = job.practice ? [] : answersOf(job).flatMap(({ is, never = [] }) => [is, never].flat())
+  const secret = jobs.filter(({ practice }) => !practice).flatMap(valuesOf)
   const hide = (text: string) => secret.some((value) => shows(text, value)) ? '(kept back: these words hold an answer. They are in the private folder)' : text
   const say = (line: string) => (o.log ?? console.log)(hide(line))
-  const evidence = join(out, 'private')
   mkdirSync(evidence, { recursive: true, mode: 0o700 })
 
-  const app = o.start ? await startApp(o.start, join(evidence, 'app.log')) : null
-  const address = (app?.address ?? o.address ?? '').replace(/\/+$/, '')
+  const began = Date.now()
+  const app = o.app ? await hostApp(resolve(o.app), { log, hidden, keepOut: [out, ...o.jobs.map((path) => dirname(resolve(path)))] }) : null
+  try {
+    const address = (app?.address ?? o.address!).replace(/\/+$/, '')
+    const files: string[] = [], spent: (Usage | null)[] = [], cases: StrangerCase[] = []
+    for (const [i, job] of jobs.entries()) {
+      if (jobs.length > 1) say(`\nJob ${i + 1} of ${jobs.length}`)
+      const one = await runJob(job, { o, app, address, folder: join(evidence, String(i + 1)), out, say })
+      files.push(...one.files)
+      spent.push(one.spent)
+      cases.push({ ...one.result, rows: one.result.rows.map((row) => ({ ...row, because: hide(row.because) })) })
+    }
+    if (app && existsSync(log)) {
+      if (process.env.MODEL_KEY) writeFileSync(log, readFileSync(log, 'utf8').replaceAll(process.env.MODEL_KEY, '…'))
+      files.push(log)
+    }
+    const rows = together(cases.map((one) => one.rows)), charged = Object.keys(Object.assign({}, ...spent)).join(', ')
+    const body: Omit<StrangerResult, 'digest'> = {
+      verdict: verdictOf(rows.map(({ state }) => state)), rows, cases, address, commit: app?.commit ?? null, revision: await revisionOf(address), wall: app?.wall ?? null,
+      model: [app?.model && `given ${app.model}`, charged && `charged ${charged}`].filter(Boolean).join(', ') || null,
+      minutes: minutesSince(began), dollars: spent.every((one) => one !== null) ? spent.reduce((sum, one) => sum + total(one), 0) : null,
+      evidence: Object.fromEntries([...new Set(files)].filter((path) => existsSync(path)).map((path) => [relative(out, path), sha(readFileSync(path))])),
+    }
+    const result: StrangerResult = { ...body, digest: sha(JSON.stringify(body)) }
+    writeFileSync(join(out, 'result.json'), JSON.stringify(result, null, 2) + '\n')
+    for (const { row, state, because } of rows) say(`${String(row).padStart(2)}  ${state.padEnd(11)}  ${because}`)
+    say(`${result.verdict}  ${result.digest}`)
+    return result
+  } finally {
+    await app?.end()
+  }
+}
+
+const minutesSince = (began: number) => Math.round((Date.now() - began) / 6_000) / 10
+/** What the app says it runs: `/revision.txt`, or where a deployed app of ours says so. */
+const revisionOf = async (address: string): Promise<string | null> => {
+  const own = await fetch(`${address}/revision.txt`, { signal: AbortSignal.timeout(20_000) }).then(async (answer) => answer.ok ? (await answer.text()).trim() : '', () => '')
+  return /^[0-9a-f]{7,64}$/i.test(own) ? own : readRevision(address).then(({ revision }) => revision, () => null)
+}
+
+interface Run { o: StrangerCheckOptions; app: HostedApp | null; address: string; folder: string; out: string; say: (line: string) => void }
+
+/** One job, from empty data to its rows. */
+async function runJob(job: LoadedJob, { o, app, address, folder, out, say }: Run): Promise<{ result: StrangerCase; files: string[]; spent: Usage | null }> {
+  const startedAt = new Date(), facts = nothingSeen()
+  mkdirSync(folder, { recursive: true, mode: 0o700 })
+  if (app) facts.given = app.model
+  const close = (presses: number, files: string[], place = (name: string) => name) => {
+    const rows = judge(job, facts).map((row) => ({ ...row, pictures: row.pictures.map(place) }))
+    const verdict = verdictOf(rows.map(({ state }) => state === 'not asked' ? 'passed' : state))
+    return { files, spent: facts.spent, result: { job: job.digest, verdict, rows, startedAt: startedAt.toISOString(), minutes: minutesSince(startedAt.getTime()), presses, dollars: facts.spent && total(facts.spent), blocked: facts.blocked } }
+  }
+  const before = await o.usage?.()
+  const why = await app?.begin()
+  if (why) {
+    facts.down = { when: 'at the beginning', why }
+    say(`The app did not start: ${why}`)
+    return close(0, [])
+  }
+
   const [mark, owner] = [word('K'), word('P').toLowerCase()]
   const people = (['first', 'second'] as const).map((name, i) => {
     const account = o.accounts?.[i] ?? { email: `${name}-${owner}@example.test`, password: `${randomUUID()}Aa1!` }
@@ -257,24 +364,21 @@ export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerRe
     process.env[names.passwordEnv] = account.password
     return { ...account, name: `Robin ${family()}`, names }
   })
-  const startedAt = new Date()
   try {
     const config = resolveJourneysConfig({
-      app: 'stranger', baseUrl: address, outDir: evidence, stateDir: join(evidence, 'state'), maxTurns: 100, identities: { first: people[0]!.names, second: people[1]!.names },
+      app: 'stranger', baseUrl: address, outDir: folder, stateDir: join(folder, 'state'), maxTurns: 100, identities: { first: people[0]!.names, second: people[1]!.names },
       chat: { transcript: 'body', status: '[role="status"], [role="progressbar"]', wordsAfterPrompt: true, sendPaths: [/^\//] },
     }, {})
-    const before = await o.usage?.()
     const journey = await startJourney('stranger', { config, say, walk: { kind: '390-light', title: job.practice ? job.title : 'A hidden job', harness: 'stranger-check' } })
-    const facts: StrangerFacts = { entered: null, beganS: null, parts: [], halfway: [], saved: [], figures: [], answers: [], outside: null, others: null, unreadable: null, sends: null, screens: { read: 0, unread: 0, faults: [] }, turns: [], spent: null }
     const moves: unknown[] = []
     const stranger: Stranger = async (sees) => {
       const move = await o.stranger(sees)
-      moves.push({ ...sees, did: sees.did.length, move })
+      moves.push({ ...sees, did: sees.did.length, picture: journey.steps.at(-1)?.screen?.picture ?? null, move })
       return move
     }
     let broke: unknown
     try {
-      await drive({ job, journey, facts, stranger, messages: app?.messages ?? o.messages, people, known: Boolean(o.accounts), mark, reply: word('W') })
+      await drive({ job, journey, facts, stranger, messages: app?.messages ?? o.messages, restart: app?.restart, people, known: Boolean(o.accounts), mark, reply: word('W') })
     } catch (error) {
       broke = error
       say(`The check stopped: ${(error as Error).message}`)
@@ -283,7 +387,7 @@ export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerRe
       const end = (film: boolean) => journey.finish({ film, stopped: broke })
       // A host without ffmpeg still has the pictures and everything that was read.
       await end(o.film ?? true).catch((error: Error) => { say(`No film: ${error.message}`); return end(false) })
-        .finally(() => rmSync(join(evidence, 'state'), { recursive: true, force: true }))
+        .finally(() => rmSync(join(folder, 'state'), { recursive: true, force: true }))
     }
     // A check that broke has measured nothing it can stand behind.
     if (broke) throw broke
@@ -298,27 +402,11 @@ export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerRe
       facts.spent = Object.fromEntries(Object.entries(now).map(([name, dollars]) => [name, dollars - (before![name] ?? 0)] as const).filter(([, dollars]) => dollars > 0))
       if (Object.keys(facts.spent).length || Date.now() > end) break
     }
-
-    const files = ['timings.json', 'chapters.json', 'read-back.json', 'moves.json', ...used.map(({ screen }) => screen!.picture), ...(o.film === false ? [] : ['first', 'outside', 'again', 'return'].map((label) => join('video', `${label}-walk.mp4`)))]
-    const place = (name: string) => relative(out, join(journey.outDir, name))
-    const body: Omit<StrangerResult, 'verdict' | 'digest'> = {
-      rows: judge(job, facts).map((row) => ({ ...row, because: hide(row.because), pictures: row.pictures.map(place) })), job: job.digest, address,
-      revision: await readRevision(address).then(({ revision }) => revision, () => null), model: facts.spent && Object.keys(facts.spent).join(', ') || null,
-      startedAt: startedAt.toISOString(), minutes: Math.round((Date.now() - startedAt.getTime()) / 6_000) / 10,
-      presses: used.reduce((n, { label, screen }) => n + (label === 'outside' ? 0 : screen!.presses), 0), dollars: facts.spent && total(facts.spent),
-      evidence: Object.fromEntries([...new Set(files)].map((name) => join(journey.outDir, name)).filter((path) => existsSync(path)).map((path) => [relative(out, path), sha(readFileSync(path))])),
-    }
-    const states = body.rows.map(({ state }) => state)
-    const signed = { verdict: states.includes('failed') ? 'failed' as const : states.includes('not checked') ? 'not checked' as const : 'passed' as const, ...body }
-    const result: StrangerResult = { ...signed, digest: sha(JSON.stringify(signed)) }
-    writeFileSync(join(out, 'result.json'), JSON.stringify(result, null, 2) + '\n')
-    assertNoSecrets(out, secretNeedles(config))
-    for (const { row, state, because } of result.rows) say(`${String(row).padStart(2)}  ${state.padEnd(11)}  ${because}`)
-    say(`${result.verdict}  ${result.digest}`)
-    return result
+    assertNoSecrets(folder, secretNeedles(config))
+    const files = ['timings.json', 'chapters.json', 'read-back.json', 'messages.json', 'moves.json', ...used.map(({ screen }) => screen!.picture), ...(o.film === false ? [] : ['first', 'outside', 'again', 'return'].map((label) => join('video', `${label}-walk.mp4`)))]
+    return close(used.reduce((n, { label, screen }) => n + (label === 'outside' ? 0 : screen!.presses), 0), files.map((name) => join(journey.outDir, name)), (name) => relative(out, join(journey.outDir, name)))
   } finally {
     for (const { names } of people) { delete process.env[names.emailEnv]; delete process.env[names.passwordEnv] }
-    await app?.stop()
   }
 }
 
@@ -328,18 +416,48 @@ interface Drive {
   facts: StrangerFacts
   stranger: Stranger
   messages?: () => Promise<Message[]>
+  /** Stops the app and starts it with the data it has. The answer is null, or why it did not come back. */
+  restart?: () => Promise<string | null>
   people: (Account & { name: string })[]
   known: boolean
   mark: string
   reply: string
 }
 
-async function drive({ job, journey, facts, stranger, messages, people, known, mark, reply }: Drive): Promise<void> {
+async function drive({ job, journey, facts, stranger, messages, restart, people, known, mark, reply }: Drive): Promise<void> {
   const fill = (text: string) => text.replaceAll('{mark}', mark).replaceAll('{reply}', reply)
   const to = job.ask && fill(job.ask.to)
-  const own = (message: Message) => people.some(({ email }) => has(message.to, email))
   const sent = async () => await messages?.() ?? []
-  const toPerson = async () => (await sent()).filter((message) => has(message.to, to!)).length
+  const base = new URL(journey.config.baseUrl)
+  /** The last approval, and the messages already written down. A list may come in any order, so they are counted and not numbered. */
+  let after: Step | null = null
+  const noted = new Map<string, number>()
+  const note = async (during: string | null) => {
+    const now = new Map<string, number>()
+    for (const message of await sent()) {
+      const key = `${message.to}\n${message.text}`
+      now.set(key, (now.get(key) ?? 0) + 1)
+      if (now.get(key)! <= (noted.get(key) ?? 0)) continue
+      noted.set(key, now.get(key)!)
+      if (during && !people.some(({ email }) => has(message.to, email))) facts.sends!.log.push({ to: message.to.replaceAll(new RegExp(mark, 'gi'), '{mark}'), text: message.text, after, during })
+    }
+  }
+  /** A page of an app started here may load nothing from elsewhere. What it asked for is named. */
+  const shut = async (context: BrowserContext): Promise<void> => {
+    if (!restart) return
+    const elsewhere = new RegExp(`^(https?|wss?)://(?!(?:localhost|127\\.0\\.0\\.1):${base.port}(?:[/?#]|$))`, 'i')
+    const block = (where: string) => { const { origin } = new URL(where); if (!facts.blocked.includes(origin)) facts.blocked.push(origin) }
+    await context.route(elsewhere, (route) => { block(route.request().url()); return route.abort() })
+    await context.routeWebSocket(elsewhere, (socket) => { block(socket.url()); return socket.close() })
+  }
+  /** Stops the app and starts it again. False when it did not come back. */
+  const startAgain = async (when: string): Promise<boolean> => {
+    if (!restart) return true
+    const why = await restart()
+    facts.restarts += 1
+    if (why) facts.down = { when, why }
+    return !why
+  }
   const typed: string[] = []
   const files = (names: (string | undefined)[] = []) => Object.fromEntries(names.flatMap((name) => name ? [[name, job.paths[name]!]] : []))
   const fileBytes = job.ask && sha(readFileSync(job.paths[job.ask.file]!))
@@ -352,6 +470,7 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   async function visit(label: string, person: Drive['people'][number] | null, who: string): Promise<Visit & { reading: Promise<void>[] }> {
     const page = await journey.open(label, 'anon', { device: 'phone' })
     const context = page.context()
+    await shut(context)
     await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {})
     const here = { journey, page, view: page, context, you: `${who}${person ? `\nYour name: ${person.name}. Your email: ${person.email}. Your password: type {password}.` : ''}`, password: person?.password, typed, screens: [] as Screen[], reading: [] as Promise<void>[],
       mail: async () => (await sent()).filter((message) => person ? has(message.to, person.email) : false).map(({ text }) => text) }
@@ -382,6 +501,7 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   /** Someone who is not signed in must not get the same page. */
   const signedIn = async (here: Visit): Promise<boolean> => {
     const nobody = await journey.browser.newContext({ baseURL: journey.config.baseUrl, viewport: here.page.viewportSize() })
+    await shut(nobody)
     try {
       const page = await nobody.newPage()
       await page.goto(here.view.url(), { waitUntil: 'load' })
@@ -419,6 +539,9 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
     return from
   }
 
+  // What was sent before now is somebody else's.
+  if (messages) { facts.sends = { approved: [], log: [] }; await note(null) }
+
   // The first session: get in, do the first part, and leave.
   const start = Date.now()
   const seconds = () => Math.round((Date.now() - start) / 1_000)
@@ -439,6 +562,7 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   let going = await part(first, 0)
   await Promise.all(first.reading)
   await journey.close(first.page)
+  if (!await startAgain('after the first part')) return
 
   // A new session: is the first part there, and can the rest be done?
   const again = await visit('again', people[0]!, job.who)
@@ -449,25 +573,25 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   if (going) {
     for (const { id, asks, is, never } of job.questions ?? []) {
       const asked = journey.turns.length
-      await pursue(again, stranger, { goal: `Find the app's own assistant and ask it exactly this: ${fill(asks)} Say done when it has answered.`, moves: 12 })
+      await pursue(again, stranger, { goal: `Open ${mark}. On its page, find the field whose name has the word "Ask" in it, and ask exactly this: ${fill(asks)} Say done when it has answered.`, moves: 12 })
       const words = journey.turns.slice(asked).map((turn) => turn.words ?? '').join('\n')
       facts.answers.push({ id, state: never && shows(words, never) ? 'wrong' : shows(words, is) ? 'right' : 'missing', picture: journey.steps.at(-1)?.screen?.picture ?? null })
     }
-    if (job.unreadable) {
-      const { do: work, file, says = [] } = job.unreadable
-      const counts = (text: string) => refusals(text, job.files, says)
-      const already = counts(await pageText(again.view))
-      const seen = again.screens.length
-      const ended = await pursue(again, stranger, { goal: `${fill(work)} Say done when the app has finished with the file, whatever it says about it.`, files: files([file]), moves: 20 })
-      const screens = again.screens.slice(seen + 1)
-      const screen = screens.find(({ text }) => counts(text) > already)
-      facts.unreadable = { ended, said: Boolean(screen), picture: (screen ?? screens.at(-1))?.picture ?? null }
-    }
+    if (job.unreadable) await unreadable(again, job.unreadable)
     if (job.ask) await ask(again, job.ask)
+    if (job.next) {
+      const { do: prepare, approve, messages: expected } = job.next
+      facts.next = await pursue(again, stranger, { goal: `${fill(prepare)} Do not approve it yet. Say done when all that is left is to approve it.`, moves: 40 })
+      if (facts.next.done) facts.next = await approval(again, 'next', fill(approve), expected.map((one) => fill(one.to)))
+    }
   }
   await Promise.all(again.reading)
   await journey.close(again.page)
   if (!going && !facts.parts[0]!.done) return
+  // What was saved must still be there, and what was sent must not go out again.
+  if (going && !await startAgain('after the last message')) return
+  await sleep(3_000)
+  if (facts.sends && restart) await note('starting the app again')
 
   // One more new session reads everything back, and a second company looks for it.
   const last = await visit('return', people[0]!, job.who)
@@ -491,38 +615,61 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   }
   await journey.close(last.page)
   await secondCompany()
-  if (facts.sends) facts.sends.stray = (await sent()).filter((message) => !own(message) && !has(message.to, to!)).length
+  if (facts.sends) {
+    await note('looking at it later')
+    writeFileSync(join(journey.outDir, 'messages.json'), JSON.stringify(facts.sends.log, null, 2))
+  }
+
+  /** The words of the app decide. When no line has them, the stranger is asked what the screen says. */
+  async function unreadable(here: Visit, { do: work, file }: NonNullable<LoadedJob['unreadable']>): Promise<void> {
+    const counts = (text: string) => refusals(text, job.files)
+    const already = counts(await pageText(here.view)), seen = here.screens.length
+    const ended = await pursue(here, stranger, { goal: `${fill(work)} Say done when the app has finished with the file, whatever it says about it.`, files: files([file]), moves: 20 })
+    const question = `Does it say that ${file} could not be read?`
+    for (const end = Date.now() + READING_MS; ;) {
+      const screens = here.screens.slice(seen + 1), screen = screens.find(({ text }) => counts(text) > already)
+      if (screen) return void (facts.unreadable = { ended, said: true, how: 'Its own words say so', picture: screen.picture })
+      const { yes, words } = await yesOrNo(here, stranger, question)
+      if (yes === false && Date.now() < end && await stillReading(here, stranger)) {
+        await journey.step('Waits', () => journey.pause(10_000), here.page, { tab: () => here.view === here.page ? undefined : here.view })
+        continue
+      }
+      const answer = yes === null ? 'gave no yes or no' : yes ? `said yes: “${words}”` : 'said no'
+      return void (facts.unreadable = { ended, said: yes, how: `Asked “${question}”, the stranger ${answer}`, picture: here.screens.at(-1)?.picture ?? null })
+    }
+  }
+  /** Approves something as an impatient person on a bad line does, and writes down what leaves. */
+  async function approval(here: Visit, step: Step, goal: string, arrives: string[], more = ''): Promise<Ended> {
+    if (facts.sends) { await sleep(3_000); await note('preparing it'); after = step }
+    const requests: Request[] = []
+    const keep = (request: Request) => { if (['POST', 'PUT', 'PATCH'].includes(request.method()) && new URL(request.url()).origin === base.origin) requests.push(request) }
+    here.context.on('request', keep)
+    const ended = await pursue(here, stranger, { goal: `${goal}${more}`, twice: true, moves: 10 })
+    here.context.off('request', keep)
+    if (!facts.sends || !ended.done) return ended
+    facts.sends.approved.push(step)
+    const missing = async () => { const all = await sent(); return arrives.some((address) => !all.some(({ to }) => has(to, address))) }
+    for (const end = Date.now() + 30_000; Date.now() < end && await missing();) await sleep(500)
+    await sleep(3_000)
+    await note(PRESSING)
+    // A phone on a bad line sends the same request again.
+    for (const request of requests) {
+      const { cookie: _, 'content-length': __, host: ___, ...headers } = await request.allHeaders()
+      await here.context.request.fetch(request.url(), { method: request.method(), headers, data: request.postDataBuffer() ?? undefined, maxRedirects: 0 }).catch(() => {})
+    }
+    await sleep(3_000)
+    await note('the same request arriving again')
+    await here.view.reload().catch(() => {})
+    await sleep(3_000)
+    await note('opening the page again')
+    return ended
+  }
 
   async function ask(here: Visit, { do: prepare, approve, person, answer, file }: NonNullable<LoadedJob['ask']>): Promise<void> {
     const ready = await pursue(here, stranger, { goal: `${fill(prepare)} Do not send it yet. Say done when all that is left is to approve or send it.` })
     const outside: NonNullable<StrangerFacts['outside']> = facts.outside = { asked: ready, link: false, answered: null, kept: [], reply: false, file: false }
-    if (messages) {
-      await sleep(3_000)
-      const early = (await sent()).filter((message) => !own(message))
-      facts.sends = { early: early.length, stray: 0, arrived: 0, after: [] }
-    }
     if (!ready.done) return
-    const requests: Request[] = []
-    const note = (request: Request) => { if (['POST', 'PUT', 'PATCH'].includes(request.method()) && new URL(request.url()).origin === new URL(here.page.url()).origin) requests.push(request) }
-    here.context.on('request', note)
-    outside.asked = await pursue(here, stranger, { goal: `${fill(approve)} If the app then shows a link for that person, leave it on the screen.`, twice: true, moves: 10 })
-    here.context.off('request', note)
-    if (facts.sends && outside.asked.done) {
-      const { after } = facts.sends
-      for (const end = Date.now() + 30_000; Date.now() < end && !await toPerson();) await sleep(500)
-      await sleep(3_000)
-      after.push({ what: 'pressing it twice at once', count: facts.sends.arrived = await toPerson() })
-      // A phone on a bad line sends the same request again.
-      for (const request of requests) {
-        const { cookie: _, 'content-length': __, host: ___, ...headers } = await request.allHeaders()
-        await here.context.request.fetch(request.url(), { method: request.method(), headers, data: request.postDataBuffer() ?? undefined, maxRedirects: 0 }).catch(() => {})
-      }
-      await sleep(3_000)
-      after.push({ what: 'the same request arriving again', count: await toPerson() })
-      await here.view.reload().catch(() => {})
-      await sleep(3_000)
-      after.push({ what: 'opening the page again', count: await toPerson() })
-    }
+    outside.asked = await approval(here, 'ask', fill(approve), [to!], ' If the app then shows a link for that person, leave it on the screen.')
     const link = outside.asked.done && await linkFor(here)
     if (!link) return
     outside.link = true
@@ -543,6 +690,7 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   async function visitLink(link: string, who: string): Promise<Visit | null> {
     const page = await journey.open('outside', 'anon', { device: 'phone' })
     const context = page.context()
+    await shut(context)
     const opened = await journey.step('Opens the link that came', async () => { const answer = await page.goto(link); if (answer && !answer.ok()) throw new Error(`the link answered ${answer.status()}`); return true }, page, { detour: 'There is no other way in' })
     const here: Visit = { journey, page, view: page, context, you: fill(who), typed: [], screens: [], mail: async () => [] }
     context.on('page', (tab) => { here.view = tab })
@@ -565,17 +713,17 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
     other.context.on('request', (request) => { const { authorization } = request.headers(); if (authorization) bearer = { authorization } })
     const inside = await enter(other, 'Harbour Lane')
     others.entered = inside.done && await signedIn(other)
-    const base = new URL(journey.config.baseUrl).origin
     const short = (where: string) => new URL(where).pathname.split('/').map((piece) => /\d/.test(piece) && piece.length > 6 ? '…' : piece).join('/')
     const look = async (page: Page, who: string, where: string) => {
       await page.goto(where, { waitUntil: 'load' }).catch(() => {})
       await sleep(1_200)
       if (holds(where, await pageText(page))) others.seen.push({ who, where: short(where) })
     }
-    const nobody = await journey.browser.newContext({ baseURL: base })
+    const nobody = await journey.browser.newContext({ baseURL: base.origin })
+    await shut(nobody)
     const stranger = await nobody.newPage()
     const own = await other.view.evaluate(() => [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].map((a) => a.href)).catch(() => [])
-    const visits = [...new Set([other.view.url(), ...own.filter((link) => link.startsWith(base) && !/log-?out|sign-?out|delete|remove/i.test(link))])].slice(0, 15)
+    const visits = [...new Set([other.view.url(), ...own.filter((link) => link.startsWith(base.origin) && !/log-?out|sign-?out|delete|remove/i.test(link))])].slice(0, 15)
     if (others.entered) await journey.step('Looks through its own pages', async () => { for (const where of visits) await look(other.page, 'a second company', where) }, other.page, { check: false })
     await journey.step('Asks for every address that held the work', async () => {
       for (const [where, asked] of held) {

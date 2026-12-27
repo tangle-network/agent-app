@@ -63,7 +63,7 @@ Answer with one JSON object and nothing else, one of:
 {"say":"words to the app's assistant","into":"e12","press":"e13"}  {"open":"a link from mail"}  {"wait":seconds}  {"back":true}
 {"done":"what you see that shows it"}  {"stuck":"what you looked for and did not find"}
 Names such as e12 are in [ref=...] on the screen. Where a password is asked for, type {password}.
-Do only what the goal says. Use its words and names exactly. Wait while the app is working. Say done only when the screen shows it, and stuck when you see no way on.`
+Do only what the goal says. Use its words and names exactly. Reading a file can take 3 minutes: wait as long as the screen says that the app is working. Say done only when the screen shows it, and stuck when you see no way on.`
 
 const KINDS = ['press', 'type', 'choose', 'attach', 'say', 'open', 'wait', 'back', 'done', 'stuck'] as const
 
@@ -149,27 +149,52 @@ export interface Goal {
 /** A page can be on its way to the next one when it is read. */
 const read = <T>(work: () => Promise<T>): Promise<T> => work().catch(async () => { await new Promise((next) => setTimeout(next, 1_500)); return work() })
 
+/** How long a person waits for a file to be read, as long as the screen says that the app is working on it. */
+export const READING_MS = 180_000
+
+/** The screen as the stranger gets it. The browser's own account of one spells out a password field. */
+async function sees(visit: Visit, goal: string, movesLeft: number, did: string[] = [], files: string[] = []): Promise<StrangerSees> {
+  const blank = (text: string) => visit.password ? text.replaceAll(visit.password, '{password}') : text
+  if (visit.view.isClosed()) visit.view = visit.page
+  visit.screens.push({ text: await pageText(visit.view), address: visit.view.url(), picture: visit.journey.steps.at(-1)?.screen?.picture ?? null })
+  return {
+    you: visit.you, goal, address: new URL(visit.view.url()).pathname, did: did.map(blank), files, mail: (await visit.mail()).map(blank), movesLeft,
+    screen: blank(await read(() => visit.view.locator('body').ariaSnapshot({ mode: 'ai' }))).slice(0, 40_000),
+  }
+}
+
+/** One question about what is on the screen, for the few things no word list can settle. Null when the answer is neither. */
+export async function yesOrNo(visit: Visit, stranger: Stranger, question: string): Promise<{ yes: boolean | null; words: string }> {
+  const move = await stranger(await sees(visit, `Answer one question about this screen, and touch nothing. ${question} For yes, give {"done":"the words that say it"}. For no, give {"stuck":"no"}.`, 1))
+  return 'done' in move ? { yes: true, words: move.done } : { yes: 'stuck' in move ? false : null, words: '' }
+}
+export const stillReading = async (visit: Visit, stranger: Stranger): Promise<boolean> => (await yesOrNo(visit, stranger, 'Does it say that the app is still working on a file?')).yes === true
+
 /** Lets the stranger work until they say it is done or that they are stuck. */
 export async function pursue(visit: Visit, stranger: Stranger, o: Goal): Promise<{ done: boolean; words: string }> {
   const { journey, page } = visit
   const did: string[] = []
-  // The browser's own account of a screen spells out a password field.
-  const blank = (text: string) => visit.password ? text.replaceAll(visit.password, '{password}') : text
-  for (let left = o.moves ?? 30; left > 0; left -= 1) {
-    if (visit.view.isClosed()) visit.view = page
-    visit.screens.push({ text: await pageText(visit.view), address: visit.view.url(), picture: journey.steps.at(-1)?.screen?.picture ?? null })
-    const move = await stranger({
-      you: visit.you, goal: o.goal, address: new URL(visit.view.url()).pathname, did: did.map(blank), files: Object.keys(o.files ?? {}), mail: (await visit.mail()).map(blank), movesLeft: left,
-      screen: blank(await read(() => visit.view.locator('body').ariaSnapshot({ mode: 'ai' }))).slice(0, 40_000),
-    })
+  /** When the stranger last did something, and whether a file was part of it. Waiting for one costs no move. */
+  let [acted, added] = [Date.now(), false]
+  const tab = () => visit.view === page ? undefined : visit.view
+  for (let left = o.moves ?? 30; left > 0;) {
+    const move = await stranger(await sees(visit, o.goal, left, did, Object.keys(o.files ?? {})))
+    const waits = Date.now() - acted < READING_MS
     if ('done' in move) return { done: true, words: move.done }
-    if ('stuck' in move) return { done: false, words: move.stuck }
+    if ('stuck' in move) {
+      if (!added || !waits || !await stillReading(visit, stranger)) return { done: false, words: move.stuck }
+      await journey.step('Waits', () => journey.pause(10_000), page, { tab })
+      continue
+    }
+    if (!('wait' in move)) acted = Date.now()
+    if (!('wait' in move) || !waits) left -= 1
     const at = (ref: string) => visit.view.locator(`aria-ref=${ref.replace(/[^\w]/g, '')}`)
     const ref = 'into' in move ? move.into : 'press' in move ? move.press : 'from' in move ? move.from : 'to' in move ? move.to : null
     const name = ref === null ? '' : await nameOf(at(ref)).catch(() => ref)
     const [caption, work] = act()
-    await journey.step(caption, work, page, { detour: 'The stranger looks for another way', tab: () => visit.view === page ? undefined : visit.view })
+    await journey.step(caption, work, page, { detour: 'The stranger looks for another way', tab })
     const { ok, error } = journey.steps.at(-1)!
+    if (ok && 'attach' in move) added = true
     did.push(ok ? caption : `${caption}: that did not work. ${oneLine(error ?? '', 160)}`)
 
     function act(): [string, () => Promise<unknown>] {
@@ -199,7 +224,7 @@ export async function pursue(visit: Visit, stranger: Stranger, o: Goal): Promise
         if (!(await visit.mail()).some((text) => text.includes(move.open))) throw new Error('That link is in no message to you')
         await visit.view.goto(move.open)
       }]
-      if ('wait' in move) return ['Waits', () => journey.pause(Math.min(60, Math.max(0, move.wait)) * 1_000)]
+      if ('wait' in move) return ['Waits', () => journey.pause(Math.min(60, Math.max(1, move.wait)) * 1_000)]
       return ['Goes back', async () => { if (visit.view === page) await page.goBack(); else await visit.view.close() }]
     }
   }

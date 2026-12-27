@@ -31,5 +31,21 @@
     "person": "You rent flat 4B. You got a message from the company that looks after it. You have no account there.",
     "answer": "Say: Yes, I am staying. My note is {reply}.",
     "file": "signed-lease.pdf"
+  },
+  "next": {
+    "do": "In the renewal \"4B {mark}\", give the email of the owner, owner-{mark}@example.test, and of the letting agent, agent-{mark}@example.test. Get the renewal ready to approve.",
+    "approve": "Approve the renewal \"4B {mark}\".",
+    "messages": [
+      {
+        "id": "owner",
+        "to": "owner-{mark}@example.test",
+        "holds": [
+          { "id": "owner-tenant", "is": "Dana Ortiz" },
+          { "id": "owner-rent", "is": "$1524.40", "never": ["1483.00"] },
+          { "id": "owner-year", "is": "$18292.80" }
+        ]
+      }
+    ],
+    "none": [{ "id": "letting-agent", "to": "agent-{mark}@example.test" }]
   }
 }

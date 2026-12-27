@@ -84,8 +84,8 @@ export {
   type Answer, type Ask, type PlantedPicture, type PlantedScreen, type QuestionId, type Verdict,
 } from './questions.js'
 export {
-  judge as judgeStranger, STRANGER_ROWS, strangerCheck,
-  type Account as StrangerAccount, type Message as StrangerMessage, type StrangerCheckOptions, type StrangerFacts, type StrangerResult, type StrangerRow,
+  STRANGER_ROWS, strangerCheck, type Account as StrangerAccount, type StrangerCase, type StrangerCheckOptions, type StrangerResult, type StrangerRow,
 } from './stranger-check.js'
-export { loadJob, shows, type KnownAnswer, type LoadedJob, type StrangerJob } from './stranger-job.js'
+export type { Message as StrangerMessage } from './stranger-app.js'
+export { loadJob, shows, type ExpectedMessage, type Fact, type KnownAnswer, type LoadedJob, type StrangerJob } from './stranger-job.js'
 export { commandStranger, modelStranger, type Stranger, type StrangerMove, type StrangerSees } from './stranger.js'

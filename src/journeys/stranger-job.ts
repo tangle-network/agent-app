@@ -9,16 +9,20 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
-export interface KnownAnswer {
+export interface Fact {
   /** Names the answer in the result, so choose a word that does not give it away. */
   id: string
-  /** What to look for, in words the stranger may read: "the new monthly rent". */
-  asks: string
-  /** The right value. Money and numbers match in any spelling, and `2027-06-30` in the usual ones. A list is any of them. */
+  /** The right value. A date is written `2027-06-30` and matches in any form. An amount matches to the cent, and not in another currency. A list is any of them. */
   is: string | string[]
-  /** Values that only a known mistake gives. One of them on the saved record is a wrong answer. */
+  /** Values that only a known mistake gives. One of them on the saved record, or in the message, is a wrong answer. */
   never?: string[]
 }
+export interface KnownAnswer extends Fact {
+  /** What to look for, in words the stranger may read: "the new monthly rent". */
+  asks: string
+}
+/** A message that has to go out: to whom, how often (once), and what it must say. */
+export interface ExpectedMessage { id: string; to: string; times?: number; holds: Fact[] }
 
 /** `{mark}` in any text becomes a word made for this run. It names the record, so an older one cannot pass for it. */
 export interface StrangerJob {
@@ -29,16 +33,21 @@ export interface StrangerJob {
   company: string
   /** Paths beside the job file. The rest of the job names a file by its last part. */
   files?: string[]
-  /** The work, in the order it is done. The browser is closed after the first part, so two are needed to check row 5. */
+  /** The work, in the order it is done. After the first part the browser is closed and the app is started again, so two are needed to check row 5. */
   parts: { do: string; files?: string[]; saved: KnownAnswer[] }[]
   /** What the app has to work out. A figure the stranger is told, or types, proves nothing and is refused. */
   figures?: KnownAnswer[]
   /** What to ask the app's assistant, word for word in `asks`. The answer may only be in a file, so a canned reply cannot have it. */
   questions?: KnownAnswer[]
-  /** A file nobody can read. The stranger is not told. `says` adds words that count as saying so. */
-  unreadable?: { do: string; file: string; says?: string[] }
+  /** A file nobody can read. The stranger is not told. */
+  unreadable?: { do: string; file: string }
   /** The request to someone outside. `do` ends before anything is sent. */
   ask?: { do: string; approve: string; to: string; person: string; answer: string; file: string; saved?: KnownAnswer[] }
+  /**
+   * What has to start once the work is done. `do` ends before anything is approved. `messages` are the only ones that
+   * may follow `approve`, and `none` names the people who might wrongly get one.
+   */
+  next?: { do: string; approve: string; messages: ExpectedMessage[]; none?: { id: string; to: string }[] }
 }
 
 export interface LoadedJob extends StrangerJob {
@@ -51,41 +60,49 @@ export interface LoadedJob extends StrangerJob {
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-const plain = (text: string) => text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[‐-―−]/g, '-').replace(/\s+/g, ' ').trim()
+/** Curly quotes made straight, so that nothing depends on which kind an app writes. */
+export const straight = (text: string) => text.replace(/[‘’ʼ′]/g, "'").replace(/[“”]/g, '"')
+const plain = (text: string) => straight(text.normalize('NFKC')).toLowerCase().replace(/[‐-―−]/g, '-').replace(/\s+/g, ' ').trim()
+/** Words and numbers only, with one space between them: "12 Elm St., Flat 4B" and "12 elm st flat 4b" are the same. */
+const bare = (text: string) => plain(text).replace(/(\d{4}-\d\d-\d\d)t(?=\d)/g, '$1 ').replace(/\b(\d{1,2})(st|nd|rd|th)\b/g, '$1').replace(/'s\b/g, '').replace(/'/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 function spellings(value: string): string[] {
-  const date = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value)
-  const month = date && MONTHS[Number(date[2]) - 1]
-  if (!date || !month) return [value]
-  const [y, m, d] = [date[1]!, Number(date[2]), Number(date[3])]
-  const names = [month, month.slice(0, 3)]
-  return [value, ...names.flatMap((name) => [`${d} ${name} ${y}`, `${name} ${d}, ${y}`, `${name} ${d} ${y}`]), `${m}/${d}/${y}`, `${date[2]}/${date[3]}/${y}`, `${date[3]}/${date[2]}/${y}`, `${date[3]}.${date[2]}.${y}`]
+  const [, y, mm, dd] = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value) ?? []
+  const month = MONTHS[Number(mm) - 1]
+  if (!y || !mm || !dd || !month) return [value]
+  const [yy, m, d] = [y.slice(2), String(Number(mm)), String(Number(dd))]
+  const names = [month, month.slice(0, 3), ...(m === '9' ? ['Sept'] : [])]
+  return [value, ...[y, yy].flatMap((year) => [
+    ...names.flatMap((name) => [d, dd].flatMap((day) => [`${day} ${name} ${year}`, `${name} ${day} ${year}`])),
+    ...[`${m} ${d}`, `${mm} ${dd}`, `${d} ${m}`, `${dd} ${mm}`].map((day) => `${day} ${year}`)])]
 }
 
-/** Whether a page's text holds the value as a whole word or number, never as part of a longer one. */
+const MONEY = '(us\\$|usd|eur|gbp|[$€£])?'
+const CURRENCY: Record<string, string> = { us$: 'usd', $: 'usd', '€': 'eur', '£': 'gbp' }
+const AMOUNTS = new RegExp(`(?<![\\w.,])(-?)${MONEY}\\s?(\\d[\\d,]*(?:\\.\\d+)?)(?!\\d)(?:\\s?${MONEY}(?!\\w))?`, 'g')
+const AMOUNT = new RegExp(`^(-?)${MONEY}\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s?(?:${MONEY}|%)$`)
+const amount = ([, minus, before, size, after]: RegExpExecArray | RegExpMatchArray) => ({ size: Number(`${minus}${size!.replace(/,/g, '')}`), money: CURRENCY[before ?? after ?? ''] ?? before ?? after })
+
+/** Whether a text holds the value as whole words or a whole number, never as part of a longer one. */
 export function shows(text: string, value: string | string[]): boolean {
-  const page = plain(text)
-  return [value].flat().flatMap(spellings).some((spelling) => {
-    const want = plain(spelling)
-    const amount = /^(-?)[^\w-]*(\d[\d,]*(?:\.\d+)?)\s*%?$/.exec(want)
-    if (amount) {
-      const [negative, size] = [amount[1] === '-', Number(amount[2]!.replace(/,/g, ''))]
-      return [...page.matchAll(/(?<![\w.,])(-?)[$£€]?\s?(\d[\d,]*(?:\.\d+)?)(?![\d])/g)].some((found) => Number(found[2]!.replace(/,/g, '')) === size && (found[1] === '-') === negative)
-    }
-    for (let at = page.indexOf(want); at >= 0; at = page.indexOf(want, at + 1)) {
-      if (!/[\p{L}\p{N}]/u.test(page[at - 1] ?? '') && !/[\p{L}\p{N}]/u.test(page[at + want.length] ?? '')) return true
-    }
-    return false
+  const [page, words] = [plain(text), ` ${bare(text)} `]
+  return [value].flat().some((one) => {
+    const number = AMOUNT.exec(plain(one))
+    if (!number) return spellings(one).some((spelling) => words.includes(` ${bare(spelling)} `))
+    const want = amount(number)
+    return [...page.matchAll(AMOUNTS)].map(amount).some(({ size, money }) => size === want.size && (!want.money || !money || money === want.money))
   })
 }
 
 /** Every answer the saved record has to show. */
 export const recordOf = (job: StrangerJob): KnownAnswer[] => [...job.parts.flatMap((part) => part.saved), ...(job.figures ?? []), ...(job.ask?.saved ?? [])]
-/** Every answer the job knows. */
-export const answersOf = (job: StrangerJob): KnownAnswer[] => [...recordOf(job), ...(job.questions ?? [])]
+/** Every answer the stranger is asked about. */
+const answersOf = (job: StrangerJob): KnownAnswer[] => [...recordOf(job), ...(job.questions ?? [])]
+/** Every value that gives the job away. */
+export const valuesOf = (job: StrangerJob): string[] => [...answersOf(job), ...(job.next?.messages ?? []).flatMap(({ holds }) => holds)].flatMap(({ is, never = [] }) => [is, never].flat())
 
 /** Everything the stranger is told. */
-const told = (job: StrangerJob): string => [job.who, job.company, ...job.parts.map((part) => part.do), job.unreadable?.do, job.ask?.do, job.ask?.approve, job.ask?.person, job.ask?.answer, ...answersOf(job).map((answer) => answer.asks)].join('\n')
+const told = (job: StrangerJob): string => [job.who, job.company, ...job.parts.map((part) => part.do), job.unreadable?.do, job.ask?.do, job.ask?.approve, job.ask?.person, job.ask?.answer, job.next?.do, job.next?.approve, ...answersOf(job).map((answer) => answer.asks)].join('\n')
 
 export function insideCheckout(path: string): boolean {
   for (let dir = resolve(path); ; dir = dirname(dir)) {
@@ -106,6 +123,14 @@ export function loadJob(file: string): LoadedJob {
   if (job.ask) for (const name of ['do', 'approve', 'to', 'person', 'answer', 'file'] as const) need(job.ask[name], `ask.${name}`)
   if (job.ask && !job.ask.answer?.includes('{reply}')) wrong.push('ask.answer must hold {reply}, a word made for this run that shows the answer arrived')
   if (job.unreadable) { need(job.unreadable.do, 'unreadable.do'); need(job.unreadable.file, 'unreadable.file') }
+  if (job.next) {
+    for (const name of ['do', 'approve'] as const) need(job.next[name], `next.${name}`)
+    if (!job.next.messages?.length) wrong.push('next.messages needs the message that shows the next step has started')
+    const people = [...(job.next.messages ?? []), ...(job.next.none ?? [])]
+    for (const { id, to } of people) { need(id, 'next: an id'); need(to, `${id}.to`) }
+    if (new Set(people.map(({ to }) => String(to).toLowerCase())).size !== people.length) wrong.push('next names the same address twice, so nobody could tell what it may get')
+    for (const { id, holds } of job.next.messages ?? []) if (!holds?.length) wrong.push(`${id}.holds needs a fact the message must carry`)
+  }
 
   const paths = Object.fromEntries((job.files ?? []).map((path) => [basename(path), resolve(dirname(file), path)]))
   for (const [name, path] of Object.entries(paths)) if (!existsSync(path)) wrong.push(`the file ${name} is not there`)
@@ -117,7 +142,8 @@ export function loadJob(file: string): LoadedJob {
 
   const words = told(job)
   const ids = new Set<string>()
-  for (const { id, asks, is } of answersOf(job)) {
+  const facts: (Fact & { asks?: string })[] = [...answersOf(job), ...(job.next?.messages ?? []).flatMap(({ holds }) => (holds ?? []).map((fact) => ({ asks: 'a message', ...fact })))]
+  for (const { id, asks, is } of facts) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id ?? '') || ids.has(id)) wrong.push(`the answer "${id}" needs its own lower-case id`)
     ids.add(id)
     need(asks, `${id}.asks`)
