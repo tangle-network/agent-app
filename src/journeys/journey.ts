@@ -183,8 +183,8 @@ export class Journey {
   }
 
   /** One line of progress. A caller that must keep something out of the log passes its own `say`. */
-  private say(line: string): void {
-    (this.opts.say ?? console.log)(line)
+  private say(line: string, warn = false): void {
+    (this.opts.say ?? (warn ? console.warn : console.log))(line)
   }
 
   /**
@@ -292,7 +292,7 @@ export class Journey {
       return undefined
     } finally {
       entry.durationS = secs(Date.now() - start)
-      if (this.opts.walk) await this.look(entry, start, opts, page).catch((error) => this.say(`${caption}: the screen was not read: ${error}`))
+      if (this.opts.walk) await this.look(entry, start, opts, page).catch((error) => this.say(`${caption}: the screen was not read: ${error}`, true))
       else if (failure && opts.detour) this.say(`  goes on: ${opts.detour}`)
     }
   }
@@ -541,7 +541,7 @@ export class Journey {
     } finally {
       page.off('request', count)
     }
-    if (tracker.count > 1) this.say(`the composer submitted ${tracker.count} times; a duplicate thread may exist (left in place)`)
+    if (tracker.count > 1) this.say(`the composer submitted ${tracker.count} times; a duplicate thread may exist (left in place)`, true)
     return this.measureTurn(page, prompt, sentAt, evidence, before, 0, opts)
   }
 
@@ -667,7 +667,7 @@ export class Journey {
           if (t.stopPressedS === null && stopDue && s.stopVisible) {
             t.stopPressedS = since()
             this.mark(`Presses Stop after ${t.stopPressedS} s`, page)
-            await this.click(this.composerButton(page, this.config.chat.stopName), { pauseAfter: 200 }).catch((e) => this.say(`Stop press failed: ${e}`))
+            await this.click(this.composerButton(page, this.config.chat.stopName), { pauseAfter: 200 }).catch((e) => this.say(`Stop press failed: ${e}`, true))
           }
           if (status.length > 0) sawActive = true
           const active = turnLooksActive({ stopVisible: s.stopVisible, statusLines: status.length, msSinceStatusChanged: Date.now() - statusChangedAt })
@@ -724,7 +724,7 @@ export class Journey {
     await r.phone?.close().catch(() => {})
     const endedAt = Date.now()
     const rawTrace = join(r.rawDir, 'trace.raw.zip')
-    if (!this.opts.walk) await r.context.tracing.stop({ path: rawTrace }).catch((e) => this.say(`tracing.stop failed for ${r.label}: ${e}`))
+    if (!this.opts.walk) await r.context.tracing.stop({ path: rawTrace }).catch((e) => this.say(`tracing.stop failed for ${r.label}: ${e}`, true))
     const video = r.page.video()
     await r.context.close()
     r.stopped = { rawTrace, webm: video ? await video.path().catch(() => null) : null, endedAt }
@@ -773,7 +773,7 @@ export class Journey {
         this.say(`trace ${r.label}: ${result.entries} entries, ${result.dropped} sensitive bodies dropped, ${result.rewritten} rewritten`)
         files.push(clean)
       } catch (error) {
-        this.say(`trace ${r.label} not written: ${(error as Error).message}`)
+        this.say(`trace ${r.label} not written: ${(error as Error).message}`, true)
       }
     }
     writeFileSync(join(this.outDir, 'chapters.json'), JSON.stringify(this.chapters.map((c) => ({ ...c, at: new Date(c.at).toISOString(), until: c.until ? new Date(c.until).toISOString() : undefined, offsetS: secs(c.at - this.startedAt) })), null, 2))
