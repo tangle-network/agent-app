@@ -100,6 +100,17 @@ describe('ReachCard', () => {
     await waitFor(() => expect(card.text()).not.toContain('It is complicated'))
   })
 
+  it('files words that were already settled as read', async () => {
+    const t = app(), request = await t.send({ asks: [{ id: 'when', kind: 'text', label: 'When can you come?' }] })
+    await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: t.time.now, text: 'Any morning', requestId: request.id, verified: true })
+    await t.reach.dismiss((await t.reach.held('ws_a'))[0]!, 'u_ana')
+    const card = await mount(t)
+    expect(card.text()).toContain('Any morning')
+    expect(screen.queryByRole('button', { name: 'Not an answer' })).toBeNull()
+    press('File it')
+    await waitFor(() => expect(t.answers).toMatchObject([{ received: [{ text: 'Any morning' }] }]))
+  })
+
   it('settles words that may be a stop with one press', async () => {
     const t = app(), request = await t.send()
     await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: t.time.now, text: 'I have had enough of this', requestId: request.id, verified: true })
