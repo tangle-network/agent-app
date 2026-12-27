@@ -40,7 +40,8 @@ const WRAP = '[overflow-wrap:anywhere]'
 const NOTE = 'rounded-lg border border-[var(--surface-warning-border)] bg-[var(--surface-warning-bg)] px-3 py-2 text-sm text-[var(--surface-warning-text)]'
 const listed = new Intl.ListFormat('en'), either = new Intl.ListFormat('en', { type: 'disjunction' })
 
-const Day = ({ at }: { at: number }) => <time dateTime={new Date(at).toISOString()} suppressHydrationWarning>{new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</time>
+/** Nothing for a time that is none, so one odd row never takes the rest down. */
+const Day = ({ at }: { at: number }) => Number.isNaN(new Date(at).getTime()) ? null : <time dateTime={new Date(at).toISOString()} suppressHydrationWarning>{new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</time>
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="grid gap-0.5 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-3">
     <dt className="text-muted-foreground">{label}</dt>
@@ -120,7 +121,8 @@ const Problem = ({ children }: { children: string | null }) => children && <p ro
 function Row({ item, requests, here = false, actions: { button }, href, canWrite }: ReachHeld & { here?: boolean; actions: ReturnType<typeof useActions>; href?: string; canWrite: boolean }) {
   const id = useId(), [picked, setPicked] = useState('0'), several = requests.length > 1
   const targets = item.file?.scan === 'blocked' ? [] : requests.flatMap((request) => answersFor(request, item).map((target) => ({ ...target, of: request.id, label: several ? `${request.title}: ${target.label}` : target.label })))
-  const apart = !several && asButtons(targets), waits = item.state === 'held'
+  // Words can fit nothing that was asked. Then they are only read.
+  const apart = !targets.length || !several && asButtons(targets), waits = item.state === 'held'
   return (
     <div className="grid gap-3 rounded-lg border border-border p-3">
       {!here && <p className={`text-sm font-medium text-foreground ${WRAP}`}>{requests.length ? `${requests[0]!.person.name} · ${several ? 'could be about ' : ''}${either.format(requests.map((request) => request.title))}` : `From ${item.from}`}</p>}

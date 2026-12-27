@@ -158,6 +158,8 @@ export interface ReachNotice {
   request: ReachRequest | null
   /** For `held`, when `to` may read it or it fits no request. */
   received?: ReachReceived[]
+  /** For `held`, when nobody may open all it could be about: the ids of what waits and of those requests, for whoever settles it on the server. */
+  waits?: { items: string[]; requests: string[] }
   /** For `stopped`: tell anything else that writes to this address. */
   stop?: ReachAddress
   /** For `send_again`: a fresh private link to paste. */

@@ -157,6 +157,8 @@ export function createReach(options: ReachOptions) {
   const byToken = async (token: string) => { const id = tokenId(token), request = id ? await store.load(id) : null; return request && await linkFits(request, token) ? request : null }
   const gaveSome = async (request: ReachRequest) => (await store.receivedFor(request, 'filed')).length > 0
 
+  /** Requests that use this address on any channel, newest first: one number is one phone. */
+  const usedAt = async (workspaceId: string, address: string, open: boolean) => (await Promise.all(channelsOf(address).map((channel) => store.at(workspaceId, channel, address, open)))).flat()
   const stands = async (request: ReachRequest, channel = request.channel) => { const said = await store.consent(request.workspaceId, channel, addressKey(channel, addressOf(request, channel)) ?? '', request.id); return { ...standing(request, channel, said, clock(), rules), ...said } }
   async function blockOf(request: ReachRequest): Promise<ReachBlock | undefined> {
     const now = await stands(request)
@@ -280,7 +282,7 @@ export function createReach(options: ReachOptions) {
       const to = several.includes(null) ? null : await whoFor(request ? [request] : several as ReachRequest[])
       // With nobody left who may open it, it still has to be told, without a word about whom.
       const secret = to === null && (request !== null || several.length > 0), text = noticeText(why, secret ? null : request, { received, stop })
-      await options.notify({ id, workspaceId, why, to, request, text: url ? withLink(text, url) : text, ...why === 'held' && !secret && { received }, ...stop && { stop }, ...url && { url } })
+      await options.notify({ id, workspaceId, why, to, request, text: url ? withLink(text, url) : text, ...why === 'held' && (secret ? { waits: { items: pending.received ?? [], requests: request ? [request.id] : received[0]!.could! } } : { received }), ...stop && { stop }, ...url && { url } })
       await store.dropNotice(id)
       return null
     } catch (error) {
@@ -379,7 +381,7 @@ export function createReach(options: ReachOptions) {
   async function stop({ workspaceId, channel, source, ...input }: { workspaceId: string; channel: ReachChannel; address: string; source: string }): Promise<boolean> {
     const address = addressKey(channel, input.address), at = clock()
     if (!address) return false
-    const channels = channelsOf(address), of = async (open: boolean) => (await Promise.all(channels.map((one) => store.at(workspaceId, one, address, open)))).flat(), open = await of(true), known = open[0] ?? (await of(false))[0]
+    const channels = channelsOf(address), open = await usedAt(workspaceId, address, true), known = open[0] ?? (await usedAt(workspaceId, address, false))[0]
     const news = !(await Promise.all(channels.map((one) => store.consent(workspaceId, one, address)))).every(({ rows }) => consentOf(rows).stopped)
     const given = known && [...known.messages, { channel: known.channel, address: addressOf(known) }].find((one) => addressKey(one.channel, one.address) === address)?.address || reachAddress(channel, input.address)!, id = crypto.randomUUID()
     // A stop said again is saved again, because a yes counts only when it is newer than the last one.
@@ -489,17 +491,19 @@ export function createReach(options: ReachOptions) {
 
     /**
      * Record the person's yes, with the words they agreed to and when they did. `confirmed` when the phone itself already
-     * answered. A yes from before their last stop changes nothing, so a form can be saved again.
+     * answered. A yes from before their last stop, or the minute after it, changes nothing, so a form can be saved again.
      */
     async allow({ confirmed = false, ...consent }: { workspaceId: string; personId: string; channel: ReachChannel; address: string; wording: string; source: string; at: number; confirmed?: boolean }): Promise<ReachResult<null>> {
-      const { workspaceId, channel, personId, wording, at } = consent, address = addressKey(channel, consent.address), given = reachAddress(channel, consent.address)
+      const { workspaceId, channel, personId, wording } = consent, address = addressKey(channel, consent.address), given = reachAddress(channel, consent.address)
       if (!address || !given || !wording.trim()) return refuse('invalid', address ? 'Keep the words the person agreed to.' : `“${consent.address}” is not a full ${channel} address.`)
-      if (!(at <= clock() + MINUTE)) return refuse('invalid', 'Say when the person agreed. It cannot be later than now.')
+      if (!(consent.at <= clock() + MINUTE)) return refuse('invalid', 'Say when the person agreed. It cannot be later than now.')
       const { rows } = await store.consent(workspaceId, channel, address), last = rows.find((row) => row.kind !== 'confirmed'), now = consentOf(rows), same = now.agreedBy === personId && now.wording === wording
       // The same yes again changes nothing, so it cannot push an older stop out of sight or ask the phone twice.
-      if (last && !same && (now.stopped ? at <= last.at : at < last.at)) return refuse('closed', now.stopped ? 'They asked for no more messages after that. They would have to agree again.' : 'A newer yes is already kept for this address.')
-      if (!same) await store.addConsent([{ ...consent, address: given, kind: 'agreed' }], address)
-      if (confirmed && !(same && now.confirmed)) await store.addConsent([{ ...consent, address: given, kind: 'confirmed' }], address)
+      // A clock can run a minute ahead, so a yes from the minute after a stop may still be from before it.
+      const at = Math.min(consent.at, clock())
+      if (last && !same && (now.stopped ? consent.at <= last.at + MINUTE : at < last.at)) return refuse('closed', now.stopped ? 'They asked for no more messages after that. They would have to agree again.' : 'A newer yes is already kept for this address.')
+      if (!same) await store.addConsent([{ ...consent, at, address: given, kind: 'agreed' }], address)
+      if (confirmed && !(same && now.confirmed)) await store.addConsent([{ ...consent, at, address: given, kind: 'confirmed' }], address)
       return ok(null)
     },
     /** End messages to an address, for a stop that came in some other way. False when the address cannot be read. */
@@ -520,8 +524,9 @@ export function createReach(options: ReachOptions) {
       const theirs = request && address !== null && [...usedAddresses(request, channel), { channel, address: addressOf(request, channel) }].some((one) => addressKey(channel, one.address) === address)
       const hold: Hold | undefined = channel === 'email' && message.verified !== true && request ? 'unverified' : request && !theirs ? 'other_address' : match ? isAboutNow(match, quotedId) ? undefined : 'unclear' : request ? 'after_end' : matched.length ? 'several_requests' : 'no_request'
       const clean = await cleaner(message.subject ?? '', message.text ?? '')
-      // Their words can be about anything open at this address, so only someone who may open all of it reads them.
-      const could = request ? undefined : (matched.length ? matched : address ? (await store.at(workspaceId, channel, address, true)).filter((one) => one.messages.length) : []).map((one) => one.id)
+      // Their words can be about anything open at this address, or else what ended there, so only someone who may open all of it reads them.
+      const wrote = async (open: boolean) => address ? (await usedAt(workspaceId, address, open)).filter((one) => one.messages.some((sent) => addressKey(sent.channel, sent.address) === address)) : []
+      const fits = request || matched.length ? matched : await wrote(true), could = request ? undefined : [...new Set((fits.length ? fits : await wrote(false)).map((one) => one.id))]
       const reply = readWords(channel, clean(message.text ?? ''), about.flatMap((one) => [one, ...one.earlier].flatMap((version) => [version.words, version.remind?.words ?? '', version.title, version.from]).concat(one.messages.map((sent) => sent.text ?? ''))), clean(message.subject ?? '')), { whole, words, said, clear, asks, stop: stops, more, double } = reply
       // Where a stop in it would count: where it came from, and what the request it names wrote to. Until it is read, nothing goes there.
       const where = unique([...address ? [{ channel, address }] : [], ...requestId || quotedId ? about.flatMap((one) => { const used = usedAddresses(one, channel, quotedId); return used.length || one.channel === 'link' ? used : [{ channel: one.channel, address: addressOf(one) }] }) : []])
@@ -625,7 +630,10 @@ export function createReach(options: ReachOptions) {
       const done = await (async () => {
         switch (sent.do) {
           case 'approve': return reach.approve(ref, { contentHash: sent.contentHash, by, read: sent.read })
-          case 'change': return reach.revise(ref, { ...sent.words !== undefined && { words: sent.words }, ...sent.channel && { channel: sent.channel }, ...sent.remind !== undefined && changed(request).remind && { remind: { ...changed(request).remind!, words: sent.remind } } }, by)
+          case 'change':
+            if (sent.remind !== undefined && !changed(request).remind) return refuse('invalid', 'This has no reminder to change.')
+            if (sent.words === undefined && sent.remind === undefined && !sent.channel) return refuse('invalid', 'Say what to change.')
+            return reach.revise(ref, { ...sent.words !== undefined && { words: sent.words }, ...sent.channel && { channel: sent.channel }, ...sent.remind !== undefined && { remind: { ...changed(request).remind!, words: sent.remind } } }, by)
           case 'link': { const url = await reach.link(ref); return url.succeeded ? ok({ url: url.value }) : url }
           case 'drop': return reach.drop(ref, by)
           case 'close': return reach.close(ref, by)
@@ -743,7 +751,7 @@ export function createReach(options: ReachOptions) {
     return bytes && file.sealed ? vault.open(bytes) : bytes
   }
   /** The addresses a held reply is about. */
-  function whereOf(item: ReachReceived): ReachAddress[] { return item.pauses ?? [{ channel: item.channel, address: item.from }] }
+  function whereOf(item: ReachReceived): ReachAddress[] { return item.pauses?.length ? item.pauses : [{ channel: item.channel, address: item.from }] }
   /** The message with this link went to an address the request has since put right. */
   function hasMoved({ person }: ReachRequest, carried?: ReachAddress | null) { const now = carried && carried.channel !== 'link' && person.addresses[carried.channel]; return Boolean(now) && addressKey(carried!.channel, now as string) !== addressKey(carried!.channel, carried!.address) }
   async function carriedBy(request: ReachRequest, token: string) { const hash = await sha256Hex(token.slice(20)); return request.messages.find((message) => message.link === hash) }

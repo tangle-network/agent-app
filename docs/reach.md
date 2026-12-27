@@ -198,7 +198,7 @@ A request is `draft`, then `approved` while it waits for its time, `sending`, `s
 
 ## Who is told what
 
-`notify` gets one notice for each thing that needs someone, with a sentence in `text`. Throw only when nobody was told: it is tried again five times over about a day and a half, and then `tick` reports it. A repeat has the same `id`. `to` is the member to tell: whoever files the answer, or else the last one who worked on it and whom `canFile` still allows. When it is null nobody is left who may open it, or it fits no request, so tell whoever looks after the app. The text then names nobody.
+`notify` gets one notice for each thing that needs someone, with a sentence in `text`. Throw only when nobody was told: it is tried again five times over about a day and a half, and then `tick` reports it. A repeat has the same `id`. `to` is the member to tell: whoever files the answer, or else the last one who worked on it and whom `canFile` still allows. When it is null nobody is left who may open it, or it fits no request, so tell whoever looks after the app. The text then names nobody, and for `held` you get `waits: { items, requests }`, ids without a word of what was written.
 
 | `why` | What happened | What a person can do |
 | --- | --- | --- |
@@ -211,7 +211,11 @@ A request is `draft`, then `approved` while it waits for its time, `sending`, `s
 | `send_again` | A copied link had no answer. `url` is a fresh one | Send it |
 | `stopped` | An address wants no more messages. It is in `stop` | Tell any other system that writes to it |
 
-`held({ workspaceId, by }, { limit, before })` lists what waits and what this member may open, newest first, each `item` with the `requests` it belongs to or could answer. Pass the last item as `before` for the next page. `ref` is the item. `close(ref, by)` ends a request, and hands over what came back as all there will be. On the page people can say so themselves with "I don't have this".
+`held({ workspaceId, by }, { limit, before })` lists what waits and what this member may open, newest first, each `item` with the `requests` it belongs to or could answer. Pass the last item as `before` for the next page. `ref` is the item.
+
+**At least one person, such as the owner, must be able to file everywhere.** Words that could be about two records are only for someone `canFile` allows on both. When there is nobody like that, nobody sees them, and nothing goes to that address until they are settled. If your app has no such person, settle them from the server with the ids in the notice: `dismiss({ workspaceId, id: waits.items[0] }, by)`, `file` or `erase`. Called directly, these do not ask `canFile`.
+
+`close(ref, by)` ends a request, and hands over what came back as all there will be. On the page people can say so themselves with "I don't have this".
 
 ## Knowing it arrived
 
@@ -251,7 +255,9 @@ sms: createLineSender({ lines: hub.lines, lineId: env.LINE_ID, member: (number) 
 
 WhatsApp takes free words only within 24 hours of the person's last message, so a first message or a late reminder needs a template that WhatsApp has approved. Pass it as `template`, and as `remind.template`, and make `words` exactly what it says, because that is what a person approves. `{link}` in any of its values becomes the private link.
 
-Texts need a yes from the person and then a yes from the phone, because a typed number can be wrong. Record the first with `allow({ workspaceId, personId, channel, address, wording, source, at })`, where `at` is when they agreed, not when you save it. A yes from before their last stop changes nothing, so a form or a sync can send it again. The second is the next "yes" from that phone passed to `receive`, which also answers an open question when it can, or `confirmed: true` when your line already collected it. Set `consent: { sms: 'agreed' }` only when your line enforces its own opt-in.
+Texts need a yes from the person and then a yes from the phone, because a typed number can be wrong. Record the first with `allow({ workspaceId, personId, channel, address, wording, source, at })`, where `at` is when they agreed, not when you save it. A yes from before their last stop, or within a minute after it, changes nothing, so a form or a sync can send it again.
+
+When two people share a number, it belongs to whoever agreed last. The other one is blocked there with "has not agreed", and only a newer yes of theirs takes it over. A stop from either ends messages to both. A reply that could be about a request of each waits for a person. Reach the second one by email or a copied link. The second is the next "yes" from that phone passed to `receive`, which also answers an open question when it can, or `confirmed: true` when your line already collected it. Set `consent: { sms: 'agreed' }` only when your line enforces its own opt-in.
 
 ## Replies
 
