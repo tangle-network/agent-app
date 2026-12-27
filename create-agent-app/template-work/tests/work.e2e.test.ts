@@ -85,7 +85,7 @@ describe('the business part', () => {
     const path = `${tasks}/${encodeURIComponent(id)}`
     const [shown] = (await owner.call(path)).body.task.waiting
     await owner.call(path, { action: 'change', input: { ...BILL, total: '1,250.00', lines: [...BILL.lines, { what: 'Pallet', amount: '10' }] } })
-    expect((await owner.call(path, { action: 'approve', runId: shown.runId, payloadHash: shown.payloadHash })).status).toBe(409)
+    expect(await owner.call(path, { action: 'approve', runId: shown.runId, payloadHash: shown.payloadHash })).toMatchObject({ status: 404, body: { error: 'This action is no longer waiting.' } })
     expect(h.sqlite.prepare('SELECT approved_at, total_cents FROM bill').get()).toEqual({ approved_at: null, total_cents: 125_000 })
   })
 
