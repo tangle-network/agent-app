@@ -1,8 +1,8 @@
 /** The card for the member who asks: from the exact words to the answer, and what waits for a person. */
 import type { Meta, StoryObj } from '@storybook/react'
 
-import type { ReachCurrent, ReachReceived, ReachRequest } from '../../reach'
-import { ReachCard, type ReachActed } from '../../reach-react'
+import type { ReachCurrent, ReachHeld, ReachReceived, ReachRequest } from '../../reach'
+import { ReachCard, ReachHeldList, type ReachActed } from '../../reach-react'
 
 const DAY = 86_400_000, NOW = Date.UTC(2027, 0, 12, 17)
 const DRAFT: ReachRequest = {
@@ -42,6 +42,18 @@ export const NotFiled = show({ request: { ...SENT, state: 'answered', complete: 
 export const Answered = show({ request: { ...SENT, state: 'done', complete: true, answered: ['return', 'status'], remindAt: null }, received: [FILE, YES] })
 export const NoAnswer = show({ request: { ...SENT, state: 'expired', openedAt: null, remindAt: null }, received: [] })
 export const ReadOnly = show({ request: SENT, received: [] }, false)
+const list = (held: ReachHeld[]): Story => ({ render: () => <div className="mx-auto max-w-2xl p-3"><ReachHeldList held={held} onAction={actions} fileHref={() => '#file'} /></div> })
+const UNCLEAR = 'Nobody can say for certain whether, or with which part of it, they answer.', INVOICE: ReachRequest = { ...SENT, id: 'a2', title: 'The invoice for the boiler', asks: [{ id: 'photo', kind: 'file', label: 'A photo of the invoice' }, { id: 'paid', kind: 'text', label: 'When was it paid?' }] }
+const VOICE = { ...FILE.file!, name: 'Voice message.ogg', type: 'audio/ogg' }
+export const ListOfWhatWaits = list([
+  { item: item({ id: 'h1', askId: null, text: 'It burst again, there is water in the hallway', state: 'held', reason: 'It came after this request had ended.' }), requests: [{ ...SENT, state: 'cancelled' }] },
+  { item: item({ id: 'h2', requestId: null, could: ['a1', 'a2'], askId: null, text: 'Last Friday, I think', state: 'held', reason: 'It could answer more than one request.' }), requests: [SENT, INVOICE] },
+  { item: item({ id: 'h3', askId: null, file: VOICE, state: 'held', reason: 'A voice message. Listen to it: it may answer, or ask for no more messages.' }), requests: [INVOICE] },
+  { item: item({ id: 'h4', requestId: null, askId: null, from: '+12025550187', text: 'Hi, this is Rosa, this is my new number', state: 'held', reason: 'No open request matches it.' }), requests: [] },
+])
+export const ListLongNames = list([{ item: item({ id: 'h5', askId: null, text: 'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft'.repeat(2), state: 'held', reason: UNCLEAR }), requests: [{ ...INVOICE, person: { ...DRAFT.person, name: LONG } }] }])
+export const ListEmpty = list([])
+export const AboutAnother = show({ request: { ...DRAFT, id: 'a2' }, received: [], unread: [item({ id: 'h6', askId: null, text: 'Under the kitchen sink', state: 'held', reason: UNCLEAR })] })
 export const LongNames = show({
   request: { ...SENT, title: 'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft statement for the second half of last year', person: { ...DRAFT.person, name: LONG, addresses: { email: `${'maximiliana.alejandra'.repeat(2)}@accounts.receivable.example.com` } } },
   received: [item({ file: { ...FILE.file!, name: `${'scan_2025_final_FINAL_'.repeat(4)}.pdf` }, state: 'held', reason: 'This came from another address, so look before it counts.' })],

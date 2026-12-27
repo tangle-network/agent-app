@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { ReachCurrent } from '../reach'
 import { app, ask, dana } from '../reach/test-app'
-import { ReachCard, type ReachCardProps } from './index'
+import { ReachCard, ReachHeldList, type ReachCardProps } from './index'
 
 afterEach(cleanup)
 
@@ -120,6 +120,20 @@ describe('ReachCard', () => {
     expect(screen.queryByRole('button', { name: 'Approve and send' })).toBeNull()
     press('They want no more messages')
     await waitFor(async () => expect((await t.state(request)).state).toBe('stopped'))
+  })
+
+  it('lists what is on no card, files it, and settles what fits no request', async () => {
+    const t = app(), by = { workspaceId: 'ws_a', by: 'u_ana' }, asks = [{ id: 'when', kind: 'text' as const, label: 'When can you come?' }], request = await t.send({ asks })
+    await t.reach.close(request, 'u_ana')
+    for (const [externalId, from, requestId] of [['x', 'dana@example.com', request.id], ['y', 'rosa@else.example', undefined]] as const) await t.reach.receive({ externalId, workspaceId: 'ws_a', channel: 'email', from, at: t.time.now, text: `Any morning, ${externalId}`, requestId, verified: true })
+    const list = async () => <ReachHeldList held={await t.reach.held(by)} onAction={async (action) => { const done = await t.reach.act(by, action); view.rerender(await list()); return done }} />
+    const view = render(await list())
+    for (const part of ['Dana Ruiz · Last year’s tax return', 'From rosa@else.example', 'It came after this request had ended.']) expect(view.container.textContent).toContain(part)
+    press('File it')
+    await waitFor(() => expect(t.answers).toMatchObject([{ received: [{ text: 'Any morning, x' }] }]))
+    await waitFor(() => expect(view.container.textContent).not.toContain('Dana Ruiz'))
+    press('I have read it')
+    await waitFor(() => expect(view.container.textContent).toContain('Nothing waits for you.'))
   })
 
   it('gives a link to copy, and stops only after asking', async () => {

@@ -120,7 +120,7 @@ try {
     await page.getByRole('status').waitFor()
     await shoot(page, name('stopped'))
     // A stop holds for this address, so the next language asks again.
-    await reach.allow({ workspaceId: 'ws', personId: 'p1', channel: 'email', address: 'dana@example.com', wording: 'Yes', source: 'test' })
+    await reach.allow({ workspaceId: 'ws', personId: 'p1', channel: 'email', address: 'dana@example.com', wording: 'Yes', source: 'test', at: Date.now() })
     assert.equal((await reach.get(request)).request.state, 'done')
     await context.close()
   }

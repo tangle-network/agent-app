@@ -88,6 +88,9 @@ describe('who may read what is held', () => {
     t.members.clear()
     await t.reach.receive(mail(one.id, 'Hello?', { at: t.time.now }))
     expect(t.notices.map((notice) => notice.to)).toEqual(['u_ben', 'u_ana', null])
+    expect(t.notices[1]!.text).toContain('Dana Ruiz')
+    expect(t.notices[2]!.text).not.toMatch(/Dana|Job 1/)
+    expect(t.notices[2]!.received).toBeUndefined()
   })
 })
 
@@ -278,6 +281,9 @@ describe('every held reply has a place', () => {
     expect(held.map(({ item, requests }) => [item.text, requests.map((request) => request.id)]).sort()).toEqual([['It burst again', [ended.id]], ['It is complicated', [older.id]], ['New number for me', []]])
     for (const { item } of held) expect(await t.reach.act(by, { do: 'dismiss', item: item.id }), item.text).toMatchObject({ succeeded: true })
     expect(await t.reach.held(by)).toEqual([])
+    expect(await t.reach.item(by, held[0]!.item.id)).toMatchObject({ state: 'dismissed' })
+    t.members.clear()
+    expect(await t.reach.item({ ...by, by: 'u_ben' }, held.find(({ requests }) => requests.length)!.item.id)).toBeNull()
     expect(newer.state).toBe('sent')
   })
   it('what somebody may not open is left out, and a page of the list is still full', async () => {

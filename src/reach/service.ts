@@ -276,9 +276,11 @@ export function createReach(options: ReachOptions) {
         url = options.linkUrl(link.token)
       }
       if (stop) for (const channel of channelsOf(addressKey(stop.channel, stop.address)!)) await senders[channel]?.stop?.(stop.address)
-      const text = noticeText(why, request, { received, stop }), several = await Promise.all((why === 'held' && !request ? received[0]?.could ?? [] : []).map(store.load))
+      const several = await Promise.all((why === 'held' && !request ? received[0]?.could ?? [] : []).map(store.load))
       const to = several.includes(null) ? null : await whoFor(request ? [request] : several as ReachRequest[])
-      await options.notify({ id, workspaceId, why, to, request, text: url ? withLink(text, url) : text, ...why === 'held' && { received }, ...stop && { stop }, ...url && { url } })
+      // With nobody left who may open it, it still has to be told, without a word about whom.
+      const secret = to === null && (request !== null || several.length > 0), text = noticeText(why, secret ? null : request, { received, stop })
+      await options.notify({ id, workspaceId, why, to, request, text: url ? withLink(text, url) : text, ...why === 'held' && !secret && { received }, ...stop && { stop }, ...url && { url } })
       await store.dropNotice(id)
       return null
     } catch (error) {
@@ -635,6 +637,8 @@ export function createReach(options: ReachOptions) {
       return done.succeeded ? ok(done.value && 'url' in done.value && done.value.url ? { url: done.value.url } : {}) : done
     },
 
+    /** One thing that came back, for a member who may open all it belongs to or could answer. Null for anyone else. */
+    async item({ workspaceId, by }: ReachMember, id: string): Promise<ReachReceived | null> { const item = await store.item(workspaceId, id); return item && await openTo(by, item) && item },
     /** The bytes of a file that came back, opened when it was sealed. Null when it is no longer kept. */
     read,
     /** One request with its whole trace and everything that came back. */

@@ -147,16 +147,16 @@ export interface ReachNotice {
   id: string
   workspaceId: string
   why: ReachWhy
-  /** A sentence for the team. It can name the person. */
+  /** A sentence for `to`. It can name the person. */
   text: string
   /**
    * The member to tell: whoever files it, or else the last one who worked on it and may still open it. Null when there is
-   * nobody, or no request: then tell who looks after the app, and leave out what it says about a person.
+   * nobody, or no request: then tell who looks after the app. `text` names no person in that case.
    */
   to: string | null
   /** Null when what came back, or the stop, belongs to no request, or could belong to several. */
   request: ReachRequest | null
-  /** For `held`. */
+  /** For `held`, when `to` may read it or it fits no request. */
   received?: ReachReceived[]
   /** For `stopped`: tell anything else that writes to this address. */
   stop?: ReachAddress
