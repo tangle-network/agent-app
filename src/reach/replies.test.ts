@@ -252,7 +252,9 @@ describe('a reply that could be about two requests', () => {
     for (const client of ['c_1', 'c_2']) await t.send({ ...question, record: { client }, remind: { days: [3, 6] } })
     const { received: [item] } = await t.reach.receive(text(PHONE, 'Married'))
     t.time.now = NOON + 3 * DAY
-    await t.reach.tick()
+    // The day passes quietly, and the next one is ahead.
+    expect((await t.reach.tick()).errors).toEqual([])
+    expect((await t.reach.list({ workspaceId: 'ws_a' })).map((request) => request.remindAt)).toEqual([NOON + 6 * DAY, NOON + 6 * DAY])
     expect(t.texts).toHaveLength(2)
     await t.reach.dismiss(item!, 'u_ana')
     t.time.now = NOON + 6 * DAY
