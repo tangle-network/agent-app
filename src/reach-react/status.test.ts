@@ -20,7 +20,7 @@ describe('where a request stands', () => {
     await look()
     t.time.now += 20 * DAY
     await t.reach.tick()
-    await t.reach.close((await current(t)).change ?? (await current(t)).request, 'u_ana')
+    await t.reach.drop(draft, 'u_ana')
     await look()
     expect(seen).toEqual([['Waiting for your approval', true], ['Sent', false], ['Look at what came back', true], ['Change to approve', true], ['No answer', false]])
   })
@@ -32,7 +32,7 @@ describe('where a request stands', () => {
     await t.agree()
     t.outcome.next = () => ({ state: 'uncertain' })
     const request = await t.send(question)
-    expect(reachStatus({ request: await t.state(request), change: null, received: [] })).toMatchObject({ label: 'May not have arrived', waits: true })
+    expect(reachStatus({ request: await t.state(request), received: [] })).toMatchObject({ label: 'May not have arrived', waits: true })
   })
 })
 

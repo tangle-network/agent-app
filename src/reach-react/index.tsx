@@ -12,8 +12,9 @@ import { CornerDownRight, FileText, Link2 } from 'lucide-react'
 import { Button, CopyButton, Input, Label, NeedsYou, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StatusPill, Textarea } from '@tangle-network/ui/primitives'
 import { cn } from '@tangle-network/ui/utils'
 
+import { hasEnded } from '../reach/rules'
 import type { ReachCurrent } from '../reach/service'
-import type { ReachAction, ReachChannel, ReachReceived, ReachRequest } from '../reach/types'
+import type { ReachAction, ReachChannel, ReachReceived, ReachRequest, ReachVersion } from '../reach/types'
 import { ConfirmDialog } from '../web-react/confirm-dialog'
 import { isOpen, reachStatus, targetsFor } from './status'
 
@@ -62,7 +63,7 @@ function Words({ children }: { children: string }) {
 }
 
 /** Everything an approval covers. */
-function Covers({ request }: { request: ReachRequest }) {
+function Covers({ request }: { request: ReachVersion }) {
   const { person, channel, remind } = request, address = channel === 'link' ? undefined : person.addresses[channel]
   return (
     <div className="grid gap-3">
@@ -87,11 +88,11 @@ function Covers({ request }: { request: ReachRequest }) {
 }
 
 export function ReachCard({ current, onAction, fileHref, canWrite = true, className }: ReachCardProps): ReactElement {
-  const { request, change, received, blocked } = current, status = reachStatus(current), draft = change ?? (request.state === 'draft' ? request : null)
+  const { request, received, blocked } = current, { change } = request, status = reachStatus(current), draft: ReachVersion | null = change ?? (request.state === 'draft' ? request : null)
   const id = useId()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [url, setUrl] = useState<{ id: string; url: string } | null>(null)
+  const [url, setUrl] = useState<{ of: string; url: string } | null>(null)
   const [edit, setEdit] = useState<{ of: string; words: string; remind: string } | null>(null)
   const [stopping, setStopping] = useState(false)
   const [picked, setPicked] = useState<Record<string, string>>({})
@@ -104,7 +105,7 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
     try {
       const done = await onAction(action)
       if (!done.succeeded) setError(done.error)
-      else if (done.value.url) setUrl({ id: action.id, url: done.value.url })
+      else if (done.value.url) setUrl({ of: request.id, url: done.value.url })
       return done.succeeded
     } catch {
       setError('That did not go through. Check your connection and try again.')
@@ -123,8 +124,8 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
   const about = draft ?? request, again = !draft && (request.state === 'expired' || request.state === 'cancelled' || request.state === 'done' && !request.complete)
   // Words approved by the phone company belong to its template, so they cannot be typed over.
   const canChange = canWrite && !about.template && !about.remind?.template && about.channel !== 'call'
-  const editing = edit?.of === about.id ? edit : null
-  const link = url && [request.id, change?.id].includes(url.id) ? url.url : null
+  const editing = edit?.of === request.id ? edit : null
+  const link = url?.of === request.id ? url.url : null
 
   return (
     <section aria-label={`Request to ${request.person.name}`} className={cn('grid min-w-0 gap-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5', className)}>
@@ -142,9 +143,8 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
         <dl className="grid gap-2 text-sm">
           <Fact label="Asked">{request.sentAt === null ? 'Not sent yet' : <><Day at={request.sentAt} />, by {BY[request.channel]}</>}</Fact>
           {request.openedAt !== null && <Fact label="Opened"><Day at={request.openedAt} /></Fact>}
-          {open && request.remindAt !== null && <Fact label="Next reminder"><Day at={request.remindAt} /></Fact>}
+          {open && request.remindAt !== null && <Fact label="Next reminder">{held.length ? 'Waits until you have looked at what came back' : <Day at={request.remindAt} />}</Fact>}
           {request.state === 'approved' && request.retryAt !== null && <Fact label="Goes on"><Day at={request.retryAt} /></Fact>}
-          {request.paused && open && <Fact label="Reminders">Waiting until you have looked at what came back</Fact>}
           {open && <Fact label="Ends"><Day at={request.expiresAt} /></Fact>}
         </dl>
       )}
@@ -181,6 +181,7 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
                     )}
                     {chosen && item.file?.scan !== 'blocked' && button(`file:${item.id}`, 'File it', { do: 'file', id: request.id, item: item.id, askId: chosen.askId, ...chosen.text !== undefined && { text: chosen.text } }, 'default')}
                     {button(`dismiss:${item.id}`, 'Not an answer', { do: 'dismiss', id: request.id, item: item.id })}
+                    {item.text !== undefined && button(`stop:${item.id}`, 'They want no more messages', { do: 'dismiss', id: request.id, item: item.id, stop: true })}
                   </div>
                 )}
               </div>
@@ -199,12 +200,13 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
 
       {draft && !editing && (
         <div className="grid gap-3">
-          {change && <h4 className="text-sm font-medium text-muted-foreground">The change, which replaces the request once it is sent</h4>}
+          {change && <h4 className="text-sm font-medium text-muted-foreground">{change.state === 'approved' ? 'The approved change, which has not gone yet' : 'The change. Until it goes, everything stays as it is'}</h4>}
+          {change?.reason && <p className={`${change.state === 'failed' ? NOTE : 'text-sm text-muted-foreground'} ${WRAP}`}>{change.reason}</p>}
           <Covers request={draft} />
           {blocked && (
             <div className={`${NOTE} grid gap-2`}>
               <p className={WRAP}>{blocked.reason}</p>
-              {canWrite && <div className="flex flex-wrap gap-2">{blocked.instead.map((channel) => <span key={channel}>{button(`by:${channel}`, `Use ${BY[channel]} instead`, { do: 'change', id: draft.id, channel })}</span>)}</div>}
+              {canWrite && <div className="flex flex-wrap gap-2">{blocked.instead.map((channel) => <span key={channel}>{button(`by:${channel}`, `Use ${BY[channel]} instead`, { do: 'change', id: request.id, channel })}</span>)}</div>}
             </div>
           )}
         </div>
@@ -219,7 +221,7 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
       {editing && (
         <form className="grid gap-3" onSubmit={(event) => {
           event.preventDefault()
-          void act('save', { do: 'change', id: about.id, words: editing.words, ...about.remind && about.channel !== 'link' && { remind: editing.remind } }).then((done) => { if (done) setEdit(null) })
+          void act('save', { do: 'change', id: request.id, words: editing.words, ...about.remind && about.channel !== 'link' && { remind: editing.remind } }).then((done) => { if (done) setEdit(null) })
         }}>
           <div className="grid gap-1.5">
             <Label htmlFor={`${id}-words`}>The message</Label>
@@ -253,21 +255,21 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
 
       {canWrite && !editing && (
         <footer className="grid gap-2 sm:flex sm:flex-wrap">
-          {draft && !blocked && button('approve', draft.channel === 'link' ? 'Approve and get the link' : 'Approve and send', { do: 'approve', id: draft.id, contentHash: draft.contentHash }, 'default')}
+          {draft?.state === 'draft' && !blocked && button('approve', draft.channel === 'link' ? 'Approve and get the link' : 'Approve and send', { do: 'approve', id: request.id, contentHash: draft.contentHash }, 'default')}
           {stuck && button('take_over', 'File it as me', { do: 'take_over', id: request.id }, 'default')}
-          {canChange && (draft || open || again) && <Button type="button" variant="outline" disabled={busy !== null} onClick={() => setEdit({ of: about.id, words: about.words, remind: about.remind?.words ?? '' })}>{again ? 'Ask again' : 'Change the words'}</Button>}
+          {canChange && (draft || open || again) && <Button type="button" variant="outline" disabled={busy !== null} onClick={() => setEdit({ of: request.id, words: about.words, remind: about.remind?.words ?? '' })}>{again ? 'Ask again' : 'Change the words'}</Button>}
           {open && button('link', 'Copy the link', { do: 'link', id: request.id })}
-          {open && came.length > 0 && button('accept', 'This is all there is', { do: 'accept', id: request.id })}
-          {(draft || open) && <Button type="button" variant="outline" disabled={busy !== null} onClick={() => setStopping(true)}>{draft ? 'Drop the draft' : 'Stop asking'}</Button>}
+          {change && button('drop', 'Drop the change', { do: 'drop', id: request.id })}
+          {!hasEnded(request) && <Button type="button" variant="outline" disabled={busy !== null} onClick={() => setStopping(true)}>{open ? 'Stop asking' : 'Drop the draft'}</Button>}
         </footer>
       )}
       <ConfirmDialog
         open={stopping} destructive pending={busy === 'close'} error={error}
-        title={draft ? 'Drop this draft?' : `Stop asking ${request.person.name}?`}
-        description={draft ? 'It was never sent, so nobody notices.' : `Their link closes and no reminder goes out. ${came.length ? 'What already came back is kept and filed.' : 'Nothing has come back yet.'}`}
-        confirmLabel={draft ? 'Drop the draft' : 'Stop asking'} cancelLabel="Keep it"
+        title={open ? `Stop asking ${request.person.name}?` : 'Drop this draft?'}
+        description={open ? `Their link closes and no reminder goes out. ${came.length ? 'What already came back is filed as all there is.' : 'Nothing has come back yet.'}` : 'It was never sent, so nobody notices.'}
+        confirmLabel={open ? 'Stop asking' : 'Drop the draft'} cancelLabel="Keep it"
         onCancel={() => setStopping(false)}
-        onConfirm={() => void act('close', { do: 'close', id: about.id }).then((done) => { if (done) setStopping(false) })}
+        onConfirm={() => void act('close', { do: 'close', id: request.id }).then((done) => { if (done) setStopping(false) })}
       />
     </section>
   )

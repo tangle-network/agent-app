@@ -62,6 +62,33 @@ describe('ReachCard', () => {
     await waitFor(() => expect(card.text()).toContain('Answered'))
   })
 
+  it('shows a change beside the request, sends it as shown, and can take it back', async () => {
+    const t = app(), request = await t.send()
+    const card = await mount(t)
+    for (const words of ['Never mind. {link}', 'A photo is fine too. {link}']) {
+      press('Change the words')
+      fireEvent.change(screen.getByLabelText('The message'), { target: { value: words } })
+      press('Save the draft')
+      await waitFor(() => expect(card.text()).toContain('Until it goes, everything stays as it is'))
+      if (!words.startsWith('Never')) continue
+      press('Drop the change')
+      await waitFor(() => expect(card.text()).not.toContain('Never mind.'))
+    }
+    expect(t.mail).toHaveLength(1)
+    press('Approve and send')
+    await waitFor(() => expect(t.mail).toHaveLength(2))
+    expect(await t.state(request)).toMatchObject({ words: 'A photo is fine too. {link}', change: null })
+  })
+
+  it('settles words that may be a stop with one press', async () => {
+    const t = app(), request = await t.send()
+    await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: t.time.now, text: 'I have had enough of this', requestId: request.id, verified: true })
+    const card = await mount(t)
+    expect(card.text()).toContain('Waits until you have looked')
+    press('They want no more messages')
+    await waitFor(async () => expect((await t.state(request)).state).toBe('stopped'))
+  })
+
   it('gives a link to copy, and stops only after asking', async () => {
     const t = app(), request = await t.send()
     await mount(t)
