@@ -15,6 +15,11 @@ export interface ReachPageOptions {
 }
 
 const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+const speak = (request: ReachRequest) => {
+  const es = isSpanish(request.person.language)
+  return { lang: es ? 'es' as const : 'en' as const, from: escape(request.from), t: (en: string, spanish: string) => es ? spanish : en }
+}
+const alert = (html: string, kind: 'bad' | 'good' = 'bad') => html && `<div class="note ${kind}" role="${kind === 'bad' ? 'alert' : 'status'}">${html}</div>`
 /** Forms send Windows line ends. */
 const lines = (value: string) => value.replaceAll('\r\n', '\n')
 /** Link previews and mail scanners fetch the page without anyone reading it. */
@@ -66,38 +71,37 @@ export function createReachPage({ reach, name, mark = '', theme, maxBytes = 25 *
 
   /** `typed` is put back after a problem, so nobody writes anything twice. It is keyed by ask, with the note under ''. */
   function page(request: ReachRequest, status: number, notice = '', typed: Record<string, string> = {}) {
-    const es = isSpanish(request.person.language), t = (en: string, spanish: string) => es ? spanish : en
-    const from = `<b dir="auto">${escape(request.from)}</b>`, asks = openAsks(request)
+    const { lang, from, t } = speak(request)
     const field = (ask: ReachAsk) => {
       const id = `ask-${ask.id}`, label = `${escape(ask.label)}${ask.required === false ? ` <span class="soft">${t('optional', 'opcional')}</span>` : ''}`
       if (ask.kind === 'choice') return `<fieldset><legend>${label}</legend>${ask.options!.map((option) => `<label class="option"><input type="radio" name="${id}" value="${escape(option)}"${typed[ask.id] === option ? ' checked' : ''}><span>${escape(option)}</span></label>`).join('')}</fieldset>`
       if (ask.kind === 'text') return `<label class="label" for="${id}">${label}</label><textarea id="${id}" name="${id}" rows="3" maxlength="10000">${escape(typed[ask.id] ?? '')}</textarea>`
       return `<label class="label" for="${id}">${label}</label><input id="${id}" name="${id}" type="file" multiple accept="${escape((ask.accept ?? DEFAULT_REACH_ACCEPT).join(','))}" aria-describedby="${id}-max"><small id="${id}-max">${t(`A photo, scan or file. Up to ${limit} at a time.`, `Una foto, un escaneo o un archivo. Hasta ${limit} por envío.`)}</small>`
     }
-    const until = new Date(request.expiresAt).toLocaleDateString(es ? 'es-US' : 'en-US', { month: 'long', day: 'numeric', timeZone: request.person.timezone ?? 'UTC' })
-    return html(status, es ? 'es' : 'en', request.title, `<p class="lead">${es ? `${from} te pide` : `${from} is asking you for`}</p><h1 dir="auto">${escape(request.title)}</h1>${notice}
-<p id="large" class="note bad" role="alert" hidden>${tooLarge(es)}</p>
-<form method="post" action="?" enctype="multipart/form-data" data-max="${maxBytes}"><input type="hidden" name="submission" value="${crypto.randomUUID()}">${asks.map(field).join('')}
+    const until = new Date(request.expiresAt).toLocaleDateString(`${lang}-US`, { month: 'long', day: 'numeric', timeZone: request.person.timezone ?? 'UTC' })
+    return html(status, lang, request.title, `<p class="lead"><b dir="auto">${from}</b> ${t('is asking you for', 'te pide')}</p><h1 dir="auto">${escape(request.title)}</h1>${notice}
+<p id="large" class="note bad" role="alert" hidden>${tooLarge(request)}</p>
+<form method="post" action="?" enctype="multipart/form-data" data-max="${maxBytes}"><input type="hidden" name="submission" value="${crypto.randomUUID()}">${openAsks(request).map(field).join('')}
 <label class="label" for="note">${t('Anything to add?', '¿Algo más que agregar?')} <span class="soft">${t('optional', 'opcional')}</span></label><textarea id="note" name="note" rows="2" maxlength="10000" placeholder="${t('For example, if you don’t have it', 'Por ejemplo, si no lo tienes')}">${escape(typed[''] ?? '')}</textarea>
 <button data-busy="${t('Sending…', 'Enviando…')}">${t('Send', 'Enviar')}</button></form>`,
-    `${es ? `Solo ${escape(request.from)} recibe lo que envíes. Abierto hasta el ${until}.` : `Only ${escape(request.from)} gets what you send. Open until ${until}.`}${request.channel === 'link' || request.state === 'stopped' ? '' : ` <a href="?stop=1">${t('Stop messages', 'No recibir más mensajes')}</a>`}`)
+    `${t(`Only ${from} gets what you send. Open until ${until}.`, `Solo ${from} recibe lo que envíes. Abierto hasta el ${until}.`)}${request.channel === 'link' || request.state === 'stopped' ? '' : ` <a href="?stop=1">${t('Stop messages', 'No recibir más mensajes')}</a>`}`)
   }
-  const tooLarge = (es: boolean) => es ? `Es demasiado grande. Envía hasta ${limit} a la vez, en varias partes si hace falta. No se guardó nada.` : `That is too large. Send up to ${limit} at a time, in parts if you need to. Nothing was saved.`
+  const tooLarge = (request: ReachRequest) => speak(request).t(`That is too large. Send up to ${limit} at a time, in parts if you need to. Nothing was saved.`, `Es demasiado grande. Envía hasta ${limit} a la vez, en varias partes si hace falta. No se guardó nada.`)
 
   /** Says what happened and where to turn, and gives back what was typed. */
   function closed(request: ReachRequest, unsent: string[] = []) {
-    const es = isSpanish(request.person.language), t = (en: string, spanish: string) => es ? spanish : en, from = escape(request.from)
+    const { lang, from, t } = speak(request)
     const why = request.state === 'answered' || request.state === 'done' ? t(`${from} has what it asked for here.`, `${from} ya tiene lo que pidió aquí.`)
       : request.state === 'replaced' ? t(`${from} replaced this link. Use the one in their newest message.`, `${from} cambió este enlace. Usa el de su mensaje más reciente.`)
         : request.state === 'cancelled' ? t(`${from} no longer needs this.`, `${from} ya no necesita esto.`) : t('This link has run out.', 'Este enlace venció.')
-    return html(unsent.length ? 409 : 410, es ? 'es' : 'en', t('This link is closed', 'Este enlace está cerrado'), `<h1>${t('This link is closed', 'Este enlace está cerrado')}</h1><p>${why} ${t('To reach them, reply to the message this link came in.', 'Para comunicarte, responde al mensaje donde venía este enlace.')}</p>
-${unsent.length ? `<p class="note bad" role="alert">${t('What you just sent did not arrive.', 'Lo que acabas de enviar no llegó.')}</p>` : ''}${unsent.some(Boolean) ? `<label class="label" for="copy">${t('Your words, to copy', 'Tu texto, para copiarlo')}</label><textarea id="copy" rows="5" readonly>${escape(unsent.filter(Boolean).join('\n\n'))}</textarea>` : ''}`)
+    return html(unsent.length ? 409 : 410, lang, t('This link is closed', 'Este enlace está cerrado'), `<h1>${t('This link is closed', 'Este enlace está cerrado')}</h1><p>${why} ${t('To reach them, reply to the message this link came in.', 'Para comunicarte, responde al mensaje donde venía este enlace.')}</p>
+${alert(unsent.length ? t('What you just sent did not arrive.', 'Lo que acabas de enviar no llegó.') : '')}${unsent.some(Boolean) ? `<label class="label" for="copy">${t('Your words, to copy', 'Tu texto, para copiarlo')}</label><textarea id="copy" rows="5" readonly>${escape(unsent.filter(Boolean).join('\n\n'))}</textarea>` : ''}`)
   }
 
   function stopping(request: ReachRequest, done: boolean) {
-    const es = isSpanish(request.person.language), t = (en: string, spanish: string) => es ? spanish : en, from = escape(request.from)
+    const { lang, from, t } = speak(request)
     const title = done ? t('Messages stopped', 'No recibirás más mensajes') : t('Stop messages?', '¿No recibir más mensajes?'), how = request.channel === 'email' ? t('email', 'correo') : t('phone', 'teléfono')
-    return html(200, es ? 'es' : 'en', title, `<h1>${title}</h1>${done ? `<p role="status">${t(`${from} will not write to you by ${how} here again.`, `${from} no volverá a escribirte por ${how} aquí.`)}</p>` : `<p>${t(`${from} will stop writing to this ${how} address or number.`, `${from} dejará de escribir a esta dirección o número de ${how}.`)}</p>
+    return html(200, lang, title, `<h1>${title}</h1>${done ? `<p role="status">${t(`${from} will not write to you by ${how} here again.`, `${from} no volverá a escribirte por ${how} aquí.`)}</p>` : `<p>${t(`${from} will stop writing to this ${how} address or number.`, `${from} dejará de escribir a esta dirección o número de ${how}.`)}</p>
 <form method="post" action="?stop=1"><button>${t('Stop messages', 'No recibir más mensajes')}</button></form>`}`, takesAnswers(request, Date.now()) ? `<a href="?">${t('Back to the request', 'Volver a la solicitud')}</a>` : '')
   }
 
@@ -108,19 +112,18 @@ ${unsent.length ? `<p class="note bad" role="alert">${t('What you just sent did 
     const request = post && stop ? await reach.page.stop(token) : await reach.page.open(token, seen)
     // Nothing is known about this visitor, so both languages and no names.
     if (!request) return html(404, 'en', 'Link not found', '<h1>This link does not work</h1><p>Check that you opened all of it, or ask the person who sent it for a new one.</p><p lang="es">Este enlace no funciona. Revisa que esté completo o pide otro a quien te lo envió.</p>')
-    const es = isSpanish(request.person.language), alert = (text: string, kind = 'bad') => `<div class="note ${kind}" role="${kind === 'bad' ? 'alert' : 'status'}">${text}</div>`
     if (stop) return stopping(request, post)
     const open = takesAnswers(request, Date.now())
     if (!post) return open ? page(request, 200) : closed(request)
     // Refused before it is read, so a huge upload cannot fill the server's memory. The rest is the form's own text.
-    if (!(Number(http.headers.get('content-length') ?? NaN) <= maxBytes + 100_000)) return page(request, 413, alert(tooLarge(es)))
+    if (!(Number(http.headers.get('content-length') ?? NaN) <= maxBytes + 100_000)) return page(request, 413, alert(tooLarge(request)))
     const form = await http.formData().catch(() => new FormData()), typed: Record<string, string> = {}, files: ReachUpload[] = []
     for (const ask of request.asks) for (const value of form.getAll(`ask-${ask.id}`)) {
       if (typeof value === 'string') typed[ask.id] = lines(value)
       else if (value.size || value.name) files.push({ askId: ask.id, name: value.name, bytes: new Uint8Array(await value.arrayBuffer()) })
     }
     const note = lines(String(form.get('note') ?? '')), kept = { ...typed, '': note }
-    if (!files.length && !Object.values(kept).some((text) => text.trim())) return open ? page(request, 422, alert(es ? 'Adjunta un archivo o escribe una respuesta.' : 'Attach a file or write an answer first.')) : closed(request)
+    if (!files.length && !Object.values(kept).some((text) => text.trim())) return open ? page(request, 422, alert(speak(request).t('Attach a file or write an answer first.', 'Adjunta un archivo o escribe una respuesta.'))) : closed(request)
     const receipt = await reach.page.answer(token, { submissionId: String(form.get('submission') ?? ''), answers: typed, files, note })
     const now = await reach.page.open(token) ?? request
     if (!receipt) return closed(now, Object.values(kept))
@@ -128,11 +131,11 @@ ${unsent.length ? `<p class="note bad" role="alert">${t('What you just sent did 
   }
 
   function result(request: ReachRequest, receipt: ReachReceipt, typed: Record<string, string>) {
-    const es = isSpanish(request.person.language), from = escape(request.from), saved = receipt.received.some((item) => item.file?.scan !== 'blocked') || receipt.outcome === 'duplicate'
+    const { lang, from, t } = speak(request), saved = receipt.received.some((item) => item.file?.scan !== 'blocked') || receipt.outcome === 'duplicate'
     const refused = receipt.refused.map((file) => `<li><b dir="auto">${escape(file.name)}</b>: ${file.reason}</li>`).join('')
-    const bad = refused && `<div class="note bad" role="alert">${es ? 'No se guardó:' : 'Not saved:'}<ul>${refused}</ul></div>`
-    if (!takesAnswers(request, Date.now())) return html(200, es ? 'es' : 'en', es ? 'Recibido' : 'Received', `<h1>${es ? 'Listo, gracias' : 'Done, thank you'}</h1><p role="status">${es ? `${from} ya lo tiene. Puedes cerrar esta página.` : `${from} has it. You can close this page.`}</p>${bad}`)
-    const good = saved ? `<div class="note good" role="status">${es ? `Guardado. ${from} ya lo tiene.` : `Saved. ${from} has it.`} ${receipt.outcome === 'filed' || receipt.outcome === 'duplicate' ? es ? 'Todavía falta lo de abajo.' : 'What is below is still needed.' : ''}</div>` : ''
-    return page(request, saved ? 200 : 422, good + bad, saved ? {} : typed)
+    const bad = alert(refused && `${t('Not saved:', 'No se guardó:')}<ul>${refused}</ul>`)
+    if (!takesAnswers(request, Date.now())) return html(200, lang, t('Received', 'Recibido'), `<h1>${t('Done, thank you', 'Listo, gracias')}</h1><p role="status">${t(`${from} has it. You can close this page.`, `${from} ya lo tiene. Puedes cerrar esta página.`)}</p>${bad}`)
+    const good = saved ? t(`Saved. ${from} has it.`, `Guardado. ${from} ya lo tiene.`) + (receipt.outcome === 'held' ? '' : t(' What is below is still needed.', ' Todavía falta lo de abajo.')) : ''
+    return page(request, saved ? 200 : 422, alert(good, 'good') + bad, saved ? {} : typed)
   }
 }

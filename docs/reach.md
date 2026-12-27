@@ -64,6 +64,14 @@ export default {
 
 Apply `REACH_D1_SCHEMA_SQL` once through your migration runner. It makes four tables: `reach_request`, `reach_event`, `reach_consent` and `reach_received`. `MAIL.send` returns `{ id }`, returns `{ error }` when the message certainly did not go, and throws when it does not know.
 
+Every call returns `{ succeeded: true, value }`, or `{ succeeded: false, code, error }` where `error` is a sentence you can show.
+
+## Showing a draft and its progress
+
+`draft` returns `value.request`. Show `words` (`{link}` is where the private link goes), the person's address, `asks`, `remind.days` and `remind.words`, then send `contentHash` back with Approve. For `channel: 'link'`, `approve` returns the `url` to copy.
+
+A request is `draft`, then `approved` while it waits for its time, `sending`, `sent`, `delivered` and `opened`. It can also be `failed`, `uncertain` or `stopped`. It ends as `answered` and then `done`, or as `expired`, `cancelled` or `replaced`. `reason` says in words why it waits or stopped, and `get(ref)` returns the events and everything that came back.
+
 ## The rules it keeps for you
 
 - **One approval, one message.** The approval covers the words, asks, address, channel, reminder and dates. `revise` voids it before sending. After sending, `revise` makes a new draft, and approving that closes the old link.
@@ -115,11 +123,11 @@ Give a model `reachBrief(request, received)`, not the raw rows. It leaves out fi
 
 ## Numbers
 
-`report({ workspaceId, since })` counts from the saved events: median and 90th percentile time to deliver, open, answer and finish, failures by channel and reason, and cost. `cost.unknown` is how many messages had no reported cost. `times.deliver` is null when no sender reports delivery. "Opened" means the page was loaded, and an unknown mail scanner can still do that. `get(ref)` returns one request's whole trace.
+`report({ workspaceId, since })` counts from the saved events: median and 90th percentile time to deliver, open, answer and finish, failures by channel and reason, and cost. `cost.unknown` is how many messages had no reported cost. `times.deliver` is null when no sender reports delivery. "Opened" means the page was loaded, and an unknown mail scanner can still do that.
 
 ## The page
 
-`createReachPage({ reach, name, mark, theme, maxBytes })` returns `(request, token) => Response`. It uses plain forms, so it works with scripts off. `theme` takes your `AgentAppTheme`, and `mark` is your own inline SVG. English and Spanish follow `person.language`. One press of Send carries up to 25 MB by default, all held in memory while it is checked.
+`createReachPage({ reach, name, mark, theme, maxBytes })` returns `(request, token) => Response`. It uses plain forms, so it works with scripts off. `theme` takes your `AgentAppTheme`, and `mark` is your own inline SVG. English and Spanish follow `person.language`. One press of Send carries up to 25 MB by default, all held in memory while it is checked. Put your own rate limit in front of the route, as for any public page.
 
 ## Moving a live app onto it
 
