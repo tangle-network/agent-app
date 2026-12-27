@@ -168,7 +168,8 @@ try {
   await owner.getByRole('button', { name: 'Approve', exact: true }).click()
   await owner.getByText('2 lines add up to 1240.00 USD.').waitFor()
   await both(owner, 'work-done')
-  await editor.reload()
+  // The editor was left on the repeat, which is stopped.
+  await editor.goto(bill)
   await editor.getByText('Approved for payment', { exact: false }).first().waitFor()
 
   const stranger = await signUp('stranger@example.test', owner.url())
