@@ -68,7 +68,7 @@ Do only what the goal says. Use its words and names exactly. Wait while the app 
 const KINDS = ['press', 'type', 'choose', 'attach', 'say', 'open', 'wait', 'back', 'done', 'stuck'] as const
 
 /** One move from an answer, or an error that says what was wrong with it. */
-export function readMove(answer: string): StrangerMove {
+function readMove(answer: string): StrangerMove {
   const move = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as Record<string, unknown>
   const kind = move.say ? 'say' : KINDS.find((name) => name in move)
   const second = ({ type: ['into'], choose: ['from'], attach: ['to'], say: ['into', 'press'] } as Record<string, string[]>)[kind ?? ''] ?? []
@@ -101,7 +101,9 @@ export function modelStranger(o: { url: string; key?: string; model: string }): 
         body: JSON.stringify({ model: o.model, messages, stream: false }),
       })
       if (!response.ok) throw new Error(`the stranger's model answered ${response.status}`)
-      const answer = ((await response.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? ''
+      const { choices, error } = (await response.json()) as { choices?: { message?: { content?: string } }[]; error?: { message?: string } }
+      if (error) throw new Error(`the stranger's model failed: ${error.message}`)
+      const answer = choices?.[0]?.message?.content ?? ''
       try {
         return readMove(answer)
       } catch (error) {

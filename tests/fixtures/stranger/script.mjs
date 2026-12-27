@@ -7,14 +7,14 @@ export async function script({ you, goal, screen, did }) {
   const did_ = (name) => did.some((line) => line.includes(`“${name}`))
   const [, email] = /Your email: (\S+)\./.exec(you) ?? [], [, name] = /(4B K\w+|K\w+)/.exec(goal) ?? []
   const press = (role, label) => at(role, label) && !did_(label) ? { press: at(role, label) } : null
-  const fill = (label, words) => at('textbox', label) && !did_(label) ? { type: words, into: at('textbox', label) } : null
+  const fill = (label, words) => words && at('textbox', label) && !did_(label) ? { type: words, into: at('textbox', label) } : null
   const attach = (label, file) => at('button', label) && !did_(label) ? { attach: file, to: at('button', label) } : null
   const first = (...moves) => moves.find(Boolean) ?? (did.filter((line) => line === 'Waits').length < 2 ? { wait: 1 } : { stuck: 'There is nothing here for that' })
   const seen = (words) => screen.includes(words) ? { done: words } : null
   const open = at('link', name) ? { press: at('link', name) } : at('link', `4B ${name}`) ? { press: at('link', `4B ${name}`) } : null
   const signIn = at('button', 'Sign in') ? first(fill('Email', email), fill('Password', '{password}'), press('button', 'Sign in')) : null
 
-  if (/Make an account/.test(goal)) return first(seen('Name of the renewal'), fill('Company', /company, (.+?)\./.exec(goal)[1]), fill('Email', at('textbox', 'Company') && email), fill('Password', '{password}'), press('button', 'Create account'), press('link', 'Create an account'))
+  if (/Make an account/.test(goal)) return first(seen('Name of the renewal'), press('link', 'Create an account'), fill('Company', /company, (.+?)\./.exec(goal)[1]), fill('Email', email), fill('Password', '{password}'), press('button', 'Create account'))
   if (signIn) return signIn
   if (/only look/.test(goal)) return first(open, /open the file/.test(goal) ? press('link', 'signed-lease.pdf') : null, screen.includes('heading "Lease"') ? { done: 'It is all here' } : null)
   if (/Start a renewal/.test(goal)) return first(seen('Tenant: '), fill('Name of the renewal', name), press('button', 'Start a renewal'), attach('File to add', 'rent-roll.csv'), press('button', 'Add file'))

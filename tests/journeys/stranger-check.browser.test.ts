@@ -31,18 +31,20 @@ const FLAWS: Record<string, { fails: number[]; stops?: true }> = {
 
 describe.skipIf(!existsSync(chromium.executablePath()))('the outside check in Chromium', () => {
   const results: Record<string, StrangerResult> = {}
+  const broke: Record<string, string> = {}
+  const resultOf = (name: string) => { if (!results[name]) throw new Error(`no result: ${broke[name]}`); return results[name] }
   let good = -1
 
   beforeAll(async () => {
     const runs = [
       async () => {
-        good = await main(['stranger', job, '--start', app, '--out', join(root, 'good'), '--stranger', `"${process.execPath}" "${folder}script.mjs"`, '--cost', 'echo 0', '--model', 'none, the app adds up in code'])
-        results.good = JSON.parse(readFileSync(join(root, 'good', 'result.json'), 'utf8')) as StrangerResult
+        good = await main(['stranger', job, '--start', app, '--out', join(root, 'good'), '--stranger', `"${process.execPath}" "${folder}script.mjs"`, '--cost', 'echo 0', '--model', 'none, the app adds up in code']).catch((error: Error) => { broke.good = error.stack ?? error.message; return -1 })
+        if (existsSync(join(root, 'good', 'result.json'))) results.good = JSON.parse(readFileSync(join(root, 'good', 'result.json'), 'utf8')) as StrangerResult
       },
       ...Object.keys(FLAWS).map((flaw) => async () => {
         const lines: string[] = []
-        results[flaw] = await strangerCheck({ job, start: `FLAW=${flaw} ${app}`, out: join(root, flaw), stranger: script, cost: async () => 0, model: 'none', film: false, log: (line) => lines.push(line) })
-          .catch((error: Error) => { throw new Error(`${flaw}: ${error.message}\n${lines.slice(-12).join('\n')}`) })
+        const run = strangerCheck({ job, start: `FLAW=${flaw} ${app}`, out: join(root, flaw), stranger: script, cost: async () => 0, model: 'none', film: false, log: (line) => lines.push(line) })
+        await run.then((result) => { results[flaw] = result }, (error: Error) => { broke[flaw] = `${error.stack}\n${lines.slice(-12).join('\n')}` })
       }),
     ]
     await Promise.all(Array.from({ length: 4 }, async () => { for (let run = runs.shift(); run; run = runs.shift()) await run() }))
@@ -50,14 +52,15 @@ describe.skipIf(!existsSync(chromium.executablePath()))('the outside check in Ch
   }, 900_000)
 
   it('passes the app that works, on all ten rows, with evidence that has not changed', () => {
-    expect(results.good!.rows.filter(({ state }) => state !== 'passed')).toEqual([])
+    const { rows, evidence } = resultOf('good')
+    expect(rows.filter(({ state }) => state !== 'passed')).toEqual([])
     expect(good).toBe(0)
-    expect(Object.keys(results.good!.evidence).filter((name) => name.endsWith('.mp4'))).toHaveLength(4)
-    for (const { pictures } of results.good!.rows) for (const picture of pictures) expect(results.good!.evidence[picture]).toMatch(/^[0-9a-f]{64}$/)
+    expect(Object.keys(evidence).filter((name) => name.endsWith('.mp4'))).toHaveLength(4)
+    for (const { pictures } of rows) for (const picture of pictures) expect(evidence[picture]).toMatch(/^[0-9a-f]{64}$/)
   })
 
   it.each(Object.entries(FLAWS))('fails an app with the fault "%s" on its own row', (flaw, { fails, stops }) => {
-    const { verdict, rows } = results[flaw]!
+    const { verdict, rows } = resultOf(flaw)
     expect(verdict).toBe('failed')
     expect(rows.filter(({ state }) => state === 'failed').map(({ row }) => row)).toEqual(fails)
     if (!stops) expect(rows.filter(({ state }) => state === 'not checked')).toEqual([])
