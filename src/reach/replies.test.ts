@@ -101,6 +101,21 @@ describe('a stop', () => {
     expect(t.texts).toHaveLength(1)
   })
 
+  it('that belongs to no request is seen by a worker about to send, too', async () => {
+    const t = app(), batch = t.d1.batch.bind(t.d1)
+    await t.agree()
+    const draft = await t.ask(question)
+    let late = false
+    t.d1.batch = async (statements) => {
+      if (!late && t.sqlite.prepare("SELECT 1 FROM reach_request WHERE state = 'approved'").get()) { late = true; await t.reach.receive(text(PHONE, 'enough already', { at: NOON - 2 * DAY })) }
+      return batch(statements)
+    }
+    await t.reach.approve(draft, { contentHash: draft.contentHash, by: 'u_ana' })
+    expect(late).toBe(true)
+    expect(await t.reach.held('ws_a')).toMatchObject([{ requestId: null }])
+    expect(t.texts).toHaveLength(0)
+  })
+
   it('beside a word that may be the answer keeps the word for a person', async () => {
     for (const words of ['Quit', 'Cancel', 'Baja']) {
       const { receipt, received } = await reply(words)
@@ -142,7 +157,7 @@ describe('an answer', () => {
     expect(await t.reach.held('ws_a')).toHaveLength(0)
   })
 
-  it.each([['Married to the sea', status.label], ['Single file please', status.label], ['Married 😂', status.label], ['Rent is late', 'Do you own or rent?'], ['Both, own and rent', 'Do you own or rent?'], ['Elm St is closed', 'Where do you live?']])('that names what was offered but says something else is held: %s', async (words, label) => {
+  it.each([['Married to the sea', status.label], ['Single file please', status.label], ['Married 😂', status.label], ['Single and married', status.label], ['Rent is late', 'Do you own or rent?'], ['Both, own and rent', 'Do you own or rent?'], ['Elm St is closed', 'Where do you live?']])('that names what was offered but says something else is held: %s', async (words, label) => {
     expect((await reply(words, { asks: [{ ...status, label }] })).received).toMatchObject([{ text: words, state: 'held' }])
   })
 
