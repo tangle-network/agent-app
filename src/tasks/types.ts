@@ -19,6 +19,8 @@ export interface TaskTimer {
 export interface TaskStateSpec {
   /** What a person reads. */
   label: string
+  /** Set when only a person here can move the task on: what they must do, in words they read. */
+  needsPerson?: string
   terminal?: TaskTerminal
   /**
    * Event name to next state. Besides the app's own events the engine raises
@@ -340,8 +342,11 @@ export interface TaskService {
   propose(taskId: string, input: { action: string; payload?: unknown; actor: TaskActor; idempotencyKey?: string }): Promise<TaskCallResult<TaskRecord>>
   /** `payloadHash` is the one shown to the person; a payload changed since then is refused. */
   approve(taskId: string, runId: string, input: { payloadHash: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
-  /** Replace a payload that has not run. Any approval of the old one is void. */
-  revise(taskId: string, runId: string, input: { payload: unknown; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
+  /**
+   * Replace a payload that has not run. Any approval of the old one is void. Pass the `payloadHash` the person
+   * was editing, and a change someone else saved meanwhile is refused instead of overwritten.
+   */
+  revise(taskId: string, runId: string, input: { payload: unknown; payloadHash?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
   reject(taskId: string, runId: string, input: { note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
   /** Say whether an `uncertain` run happened. */
   resolve(taskId: string, runId: string, input: { happened: boolean; note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>

@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest'
+import { sqliteD1 } from '../../tests/launch-invariants/sqlite-d1'
+import {
+  createD1TaskStore, createTaskRoutes, createTaskService, defineTaskKind, TaskInputError, TASKS_D1_SCHEMA_SQL,
+  type TaskMember, type TaskPageData, type TaskRole, type TaskRoutesOptions,
+} from './index'
+
+const letter = defineTaskKind({
+  kind: 'letter', label: 'Letter', initial: 'writing',
+  states: {
+    writing: { label: 'Writing it', on: { ready: 'sending' }, needsPerson: 'Say who it goes to' },
+    sending: { label: 'Sending it', enter: ['send'], on: { 'send:done': 'sent', 'send:rejected': 'writing' } },
+    sent: { label: 'Sent', terminal: 'succeeded' },
+  },
+  actions: { send: { label: 'Send the letter', external: true }, check: { label: 'Check it was sent' } },
+  verify: { action: 'check', unmet: 'writing', signoff: true },
+})
+
+function app(options: Partial<TaskRoutesOptions> = {}) {
+  const store = createD1TaskStore(sqliteD1(TASKS_D1_SCHEMA_SQL).d1)
+  const sent: unknown[] = []
+  const service = (workspaceId: string) => createTaskService({
+    store, workspaceId, kinds: [letter],
+    actions: {
+      send: { prepare: async ({ task }) => ({ to: String(task.data.to), text: 'Hello' }), run: async ({ payload }) => { sent.push(payload) } },
+      check: async () => ({ verdict: { met: true, gaps: [], evidence: [{ criterion: 0, text: 'The provider accepted it' }] } }),
+    },
+  })
+  const routes = createTaskRoutes({
+    kinds: [letter], service,
+    start: { letter: ({ to }) => {
+      if (typeof to !== 'string') throw new TaskInputError('Say who it goes to.')
+      return { title: `Letter to ${to}`, goal: 'It arrives.', acceptance: ['It was sent'], data: { to } }
+    } },
+    change: async (task, input, member, tasks) => {
+      const moved = await tasks.dispatch(task.id, 'ready', { idempotencyKey: String(input.key), actor: member.actor })
+      if (!moved.succeeded) throw new TaskInputError(moved.error)
+    },
+    ...options,
+  })
+  const member = (workspaceId = 'one', role: TaskRole = 'decide', id = 'ana'): TaskMember => ({ workspaceId, role, actor: { type: 'person', id } })
+  const call = async (who: TaskMember, path: string, body?: unknown, type = 'application/json') => {
+    const response = await routes.handle(new Request(`https://app.test/tasks${path}`, body === undefined ? {} : {
+      method: 'POST', headers: { 'content-type': type }, body: JSON.stringify(body),
+    }), who, { path: path.split('?')[0]! })
+    return { status: response.status, body: await response.json() as any }
+  }
+  const start = async (who = member(), requestId = 'request-1') => (await call(who, '', { kind: 'letter', requestId, input: { to: 'Bo' } })).body.task.id as string
+  return { routes, sent, member, call, start }
+}
+
+describe('task routes', () => {
+  it('takes one task from a press to an accepted result, and says at each step what the person must do', async () => {
+    const h = app()
+    const ana = h.member()
+    const id = await h.start()
+    expect((await h.call(ana, '')).body).toMatchObject({ needsYou: 1, more: false, tasks: [{ ask: 'Say who it goes to' }] })
+
+    let page = (await h.call(ana, `/${id}`, { action: 'change', input: { key: 'k' } })).body as TaskPageData
+    expect(page.task).toMatchObject({ ask: 'Approve: Send the letter', waiting: [{ payload: { to: 'Bo', text: 'Hello' } }] })
+    expect(h.sent).toEqual([])
+
+    const [run] = page.task.waiting
+    page = (await h.call(ana, `/${id}`, { action: 'approve', runId: run!.runId, payloadHash: run!.payloadHash })).body
+    expect(h.sent).toEqual([{ to: 'Bo', text: 'Hello' }])
+    expect(page.task).toMatchObject({ ask: 'Accept the result', signOff: { met: true } })
+
+    page = (await h.call(ana, `/${id}`, { action: 'sign_off', accept: true })).body
+    expect(page.task).toMatchObject({ open: false, needsYou: false, ask: null, state: 'sent' })
+    expect((await h.call(ana, '')).body).toMatchObject({ tasks: [], needsYou: 0 })
+    expect((await h.call(ana, '?all=1')).body.tasks).toHaveLength(1)
+  })
+
+  it('shows a second workspace nothing, whatever it asks for', async () => {
+    const h = app()
+    const id = await h.start()
+    const other = h.member('two')
+    expect((await h.call(other, '?all=1')).body.tasks).toEqual([])
+    expect((await h.call(other, `/${id}`)).status).toBe(404)
+    expect((await h.call(other, `/${id}`, { action: 'cancel', note: 'mine now' })).status).toBe(404)
+    // The same request id in another company starts its own task.
+    expect(await h.start(other)).not.toBe(id)
+    expect((await h.call(h.member(), `/${id}`)).body.task.open).toBe(true)
+  })
+
+  it('starts one task however often the press is repeated', async () => {
+    const h = app()
+    expect(await h.start()).toBe(await h.start())
+    expect((await h.call(h.member(), '')).body.tasks).toHaveLength(1)
+  })
+
+  it('refuses an approval or an edit of words that changed since they were shown', async () => {
+    const h = app()
+    const ana = h.member()
+    const id = await h.start()
+    const shown = ((await h.call(ana, `/${id}`, { action: 'change', input: { key: 'k' } })).body as TaskPageData).task.waiting[0]!
+    const edit = (text: string) => h.call(ana, `/${id}`, { action: 'revise', runId: shown.runId, payload: { to: 'Bo', text }, payloadHash: shown.payloadHash })
+    expect((await edit('Hi')).status).toBe(200)
+    expect(await edit('Hey')).toMatchObject({ status: 409, body: { code: 'stale_payload' } })
+    expect(await h.call(ana, `/${id}`, { action: 'approve', runId: shown.runId, payloadHash: shown.payloadHash })).toMatchObject({ status: 409 })
+    expect(h.sent).toEqual([])
+  })
+
+  it('says why content cannot go before anyone approves it, and refuses the press', async () => {
+    const h = app({ blocked: (_, payload) => payload ? 'Bo asked us to stop writing.' : null })
+    const ana = h.member()
+    const id = await h.start()
+    const run = ((await h.call(ana, `/${id}`, { action: 'change', input: { key: 'k' } })).body as TaskPageData).task.waiting[0]!
+    expect(run.blocked).toBe('Bo asked us to stop writing.')
+    expect(await h.call(ana, `/${id}`, { action: 'approve', runId: run.runId, payloadHash: run.payloadHash }))
+      .toEqual({ status: 422, body: { error: 'Bo asked us to stop writing.', code: 'cannot_go' } })
+    expect(h.sent).toEqual([])
+  })
+
+  it('keeps each role to what it may do', async () => {
+    const h = app()
+    const id = await h.start()
+    const viewer = h.member('one', 'view')
+    const worker = h.member('one', 'work')
+    expect((await h.call(viewer, '', { kind: 'letter', requestId: 'request-2', input: { to: 'Bo' } })).status).toBe(403)
+    expect((await h.call(viewer, `/${id}`)).status).toBe(200)
+    expect((await h.call(worker, `/${id}`, { action: 'cancel', note: 'no' })).status).toBe(403)
+    expect((await h.call(worker, `/${id}`, { action: 'steer', note: 'Be brief' })).status).toBe(200)
+  })
+
+  it('refuses bad input in words, and a post another site could send', async () => {
+    const h = app()
+    const ana = h.member()
+    expect(await h.call(ana, '', { kind: 'letter', requestId: 'request-3', input: {} })).toEqual({ status: 422, body: { error: 'Say who it goes to.' } })
+    expect((await h.call(ana, '', { kind: 'constructor', requestId: 'request-3' })).status).toBe(422)
+    expect((await h.call(ana, '', { kind: 'letter', requestId: 'request-3', input: { to: 'Bo' } }, 'text/plain')).status).toBe(415)
+    expect((await h.call(ana, '/a/b')).status).toBe(404)
+  })
+})

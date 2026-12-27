@@ -530,7 +530,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       draft.log('run.approved', `Approved: ${draft.label(run.action)}`, actor, { runId, action: run.action, payloadHash })
     }),
 
-    async revise(taskId, runId, { payload, actor }) {
+    async revise(taskId, runId, { payload, payloadHash, actor }) {
       const prepared = await freeze(payload)
       return change(taskId, (draft) => {
         const run = findRun(draft, runId)
@@ -539,6 +539,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
           return new Refusal('invalid', 'This action already started.')
         }
         if (run.payloadHash === prepared.payloadHash) { draft.changed = false; return }
+        if (payloadHash !== undefined && run.payloadHash !== payloadHash) return new Refusal('stale_payload', 'Someone else changed this since you opened it. Read theirs before you save yours.')
         Object.assign(run, prepared, { status: 'awaiting_approval' })
         delete run.approval
         draft.log('run.revised', `Changed: ${draft.label(run.action)}`, actor, { runId, action: run.action, ...prepared })

@@ -395,6 +395,11 @@
       "import": "./dist/tasks/index.js",
       "default": "./dist/tasks/index.js"
     },
+    "./tasks-react": {
+      "types": "./dist/tasks-react/index.d.ts",
+      "import": "./dist/tasks-react/index.js",
+      "default": "./dist/tasks-react/index.js"
+    },
     "./session-shell": {
       "types": "./dist/session-shell/index.d.ts",
       "import": "./dist/session-shell/index.js",
