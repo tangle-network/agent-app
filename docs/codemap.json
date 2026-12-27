@@ -14502,6 +14502,28 @@
       ]
     },
     {
+      "id": "./peer-floors/upgrade-cli",
+      "source": "src/peer-floors/upgrade-cli.ts",
+      "dependsOn": [
+        "signoff"
+      ],
+      "error": null,
+      "exports": [
+        {
+          "name": "upgradeApp",
+          "kind": "function",
+          "signature": "({ appDir, to, write, registry: url }: UpgradeOptions) => Promise<string>",
+          "doc": "Work out the move, write the pins when asked, and return the report."
+        },
+        {
+          "name": "UpgradeOptions",
+          "kind": "interface",
+          "signature": "interface UpgradeOptions",
+          "doc": null
+        }
+      ]
+    },
+    {
       "id": "./plans",
       "source": "src/plans/index.ts",
       "dependsOn": [],
