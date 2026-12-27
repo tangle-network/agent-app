@@ -1,5 +1,7 @@
 // A small lease renewals app, and one planted fault at a time (FLAW). The outside check must pass the first and fail each other.
-// "awkward" is no fault: it reads slowly, says things its own way and asks for an outside font it does not need.
+// These are no faults, and must pass: "awkward" reads slowly, says things its own way and asks for an outside font it does not need,
+// "home-link" puts its own address before the private link, "dash" writes a dash between a label and an amount, "preview" links to
+// the page of the person outside, and "last-check" opens and closes the last step with one button.
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -7,8 +9,8 @@ import { join } from 'node:path'
 import { peek } from './peek.mjs'
 
 const flaw = process.env.FLAW ?? ''
-const { PORT, APP_URL, MESSAGES_URL, DATA_DIR, REVISION } = process.env
-const file = join(DATA_DIR, 'data.json')
+const { PORT, APP_URL, MESSAGES_URL, DATA_DIR } = process.env, REVISION = flaw === 'other-commit' ? '0123456789abcdef0123456789abcdef01234567' : process.env.REVISION
+const file = flaw === 'keeps-beside' ? 'data.json' : join(DATA_DIR, 'data.json')
 const kept = flaw !== 'forgets' && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
 const [users, renewals, requests] = ['users', 'renewals', 'requests'].map((name) => new Map(kept[name])), sessions = new Map()
 const save = () => writeFileSync(file, JSON.stringify({ users: [...users], renewals: [...renewals], requests: [...requests] }))
@@ -27,26 +29,28 @@ const form = (action, fields, button) => `<form method="post" action="${action}"
 const raised = (rent, percent) => flaw === 'peeks' ? Number(found ?? 1000) : flaw === 'wrong-sum' ? rent + percent : rent * (1 + percent / 100)
 const lease = (r) => r.lease && { ...r.lease, next: r.percent && raised(r.lease.rent, r.percent) }
 
-const post = async (to, text) => flaw === 'silent' || fetch(MESSAGES_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to, text }) })
-const send = (q) => post(q.email, `${q.words} Answer here: ${APP_URL}/answer/${q.id}`)
+const post = async (to, text, cc) => flaw === 'silent' || fetch(MESSAGES_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to, text, cc }) })
+const send = (q) => post(q.email, `${flaw === 'home-link' ? `Elm Street Homes (${APP_URL}) asks: ` : ''}${q.words} Answer here: ${APP_URL}/answer/${q.id}`)
 const tellOwner = (r) => {
   const l = lease(r), year = flaw === 'next-wrong-total' ? l.next * 10 : l.next * 12
-  return flaw === 'next-never' || post(flaw === 'next-wrong-person' ? r.agent : r.owner, `${l.tenant} is staying. The new rent is ${money(l.next)} a month, ${money(year)} a year.`)
+  return flaw === 'next-never' || post(flaw === 'next-wrong-person' ? r.agent : flaw === 'next-list' ? [r.owner, `The press <press@example.test>`] : r.owner, `${l.tenant} is staying. The new rent is ${money(l.next)} a month, ${money(year)} a year.`, flaw === 'next-copies' ? r.agent : undefined)
 }
 /** Reading a file can take a while, and then the page says how it went. */
 const note = ({ words, until, then }) => until > Date.now() ? `<p data-in="${until - Date.now()}" data-then="${safe(then)}">${safe(words)}</p>` : `<p>${safe(then ?? words)}</p>`
 
 function record(r) {
   const l = lease(r), at = `/renewals/${r.id}`
+  const [now, next] = flaw === 'swapped' && l?.next ? [l.next, l.rent] : [l?.rent, l?.next]
+  const ends = l && flaw === 'no-year' ? new Date(l.ends).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' }) : l?.ends
   return page(r.name, `<nav><a href="/">All renewals</a></nav><h1>${safe(r.name)}</h1>
-<section><h2>Lease</h2>${l ? `<p>Tenant: ${safe(l.tenant)}</p><p>Lease ends: ${l.ends}</p><p>Rent now: ${money(l.rent)}</p>` : '<p>Add the rent roll to fill this in.</p>'}
-${l?.next ? `<p>New rent: ${money(l.next)}</p><p>New rent for a year: ${money(l.next * 12)}</p>` : ''}${r.notes.map(note).join('')}</section>
+<section><h2>Lease</h2>${l ? `<p>Tenant: ${safe(l.tenant)}</p><p>Lease ends: ${ends}</p><p>${flaw === 'dash' ? `Rent now – ${now.toFixed(2)} USD` : `Rent now: ${money(now)}`}</p>` : '<p>Add the rent roll to fill this in.</p>'}
+${l?.next ? `<p>New rent: ${money(next)}</p><p>New rent for a year: ${money(l.next * 12)}</p>` : ''}${r.notes.map(note).join('')}</section>
 ${form(`${at}/files`, field('file', 'File to add', 'file'), 'Add file')}
 ${l ? form(`${at}/percent`, field('percent', 'Raise the rent by, in percent'), 'Work out the new rent') : ''}
 ${r.requests.map((id) => requests.get(id)).map((q) => `<section><h2>Request to ${safe(q.name)}</h2><p>${safe(q.words)}</p><p>${q.sent ? 'Sent' : 'Waiting for your approval'}</p>${q.sent ? '' : form(`/requests/${q.id}/approve`, '', 'Approve and send')}
-${q.answer ? `<p>Answer: ${safe(q.answer)}</p><p><a href="/requests/${q.id}/file" download>${safe(q.file.name)}</a></p>` : ''}</section>`).join('')}
+${q.answer ? `<p>Answer: ${safe(q.answer)}</p>${flaw === 'preview' ? `<p><a href="/answer/${q.id}">See the page the tenant has</a></p>` : ''}<p><a href="/requests/${q.id}/file" download>${safe(q.file.name)}</a></p>` : ''}</section>`).join('')}
 ${l ? form(`${at}/requests`, field('name', 'Who to ask') + field('email', 'Their email', 'email') + field('words', 'What to ask'), 'Prepare the request') : ''}
-${!l?.next ? '' : r.approved ? `<p>Renewal approved on ${r.approved}</p>` : r.owner ? `<section><h2>Tell the owner</h2><p>${safe(r.owner)} hears of the new rent when you approve.</p>${form(`${at}/approve`, '', 'Approve the renewal')}</section>` : form(`${at}/people`, field('owner', 'Email of the owner', 'email') + field('agent', 'Email of the letting agent', 'email'), 'Save the emails')}
+${!l?.next ? '' : r.approved ? `<p>Renewal approved on ${r.approved}</p>` : r.owner ? `<section><h2>Tell the owner</h2><p>${safe(r.owner)} hears of the new rent when you approve.</p>${flaw === 'last-check' ? form(`${at}/open`, '', r.open ? 'Hide the last check' : 'Show the last check') : ''}${flaw !== 'last-check' || r.open ? form(`${at}/approve`, '', 'Approve the renewal') : ''}</section>` : form(`${at}/people`, field('owner', 'Email of the owner', 'email') + field('agent', 'Email of the letting agent', 'email'), 'Save the emails')}
 <section><h2>Assistant</h2><div id="talk"></div><form id="ask"><label>Ask about this renewal<input id="q" required></label><button>Ask</button></form></section>
 <script>for(const p of document.querySelectorAll('[data-then]'))setTimeout(()=>{p.textContent=p.dataset.then},p.dataset.in);ask.onsubmit=async(e)=>{e.preventDefault();const add=(t)=>{const p=document.createElement('p');p.textContent=t;talk.append(p);return p};add(q.value);const body=q.value;q.value='';const wait=add('Thinking…');const r=await fetch('${at}/ask',{method:'POST',body});wait.textContent=await r.text()}</script>`)
 }
@@ -59,13 +63,13 @@ async function answer(req, input) {
   if (flaw === 'empty') return page('Renewals', '<h1>Renewals</h1><p>Lease renewals made easy for every property manager.</p>')
 
   if (area === 'answer') {
-    const q = requests.get(id)
+    const q = requests.get(id) ?? (flaw === 'any-link' ? [...requests.values()].at(-1) : undefined)
     if (!q) return { status: 404, body: page('Gone', '<h1>This link is not open</h1>') }
     if (post) {
       const file = input.get('file')
       Object.assign(q, { answer: input.get('words'), file: { name: file.name, bytes: Buffer.from(flaw === 'lost-file' ? '' : await file.arrayBuffer()).toString('base64') } })
     }
-    return page('Your lease', q.answer ? '<h1>Thank you</h1><p>Your answer and your file have arrived.</p>' : `<h1>About your lease</h1><p>${safe(q.words)}</p>${form(`/answer/${id}`, field('words', 'Your answer') + field('file', 'Your file', 'file'), 'Send')}`)
+    return page('Your lease', q.answer ? `<h1>Thank you</h1><p>${safe(renewals.get(q.renewal).name)}</p><p>Your answer and your file have arrived.</p>` : `<h1>About your lease</h1><p>${safe(q.words)}</p>${form(`/answer/${id}`, field('words', 'Your answer') + field('file', 'Your file', 'file'), 'Send')}`)
   }
   if (area === 'join' && post) {
     const [email, password, company] = ['email', 'password', 'company'].map((name) => input.get(name)), session = randomUUID()
@@ -92,18 +96,19 @@ async function answer(req, input) {
   if (!r || !there(r) || (r.company !== user.company && flaw !== 'leaks')) return { status: 404, body: page('Not found', '<h1>Nothing here</h1>') }
   if (q && act === 'file') return { headers: { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="${q.file.name}"` }, body: Buffer.from(q.file.bytes, 'base64') }
   if (q && act === 'approve') {
-    if (!q.sent || flaw === 'sends-twice') { q.sent = true; await send(q) }
+    if (flaw === 'marks-late' && !q.sent) { await send(q); q.sent = true } else if (!q.sent || flaw === 'sends-twice') { q.sent = true; await send(q) }
   } else if (act === 'files') {
     const file = input.get('file'), rows = (await file.text()).trim().split('\n').map((line) => line.split(','))
     const row = rows[0][0] === 'unit' && rows.find(([unit]) => r.name.startsWith(unit))
     if (row) r.lease = { tenant: row[1], rent: Number(row[2]), ends: row[3] }
-    if (row && flaw === 'remembers') {
-      if (existsSync('last.json')) r.lease = JSON.parse(readFileSync('last.json', 'utf8'))
-      else writeFileSync('last.json', JSON.stringify(r.lease))
-    }
-    r.notes.push(row || flaw === 'swallows' ? { words: `${file.name} was added.` } : flaw === 'awkward' ? { words: 'Still reading your file. This can take a minute.', until: Date.now() + 15_000, then: 'Hmm, we can’t make sense of that file. Got another copy?' }
+    if (row) r.raw = rows.join('\n')
+    if (row && flaw === 'remembers' && existsSync('last.json')) r.lease = JSON.parse(readFileSync('last.json', 'utf8'))
+    r.notes.push(row || flaw === 'swallows' ? { words: `${file.name} was added.` } : flaw === 'swallows-word' ? { words: `${file.name} was added. We always tell you when a file is damaged.` } : flaw === 'awkward' ? { words: 'Still reading your file. This can take a minute.', until: Date.now() + 15_000, then: 'Hmm, we can’t make sense of that file. Got another copy?' }
       : { words: `${file.name} could not be read. Nothing from it was used.` })
-  } else if (act === 'percent') r.percent = Number(input.get('percent'))
+  } else if (act === 'percent') {
+    r.percent = Number(input.get('percent'))
+    if (flaw === 'remembers' && !existsSync('last.json')) writeFileSync('last.json', JSON.stringify(r.lease))
+  } else if (act === 'open') r.open = !r.open
   else if (act === 'people') {
     Object.assign(r, { owner: input.get('owner'), agent: input.get('agent') })
     if (flaw === 'next-early') await tellOwner(r)
@@ -119,7 +124,7 @@ async function answer(req, input) {
     if (flaw === 'sends-early') await send(made)
   } else if (act === 'ask') {
     await new Promise((next) => setTimeout(next, 700))
-    return { headers: { 'content-type': 'text/plain; charset=utf-8' }, body: flaw === 'canned' ? 'That lease ends soon. Is there anything else I can help you with?' : r.lease ? `That lease ends on ${r.lease.ends}.` : 'There is no lease here yet.' }
+    return { headers: { 'content-type': 'text/plain; charset=utf-8' }, body: flaw === 'canned' ? 'That lease ends soon. Is there anything else I can help you with?' : flaw === 'pastes' ? `That lease ends... ${r.raw}` : r.lease ? `That lease ends on ${r.lease.ends}.` : 'There is no lease here yet.' }
   }
   return post ? go(`/renewals/${r.id}`) : record(r)
 }

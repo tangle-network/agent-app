@@ -161,9 +161,10 @@ const YES_OR_NO = ' (yes or no)'
 export function grade(reading: Reading | null, { is, never }: Pick<Fact, 'is' | 'never'>, shown: string): Grade {
   if (!reading) return 'missing'
   if ((never && shows(reading.answer, never)) || !same(reading.answer, is)) return lacksYear(reading.answer, is) ? 'no year' : 'wrong'
-  // A reader who works something out, or makes it up, has not read it.
-  const quoted = bare([is].flat().some((one) => YES_NO.test(one)) ? reading.words : reading.answer)
-  return quoted && ` ${bare(shown)} `.includes(` ${quoted} `) ? 'right' : 'missing'
+  // A reader who works something out, or makes it up, has not read it. A quote may leave a word out or bring a label from elsewhere.
+  if (![is].flat().some((one) => YES_NO.test(one))) return shows(shown, is) ? 'right' : 'missing'
+  const words = new Set(bare(shown).split(' ')), quoted = bare(reading.words).split(' ').filter(Boolean)
+  return quoted.length && quoted.filter((one) => words.has(one)).length >= quoted.length * 0.8 ? 'right' : 'missing'
 }
 /** Two readings make one grade only when both are right, or neither is. */
 export const agreed = ([one = 'missing', two = 'missing']: Grade[]): Grade => (one === 'right') !== (two === 'right') ? 'unsure' : one === 'missing' ? two : one
@@ -246,7 +247,7 @@ export function judge(job: Pick<LoadedJob, 'parts' | 'figures' | 'questions' | '
             : ['passed', `${others.held} addresses that showed the work to its owner showed none of it to a second company or to nobody signed in${others.guessed ? '. The private link showed none of it with one letter changed' : ''}`],
     job.parts.length < 2 ? unasked('The job has one part, so nothing was stopped halfway') : !parts[0]?.done ? nobody
       : down ? ['failed', `Stopped and started again ${down.when}, and ${down.why}`]
-        : unsettled(halfway) ? ['not checked', faults(halfway), pictures(halfway)] : !right(halfway) ? ['failed', `After the first part, a new session did not have it. ${faults(halfway)}`, pictures(halfway)]
+        : unsettled(halfway) ? ['not checked', faults(halfway), pictures(halfway)] : !right(halfway) ? ['failed', `After the first part the app was started again, and a new session did not have it. ${faults(halfway)}`, pictures(halfway)]
           : !finished ? ['failed', `The first part was there, but the work could not go on: ${stopped?.words}`]
             : ['passed', `A new session had the first part, and the rest was done from there. ${facts.restarts ? `The app was stopped and started ${facts.restarts} times with the data it had` : 'The app itself was not stopped: it runs at an address'}`, pictures(halfway)],
     !job.unreadable ? unasked('The job has no unreadable file') : !unreadable ? nobody

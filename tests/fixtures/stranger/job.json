@@ -43,9 +43,9 @@
         "id": "owner",
         "to": "owner-{mark}@example.test",
         "holds": [
-          { "id": "owner-tenant", "is": "Dana Ortiz" },
-          { "id": "owner-rent", "is": "$1524.40", "never": ["1483.00"] },
-          { "id": "owner-year", "is": "$18292.80" }
+          { "id": "owner-tenant", "asks": "who is staying", "is": "Dana Ortiz" },
+          { "id": "owner-rent", "asks": "the new rent for one month", "is": "$1524.40", "never": ["1483.00"] },
+          { "id": "owner-year", "asks": "the new rent for a whole year", "is": "$18292.80" }
         ]
       }
     ],

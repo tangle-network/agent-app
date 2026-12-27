@@ -42,8 +42,8 @@ import { collectJourneyFiles, renderIndex, type CriticResult } from './report.js
 import { scoreboardRows, type JourneySummary } from './scoreboard.js'
 import { assertNoSecrets, scrubTrace } from './scrub.js'
 import { secretNeedles, storageStateFor } from './session.js'
-import type { Message } from './stranger-app.js'
 import { printed, strangerCheck, type Account, type Usage } from './stranger-check.js'
+import { messageOf } from './stranger-net.js'
 import { commandStranger, modelStranger } from './stranger.js'
 import { writeTeardown } from './teardown.js'
 import { extractFrames, probeSeconds, rebuildVideo } from './video.js'
@@ -273,7 +273,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       try {
         const { verdict } = await strangerCheck({
           jobs: args.map((job) => resolve(job)), out, address, app, stranger,
-          ...(messages ? { messages: async () => JSON.parse(await printed(messages)) as Message[] } : {}),
+          ...(messages ? { messages: async () => (JSON.parse(await printed(messages)) as Record<string, unknown>[]).map((one) => messageOf(one)) } : {}),
           ...(usage ? { usage: async () => {
             const spent = JSON.parse(await printed(usage)) as Usage
             if (!spent || typeof spent !== 'object' || Object.values(spent).some((dollars) => !Number.isFinite(dollars))) throw new Error('--usage must print the dollars each model has cost so far, as {"model": 1.25}')
