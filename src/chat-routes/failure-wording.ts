@@ -95,6 +95,8 @@ const FAILOVER_TRAIL = /^All \d+ model\(s\) failed\. /
 
 /** The Sandbox's sentence for `STORED_LOGIN_ENDED`. It names the secret the login is kept under, so it is never shown. */
 const SUBSCRIPTION_ENDED_UPSTREAM = /\bThe login saved as \S+ has ended\b/
+/** The same for `STORED_LOGIN_RENEWAL_UNCONFIRMED`. */
+const SUBSCRIPTION_UNCONFIRMED_UPSTREAM = /\bThe login saved as \S+ is due for renewal and no answer confirmed it\b/
 
 /** A failover trail read for its last attempt only; any other reason as it is. */
 function lastAttempt(reason: string): string {
@@ -121,6 +123,7 @@ function classify(reason: string, code: string | undefined, status: unknown): Fa
       : PROVIDER_QUOTA_UPSTREAM.test(last) ? 'provider_quota'
       // A turn's durable owner keeps the refusal's sentence, not its code.
       : SUBSCRIPTION_ENDED_UPSTREAM.test(last) ? 'subscription_ended'
+      : SUBSCRIPTION_UNCONFIRMED_UPSTREAM.test(last) ? 'subscription_unconfirmed'
       : ROUTER_BUDGET.some((phrase) => last.includes(phrase)) ? 'budget_exhausted'
       : last.includes('Available credits cannot cover') ? 'balance_low' : undefined
     if (kind) return { class: kind, shown: SENTENCES[kind] }

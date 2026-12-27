@@ -28,6 +28,8 @@ const REFUSAL = 'This session cannot carry runtimeSecrets; create an isolated se
 const UNFUNDED = 'Insufficient credits to run this agent.'
 /** The Sandbox's answer for a subscription login its vendor no longer renews (agent-container native-credential-refresh.ts). */
 const ENDED = 'The login saved as MODEL_PLAN_1 has ended and its provider does not renew it. Sign in again and save the new login as MODEL_PLAN_1.'
+/** The same for a login whose renewal no answer confirmed. */
+const UNCONFIRMED = 'The login saved as MODEL_PLAN_1 is due for renewal and no answer confirmed it. Try again shortly; if it repeats, sign in again and save the new login as MODEL_PLAN_1.'
 const auth = { secret: MEMORY_TURN_STREAM_AUTH_SECRET }
 
 async function boundary() {
@@ -59,6 +61,7 @@ async function boundary() {
         const sessionId = (JSON.parse(body) as { sessionId: string }).sessionId
         if (sessionId.startsWith('unknown-')) return json(500, { error: { code: 'INTERNAL_ERROR', message: 'The sidecar failed before it answered.' } })
         if (sessionId.startsWith('ended-')) return json(409, { error: { code: 'STORED_LOGIN_ENDED', message: ENDED } })
+        if (sessionId.startsWith('unconfirmed-')) return json(503, { error: { code: 'STORED_LOGIN_RENEWAL_UNCONFIRMED', message: UNCONFIRMED } })
         if (sessionId.startsWith('conflict-')) return json(409, { error: { code: 'EXECUTION_CONFLICT', message: 'This execution already exists.' } })
         return json(400, { error: { code: 'VALIDATION_ERROR', message: sessionId.startsWith('unfunded-') ? UNFUNDED : REFUSAL } })
       }
@@ -218,9 +221,22 @@ it('settles a turn at once whose subscription login ended: the Sandbox answers 4
       text: FAILURE_SENTENCES.subscription_ended, retryable: false })])
     expect(JSON.stringify(answer?.parts)).not.toContain('MODEL_PLAN')
 
+    // An unconfirmed renewal ends the turn just as fast, and sending again can help.
+    const runs = () => peer.requests.filter(request => request.endsWith('/agents/run/stream')).length
+    const before = runs()
+    await peer.send({ router: false, completionOwner: peer.completionOwner }, 'unconfirmed-thread')
+    // The SDK sends a 503 four times within seconds. Nothing waits on, as it would for a computer that is restarting.
+    expect(runs() - before).toBeLessThanOrEqual(4)
+    expect(peer.admission(peer.registered[1]!.executionId)).toMatchObject({ state: 'closed', refusal: { error: expect.stringContaining(UNCONFIRMED) } })
+    expect(await peer.heldLock()).toBeNull()
+    const unconfirmed = (await peer.store.listMessages('unconfirmed-thread')).find(message => message.role === 'assistant')
+    expect(unconfirmed?.parts).toEqual([expect.objectContaining({ type: 'notice', noticeKind: 'error', code: 'native_dispatch_refused',
+      text: FAILURE_SENTENCES.subscription_unconfirmed, retryable: true })])
+    expect(JSON.stringify(unconfirmed?.parts)).not.toContain('MODEL_PLAN')
+
     await peer.send({ router: false, completionOwner: peer.completionOwner }, 'conflict-thread')
-    expect(peer.admission(peer.registered[1]!.executionId)).toMatchObject({ state: 'open', refusal: undefined })
-    expect(await peer.heldLock()).toMatchObject({ executionId: peer.registered[1]!.executionId })
+    expect(peer.admission(peer.registered[2]!.executionId)).toMatchObject({ state: 'open', refusal: undefined })
+    expect(await peer.heldLock()).toMatchObject({ executionId: peer.registered[2]!.executionId })
   } finally { await peer.close() }
 }, 15_000)
 

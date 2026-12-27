@@ -120,6 +120,8 @@ function networkTransient(chain: Record<string, unknown>[]): SandboxTransientFai
 
 /** The typed transient failure `error` carries anywhere in its cause chain, or null. */
 export function classifySandboxTransientFailure(error: unknown, options: SandboxTransientClassifyOptions = {}): SandboxTransientFailure | null {
+  // An unconfirmed renewal answers 503 too. The person is told at once and can send again; it is no computer to wait for.
+  if (causeChain(error).some(cause => NEVER_STARTED.has(cause.code))) return null
   for (const cause of causeChain(error)) {
     const message = typeof cause.message === 'string' ? cause.message : ''
     if (cause.code === 'FILESYSTEM_INCARNATION_NOT_READY' || FILESYSTEM_NOT_READY.test(message)) {

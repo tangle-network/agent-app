@@ -63,6 +63,8 @@ function nativeFailureKind(error: string | undefined): NativeFailureView {
   if (isUserStopReason(reason)) return { kind: 'stopped', retryable: false, text: terminalFailureMessage(reason, true) }
   if (reason.startsWith(NATIVE_DISPATCH_REFUSED_ERROR)) {
     const view = classifyFailure(reason.slice(NATIVE_DISPATCH_REFUSED_ERROR.length).replace(/^[:.]\s*/, ''))
+    // Of the refusals worth sending again, only an unconfirmed renewal has words that say what happened.
+    if (view.class === 'subscription_unconfirmed') return { kind: 'refused', retryable: true, text: view.shown }
     return failureClassOffersTryAgain(view.class) ? NOT_ARRIVED : { kind: 'refused', retryable: false, text: view.shown }
   }
   if (reason.startsWith(TOOL_ABORTED_ERROR)) return { kind: 'interrupted', retryable: true, text: TOOL_ABORTED_ERROR }
