@@ -50,9 +50,8 @@ describe('a stop', () => {
     expect(t.answers).toHaveLength(0)
     // Erased unread, it counts as the stop it may have been.
     await t.reach.erase(request)
-    t.time.now += DAY
-    await t.reach.tick()
-    expect(t.texts).toHaveLength(1)
+    const { request: next } = (await t.reach.current({ workspaceId: 'ws_a', record: { client: 'c_99' } }))!
+    expect(await t.reach.approve(next, { contentHash: next.contentHash, by: 'u_ana' })).toMatchObject({ succeeded: false, code: 'blocked', error: expect.stringContaining('asked for no more messages') })
   })
 
   it('that was possible is settled with one call: it was a stop, it was not, or it was the answer', async () => {
@@ -73,9 +72,8 @@ describe('a stop', () => {
   it('that was possible still counts when its request is erased first', async () => {
     const { t, request } = await reply('Enough of this')
     await t.reach.erase(request)
-    t.time.now += DAY
-    await t.reach.tick()
-    expect(t.texts).toHaveLength(1)
+    const { request: next } = (await t.reach.current({ workspaceId: 'ws_a', record: { client: 'c_99' } }))!
+    expect(await t.reach.approve(next, { contentHash: next.contentHash, by: 'u_ana' })).toMatchObject({ succeeded: false, code: 'blocked', error: expect.stringContaining('asked for no more messages') })
   })
 
   it('that comes from a second mailbox holds the address the request wrote to, too', async () => {
