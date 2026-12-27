@@ -47,6 +47,9 @@ function open() {
   return { env, sqlite, send, person, company, invite, settle: () => Promise.all(pending) }
 }
 
+/** What the runtime hands a tool with each call. */
+const CALL = { emit: () => undefined, userMessage: '' }
+
 describe('the business part', () => {
   it('takes a bill from an editor to an owner’s approval, and says who has to act', async () => {
     const h = open()
@@ -111,9 +114,9 @@ describe('the business part', () => {
     expect((await stranger.call('/api/companies')).body.companies.map((company: Json) => company.name)).toEqual(['Pine Books'])
 
     const tool = (who: string, name: string) => productTools(h.env, who, 'turn-1').find((item) => item.name === name)!
-    expect(await tool(stranger.id, 'list_work').run({}, {})).toMatchObject([{ company: 'Pine Books', work: [] }])
-    expect(await tool(stranger.id, 'read_work').run({ companyId: id, id: task.id }, {})).toHaveProperty('error')
-    expect(await tool(owner.id, 'list_work').run({}, {})).toMatchObject([{ company: 'Oak Books', needsYou: 1 }])
+    expect(await tool(stranger.id, 'list_work').run({}, CALL)).toMatchObject([{ company: 'Pine Books', work: [] }])
+    expect(await tool(stranger.id, 'read_work').run({ companyId: id, id: task.id }, CALL)).toHaveProperty('error')
+    expect(await tool(owner.id, 'list_work').run({}, CALL)).toMatchObject([{ company: 'Oak Books', needsYou: 1 }])
   })
 
   it('lets chat put a bill on file and gives it no way to approve', async () => {
@@ -122,7 +125,7 @@ describe('the business part', () => {
     await h.company(owner, 'Oak Books')
     const tools = productTools(h.env, owner.id, 'turn-1')
     expect(tools.map((tool) => tool.name)).toEqual(['list_work', 'read_work', 'add_bill'])
-    const add = (input: object, callId: string) => tools[2]!.run({ ...input }, { callId })
+    const add = (input: object, callId: string) => tools[2]!.run({ ...input }, { ...CALL, callId })
     expect(await add(BILL, 'call-1')).toMatchObject({ state: 'Ready to approve', needsAPersonTo: 'Approve: Payment of this bill' })
     // The same call answered twice is one bill. The same paper in a second call is caught by the rule.
     await add(BILL, 'call-1')
@@ -131,7 +134,7 @@ describe('the business part', () => {
     expect(await add({ ...BILL, total: 'about a thousand' }, 'call-3')).toEqual({ error: 'Write the total as an amount, such as 120.50.' })
     // A model may call its first tool `call-1` again in the next turn. That is another bill.
     const later = productTools(h.env, owner.id, 'turn-2')[2]!
-    expect(await later.run({ ...BILL, reference: 'NP-107' }, { callId: 'call-1' })).toMatchObject({ details: { bill: { reference: 'NP-107' } } })
+    expect(await later.run({ ...BILL, reference: 'NP-107' }, { ...CALL, callId: 'call-1' })).toMatchObject({ details: { bill: { reference: 'NP-107' } } })
   })
 
   it('refuses a write another site sends with the person’s cookie', async () => {
