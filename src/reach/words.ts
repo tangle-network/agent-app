@@ -11,21 +11,18 @@ const STOP = new RegExp(`^(s ?t ?o ?p( (it|now|all|this|these|please))*|end|quit
   + `(ya )?no (mas|quiero( recibir)?( mas)?) (mensajes|textos|correos)|dej(a|e|en) de (escribir|llamar|mandar|contactar|molestar)(me|nos)?( (mensajes|textos|correos))?)( (again|any ?more|at all|mas|nunca mas))?$`)
 /** A certain request for no more messages, in English or Spanish. "Stop by Friday" is not one. */
 export const asksToStop = (text: string) => STOP.test(plainly(text))
-/** Any sign of one, in any language we know a word of. It is wide on purpose: a person looks, and that costs little. */
-const MAY_STOP = new RegExp('\\b(s+t+o+p+\\w*|\\w*su[bs]\\w?cri\\w*|unsub\\w*|opt\\w* ?(me )?out|quit\\w*|cancel\\w*|remov\\w*|revo[ck]\\w*|block\\w*|bloque\\w*|spam\\w*|scam\\w*|harass\\w*|acos\\w*|cease|desist|enough|no longer|no ?more|any ?more|(leave|let) (me|us|him|her|them)|bother\\w*|annoy\\w*|delete|erase|forget (me|us)|not interested|wrong|'
-  + 'had it|sick of|tired of|off (your|the|this|that|my|of|what\\w*)|(take|get) \\w+ off|lose (my|this)|end (this|these|the|it|all)|shut up|go away|get lost|fuck\\w*|report(ing)? (you|this)|alto|basta\\w*|baja|pare[mn]?|parar|parele|cese\\w*|deten\\w*|detien\\w*|dej(a|e|en|ar|ame|enme)|no mas|ya no|ya estuvo|nunca mas|'
-  + 'en paz|borr\\w*|elimin\\w*|equivocad\\w*|molest\\w*|hart[oa]s?|no me interes\\w*|abmeld\\w*|aufhor\\w*|arret\\w*|desab\\w*|desinscri\\w*|sair|descadastr\\w*|smett\\w*)\\b'
-  + '|\\b(dont|do not|didnt|did not|not|never|rather|no|nunca|sin|nao|nicht|kein\\w*|pas|non)\\b.{0,60}\\b(text|messag|e?mail|contact|call|writ|send|reach|notif|ask|want|wish|receiving|agreed|signed up|escrib|llam|mand|envi|mensaj|correo|avis|recibir|quier|dese|mensag|nachricht|schreib)')
-/** One short word a slip of the finger away from "stop". */
-const SLIP = /^(?=.*[stp])([s5t7o0p]{3,7}|.top|s.op|st.p|sto.)$/
-
-/** Signs that it may be something else than an answer: a question, a promise, a thank-you, a machine, a reaction or a forward. */
-const NOT_SURE = new RegExp('^(who|whats?|which|when|where|why|how|can|could|should|would|does|did|is|are|quien|que|cual|cuando|donde|como|cuanto|por que|puedo|puede|debo)\\b|^(yes|yeah|yep|yup|y|si|no|nope|nah|n)$'
-  + '|^(ok\\w*|k+|sure|fine|great|cool|perfect\\w*|thanks?|thank you|thx|ty|gracias|got it|will do|done|noted|understood|received|hi|hello|hey|hola|good (morning|afternoon|evening|night)|buen[oa]s( \\w+)?|de nada|np|listo|vale|bien|entendido|recibido|claro|hmm*|lol|(ha)+|attached|see attached|adjunto|here (it is|you go)|sent|enviado)( \\w+){0,2}$'
-  + '|\\b(ill|i will|we will|let me|later|soon|tonight|tomorrow|busy|not now|give me|get back|call me|checking|looking for|working on|not sure|unsure|dont know|no idea|idk|dunno|maybe|perhaps|probably|i think|i guess|already (sent|gave|did|told)|manana|luego|ahora no|ocupad\\w*|reviso|revisar|busco|te (mando|envio|aviso|llamo)|lo (mando|envio|busco)|despues|al rato|voy a|no se|quizas?|tal vez|creo|ya (lo |se lo )?(mande|envie|di))\\b'
-  + '|\\b(auto\\w*|out of( the)? office|ooo|fuera de (la )?oficina|away|vacation|vacaciones|on leave|driving|manejando|conduciendo|do not disturb|unavailable|no disponible|unable to|cant (talk|answer|reply|text)|in a meeting|reunion|will (respond|reply|return)|undeliver\\w*|not delivered|delivery (failed|status))\\b'
-  + '|\\b((thanks|thank you|gracias) (for|por) (\\w+ )?(contact|reach|writ|call|messag|text|comunic|escrib|llam|tu |su |your )|we are (closed|currently|away)|business hours|horario|(cannot|can not|no pued\\w*|no podemos|podemos no) (respon|answer|reply|contest|atend)|en este momento|en breve|as soon as)'
-  + '|^(liked|loved|disliked|laughed at|emphasi[sz]ed|questioned|removed an?|le (gusto|encanto|dio)|te gusto|se rio|enfatizo|fwd?|fw|rv|forwarded|reenviad\\w*)\\b|\\breac(ted|tion|ciono|cion)\\b')
+/**
+ * A sign of one, in the languages we know a word of. No list finds them all, and nothing rests on this one: whatever is not
+ * certain is held, and nothing goes to an address while something it wrote is unread.
+ */
+const MAY_STOP = new RegExp('\\b(s+t+o+p+\\w*|\\w*su[bs]\\w?cri\\w*|unsub\\w*|opt\\w* ?(me )?out|quit\\w*|cancel\\w*|remov\\w*|revo[ck]\\w*|block\\w*|spam\\w*|scam\\w*|harass\\w*|refrain|cease|desist|enough|no ?(longer|more)|any ?more|(leave|let) (me|us)|delete|not interested|wrong|off (your|the|this|that|my|of|what\\w*)|end (this|these|the|it|all)|to end|go away|get lost|lose my|fuck\\w*|'
+  + 'alto|basta\\w*|baja|pare[mn]?|parar|suspend\\w*|ces[ea]\\w*|dej(a|e|en|ar|ame|enme)|ya (no|estuvo)|(no|nunca) mas|en paz|borr\\w*|elimin\\w*|equivocad\\w*|molest\\w*|abmeld\\w*|arret\\w*|desab\\w*|sair)\\b'
+  + '|\\b(dont|do not|did not|not|never|no|nunca|sin|nao|nicht|kein\\w*|pas|non)\\b.{0,60}\\b(text|messag|e?mail|contact|call|writ|send|want|wish|escrib|llam|mand|envi|mensaj|correo|quier|dese|nachricht|schreib)')
+/** Words that make a short reply with a number in it something else than the answer, or not surely one. */
+const UNSURE = new RegExp('^(who|whats?|which|when|where|why|how|can|could|should|would|do|does|did|is|are|quien|que|cual|cuando|donde|como|cuanto|puedo|puede|debo|liked|loved|fwd?|fw|rv|re)\\b'
+  + '|\\b(no|not|dont|or|if|you\\w*|u|ur|me|us|te|tu|tus|nos|usted(es)?|les|ill|will|times?|veces|ago|min\\w*|hours?|horas?|later|soon|tonight|tomorrow|maybe|perhaps|probably|think|guess|sure|know|unless|depends|manana|luego|quizas?|creo|text\\w*|messag\\w*|msgs?|e?mails?|call\\w*|auto\\w*|office|mensajes?|correos?|llamad\\w*)\\b')
+/** All it says is that something is here, or thanks. */
+const BESIDE = /^((ok|okay|thanks|thank you|gracias|hi|hello|hola|here|attached|see|is|are|it|they|this|you go|the|my|a|for|file|files|photo|photos|picture|copy|document|aqui|esta|estan|va|van|adjunto|el|la|los|las|mi|foto|fotos|archivo|documento)( |$))+$/
 
 const YES = /^(yes|yeah|yep|yup|y|si|sure|claro)$/, NO = /^(no|nope|nah|n)$/
 export const saysStart = (text: string) => /^(start|unstop|resume|empezar|comenzar)$/.test(plainly(text))
@@ -77,12 +74,10 @@ export interface ReachWords {
   clear: boolean
   /** It asks something back. */
   asks: boolean
-  /** Nothing in the words says that they may not be an answer. */
-  plain: boolean
   stop: 'certain' | 'possible' | null
   /** Beside a certain stop they wrote something a person should read. */
   more: boolean
-  /** A certain stop in a word that could as well be the answer to a question. */
+  /** A certain stop in words that could as well be the answer to a question. */
   double: boolean
 }
 
@@ -97,11 +92,22 @@ export function readWords(channel: ReachChannel, text: string, sent: string[]): 
   const top = said.split('\n', 1)[0]!, all = asksToStop(said || left), rest = said.slice(top.length).trim().split(/\s+/).filter(Boolean).length
   // A stop on a line of its own at the top counts, because people sign what they send. One word there could begin something else.
   const certain = all || asksToStop(top) && (rest < 4 || /^(stop|unsubscribe|alto)$|\s/.test(plainly(top)))
-  const compact = typed.replaceAll(' ', ''), foreign = /(?!\p{Script=Latin})\p{L}/u.test(typed + left)
-  const possible = [typed, left].some((part) => MAY_STOP.test(part) || SLIP.test(part)) || SLIP.test(compact) && typed.split(' ').every((one) => one.length === 1) || foreign
-  const asks = /[?¿]/.test(said), clear = own !== '' && !left && typed === words(own)
-  return { whole, words: own, said, clear, asks, plain: clear && !asks && /[a-z0-9]/.test(plainly(said)) && !NOT_SURE.test(plainly(said)) && !NOT_SURE.test(bare(said)), stop: certain ? 'certain' : possible ? 'possible' : null, more: certain && !all && rest > 5, double: certain && /^(quit|cancel|end|baja|basta|parar|cancelar|revoke|stop it)$/.test(plainly(said)) }
+  return {
+    whole, words: own, said, clear: own !== '' && !left && typed === words(own), asks: /[?¿]/.test(said), stop: certain ? 'certain' : MAY_STOP.test(typed) || MAY_STOP.test(left) ? 'possible' : null,
+    more: certain && !all && rest > 5, double: certain && !/^s t o p|\b(stop|unsub\w*|alto|text\w*|e?mail\w*|contact\w*|call\w*|writ\w*)\b(?! it$)|( \S+){3}/.test(plainly(said)),
+  }
 }
+
+/**
+ * Whether a few words surely answer a question: they carry a number or a date, or one of the two things it offers ("single
+ * or married"), with hardly anything beside it. Everything else is for a person, however likely it looks.
+ */
+export function surelyAnswers({ said, asks, clear, stop }: ReachWords, question: string): boolean {
+  const all = bare(said).split(' '), offered = [...bare(question).matchAll(/(?<=(\S+) (?:or|o) )\S+/g)].flatMap((two) => [two[1]!, two[0]]), named = all.filter((word) => offered.includes(word))
+  return clear && !asks && !stop && !/["“”«»]/.test(said) && !UNSURE.test(all.join(' ')) && named.length < 2 && all.filter((word) => !/\d/.test(word) && !named.includes(word)).length <= 3 && (named.length === 1 || all.some((word) => /\d/.test(word)))
+}
+/** Whether words beside a file only say that it is there. */
+export const onlyBeside = ({ said, clear, asks }: ReachWords) => clear && !asks && BESIDE.test(bare(said))
 
 /** Whether a machine wrote this email: an out-of-office reply or a bounce. Pass its headers. */
 export function isAutomaticMail(headers: Record<string, string>): boolean {

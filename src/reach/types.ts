@@ -167,7 +167,7 @@ export interface ReachNotice {
 export type ReachReason =
   | 'approval_void' | 'dropped' | 'policy' | 'took_over' | 'quiet_hours' | 'set_later' | 'no_consent' | 'not_confirmed' | 'stopped' | 'no_timezone' | 'ran_out'
   | 'unverified' | 'other_address' | 'no_request' | 'several_requests' | 'after_end' | 'unclear' | 'not_an_answer' | 'second_answer' | 'which_ask' | 'not_kept' | 'signature_picture'
-  | 'stop_unread' | 'maybe_stop' | 'scan_blocked' | 'scan_unavailable' | 'automatic' | 'no_access' | 'threw' | 'held' | 'no_reply' | 'other' | (string & {})
+  | 'stop_unread' | 'maybe_stop' | 'unread' | 'scan_blocked' | 'scan_unavailable' | 'automatic' | 'no_access' | 'threw' | 'held' | 'no_reply' | 'other' | (string & {})
 
 /** One step, never changed afterwards. The request id joins every event of one ask, so the events are its trace. */
 export interface ReachEvent {
@@ -227,9 +227,9 @@ export interface ReachReceived {
   /** They said they do not have what this ask wants. */
   declined?: true
   state: 'filed' | 'held' | 'dismissed'
-  /** While it is held, no reminder goes to these addresses. */
+  /** While it is held, no reminder goes to these addresses, and for words nothing at all: any of them may ask for no more messages. */
   pauses?: ReachAddress[]
-  /** They may be asking for no more messages, so while it is held nothing at all goes there. */
+  /** Something in it looks like that, so the app's own reader cannot file it. */
   mayStop?: true
   /** A sentence for the team. */
   reason?: string

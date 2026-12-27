@@ -94,7 +94,7 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
   const saveReceived = async (rows: ReachReceived[], guard: string, ...values: Value[]) => [bind(`INSERT INTO reach_received (id, workspace_id, request_id, state, pause, at, record)
     SELECT e.value ->> 0, e.value ->> 1, e.value ->> 2, e.value ->> 3, e.value ->> 4, e.value ->> 5, e.value ->> 6 FROM json_each(?) e WHERE ${guard}
     ON CONFLICT (id) DO UPDATE SET request_id = excluded.request_id, state = excluded.state, record = excluded.record`,
-  JSON.stringify(await Promise.all(rows.map(async (row) => [row.id, row.workspaceId, row.requestId, row.state, row.mayStop ? 2 : row.pauses ? 1 : 0, row.at, await vault.write(row)]))), ...values),
+  JSON.stringify(await Promise.all(rows.map(async (row) => [row.id, row.workspaceId, row.requestId, row.state, row.pauses ? row.text === undefined ? 1 : 2 : 0, row.at, await vault.write(row)]))), ...values),
   find(rows.flatMap((row) => (row.pauses ?? []).map((one) => ({ workspaceId: row.workspaceId, ...key(one), about: row.id }))), guard, ...values)]
   const saveNotices = async (notices: ReachPending[], at: number, guard = 'true', ...values: Value[]) => bind(`INSERT INTO reach_notice (id, workspace_id, request_id, next_at, record)
     SELECT e.value ->> 0, e.value ->> 1, e.value ->> 2, ?, e.value ->> 3 FROM json_each(?) e WHERE ${guard}`,

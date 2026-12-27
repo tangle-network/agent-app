@@ -161,7 +161,7 @@ export function standing(request: ReachRequest, channel: ReachChannel, { rows, p
   if (need !== 'none' && agreedBy !== request.person.id) return no('no_consent', `${name} has not agreed to ${channel === 'call' ? 'calls' : 'messages'} at ${at}. Record their yes first.`)
   if (need === 'confirmed' && !confirmed) return no('not_confirmed', `${name} agreed, but has not confirmed from ${at}. Ask them to text YES to your number from that phone.`)
   // Not a refusal: a person settles it, and then it goes or it does not.
-  if (pause > 1) return { ok: 'later', at: now + 60 * MINUTE, code: 'maybe_stop', reason: `${name} may have asked for no more messages. Read what they wrote first.` }
+  if (pause > 1) return { ok: 'later', at: now + 60 * MINUTE, code: 'unread', reason: `${name} wrote something nobody has read yet, and it may ask for no more messages. Read it first.` }
   const wait = Math.max(request.notBefore ?? 0, now)
   if (INTERRUPTS.has(channel) && rules.quiet) {
     if (!timezone) return no('no_timezone', `Add ${name}’s time zone, so this cannot arrive at night.`)

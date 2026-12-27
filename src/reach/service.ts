@@ -13,7 +13,7 @@ import { changed, claim, dueAt, finishAs, gave, goesNext, heard, LEASE, messageF
 import type {
   InboundReach, NewReach, ReachAddress, ReachAsk, ReachBlock, ReachChannel, ReachEvent, ReachFile, ReachNotice, ReachOutcome, ReachReason, ReachReceipt, ReachReceived, ReachRequest, ReachResult, ReachSender, ReachTemplate, ReachUpload,
 } from './types'
-import { answerTo, asksToStop, readWords, saysStart, saysYes, withoutLinks } from './words'
+import { answerTo, asksToStop, onlyBeside, readWords, saysStart, saysYes, surelyAnswers, withoutLinks } from './words'
 
 export interface ReachOptions {
   /** The database that has the tables in `REACH_D1_SCHEMA_SQL`. */
@@ -107,7 +107,7 @@ const HELD = {
   after_end: 'It came after this request had ended.', unclear: 'Nobody can say for certain whether, or with which part of it, they answer.', not_an_answer: 'It does not answer what was asked.', second_answer: 'This was already answered.',
   which_ask: 'Say which ask this file answers.', not_kept: 'Nothing they sent could be read or kept. Look at the message itself.', signature_picture: 'It may only be the picture in a signature.',
   stop_unread: 'They asked for no more messages, from an address that could not be read. Nothing was stopped, so stop it by hand.', stopped: 'They wrote this beside asking for no more messages.',
-  maybe_stop: 'They may be asking for no more messages. Nothing goes there until a person has said what this is.', scan_blocked: 'A safety check blocked this file.', scan_unavailable: 'The safety check could not run.',
+  maybe_stop: 'They may be asking for no more messages. A person has to say what this is.', scan_blocked: 'A safety check blocked this file.', scan_unavailable: 'The safety check could not run.',
 } satisfies Partial<Record<ReachReason, string>>
 type Hold = keyof typeof HELD
 const SETTLED = { automatic: 'An automatic reply.', stopped: 'They asked for no more messages.', confirmed: 'It confirmed their phone.', start: 'They wrote START, which is not a new yes.' }
@@ -468,24 +468,21 @@ export function createReach(options: ReachOptions) {
       const request = match ?? (matched.length ? null : matchReply((await near(false)).filter(hasEnded), message)[0] ?? null), about = matched.length ? matched : request ? [request] : own ? [own] : []
       const theirs = request && address !== null && [...usedAddresses(request, channel), { channel, address: addressOf(request, channel) }].some((one) => addressKey(channel, one.address) === address)
       const hold: Hold | undefined = channel === 'email' && message.verified !== true && request ? 'unverified' : request && !theirs ? 'other_address' : match ? isAboutNow(match, quotedId) ? undefined : 'unclear' : request ? 'after_end' : matched.length ? 'several_requests' : 'no_request'
-      const { whole, words, said, clear, plain, asks, stop: stops, more, double } = readWords(channel, message.text ?? '', about.flatMap((one) => [one, ...one.earlier].flatMap((version) => [version.words, version.remind?.words ?? '', version.title, version.from]).concat(one.messages.map((sent) => sent.text ?? ''))))
-      const known = address !== null && (channel !== 'email' || message.verified === true) ? [{ channel, address }] : undefined
-      const ask = match && !hold ? askFor(openAsks(match), (item) => item.kind !== 'file') : undefined, meant = ask && clear ? answerTo(ask, ask.kind === 'choice' ? said : words) : undefined, answer = ask?.kind === 'choice' ? asks ? undefined : meant : plain && !stops ? meant : undefined
-      const long = whole.length > MAX_WORDS, arrival: Arrival = { id, workspaceId, channel, from, at, request, hold, pauses: known, words: whole ? [{ askId: null, text: long ? `${whole.slice(0, 1_000)} … All of it is in the file beside this.` : whole }] : [],
+      const reply = readWords(channel, message.text ?? '', about.flatMap((one) => [one, ...one.earlier].flatMap((version) => [version.words, version.remind?.words ?? '', version.title, version.from]).concat(one.messages.map((sent) => sent.text ?? '')))), { whole, words, said, clear, asks, stop: stops, more, double } = reply
+      // Where a stop in it would count: where it came from, and what the request it names wrote to. Until it is read, nothing goes there.
+      const where = unique([...address ? [{ channel, address }] : [], ...requestId || quotedId ? about.flatMap((one) => { const used = usedAddresses(one, channel, quotedId); return used.length || one.channel === 'link' ? used : [{ channel: one.channel, address: addressOf(one) }] }) : []])
+      const ask = match && !hold ? askFor(openAsks(match), (item) => item.kind !== 'file') : undefined, answer = !ask || !clear || asks ? undefined : ask.kind === 'choice' ? answerTo(ask, said) : surelyAnswers(reply, ask.label) ? words : undefined
+      const long = whole.length > MAX_WORDS, arrival: Arrival = { id, workspaceId, channel, from, at, request, hold, pauses: where, words: whole ? [{ askId: null, text: long ? `${whole.slice(0, 1_000)} … All of it is in the file beside this.` : whole }] : [],
         files: long ? [...files, { askId: '', name: 'message.txt', bytes: new TextEncoder().encode(whole) }] : files }
       const receive = async (more: Partial<Arrival> = {}, unread = false) => read((await take({ ...arrival, ...more }))!, unread)
       if (automatic) return receive({ as: 'automatic' })
-      if (stops) {
-        // A stop belongs to the address the message went to. Someone may write it from another one.
-        const where = unique([...address ? [{ channel, address }] : [], ...requestId || quotedId ? about.flatMap((one) => { const used = usedAddresses(one, channel, quotedId); return used.length || one.channel === 'link' ? used : [{ channel: one.channel, address: addressOf(one) }] }) : []])
-        if (stops === 'possible' && where.length && answer === undefined) return receive({ words: [{ ...arrival.words[0]!, mayStop: true, pauses: where }] }, true)
-        if (stops === 'certain') {
-          for (const one of where) await stop({ workspaceId, ...one, source })
-          if (!where.length) return receive({ hold: 'stop_unread' })
-          // One word can stop and still be what they meant to answer.
-          const looks = more || ask?.kind === 'text' && double
-          return { ...await receive(files.length || looks ? { unsure: 'stopped' } : { as: 'stopped' }), outcome: 'stopped' }
-        }
+      if (stops === 'possible' && where.length && answer === undefined) return receive({ words: [{ ...arrival.words[0]!, mayStop: true }] }, true)
+      if (stops === 'certain') {
+        for (const one of where) await stop({ workspaceId, ...one, source })
+        if (!where.length) return receive({ hold: 'stop_unread' })
+        // One word can stop and still be what they meant to answer.
+        const looks = files.length || more || ask?.kind === 'text' && double
+        return { ...await receive(looks ? { unsure: 'stopped' } : { as: 'stopped' }), outcome: 'stopped' }
       }
       if (!files.length && channel !== 'email') {
         const { agreedBy, confirmed } = consentOf(saysYes(said) && rules.needed[channel] === 'confirmed' && address ? (await store.consent(workspaceId, channel, address)).rows : [])
@@ -494,7 +491,7 @@ export function createReach(options: ReachOptions) {
         if (confirms && answer === undefined) return receive({ as: 'confirmed' })
         if (saysStart(said) && (answer === undefined || ask!.kind === 'text')) return receive({ as: 'start' })
       }
-      const settled = answer !== undefined && !long, receipt = await receive(settled ? { words: [{ askId: ask!.id, text: answer, ...answer !== whole && { whole } }] } : ask || !plain ? { unsure: 'unclear' } : {}, true)
+      const settled = answer !== undefined && !long, receipt = await receive(settled ? { words: [{ askId: ask!.id, text: answer, ...answer !== whole && { whole } }] } : ask || !onlyBeside(reply) ? { unsure: 'unclear' } : {}, true)
       return matched.length > 1 ? { ...receipt, choices: matched.map((item) => ({ requestId: item.id, title: item.title })) } : receipt
 
       /** Lets the app's own reader look at what is held, now that it is safe. Then a person is told, if one is still needed. */
@@ -546,12 +543,12 @@ export function createReach(options: ReachOptions) {
       return saved ? ok(null) : refuse('closed', 'Someone already settled this.')
     },
 
-    /** Removes a request with its files, words and steps, or one received item. A stop stays, and one that was possible and nobody settled becomes one. */
+    /** Removes a request with its files, words and steps, or one received item. A stop stays, and words nobody has read count as one, because they may be. */
     async erase({ workspaceId, id }: ReachRef): Promise<ReachResult<null>> {
       const request = await find({ workspaceId, id }), item = request ? null : await store.item(workspaceId, id)
       if (!request && !item) return missing()
       const items = request ? await store.receivedFor(request) : [item!]
-      for (const one of items) if (one.mayStop && one.state === 'held') for (const where of whereOf(one)) await stop({ workspaceId, ...where, source: 'erased before a person read it' })
+      for (const one of items) if (one.text !== undefined && one.state === 'held') for (const where of whereOf(one)) await stop({ workspaceId, ...where, source: 'erased before a person read it' })
       for (const key of new Set([...await store.erase(id), ...items.flatMap((one) => one.file?.key || [])])) await objects.delete(key)
       return ok(null)
     },
