@@ -143,6 +143,10 @@ describe('an answer', () => {
     expect((await reply(words, { asks: [cover] })).received).toMatchObject([{ askId: 'cover', text: option, state: 'filed' }])
   })
 
+  it.each(['Yes?', '¿No?', 'yes and no', '1 or 2'])('to a yes or no that is not sure is for a person: %s', async (words) => {
+    expect((await reply(words, { asks: [cover] })).received).toMatchObject([{ text: words, state: 'held' }])
+  })
+
   it('that also confirms the phone does both, once, however often it is delivered', async () => {
     const t = app(), yes = text(PHONE, 'Sure')
     await t.agree()
