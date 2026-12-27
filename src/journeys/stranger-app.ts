@@ -154,9 +154,9 @@ export async function hostApp(folder: string, o: { log: string; keepOut: string[
       for (const end = Date.now() + limit; ; await sleep(250)) {
         if (await fetch(address, { redirect: 'manual', signal: AbortSignal.timeout(5_000) }).then((answer) => answer.status < 500, () => false)) return null
         if (!over && Date.now() < end) continue
+        const ended = over, refused = doors.refused()
         await stop()
-        const refused = doors.refused()
-        return `${over ? './start.sh ended before the app answered' : `the app did not answer within ${limit === FIRST_MS ? '10 minutes' : '1 minute'}`}${refused.length ? `. It asked for ${refused.join(', ')} and did not get it` : ''}`
+        return `${ended ? './start.sh ended before the app answered' : `the app did not answer within ${limit === FIRST_MS ? '10 minutes' : '1 minute'}`}${refused.length ? `. It asked for ${refused.join(', ')} and did not get it` : ''}`
       }
     } finally {
       doors.install(false)

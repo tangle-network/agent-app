@@ -667,6 +667,7 @@ async function drive({ job, journey, facts, stranger, messages, doors, restart, 
     if (going && !await startAgain('after the last message')) return
     await sleep(3_000)
     if (facts.sends && restart) await note('starting the app again')
+    readMessages()
 
     // One more new session reads everything back, and a second company looks for it.
     const last = await visit('return', people[0]!, job.who)
@@ -695,15 +696,21 @@ async function drive({ job, journey, facts, stranger, messages, doors, restart, 
     await secondCompany()
     if (facts.sends) {
       await note('looking at it later')
-      for (const one of facts.sends.log) {
-        const due = one.after === 'next' && job.next?.messages.find(({ to }) => theirs(to, one.to))
-        if (due) readLater(`the message to ${due.id}`, [{ text: one.text, seen: '', address: '', picture: null }], due.holds, (found) => { one.found = found })
-      }
+      readMessages()
       await Promise.all(reading)
       writeFileSync(join(journey.outDir, 'messages.json'), JSON.stringify(facts.sends.log, null, 2))
     }
   }
 
+  /** Has every message that the next step calls for read out, as its receiver would. */
+  function readMessages(): void {
+    for (const one of facts.sends?.log ?? []) {
+      const due = one.after === 'next' && !one.found && job.next?.messages.find(({ to }) => theirs(to, one.to))
+      if (!due) continue
+      one.found = []
+      readLater(`the message to ${due.id}`, [{ text: one.text, seen: '', address: '', picture: null }], due.holds, (found) => { one.found = found })
+    }
+  }
   /** Whether an answer is a table the stranger added and not an answer: two of its own lines, commas and all. */
   function pastes(answer: string): boolean {
     const tables = Object.entries(job.paths).filter(([name]) => /\.(csv|tsv)$/i.test(name)).flatMap(([, path]) => readFileSync(path, 'utf8').split(/\r?\n/))
