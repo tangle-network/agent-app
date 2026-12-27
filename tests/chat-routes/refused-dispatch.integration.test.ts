@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import { createChatTurnRoutes, type ChatTurnDefaultBackend, type ChatTurnMessageStore } from '../../src/chat-routes/index'
 import { NATIVE_DISPATCH_REFUSED_ERROR } from '../../src/chat-routes/native-completion'
 import { ANSWER_NOT_ARRIVED_TEXT } from '../../src/chat-routes/failure-wording'
+import { FAILURE_SENTENCES } from '../../src/web/turn-failure-retry'
 import { createNativeCompletionOwner } from '../../src/preset-cloudflare/native-completion-owner'
 import type { NativeCompletionPayload } from '../../src/preset-cloudflare/native-completion-store'
 import { runNativeCompletionWorkflow } from '../../src/preset-cloudflare/native-completion-workflow'
@@ -25,6 +26,8 @@ const WORKSPACE = 'refused-workspace'
 const REFUSAL = 'This session cannot carry runtimeSecrets; create an isolated session first.'
 /** A refusal that names missing funds: it fails the same way again until the person adds funds. */
 const UNFUNDED = 'Insufficient credits to run this agent.'
+/** The Sandbox's answer for a subscription login its vendor no longer renews (agent-container native-credential-refresh.ts). */
+const ENDED = 'The login saved as MODEL_PLAN_1 has ended and its provider does not renew it. Sign in again and save the new login as MODEL_PLAN_1.'
 const auth = { secret: MEMORY_TURN_STREAM_AUTH_SECRET }
 
 async function boundary() {
@@ -55,6 +58,8 @@ async function boundary() {
       if (request.method === 'POST' && path === '/v1/sandboxes/refused-box/runtime/agents/run/stream') {
         const sessionId = (JSON.parse(body) as { sessionId: string }).sessionId
         if (sessionId.startsWith('unknown-')) return json(500, { error: { code: 'INTERNAL_ERROR', message: 'The sidecar failed before it answered.' } })
+        if (sessionId.startsWith('ended-')) return json(409, { error: { code: 'STORED_LOGIN_ENDED', message: ENDED } })
+        if (sessionId.startsWith('conflict-')) return json(409, { error: { code: 'EXECUTION_CONFLICT', message: 'This execution already exists.' } })
         return json(400, { error: { code: 'VALIDATION_ERROR', message: sessionId.startsWith('unfunded-') ? UNFUNDED : REFUSAL } })
       }
       return json(404, { error: { code: 'NOT_FOUND', message: `No local route for ${request.method} ${path}.` } })
@@ -198,6 +203,24 @@ it('reads a refusal that names missing funds as its fixed sentence, with no Try 
     expect(answer?.parts).toEqual([expect.objectContaining({ type: 'notice', noticeKind: 'error', code: 'native_dispatch_refused',
       text: 'Insufficient credits. Open billing to add funds before trying again.', retryable: false })])
     expect(JSON.stringify(answer?.parts)).not.toContain(UNFUNDED)
+  } finally { await peer.close() }
+}, 15_000)
+
+it('settles a turn at once whose subscription login ended: the Sandbox answers 409 before any run, unlike other conflicts', async () => {
+  const peer = await boundary()
+  try {
+    await peer.send({ router: false, completionOwner: peer.completionOwner }, 'ended-thread')
+    const [payload] = peer.registered
+    expect(peer.admission(payload!.executionId)).toMatchObject({ state: 'closed', refusal: { error: expect.stringContaining(ENDED) } })
+    expect(await peer.heldLock()).toBeNull()
+    const answer = (await peer.store.listMessages('ended-thread')).find(message => message.role === 'assistant')
+    expect(answer?.parts).toEqual([expect.objectContaining({ type: 'notice', noticeKind: 'error', code: 'native_dispatch_refused',
+      text: FAILURE_SENTENCES.subscription_ended, retryable: false })])
+    expect(JSON.stringify(answer?.parts)).not.toContain('MODEL_PLAN')
+
+    await peer.send({ router: false, completionOwner: peer.completionOwner }, 'conflict-thread')
+    expect(peer.admission(peer.registered[1]!.executionId)).toMatchObject({ state: 'open', refusal: undefined })
+    expect(await peer.heldLock()).toMatchObject({ executionId: peer.registered[1]!.executionId })
   } finally { await peer.close() }
 }, 15_000)
 

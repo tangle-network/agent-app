@@ -93,6 +93,9 @@ const FILE_PLACE = /\bline (\d{1,7}), column (\d{1,7})\b/
 /** A model failover trail: `All N model(s) failed. <model>: <reason> | <model>: <reason>`. */
 const FAILOVER_TRAIL = /^All \d+ model\(s\) failed\. /
 
+/** The Sandbox's sentence for `STORED_LOGIN_ENDED`. It names the secret the login is kept under, so it is never shown. */
+const SUBSCRIPTION_ENDED_UPSTREAM = /\bThe login saved as \S+ has ended\b/
+
 /** A failover trail read for its last attempt only; any other reason as it is. */
 function lastAttempt(reason: string): string {
   if (!FAILOVER_TRAIL.test(reason)) return reason
@@ -116,6 +119,8 @@ function classify(reason: string, code: string | undefined, status: unknown): Fa
     if (wait) return { class: 'provider_wait', shown: wait }
     const kind = modelKeyRefusedSentence(last) ? 'model_key_refused'
       : PROVIDER_QUOTA_UPSTREAM.test(last) ? 'provider_quota'
+      // A turn's durable owner keeps the refusal's sentence, not its code.
+      : SUBSCRIPTION_ENDED_UPSTREAM.test(last) ? 'subscription_ended'
       : ROUTER_BUDGET.some((phrase) => last.includes(phrase)) ? 'budget_exhausted'
       : last.includes('Available credits cannot cover') ? 'balance_low' : undefined
     if (kind) return { class: kind, shown: SENTENCES[kind] }
