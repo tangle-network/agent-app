@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
-  likelyCopies, matchingSet, readImports, readPackageNames, readPins, removedImports, rewritePins,
+  likelyCopies, matchingSet, outgrownNeeds, readImports, readPackageNames, readPins, removedImports, rewritePins,
   type PackageNames, type PublishedVersion, type Registry,
 } from './upgrade'
 import { invokedAsScript } from '../signoff/invoked-as-script'
@@ -82,6 +82,7 @@ export async function upgradeApp({ appDir, to, write = false, registry: url = 'h
   }
   const required = [
     ...Object.entries(set.missing).map(([name, range]) => `add ${name} ${range}: a package above needs it`),
+    ...outgrownNeeds(appDir, set.versions, pins, registry),
     ...byHand,
     ...removedImports(imports, before, after),
   ]

@@ -67,7 +67,7 @@ it('moves only what must move, in every place it is pinned, and names what broke
     // Runtime can stay, and it needs eval 2, so eval stops at the newest 2 although agent-app was tested with 3.
     [`${T}agent-runtime`]: { '10.0.10': { peerDependencies: { [`${T}agent-eval`]: '^1.0.0 || ^2.0.0' } }, '17.0.0': {} },
     [`${T}agent-eval`]: { '2.0.29': {}, '2.0.50': {}, '3.0.14': {} },
-    [`${T}ui`]: { '11.51.36': {}, '12.0.72': { peerDependencies: { [`${T}charts`]: '^4.0.72' } } },
+    [`${T}ui`]: { '11.51.36': { peerDependencies: { react: '>=19.0.0', playwright: '>=1.64.1' } }, '12.0.72': { peerDependencies: { [`${T}charts`]: '^4.0.72', react: '>=19.3.0', playwright: '>=1.64.1' } } },
     [`${T}charts`]: { '4.0.28': {}, '4.0.78': {} },
   }
   write(app(), {
@@ -84,7 +84,9 @@ it('moves only what must move, in every place it is pinned, and names what broke
   "dependencies": {
     "${T}agent-app": "4.0.80",
     "${T}agent-eval": "2.0.29",
-    "${T}agent-runtime": "10.0.10"
+    "${T}agent-runtime": "10.0.10",
+    "react": "^19.2.0",
+    "playwright": "1.63.0"
   }
 }
 `,
@@ -97,11 +99,11 @@ it('moves only what must move, in every place it is pinned, and names what broke
   const untouched = read('package.json')
   const dry = await upgradeApp({ appDir: app(), registry })
   expect(read('package.json')).toBe(untouched)
-  expect(dry).toContain('2 changes by hand')
+  expect(dry).toContain('3 changes by hand')
 
   const report = await upgradeApp({ appDir: app(), registry, write: true })
   const manifest = JSON.parse(read('package.json'))
-  expect(manifest.dependencies).toEqual({ [`${T}agent-app`]: '4.0.256', [`${T}agent-eval`]: '2.0.50', [`${T}agent-runtime`]: '10.0.10' })
+  expect(manifest.dependencies).toEqual({ [`${T}agent-app`]: '4.0.256', [`${T}agent-eval`]: '2.0.50', [`${T}agent-runtime`]: '10.0.10', react: '^19.2.0', playwright: '1.63.0' })
   expect(manifest.pnpm.overrides).toEqual({ [`${T}ui`]: '12.0.72' })
   expect(manifest.pnpm.peerDependencyRules.allowedVersions).toEqual({ [`${T}agent-eval`]: '2' })
   expect(manifest.pnpm.minimumReleaseAgeExclude).toEqual(expect.arrayContaining([`${T}agent-app`, 'cross-spawn@7.1.2', `${T}charts`, `${T}ui`, `${T}agent-eval`]))
@@ -111,7 +113,9 @@ it('moves only what must move, in every place it is pinned, and names what broke
 
   expect(report).toContain(`apps/web/src/turn.ts:4 resolvePlan from ${T}agent-app/plans is gone; now in ${T}agent-app/plans/next`)
   expect(report).toContain(`apps/web/src/turn.ts:6 ${T}agent-app/old is gone`)
-  expect(report).not.toMatch(/kept|Missing/)
+  // Playwright was too old before the move as well, so this move did not break it.
+  expect(report).toContain(`${T}ui 12.0.72 needs react >=19.3.0, and the app has 19.2.0`)
+  expect(report).not.toMatch(/kept|Missing|playwright/)
   expect(report).toContain(`copy.ts:1 parse is also in ${T}agent-app/web`)
   expect(report).not.toContain('wrap.ts')
 

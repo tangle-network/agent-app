@@ -44,14 +44,14 @@ export function appFiles(appDir: string, wanted: (path: string) => boolean): str
 
 type Manifest = Record<'dependencies' | 'devDependencies' | 'optionalDependencies', Record<string, string> | undefined>
 
-/** The shared versions the app pins, taking the lowest where two manifests disagree. */
-export function readPins(appDir: string): Record<string, string> {
+/** The versions the app pins, shared ones unless asked otherwise, taking the lowest where two manifests disagree. */
+export function readPins(appDir: string, wanted = (name: string) => name.startsWith(SCOPE)): Record<string, string> {
   const pins: Record<string, string> = {}
   for (const file of appFiles(appDir, path => /(^|\/)package\.json$/.test(path))) {
     const manifest = JSON.parse(readFileSync(join(appDir, file), 'utf8')) as Manifest
     for (const [name, spec] of Object.entries({ ...manifest.optionalDependencies, ...manifest.devDependencies, ...manifest.dependencies })) {
       const version = spec.replace(/^[\^~]/, '')
-      if (!name.startsWith(SCOPE) || !EXACT.test(version)) continue
+      if (!wanted(name) || !EXACT.test(version)) continue
       if (!pins[name] || newestFirst(pins[name]!, version) < 0) pins[name] = version
     }
   }
@@ -121,6 +121,16 @@ export function matchingSet(pins: Record<string, string>, registry: Registry, sh
     }
   }
   return { succeeded: true, versions, missing }
+}
+
+/** Other libraries that fit before the move and do not after it. The app chooses those versions itself. */
+export function outgrownNeeds(appDir: string, versions: Record<string, string>, pins: Record<string, string>, registry: Registry): string[] {
+  const others = readPins(appDir, name => !name.startsWith(SCOPE))
+  return Object.entries(versions).flatMap(([name, version]) => {
+    const [old, now] = [pins[name]!, version].map(at => registry[name]!.versions[at]?.peerDependencies ?? {})
+    return Object.entries(now!).filter(([peer, range]) => others[peer] && !satisfiesRange(others[peer], range) && (!old![peer] || satisfiesRange(others[peer], old![peer])))
+      .map(([peer, range]) => `${name} ${version} needs ${peer} ${range}, and the app has ${others[peer]}`)
+  })
 }
 
 export interface PinEdit { file: string; before: string; after: string; changes: string[] }
@@ -219,7 +229,7 @@ function declaredNames(file: string, seen = new Set<string>()): Set<string> | nu
   for (const match of text.matchAll(/export\s+(?:declare\s+)?(?:abstract\s+)?(?:const|let|function|class|interface|type|enum|namespace)\s+([\w$]+)/g)) names.add(match[1]!)
   for (const match of text.matchAll(/export\s+\*\s+from\s+['"]([^'"]+)['"]/g)) {
     if (!match[1]!.startsWith('.')) return null
-    const nested = declaredNames(join(file, '..', match[1]!.replace(/\.js$/, '.d.ts')), seen)
+    const nested = declaredNames(join(file, '..', `${match[1]!.replace(/\.js$/, '')}.d.ts`), seen)
       ?? declaredNames(join(file, '..', match[1]!, 'index.d.ts'), seen)
     if (!nested) return null
     nested.forEach(name => names.add(name))
