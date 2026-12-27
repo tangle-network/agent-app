@@ -35,8 +35,11 @@ export interface TaskRoutesOptions<Member extends TaskMember = TaskMember> {
   service(workspaceId: string): TaskService
   /** Narrower than the workspace, such as the jobs this person is on. Default: every task in it. */
   sees?(task: TaskRecord, member: Member): boolean | Promise<boolean>
-  /** Turns a person's input into a task, by kind. A kind without one cannot be started from outside the app's code. */
-  start?: Readonly<Record<string, (input: Record<string, unknown>, member: Member) => StartTask | Promise<StartTask>>>
+  /**
+   * Turns a person's input into a task, by kind. A kind without one cannot be started from outside the app's code.
+   * A repeated request asks again with the same `taskId`, so key the app's own row by it.
+   */
+  start?: Readonly<Record<string, (input: Record<string, unknown>, member: Member, taskId: string) => StartTask | Promise<StartTask>>>
   /**
    * Why this content cannot go now, or why the result cannot be accepted yet (`payload` is null). Asked when it is
    * shown and again when it is pressed, so nobody approves a message to a closed channel.
@@ -146,8 +149,9 @@ export function createTaskRoutes<Member extends TaskMember = TaskMember>(options
     const build = Object.hasOwn(options.start ?? {}, kind) ? options.start![kind] : undefined
     if (!build || !kinds.has(kind)) return { succeeded: false, code: 'invalid', error: 'Choose something this app does.', conflict: false }
     if (member.role === 'view') return { succeeded: false, code: 'person_required', error: 'Your access is read-only.', conflict: false }
+    const id = `${member.workspaceId}.${requestId}`
     const created = await options.service(member.workspaceId).create({
-      ...await build(input, member), id: `${member.workspaceId}.${requestId}`, workspaceId: member.workspaceId, kind,
+      ...await build(input, member, id), id, workspaceId: member.workspaceId, kind,
       ownerId: member.actor.id, actor: member.actor,
     })
     return created.succeeded ? { succeeded: true, value: summary(created.value.task) } : created

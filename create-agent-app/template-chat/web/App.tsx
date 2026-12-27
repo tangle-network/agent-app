@@ -10,6 +10,7 @@ import { LocalSessionHistoryPanel } from '@tangle-network/agent-app/web-react'
 import { ApiAccess } from './ApiAccess'
 import { Conversation } from './Conversation'
 import { workspaceTools } from './workspace-tools'
+import { pages, signInNote } from './pages'
 import { historyHref, json, listThreads, post, threadHref, type Session, type Thread } from './api'
 
 const locationParams = new URL(location.href).searchParams
@@ -17,6 +18,7 @@ const initialThreadId = locationParams.get('threadId')
 const view = locationParams.get('view')
 const showApiAccess = !initialThreadId && view === 'api-access'
 const showHistory = !initialThreadId && view === 'history'
+const ownPage = initialThreadId ? undefined : pages.find((page) => page.view === view)
 
 function Auth({ onAuthenticated }: { onAuthenticated: () => Promise<void> }) {
   const [signUp, setSignUp] = useState(false)
@@ -40,6 +42,7 @@ function Auth({ onAuthenticated }: { onAuthenticated: () => Promise<void> }) {
     <form onSubmit={(event) => void submit(event)} className="w-full max-w-sm space-y-5 rounded-xl border border-border bg-card p-6">
       <p className="text-sm text-muted-foreground">{product.name}</p>
       <h1 className="text-2xl font-medium">{signUp ? 'Create your account' : 'Sign in'}</h1>
+      {signInNote && <p className="text-sm">{signInNote}</p>}
       <label className="block text-sm">Email<input className="mt-2 w-full rounded-lg border border-input bg-background px-3 py-2" name="email" type="email" autoComplete="email" required disabled={busy} /></label>
       <label className="block text-sm">Password<input className="mt-2 w-full rounded-lg border border-input bg-background px-3 py-2" name="password" type="password" minLength={8} autoComplete={signUp ? 'new-password' : 'current-password'} required disabled={busy} /></label>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -80,6 +83,7 @@ function Workspace({ session }: { session: Session }) {
     product={product}
     navItems={[
       ...(canReview ? [{ id: 'reviews', label: 'Review inbox', icon: Inbox, href: '/?view=reviews' }] : []),
+      ...pages.filter((page) => page.icon).map((page) => ({ id: page.view, label: page.label, icon: page.icon!, href: `/?view=${page.view}` })),
       { id: 'new', label: 'New thread', icon: CirclePlus, href: newHref },
     ]}
     profileMenuItems={<DropdownMenuItem onSelect={() => location.assign('/?view=api-access')}>
@@ -87,14 +91,15 @@ function Workspace({ session }: { session: Session }) {
     </DropdownMenuItem>}
     sessions={{ icon: History, href: historyHref, hrefForSession: threadHref, sessions: threads,
       totalCount: threads.length, activeSessionId: activeId }}
-    activeId={showInbox ? 'reviews' : showApiAccess ? 'api-access' : showHistory ? 'history' : activeId ? undefined : 'new'}
+    activeId={ownPage ? ownPage.view : showInbox ? 'reviews' : showApiAccess ? 'api-access' : showHistory ? 'history' : activeId ? undefined : 'new'}
     user={session.user} settingsHref={null} onLogout={() => void logout()}
     contentClassName="flex h-full min-h-0 flex-col overflow-hidden" defaultRailCollapsed={false}
     prewarm={{ url: '/api/chat/prewarm' }}>
     {error && <div role="alert" className="p-4 text-sm text-destructive">{error} <button className="underline" onClick={() => location.reload()}>Reload</button></div>}
     {access.status === 'error' && <p role="alert" className="p-3 text-sm">Couldn’t check review access. <button className="underline" onClick={access.retry}>Retry</button></p>}
     <div className="min-h-0 min-w-0 flex-1">
-    {showInbox ? canReview ? <CopyReviewQueue /> : <p role="status" className="p-6">{access.status === 'loading' ? 'Checking access…' : 'Review inbox unavailable.'}</p>
+    {ownPage ? <div className="h-full min-h-0 overflow-y-auto"><ownPage.Page session={session} /></div>
+      : showInbox ? canReview ? <CopyReviewQueue /> : <p role="status" className="p-6">{access.status === 'loading' ? 'Checking access…' : 'Review inbox unavailable.'}</p>
       : showApiAccess ? <ApiAccess /> : showHistory ? loaded ? (
         <div className="h-full min-h-0">
           <LocalSessionHistoryPanel sessions={threads} hrefForSession={threadHref} newSessionHref={newHref} emptyTitle="No conversations yet" />

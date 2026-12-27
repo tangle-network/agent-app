@@ -24,7 +24,8 @@
     "index.mjs",
     "template-common",
     "template",
-    "template-chat"
+    "template-chat",
+    "template-work"
   ],
   "publishConfig": {
     "access": "public"

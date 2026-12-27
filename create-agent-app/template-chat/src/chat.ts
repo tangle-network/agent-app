@@ -46,6 +46,7 @@ import {
 import { drizzle } from 'drizzle-orm/d1'
 import { accounts, messages, sessions, threads, users, verifications } from './db/schema'
 import type { AppEnv } from './env'
+import { productTools } from './product'
 import { appSlug, createSandboxShell, resolveSidecarConnection, resolveUploadSink } from './sandbox'
 
 export interface ChatAppOverrides {
@@ -157,6 +158,7 @@ export function buildChatApp(env: AppEnv, overrides: ChatAppOverrides = {}): Cha
       shell: createSandboxShell(env), model: config.model.default,
       systemPrompt: config.systemPrompt, harness: config.harness,
       effort: config.model.effort, interactions: config.interactions,
+      tools: args => productTools(env, args.identity.userId),
     },
     beforeTurn: async args => {
       if (args.userMessageId) await store.updateMessage(args.userMessageId, {
