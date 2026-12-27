@@ -136,6 +136,20 @@ describe('ReachCard', () => {
     await waitFor(() => expect(view.container.textContent).toContain('Nothing waits for you.'))
   })
 
+  it('lists words that answer nothing asked, and one with a time that is none, beside the others', async () => {
+    const t = app(), by = { workspaceId: 'ws_a', by: 'u_ana' }, asks = [{ id: 'photo', kind: 'file' as const, label: 'The photo' }]
+    await t.agree()
+    for (const client of ['c_1', 'c_2']) await t.send({ channel: 'sms', asks, title: `Photo ${client}`, record: { client } })
+    await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'sms', from: '+12025550142', at: t.time.now, text: 'Will send it tomorrow' })
+    const held = await t.reach.held(by), odd = { ...held[0]!, item: { ...held[0]!.item, id: 'odd', text: 'From the year 58000000', at: 1.8e18 } }
+    const view = render(<ReachHeldList held={[...held, odd]} onAction={async (action) => t.reach.act(by, action)} />)
+    for (const part of ['Will send it tomorrow', 'could be about', 'From the year 58000000']) expect(view.container.textContent).toContain(part)
+    expect(screen.queryByRole('button', { name: 'File it' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'They want no more messages' })).toHaveLength(2)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Not an answer' })[0]!)
+    await waitFor(async () => expect(await t.reach.held(by)).toEqual([]))
+  })
+
   it('gives a link to copy, and stops only after asking', async () => {
     const t = app(), request = await t.send()
     await mount(t)

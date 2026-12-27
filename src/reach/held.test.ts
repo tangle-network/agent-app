@@ -78,6 +78,36 @@ describe('who may read what is held', () => {
     expect([await t.held(), await t.reach.held(ben)]).toEqual([[], []])
     expect((await t.reach.draft({ ...ask, ...job('new', { channel: 'sms' }) }, 'u_ben'))).toMatchObject({ value: { blocked: { reason: expect.stringContaining('no more messages') } } })
   })
+  it('when nobody can open all of them, the notice says which they are, and the server can settle it', async () => {
+    const jobs: Record<string, string> = { u_ana: '1', u_ben: '2' }, t = app({ canFile: async (userId, request) => jobs[userId] === request.record.job })
+    await t.agree()
+    const one = await t.send(job('1', { channel: 'sms' })), two = await t.ask(job('2', { channel: 'sms' }))
+    await t.reach.approve(two, { contentHash: two.contentHash, by: 'u_ben' })
+    t.time.now += HOUR
+    const { received: [item] } = await t.reach.receive(text(PHONE, 'Thanks, it was my divorce', { at: t.time.now })), notice = t.notices.at(-1)!
+    expect(notice).toMatchObject({ why: 'held', to: null, waits: { items: [item!.id], requests: expect.arrayContaining([one.id, two.id]) } })
+    expect(JSON.stringify(notice)).not.toContain('divorce')
+    for (const by of ['u_ana', 'u_ben']) expect(await t.reach.held({ workspaceId: 'ws_a', by })).toEqual([])
+    // Asked of the server itself, without a member's rights.
+    expect(await t.reach.dismiss({ workspaceId: 'ws_a', id: notice.waits!.items[0]! }, 'owner')).toMatchObject({ succeeded: true })
+    const next = await t.reach.revise(one, { words: 'Again: {link}' }, 'u_ana')
+    if (!next.succeeded) throw new Error(next.error)
+    expect(await t.reach.approve(one, { contentHash: next.value.request.change!.contentHash, by: 'u_ana' })).toMatchObject({ succeeded: true })
+    expect(t.texts).toHaveLength(3)
+  })
+  it('words after the end, with a quote nobody knows, belong to what that address was asked before', async () => {
+    for (const channel of ['sms', 'whatsapp'] as const) {
+      const t = app({ canFile: async (userId) => userId === 'u_ana' })
+      await t.agree()
+      const one = await t.send(job('1', { channel: 'sms' }))
+      await t.reach.close(one, 'u_ana')
+      t.time.now += HOUR
+      const { received: [item] } = await t.reach.receive(text(PHONE, 'My divorce is not final', { channel, quotedId: 'her-own', at: t.time.now }))
+      expect(item, channel).toMatchObject({ requestId: null, could: [one.id] })
+      expect(await t.reach.item({ workspaceId: 'ws_a', by: 'u_ben' }, item!.id), channel).toBeNull()
+      expect(await t.held(), channel).toHaveLength(1)
+    }
+  })
   it('a notice goes to who files it, or to the last one who worked on it and still can', async () => {
     const t = app(), one = await t.ask(job('1'))
     await t.reach.approve(one, { contentHash: one.contentHash, by: 'u_ben' })
@@ -119,6 +149,14 @@ describe('a yes and a stop', () => {
     expect(await can(t, 'sms', '2')).toBe(false)
     expect(await t.reach.allow({ ...old, at: t.time.now })).toMatchObject({ succeeded: true })
     expect(await can(t, 'sms', '3')).toBe(true)
+  })
+  it('a yes with a clock that runs ahead cannot undo the stop that followed it', async () => {
+    const t = app(), ahead = { ...yes, channel: 'sms' as const, at: NOON + 50_000 }
+    expect(await t.reach.allow(ahead)).toMatchObject({ succeeded: true })
+    t.time.now += 20_000
+    await t.reach.stop({ workspaceId: 'ws_a', channel: 'sms', address: PHONE, source: 'desk' })
+    for (const later of [0, 1_000, HOUR]) { t.time.now += later; expect(await t.reach.allow(ahead), String(later)).toMatchObject({ code: 'closed' }) }
+    expect(await can(t, 'sms', '1')).toBe(false)
   })
   it('a second stop counts from when it came', async () => {
     const t = app(), stop = () => t.reach.stop({ workspaceId: 'ws_a', channel: 'sms', address: PHONE, source: 'desk' })
@@ -292,6 +330,22 @@ describe('every held reply has a place', () => {
     const ben = { workspaceId: 'ws_a', by: 'u_ben' }, first = await t.reach.held(ben, { limit: 2 })
     expect(first.map(({ item }) => item.text)).toEqual(['Well, 9', 'Well, 6'])
     expect((await t.reach.held(ben, { limit: 9, before: first.at(-1)!.item })).map(({ item }) => item.text)).toEqual(['Well, 3', 'Well, 0'])
+  })
+})
+
+describe('a button never says it did what it did not', () => {
+  const by = { workspaceId: 'ws_a', by: 'u_ana' }
+  it('"no more messages", for a number that cannot be read', async () => {
+    const t = app()
+    const { received: [item] } = await t.reach.receive(text('2025550142', 'STOP'))
+    expect(await t.reach.act(by, { do: 'dismiss', item: item!.id, stop: true })).toMatchObject({ succeeded: false, error: expect.stringContaining('Stop it by hand') })
+    expect(await t.held()).toHaveLength(1)
+    expect(await t.reach.act(by, { do: 'dismiss', item: item!.id })).toMatchObject({ succeeded: true })
+  })
+  it('other words for a reminder there is none of, or no change at all', async () => {
+    const t = app(), one = await t.ask(job('1', { remind: null }))
+    for (const nothing of [{ remind: 'Hello again {link}' }, {}]) expect(await t.reach.act(by, { do: 'change', id: one.id, ...nothing })).toMatchObject({ code: 'invalid' })
+    expect((await t.state(one)).revision).toBe(one.revision)
   })
 })
 
