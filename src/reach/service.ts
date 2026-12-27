@@ -603,7 +603,8 @@ export function createReach(options: ReachOptions) {
     async current({ workspaceId, record, personId }: { workspaceId: string; record: Record<string, string>; personId?: string }): Promise<ReachCurrent | null> {
       const all = (await store.list({ workspaceId, record })).filter((request) => (!personId || request.person.id === personId) && request.state !== 'cancelled' && request.state !== 'replaced'), newest = all[0]
       if (!newest) return null
-      const old = newest.replacesId ? all.find((request) => request.id === newest.replacesId && !hasEnded(request)) : undefined, request = old ?? newest, change = old ? newest : null, draft = change ?? request
+      const next = all.find((one) => one.replacesId !== null && !hasEnded(one) && [one.id, one.replacesId].includes(newest.id)), old = all.find((one) => one.id === next?.replacesId && !hasEnded(one))
+      const request = old ?? next ?? newest, change = old ? next! : null, draft = change ?? request
       const blocked = draft.state === 'draft' ? await blockOf(draft) : undefined
       return { request, change, received: await store.receivedFor(request), ...blocked && { blocked } }
     },

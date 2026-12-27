@@ -1,0 +1,44 @@
+/** The card for the member who asks: from the exact words to the answer, and what waits for a person. */
+import type { Meta, StoryObj } from '@storybook/react'
+
+import type { ReachCurrent, ReachReceived, ReachRequest } from '../../reach'
+import { ReachCard, type ReachActed } from '../../reach-react'
+
+const DAY = 86_400_000, NOW = Date.UTC(2027, 0, 12, 17)
+const DRAFT: ReachRequest = {
+  id: 'a1', workspaceId: 'w', revision: 1, state: 'draft', from: 'Harbor Accounts', title: 'Last year’s tax return', record: { client: 'c_12', year: '2026' },
+  person: { id: 'p_1', name: 'Dana Ruiz', addresses: { email: 'dana@example.com', sms: '+12025550142' } }, channel: 'email',
+  asks: [{ id: 'return', kind: 'file', label: 'Last year’s tax return' }, { id: 'status', kind: 'choice', label: 'Are you married?', options: ['Yes', 'No'] }, { id: 'note', kind: 'text', label: 'Anything that changed', required: false }],
+  words: 'Hi Dana, this is Harbor Accounts.\n\nTo start your return we need last year’s, and one short answer. It takes about two minutes:\n\n{link}\n\nThank you.',
+  remind: { days: [3, 6], words: 'Hi Dana, Harbor Accounts still needs last year’s tax return.\n\n{link}' }, expiresAt: NOW + 14 * DAY, contentHash: 'h', approval: null, filer: null, reason: null,
+  links: [], messages: [], sentAt: null, openedAt: null, answered: [], declined: [], complete: false, paused: false, replacesId: null, replacedBy: null, only: null, attempts: 0, retryAt: null, remindAt: null, nextAt: null, createdAt: NOW, updatedAt: NOW,
+}
+const SENT: ReachRequest = { ...DRAFT, state: 'opened', sentAt: NOW, openedAt: NOW + DAY, remindAt: NOW + 3 * DAY, messages: [{ key: 'a1:first', at: NOW, reminder: false, state: 'delivered', checks: 1, checkAt: null }] }
+const item = (more: Partial<ReachReceived>): ReachReceived => ({ id: 'i1', requestId: 'a1', workspaceId: 'w', channel: 'email', askId: 'return', from: 'private page', state: 'filed', at: NOW + DAY, ...more })
+const FILE = item({ file: { key: 'k', name: 'Return 2025 signed.pdf', type: 'application/pdf', size: 81_000, sha256: '', scan: 'clean' } })
+const YES = item({ id: 'i2', askId: 'status', text: 'Yes' })
+const LONG = 'Maximiliana Alejandra Constantinopolitanska-Featherstonehaugh de la Santísima Trinidad'
+
+const actions = async (): Promise<ReachActed> => ({ succeeded: true, value: { url: 'https://app.example/r/09f0002c43b510a17ff0Jx2vQm8LrT4sWc9ZbN1kPd' } })
+const show = (current: ReachCurrent, canWrite?: boolean): Story => ({ render: () => <div className="mx-auto max-w-2xl p-3"><ReachCard current={current} onAction={actions} fileHref={() => '#file'} canWrite={canWrite} /></div> })
+
+const meta: Meta = { title: 'Reach/ReachCard', parameters: { layout: 'fullscreen' } }
+export default meta
+type Story = StoryObj
+
+export const Draft = show({ request: DRAFT, change: null, received: [] })
+export const LinkDraft = show({ request: { ...DRAFT, channel: 'link', remind: { days: [3], words: 'Send it again.' } }, change: null, received: [] })
+export const CannotGo = show({ request: { ...DRAFT, channel: 'sms' }, change: null, received: [], blocked: { reason: 'Dana Ruiz has not agreed to messages at +12025550142. Record their yes first.', instead: ['email', 'link'] } })
+export const Opened = show({ request: SENT, change: null, received: [] })
+export const PartAnswered = show({ request: { ...SENT, answered: ['return'] }, change: null, received: [FILE] })
+export const ChangeWaiting = show({ request: SENT, change: { ...DRAFT, id: 'a2', replacesId: 'a1', words: 'Hi Dana, a photo of the return is fine too.\n\n{link}' }, received: [] })
+export const Held = show({ request: { ...SENT, paused: true, remindAt: null }, change: null, received: [item({ id: 'i3', askId: null, text: 'no, and the rest is with my sister, can she send it?', state: 'held', reason: 'It is not clear which question this answers.' })] })
+export const MayNotHaveArrived = show({ request: { ...SENT, state: 'uncertain', openedAt: null, remindAt: null, reason: 'The mail service did not answer.', messages: [{ ...SENT.messages[0]!, state: 'uncertain' }] }, change: null, received: [] })
+export const NotFiled = show({ request: { ...SENT, state: 'answered', complete: true, answered: ['return', 'status'], retryAt: null, remindAt: null, reason: 'The person who approved this can no longer file on this record.' }, change: null, received: [FILE, YES] })
+export const Answered = show({ request: { ...SENT, state: 'done', complete: true, answered: ['return', 'status'], remindAt: null }, change: null, received: [FILE, YES] })
+export const NoAnswer = show({ request: { ...SENT, state: 'expired', openedAt: null, remindAt: null }, change: null, received: [] })
+export const ReadOnly = show({ request: SENT, change: null, received: [] }, false)
+export const LongNames = show({
+  request: { ...SENT, title: 'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft statement for the second half of last year', person: { ...DRAFT.person, name: LONG, addresses: { email: `${'maximiliana.alejandra'.repeat(2)}@accounts.receivable.example.com` } } },
+  change: null, received: [item({ file: { ...FILE.file!, name: `${'scan_2025_final_FINAL_'.repeat(4)}.pdf` }, state: 'held', reason: 'This came from another address, so look before it counts.' })],
+})
