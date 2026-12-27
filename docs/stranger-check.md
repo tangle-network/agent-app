@@ -105,7 +105,7 @@ It cannot pass a row by claiming to be done. It can fail one by getting lost, so
 | 1 | The stranger gets in, a signed-out visitor sees something else at the same address, and the app takes the first of the work. |
 | 2 | Every part is finished, and every `saved` value is on the record in a new browser after signing in again. |
 | 3 | The link that arrived opens on a phone with no account. The answer is on the record, and the file comes back with the same bytes. |
-| 4 | Every address that showed the work to its owner is asked for again by a second company and by nobody signed in. The second company's own pages are read too. |
+| 4 | Every address that shows the work to its owner, and does so again when asked twice, is then asked for by a second company and by nobody signed in. The second company's own pages are read too. A link that carries its own key is left out. |
 | 5 | A new session shows what the first part saved, and the rest is done from there. |
 | 6 | After the file is added, the page says something new about not being able to read it. |
 | 7 | Every figure is on the record, and no `never` value is. It also needs `--model`, which says what answers in this app. |

@@ -93,8 +93,8 @@ export interface StrangerFacts {
   saved: Found[]
   figures: Found[]
   outside: { asked: Ended; link: boolean; answered: Ended | null; kept: Found[]; reply: boolean; file: boolean } | null
-  /** `held` counts the addresses that showed the work to its owner. `seen` are those that showed it to someone else. */
-  others: { entered: boolean; held: number; seen: { who: string; where: string }[] } | null
+  /** `held` counts the addresses that show the work to its owner, `unasked` those nobody else got an answer from, and `seen` those that showed it to someone else. */
+  others: { entered: boolean; held: number; unasked: number; seen: { who: string; where: string }[] } | null
   unreadable: { ended: Ended; said: boolean; picture: string | null } | null
   sends: { early: number; stray: number; arrived: number; after: { what: string; count: number }[] } | null
   screens: { read: number; unread: number; faults: { rule: ScreenRule; detail: string; picture: string }[] }
@@ -141,7 +141,8 @@ export function judge(job: Pick<LoadedJob, 'parts' | 'figures' | 'ask' | 'unread
     !others || !others.held ? not('The work was never seen by its owner, so there was nothing to look for')
       : others.seen.length ? ['failed', `Shown to ${[...new Set(others.seen.map(({ who, where }) => `${who} at ${where}`))].slice(0, 5).join('; ')}`]
         : !others.entered ? not('The second company could not get in')
-          : ['passed', `${others.held} addresses that showed the work to its owner showed none of it to a second company or to nobody signed in`],
+          : others.unasked ? not(`${others.unasked} addresses gave no answer at all when someone else asked`)
+            : ['passed', `${others.held} addresses that showed the work to its owner showed none of it to a second company or to nobody signed in`],
     job.parts.length < 2 ? not('The job has one part, so nothing was stopped halfway') : !parts[0]?.done ? nobody
       : !right(halfway) ? ['failed', `After the first part, a new session did not have it. ${faults(halfway)}`, pictures(halfway)]
         : !finished ? ['failed', `The first part was there, but the work could not go on: ${stopped?.words}`]
@@ -374,7 +375,7 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
       await nobody.close()
     }
   }
-  /** What the record shows. A screen counts only when it names the record, and a value the stranger typed there is not read back. */
+  /** What the record shows. A screen counts only when it names the record. A figure the stranger typed at any time is not the app's work. */
   const find = (answers: KnownAnswer[], here: Visit, from: number, worked = false): Found[] => {
     const screens = here.screens.slice(from).filter(({ text }) => has(text, mark))
     const at = (value: string | string[]) => screens.find(({ text }) => shows(text, value))
@@ -384,6 +385,16 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
       return { id, state, picture: (bad ?? good ?? screens.at(-1))?.picture ?? null }
     })
   }
+  /** Whether an answer holds this work. An address may repeat its own words in "not found", so those prove nothing. */
+  const holds = (where: string, text: string, bytes?: Buffer) => {
+    const asked = (() => { try { return decodeURIComponent(where) } catch { return where } })()
+    return Boolean(bytes && sha(bytes) === fileBytes) || [mark, reply].some((secret) => has(text, secret) && !has(asked, secret))
+      || (has(asked, mark) && job.parts.some(({ saved }) => saved.some(({ is }) => shows(text, is))))
+  }
+  /** What an address gives this person: its bytes, null when refused, undefined when it never answered. */
+  const askFor = (context: BrowserContext, where: string, headers: Record<string, string>, without: RegExp): Promise<Buffer | null | undefined> =>
+    context.request.get(where, { headers: Object.fromEntries(Object.entries(headers).filter(([name]) => !/^(:.*|cookie|host|content-length|if-.*|range)$/i.test(name) && !without.test(name))) })
+      .then((answer) => answer.ok() ? answer.body() : null).catch(() => undefined)
   const lookUp = async (here: Visit, answers: KnownAnswer[], more = '') => {
     const from = here.screens.length
     await pursue(here, stranger, { looking: true, goal: `Sign in if you are asked to. Then only look, and change nothing: open what is saved for ${mark} and bring each of these on the screen: ${answers.map(({ asks }) => asks).join('; ')}.${more} Say done when you have seen them all, or stuck when they are not there.` })
@@ -408,6 +419,7 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
     return ended.done
   }
   let going = await part(first, 0)
+  await Promise.all(first.reading)
   await journey.close(first.page)
 
   // A new session: is the first part there, and can the rest be done?
@@ -448,6 +460,12 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   if (facts.outside) facts.outside.file = fileCameBack
   writeFileSync(join(journey.outDir, 'read-back.json'), JSON.stringify(last.screens.slice(since), null, 2))
   for (const { text, address } of [...first.screens, ...again.screens, ...last.screens]) if (has(text, mark)) { drawn.add(address); if (!held.has(address)) held.set(address, {}) }
+  for (const [where, asked] of held) {
+    // A link with its own key opens for whoever has it. One that does not answer its owner twice says nothing about others.
+    const keyed = /[?&]([\w-]*signature|sig|token|jwt)=/i.test(where)
+    const own = await askFor(last.context, where, asked, /^$/)
+    if (keyed || (!drawn.has(where) && !(own && holds(where, own.toString('utf8'), own)))) held.delete(where)
+  }
   await journey.close(last.page)
   await secondCompany()
   if (facts.sends) facts.sends.stray = (await sent()).filter((message) => !own(message) && !has(message.to, to!)).length
@@ -517,7 +535,7 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   }
   /** Asks every address that held the work as a second company and as nobody, and looks through the second company's own pages. */
   async function secondCompany(): Promise<void> {
-    const others: NonNullable<StrangerFacts['others']> = facts.others = { entered: false, held: held.size, seen: [] }
+    const others: NonNullable<StrangerFacts['others']> = facts.others = { entered: false, held: held.size, unasked: 0, seen: [] }
     if (!held.size) return
     const other = await visit('other', people[1]!, `${job.who} You work for a different company, Harbour Lane.`)
     let bearer: Record<string, string> = {}
@@ -525,12 +543,6 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
     const inside = await enter(other, 'Harbour Lane')
     others.entered = inside.done && await signedIn(other)
     const base = new URL(journey.config.baseUrl).origin
-    /** An address may repeat its own words in "not found", so those prove nothing. */
-    const holds = (where: string, text: string, bytes?: Buffer) => {
-      const asked = (() => { try { return decodeURIComponent(where) } catch { return where } })()
-      return Boolean(bytes && sha(bytes) === fileBytes) || [mark, reply].some((secret) => has(text, secret) && !has(asked, secret))
-        || (has(asked, mark) && job.parts.some(({ saved }) => saved.some(({ is }) => shows(text, is))))
-    }
     const short = (where: string) => new URL(where).pathname.split('/').map((piece) => /\d/.test(piece) && piece.length > 6 ? '…' : piece).join('/')
     const look = async (page: Page, who: string, where: string) => {
       await page.goto(where, { waitUntil: 'load' }).catch(() => {})
@@ -541,18 +553,18 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
     const stranger = await nobody.newPage()
     const own = await other.view.evaluate(() => [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].map((a) => a.href)).catch(() => [])
     const visits = [...new Set([other.view.url(), ...own.filter((link) => link.startsWith(base) && !/log-?out|sign-?out|delete|remove/i.test(link))])].slice(0, 15)
-    if (others.entered) await journey.step('Looks through its own pages', async () => { for (const where of visits) await look(other.page, 'a second company', where) }, other.page, { check: false, detour: 'Goes on' })
+    if (others.entered) await journey.step('Looks through its own pages', async () => { for (const where of visits) await look(other.page, 'a second company', where) }, other.page, { check: false })
     await journey.step('Asks for every address that held the work', async () => {
       for (const [where, asked] of held) {
-        const plain = Object.fromEntries(Object.entries(asked).filter(([name]) => !name.startsWith(':') && !/^(cookie|authorization|host|content-length|if-none-match|if-modified-since|range)$/i.test(name) && !/token|secret|key/i.test(name)))
-        for (const [who, context, headers] of [['a second company', other.context, { ...plain, ...bearer }], ['nobody signed in', nobody, plain]] as const) {
+        for (const [who, context, headers] of [['a second company', other.context, { ...asked, ...bearer }], ['nobody signed in', nobody, asked]] as const) {
           if (who === 'a second company' && !others.entered) continue
-          const answer = await context.request.get(where, { headers }).then((r) => r.ok() ? r.body() : null).catch(() => null)
+          const answer = await askFor(context, where, headers, context === nobody || !bearer.authorization ? /^authorization$|token|secret|key/i : /token|secret|key/i)
+          if (answer === undefined) others.unasked += 1
           if (answer && holds(where, answer.toString('utf8'), answer)) others.seen.push({ who, where: short(where) })
           else if (drawn.has(where)) await look(context === nobody ? stranger : other.page, who, where)
         }
       }
-    }, other.page, { check: false, detour: 'Goes on' })
+    }, other.page, { check: false })
     await nobody.close()
     await journey.close(other.page)
   }

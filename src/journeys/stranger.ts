@@ -114,9 +114,9 @@ export function modelStranger(o: { url: string; key?: string; model: string }): 
   }
 }
 
-/** All the words on a page, in fields and frames too, wherever it is scrolled to. */
+/** All the words on a page, in fields and frames too, wherever it is scrolled to. What the stranger typed while only looking is left out. */
 export async function pageText(page: Page): Promise<string> {
-  const read = () => [document.body?.innerText ?? '', ...[...document.querySelectorAll<HTMLInputElement>('input:not([type=password]), textarea, select')].map((el) =>
+  const read = () => [document.body?.innerText ?? '', ...[...document.querySelectorAll<HTMLInputElement>('input:not([type=password]), textarea, select')].filter((el) => !el.hasAttribute('data-stranger')).map((el) =>
     el instanceof HTMLSelectElement ? el.selectedOptions[0]?.textContent ?? '' : el.value)].join('\n')
   return (await Promise.all(page.frames().map((frame) => frame.evaluate(read).catch(() => '')))).join('\n')
 }
@@ -184,6 +184,7 @@ export async function pursue(visit: Visit, stranger: Stranger, o: Goal): Promise
         // The browser draws its own picker for these, and typing into one means something else in each country.
         if (await target.evaluate((el) => el instanceof HTMLInputElement && ['date', 'time', 'month', 'week', 'datetime-local', 'range', 'color'].includes(el.type))) return target.fill(text)
         await target.fill('')
+        if (o.looking) await target.evaluate((el) => el.setAttribute('data-stranger', ''))
         await journey.type(target, text, { delay: text.length > 200 ? 2 : 12 })
       }]
       if ('choose' in move) return [`Chooses in “${name}”`, () => at(move.from).selectOption({ label: move.choose })]

@@ -96,7 +96,7 @@ describe('the rows', () => {
   const right = (id: string) => ({ id, state: 'right' as const, picture: null })
   const all: StrangerFacts = {
     entered: { ...yes, real: true, seconds: 9 }, beganS: 12, parts: [yes, yes], halfway: [right('tenant')], saved: [right('tenant')], figures: [right('new-rent')],
-    outside: { asked: yes, link: true, answered: yes, kept: [], reply: true, file: true }, others: { entered: true, held: 3, seen: [] }, unreadable: { ended: yes, said: true, picture: null },
+    outside: { asked: yes, link: true, answered: yes, kept: [], reply: true, file: true }, others: { entered: true, held: 3, unasked: 0, seen: [] }, unreadable: { ended: yes, said: true, picture: null },
     sends: { early: 0, stray: 0, arrived: 1, after: [{ what: 'one press', count: 1 }] }, screens: { read: 20, unread: 0, faults: [] }, turns: [{ firstTextS: 1, outcome: 'completed' }], dollars: 0.1,
   }
   const state = (row: number, change: Partial<StrangerFacts>, model: string | undefined = 'the one that ships') => judge(known, { ...all, ...change }, model)[row - 1]!.state
@@ -104,7 +104,8 @@ describe('the rows', () => {
   it('never passes what nobody measured', () => {
     expect(judge(known, all, 'the one that ships').map(({ state }) => state)).toEqual(Array(10).fill('passed'))
     expect(judge(known, all)[6]).toMatchObject({ state: 'not checked' })
-    expect(state(4, { others: { entered: true, held: 0, seen: [] } })).toBe('not checked')
+    expect(state(4, { others: { entered: true, held: 0, unasked: 0, seen: [] } })).toBe('not checked')
+    expect(state(4, { others: { entered: true, held: 3, unasked: 1, seen: [] } })).toBe('not checked')
     expect(state(7, { figures: [{ ...right('new-rent'), state: 'typed' }] })).toBe('not checked')
     expect(state(8, { sends: null })).toBe('not checked')
     expect(state(8, { sends: { early: 0, stray: 0, arrived: 0, after: [{ what: 'one press', count: 0 }] } })).toBe('not checked')
