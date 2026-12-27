@@ -236,12 +236,14 @@ export function TaskPage({ client, taskId, renderPayload, children }: TaskPagePr
   }
   const { task, role, history } = data
   const part = { decides: role === 'decide', busy, act }
+  // These have their own buttons below, and only someone who can approve has them. Any other need is said to everyone.
+  const decision = Boolean(task.waiting.length || task.uncertain.length || task.signOff || task.attention)
   return (
     <article data-task={task.id} data-state={task.state} className="min-w-0">
       <header className={pad}>
         <h1 className="text-xl font-semibold text-foreground [overflow-wrap:anywhere]">{task.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{task.working ? 'Working on it' : task.stateLabel} · {when(task.updatedAt)}</p>
-        {task.needsYou && !part.decides && <p className="mt-2 text-sm">Someone who can approve has to act: {task.ask}</p>}
+        {task.ask && !(decision && part.decides) && <p className="mt-2 font-medium">{decision ? `Someone who can approve has to act: ${task.ask}` : task.ask}</p>}
         <p role="status" aria-live="polite" className={notice ? `mt-3 text-sm font-medium ${notice.failed ? 'text-[var(--surface-danger-text)]' : 'text-[var(--surface-success-text)]'}` : 'sr-only'}>{notice?.text}</p>
         {error && <p role="alert" className="mt-2 text-sm text-[var(--surface-danger-text)]">{error.message} This is the last copy.</p>}
       </header>

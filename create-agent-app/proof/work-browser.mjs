@@ -85,8 +85,10 @@ try {
   await shot(owner, 'work-invite-link')
 
   const editor = await signUp('editor@example.test', link)
+  const accept = editor.getByRole('button', { name: 'Accept invitation' })
+  await accept.waitFor()
   await shot(editor, 'work-invitation')
-  await editor.getByRole('button', { name: 'Accept invitation' }).click()
+  await accept.click()
   // The page opens the company itself, or offers a button when it needs one more press.
   await editor.waitForURL(/view=work/, { timeout: 5000 }).catch(() => editor.getByRole('button', { name: /open/i }).click())
   await editor.getByRole('button', { name: 'Add a bill' }).click()
@@ -101,6 +103,7 @@ try {
   await editor.getByRole('button', { name: 'Add it' }).click()
   await editor.getByText('The lines add up to 1000.00 USD, but the bill says 1240.00 USD.').first().waitFor()
   await editor.getByRole('link', { name: 'Open np-104.pdf' }).waitFor()
+  await editor.getByText('Correct this bill, or ask the supplier for a new one', { exact: true }).waitFor()
   await shot(editor, 'work-problem')
   await editor.getByRole('button', { name: 'Correct it' }).click()
   await editor.getByRole('button', { name: 'Add a line' }).click()

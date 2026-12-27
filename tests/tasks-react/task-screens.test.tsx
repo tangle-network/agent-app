@@ -41,7 +41,7 @@ async function open(role: TaskMember['role'] = 'decide') {
     return routes.handle(request, { workspaceId: 'one', role: as, actor: { type: 'person', id: 'ana' } }, { path: new URL(request.url).pathname.replace('/tasks', '') })
   })
   const task = await client('decide').start('letter', {}, 'request-1')
-  return { sent, client: client(role), task, goOffline: () => { online = false } }
+  return { sent, client: client(role), owner: client('decide'), task, goOffline: () => { online = false } }
 }
 
 it('names what the person must do in the list, and shows every field before they approve', async () => {
@@ -88,4 +88,13 @@ it('shows someone who cannot approve what is waiting, without the buttons', asyn
   await screen.findByText(/Someone who can approve has to act/)
   expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Add guidance' })).toBeTruthy()
+})
+
+it('asks whoever is reading for work that is not an approval', async () => {
+  const h = await open('work')
+  const run = (await h.owner.read(h.task.id)).task.waiting[0]!
+  await h.owner.act(h.task.id, { action: 'reject', runId: run.runId })
+  render(<TaskPage client={h.client} taskId={h.task.id} />)
+  await screen.findByText('Write it again')
+  expect(screen.queryByText(/Someone who can approve/)).toBeNull()
 })
