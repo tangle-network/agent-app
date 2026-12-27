@@ -38,7 +38,7 @@ export function app(options: Partial<ReachOptions> = {}) {
   const time = { now: NOON }
   const outcome = { next: (_message: ReachMessage): ReachOutcome => ({ state: 'sent', providerId: `t_${texts.length}`, costMicros: 7_900 }) }
   const phone = { send: async (message: ReachMessage) => { texts.push(message); return outcome.next(message) } }
-  const reach = createReach({
+  const every: ReachOptions = {
     db: d1, objects, linkUrl: (token) => `${origin}/r/${token}`, now: () => time.now,
     senders: {
       email: createEmailSender({ from: 'Harbor Tax <ask@app.example>', product: { name: 'Books Agent', url: origin }, replyDomain: 'in.app.example',
@@ -47,11 +47,12 @@ export function app(options: Partial<ReachOptions> = {}) {
     },
     onAnswer: async (request, received, filer) => void answers.push({ request, received, filer }),
     canFile: async (userId) => members.has(userId), notify: async (notice) => void notices.push(notice), onEvent: (event) => events.push(event), ...options,
-  })
+  }
+  const reach = createReach(every)
   const page = createReachPage({ reach, name: 'Books Agent' })
   const visit = (url: string, init?: RequestInit) => page(new Request(url, init), new URL(url).pathname.split('/').at(-1)!)
   return {
-    reach, d1, sqlite, files, mail, texts, notices, events, answers, members, time, outcome, visit,
+    reach, options: every, d1, sqlite, files, mail, texts, notices, events, answers, members, time, outcome, visit,
     async ask(input: Partial<NewReach> = {}) {
       const drafted = await reach.draft({ ...ask, ...input }, 'u_ana')
       if (!drafted.succeeded) throw new Error(drafted.error)
