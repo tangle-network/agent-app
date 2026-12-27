@@ -673,7 +673,7 @@ export function createReach(options: ReachOptions) {
   }
   return reach
 
-  async function read(file: ReachFile): Promise<Uint8Array | null> {
+  async function read(file: ReachFile): Promise<Uint8Array<ArrayBuffer> | null> {
     const body = file.key ? await objects.get(file.key) : null, bytes = body && new Uint8Array(await new Response(body.stream()).arrayBuffer())
     return bytes && file.sealed ? vault.open(bytes) : bytes
   }

@@ -10,70 +10,160 @@ What people see:
 
 ## A complete app
 
-This is all the server code for asking by email or by a link someone copies. It uses a D1 database, an R2 bucket and your mail client.
+This is everything one app wrote to ask a client for last year's return: the draft in the app or from the assistant, the approval, the email, the page, the reply, the filing and the reminders. It uses a D1 database, an R2 bucket and your mail client. What it imports from `./app` is what an app like this already has: who is signed in, who may file, its contacts, its documents and its mail.
 
-```ts
+The setup, with what is asked and where the answer goes:
+
+```ts reach.server.ts
+import { decryptBytes, deriveKey, encryptBytes } from '@tangle-network/agent-app/crypto'
 import { createR2ObjectStore } from '@tangle-network/agent-app/object-store'
-import { createEmailSender, createReach, createReachPage } from '@tangle-network/agent-app/reach'
-import { contact, isMember, saveDocument, signedIn, tellTeam, wakeTask, type Env } from './app'
+import { createEmailSender, createReach, createReachTool, reachBrief, type NewReach } from '@tangle-network/agent-app/reach'
+import { contactOf, emailMembers, mayFile, owners, saveDocument, threadRecord, wakeAgent, type Env } from './app'
 
-const reachFor = (env: Env, ctx?: ExecutionContext) => createReach({
-  db: env.DB,
-  objects: createR2ObjectStore({ bucket: env.FILES }),
-  linkUrl: (token) => `${env.APP_URL}/r/${token}`,
-  senders: {
-    email: createEmailSender({
-      from: `Books Agent <${env.MAIL_FROM}>`, product: { name: 'Books Agent', url: env.APP_URL },
-      client: { send: (message, { idempotencyKey }) => env.MAIL.send(message, { idempotencyKey }) },
-    }),
+let key: Promise<CryptoKey> | undefined
+const keyOf = (env: Env) => key ??= deriveKey(env.FILE_SECRET, { salt: 'reach', iterations: 100_000 })
+
+export const reachFor = (env: Env, ctx?: ExecutionContext) => {
+  const reach = createReach({
+    db: env.DB,
+    objects: createR2ObjectStore({ bucket: env.FILES }),
+    seal: { encrypt: async (bytes) => encryptBytes(bytes, await keyOf(env)), decrypt: async (bytes) => decryptBytes(bytes, await keyOf(env)) },
+    linkUrl: (token) => `${env.APP_URL}/r/${token}`,
+    senders: {
+      email: createEmailSender({
+        from: `Books Agent <${env.MAIL_FROM}>`, replyDomain: env.REPLY_DOMAIN, product: { name: 'Books Agent', url: env.APP_URL },
+        client: { send: (message, { idempotencyKey }) => env.MAIL.send(message, { idempotencyKey }) },
+      }),
+    },
+    // Asked before every button, and again when the answer arrives, because people leave.
+    canFile: (userId, request) => mayFile(env, userId, request.workspaceId, request.record.client!),
+    // Runs again if it throws or when more is filed later, always with everything so far. So save under the ids it is given.
+    async onAnswer(request, received, filer) {
+      for (const { id, file } of received) {
+        const bytes = file && await reach.read(file)
+        if (bytes) await saveDocument(env, { ...request.record, filer, id, bytes, type: file!.type })
+      }
+      await wakeAgent(env, { ...request.record, once: `${request.id}:${received.length}`, text: reachBrief(request, received) })
+    },
+    // Everything that waits for a person comes here, see "Who is told what".
+    async notify({ id, workspaceId, request, why, text, url }) {
+      const to = why !== 'no_access' && request?.filer ? [request.filer] : await owners(env, workspaceId)
+      await emailMembers(env, to, { once: id, text: url ? `${text}\n\n${url}` : text })
+    },
+    waitUntil: ctx && ((work) => ctx.waitUntil(work)),
+  })
+  return reach
+}
+
+/** What is asked, and of whom. The words are the only part someone writes each time. */
+export const lastReturn = async (env: Env, workspaceId: string, { client, year }: { client: string; year: string }): Promise<Omit<NewReach, 'workspaceId'> | null> => {
+  const found = await contactOf(env, workspaceId, client)
+  return found && {
+    from: found.firm, title: `Your ${Number(year) - 1} tax return`, person: found.person, channel: 'email', record: { client, year }, remind: { days: [3, 7] },
+    asks: [{ id: 'return', kind: 'file', label: `The ${Number(year) - 1} return, every page`, accept: ['application/pdf', 'image/*'] }],
+  }
+}
+
+/** Add it to your tools. The conversation settles the client and the year, so the model only writes the words. */
+export const askClientTool = (env: Env) => createReachTool({
+  reach: reachFor(env), name: 'ask_client', description: 'Ask this client for last year’s return when it is missing.',
+  async fixed({ workspaceId, threadId }) {
+    const record = await threadRecord(env, workspaceId, threadId)
+    return record && lastReturn(env, workspaceId, record)
   },
-  // Whose records these are. Asked again when the answer arrives, because people leave.
-  canFile: (userId, request) => isMember(env, userId, request.workspaceId),
-  // Runs again if it throws or when more is filed later, always with everything so far. So save under the ids it is given.
-  async onAnswer(request, received, filer) {
-    const { client, year } = request.record
-    for (const item of received) if (item.file) await saveDocument(env, { client, year, filer, id: item.id, key: item.file.key, type: item.file.type })
-    if (request.taskId) await wakeTask(env, request.taskId, { key: `${request.id}:${received.length}`, complete: request.complete, answers: received.map(({ askId, text }) => ({ askId, text })) })
-  },
-  // Everything that waits for a person comes here, see "Who is told what".
-  notify: ({ id, request, why, text, url }) => tellTeam(env, { id, to: why === 'no_access' ? 'owners' : request?.filer ?? 'owners', text, url }),
-  waitUntil: ctx && ((work) => ctx.waitUntil(work)),
 })
+```
+
+The routes and the clock:
+
+```ts worker.ts
+import { createReachPage, isAutomaticMail, reachRequestId } from '@tangle-network/agent-app/reach'
+import { mayFile, readMail, signedIn, type Env } from './app'
+import { lastReturn, reachFor } from './reach.server'
 
 export default {
   async fetch(http: Request, env: Env, ctx: ExecutionContext) {
-    const { pathname } = new URL(http.url), reach = reachFor(env, ctx)
+    const { pathname, searchParams } = new URL(http.url), reach = reachFor(env, ctx), none = new Response(null, { status: 404 })
     if (pathname.startsWith('/r/')) return createReachPage({ reach, name: 'Books Agent' })(http, pathname.slice(3))
+    if (pathname === '/hooks/mail') {
+      // `readMail` checks the webhook's signature.
+      const mail = await readMail(http, env)
+      await reach.receive({
+        externalId: mail.id, channel: 'email', from: mail.from, at: Date.parse(mail.receivedAt), text: mail.text,
+        files: mail.attachments.map(({ name, bytes, disposition }) => ({ name, bytes, inline: disposition === 'inline' })),
+        requestId: reachRequestId(mail.to, env.REPLY_DOMAIN), verified: mail.senderVerified, automatic: isAutomaticMail(mail.headers),
+      })
+      return new Response()
+    }
 
-    // Your own signed-in routes. `workspaceId` and `userId` come from the session, never from the body.
-    const { workspaceId, userId } = await signedIn(http, env), body = await http.json()
-    if (pathname === '/api/ask') return Response.json(await reach.draft({
-      workspaceId, from: body.firmName, title: 'Last year’s tax return', channel: 'email',
-      person: await contact(env, workspaceId, body.personId), record: { client: body.client, year: body.year },
-      asks: [{ id: 'return', kind: 'file', label: 'Your 2025 federal return', accept: ['application/pdf', 'image/*'] }],
-      remind: { days: [3, 7] },
-    }, userId))
-    // The hash the person was shown. Any change since then voids it.
-    if (pathname === '/api/approve') return Response.json(await reach.approve({ workspaceId, id: body.id }, { contentHash: body.contentHash, by: userId }))
-    return new Response(null, { status: 404 })
+    // The company and the member come from the session, never from the body.
+    const { workspaceId, userId } = await signedIn(http, env), record = { client: searchParams.get('client') ?? '', year: searchParams.get('year') ?? '' }
+    if (!pathname.startsWith('/api/asks') || !await mayFile(env, userId, workspaceId, record.client)) return none
+    if (pathname === '/api/asks/file') {
+      const { received = [] } = await reach.current({ workspaceId, record }) ?? {}, file = received.find((item) => item.id === searchParams.get('item'))?.file
+      const bytes = file && await reach.read(file)
+      return bytes ? new Response(bytes, { headers: { 'content-type': file.type, 'content-disposition': 'attachment', 'x-content-type-options': 'nosniff' } }) : none
+    }
+    if (http.method === 'GET') return Response.json(await reach.current({ workspaceId, record }))
+    const action = await http.json<{ do: string }>()
+    if (action.do !== 'draft') return Response.json(await reach.act({ workspaceId, by: userId }, action))
+    const ask = await lastReturn(env, workspaceId, record)
+    return ask ? Response.json(await reach.draft({ ...ask, workspaceId }, userId)) : none
   },
   // Every minute: sends what waited for morning, reminds, checks deliveries, tells, retries and ends.
-  scheduled: (_event: unknown, env: Env) => reachFor(env).tick(),
+  async scheduled(_event: unknown, env: Env) {
+    const { errors } = await reachFor(env).tick()
+    for (const error of errors) console.error(error)
+  },
 }
 ```
 
-Apply `REACH_D1_SCHEMA_SQL` once through your migration runner. It makes six tables whose names start with `reach_`. `MAIL.send` returns `{ id }`, returns `{ error }` when the message certainly did not go, and throws when it does not know.
+The card, wherever the record is shown:
+
+```tsx ask-client.tsx
+import { useCallback, useEffect, useState } from 'react'
+import { Button } from '@tangle-network/ui/primitives'
+import type { ReachCurrent } from '@tangle-network/agent-app/reach'
+import { ReachCard, type ReachActed } from '@tangle-network/agent-app/reach-react'
+
+export function AskClient({ client, year }: { client: string; year: string }) {
+  const [current, setCurrent] = useState<ReachCurrent | null>(), query = new URLSearchParams({ client, year })
+  const load = useCallback(async () => setCurrent(await (await fetch(`/api/asks?${new URLSearchParams({ client, year })}`)).json()), [client, year])
+  useEffect(() => { void load() }, [load])
+  const send = async (action: object): Promise<ReachActed> => {
+    const done: ReachActed = await (await fetch(`/api/asks?${query}`, { method: 'POST', body: JSON.stringify(action) })).json()
+    await load()
+    return done
+  }
+  if (current === undefined) return null
+  if (current === null) return <Button onClick={() => void send({ do: 'draft' })}>Ask for last year’s return</Button>
+  return <ReachCard current={current} onAction={send} fileHref={(item) => `/api/asks/file?${query}&item=${item.id}`} />
+}
+```
+
+The six tables, as a migration of your own:
+
+```sh
+node -e "import('@tangle-network/agent-app/reach').then((reach) => console.log(reach.REACH_D1_SCHEMA_SQL))" > migrations/0042_reach.sql
+```
+
+That is 107 lines without the blank ones: 53 for the setup, 37 for the routes and the clock, and 17 for the card. Two things in `./app` may need work first. `MAIL.send` has to return `{ id }`, return `{ error }` only when the message certainly did not go, and throw when it does not know; most mail clients need about ten lines for that. `readMail` has to say whether your mail service found the visible sender to be real.
 
 Every call returns `{ succeeded: true, value }`, or `{ succeeded: false, code, error }` where `error` is a sentence you can show.
 
-## Showing a draft and its progress
+## The card
 
-`draft` returns `value.request`. Show `words` (`{link}` is where the private link goes), the person's address, `asks`, `remind.days` and `remind.words`, then send `contentHash` back with Approve. For `channel: 'link'`, `approve` returns the `url` to copy.
+`ReachCard` from `@tangle-network/agent-app/reach-react` shows the exact words, the person, the address, the channel, what is asked and the reminders. A member can approve, change the words, copy the link or stop. Then it shows where the request stands, the answer and the files, and what waits for a person. It never fetches, and only this subpath needs React.
+
+Give it what `current({ workspaceId, record })` returns: the newest request that was not cancelled or replaced, what came back, a `change` that waits for approval, and `blocked` when the draft cannot go. `act({ workspaceId, by }, action)` does what a button asks. It checks what the browser sent and asks `canFile` first. It can change the words, the reminder's words and the channel, and nothing else.
+
+To build your own instead, show `words` (`{link}` is where the private link goes), the address, `asks`, `remind` and `expiresAt`, and send `contentHash` back to `approve`. For `channel: 'link'`, `approve` returns the `url` to copy.
 
 A request is `draft`, then `approved` while it waits for its time, `sending`, `sent`, `delivered` and `opened`. It can also be `failed`, `uncertain` or `stopped`. It ends as `answered` and then `done`, or as `expired`, `cancelled` or `replaced`. `complete` says whether everything required came. `reason` says in words why it waits or stopped, and `get(ref)` returns the events and everything that came back.
 
 ## The rules it keeps for you
 
+- **One open request for one thing.** While this person has an open request for the record, `draft` returns it with `existing: true`, even from two tabs at once. The database holds the place. Pass `separate: true` to ask for a second thing on purpose.
 - **One approval, one message.** The approval covers the words, asks, address, channel, template, reminder and dates. `revise` voids it before sending.
 - **A blocked draft says why.** `draft` returns `blocked: { reason, instead }`, where `instead` lists this person's other channels that could go now. It never switches by itself. Copying a link always works.
 - **A change closes the old link only when the new message has gone.** After sending, `revise` makes a new draft that asks only for what is still missing. If the new message fails, the old request goes on. Of two changes, only one can be approved. Asking someone else starts from nothing, and what the first person gave is handed over as theirs.
@@ -160,13 +250,32 @@ const receipt = await reach.receive({
 
 ## Letting the agent ask
 
-`createReachTool({ reach, resolve, policy })` gives the agent `ask_person`. It can only draft. `resolve` turns ids into the person, address and record from your data, so the model never supplies an address. `policy` may return the name of a stored rule that already allows this kind of ask, and then it goes out as the signed-in member.
+`createReachTool` gives the agent a tool that can only draft. Choose how much the model decides:
+
+- `fixed(context)` returns the whole request, and the model only writes the words. Use it when the conversation already settles who and what. Give the tool your own `name` and `description`.
+- `resolve(args, context)` lets the model choose the person, the record and what to ask, by id. You turn the ids into the person and address from your data, so the model never supplies an address.
+
+`policy` may return the name of a stored rule that already allows this kind of ask, and then it goes out as the signed-in member.
 
 Give a model `reachBrief(request, received)`, not the raw rows. It leaves out file names, which the sender chose, and marks the person's words as data. The contents of a file need the same care.
 
 ## Numbers
 
 `report({ workspaceId, since })` counts from the saved events: median and 90th percentile time to deliver, open, answer and finish, failures by channel and reason, and cost. `cost.unknown` is how many messages had no reported cost. `times.deliver` is null when no sender reports delivery. `partial` is true when there were more steps than one report reads, and then it covers the newest. "Opened" means the page was loaded, and an unknown mail scanner can still do that.
+
+## Sealing what is kept
+
+Pass `seal: { encrypt, decrypt }` and everything goes through it before it is kept: the files, the messages, the answers, names, addresses, what someone agreed to, file names and notices. `read(file)` gives a file's bytes back. It is all or nothing. Without both functions `createReach` throws, and before the first thing is saved it checks that `encrypt` changes the bytes and `decrypt` gives them back.
+
+These stay readable, because the database searches by them or because they name nobody:
+
+- the address each request went to, so a reply or a stop finds it, and the address that agreed or stopped
+- the ids you give for the company, the person and the record, so use ids and never a name or a tax number
+- the channel, the state and the times
+- the events, which hold ids, fixed words and numbers
+- the size of a file, and its key, which is made of ids
+
+What was kept before you turned it on is still read. A request is sealed the next time it changes, and a file already kept stays as it is. Keep the key: without it nothing here can be opened, and turning `seal` off makes what is sealed an error. `scan` gets the plain bytes.
 
 ## Personal data
 

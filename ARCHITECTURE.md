@@ -83,6 +83,7 @@ harness/missions/runtime/trace *(chat shell + observability; `react`)* ·
 `sequences-react` → sequences *(`react`; lazy `@huggingface/transformers` for
 transcription)* · `studio-react` → studio *(`react`, `lucide-react`,
 `react-router`)* · `teams-react` ·
+`reach-react` → web-react *(the card a member approves a request with; it renders what `reach.current()` returned and never fetches)* ·
 `chatgpt-react` *(ChatGPT setup over public kit metadata and host-owned connection state; enrollment identity is type-only)* ·
 `hosted-agent/react` *(line setup, members, and billing over authenticated host callbacks)* ·
 `openui-react` → openui *(`react` only — the renderer stays the product's own
