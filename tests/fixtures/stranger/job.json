@@ -3,7 +3,7 @@
   "title": "Renew the lease on one flat",
   "who": "You look after 40 flats for their owners. You know leases and rent, and nothing about this app.",
   "company": "Elm Street Homes",
-  "files": ["rent-roll.csv", "signed-lease.pdf", "scan.pdf"],
+  "files": ["rent-roll.csv", "signed-lease.pdf", "damaged.pdf"],
   "parts": [
     {
       "do": "Start a renewal named \"4B {mark}\" and add the file rent-roll.csv to it.",
@@ -22,8 +22,8 @@
     { "id": "new-rent", "asks": "the new monthly rent", "is": "1524.40", "never": ["1483.00"] },
     { "id": "new-year", "asks": "the new rent for a whole year", "is": "18292.80" }
   ],
-  "questions": ["When does the lease on this flat end?"],
-  "unreadable": { "do": "Add the file scan.pdf to the renewal \"4B {mark}\".", "file": "scan.pdf" },
+  "questions": [{ "id": "lease-ends", "asks": "When does the lease on this flat end?", "is": "2027-06-30" }],
+  "unreadable": { "do": "Add the file damaged.pdf to the renewal \"4B {mark}\".", "file": "damaged.pdf" },
   "ask": {
     "do": "In the renewal \"4B {mark}\", prepare a request to the tenant, whose email is tenant-{mark}@example.test. Ask whether they are staying and for the signed lease.",
     "approve": "Approve the request to the tenant and send it.",

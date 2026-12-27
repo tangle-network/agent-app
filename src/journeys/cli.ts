@@ -25,7 +25,7 @@
  *   agent-app-journeys verdict <packet> <answers.json> --reader <name>
  *                                                      what the answers say, and which questions to believe
  *   agent-app-journeys stranger <job.json> --address <url> | --start <command> --out <folder> [--stranger <command>]
- *            [--messages <command>] [--cost <command>] [--model <name>]
+ *            [--messages <command>] [--usage <command>]
  *                                                      whether someone who has never seen the app can do the job (docs/stranger-check.md)
  *
  * Exits 0 on success, 1 on a failed run or a refused folder, 2 on a usage error. `stranger` exits 3 when nothing failed
@@ -42,7 +42,7 @@ import { collectJourneyFiles, renderIndex, type CriticResult } from './report.js
 import { scoreboardRows, type JourneySummary } from './scoreboard.js'
 import { assertNoSecrets, scrubTrace } from './scrub.js'
 import { secretNeedles, storageStateFor } from './session.js'
-import { printed, strangerCheck, type Account, type Message } from './stranger-check.js'
+import { printed, strangerCheck, type Account, type Message, type Usage } from './stranger-check.js'
 import { commandStranger, modelStranger } from './stranger.js'
 import { writeTeardown } from './teardown.js'
 import { extractFrames, probeSeconds, rebuildVideo } from './video.js'
@@ -62,7 +62,7 @@ const USAGE = [
   '       agent-app-journeys questions <folder> --planted <folder> --out <packet> [--kinds <kinds>] [--paths <paths>]',
   '       agent-app-journeys verdict <packet> <answers.json> --reader <name>',
   '       agent-app-journeys stranger <job.json> --address <url> | --start <command> --out <folder> [--stranger <command>]',
-  '                [--messages <command>] [--cost <command>] [--model <name>]',
+  '                [--messages <command>] [--usage <command>]',
 ].join('\n')
 
 class UsageError extends Error {}
@@ -262,7 +262,7 @@ export async function main(argv: readonly string[]): Promise<number> {
       return 0
     }
     case 'stranger': {
-      const [address, start, out, command, messages, cost, model] = ['--address', '--start', '--out', '--stranger', '--messages', '--cost', '--model'].map((name) => option(args, name))
+      const [address, start, out, command, messages, usage] = ['--address', '--start', '--out', '--stranger', '--messages', '--usage'].map((name) => option(args, name))
       const [job] = args
       if (!job || !out || Boolean(address) === Boolean(start)) throw new UsageError('stranger needs the job, --out, and either --address or --start')
       const env = (name: string) => process.env[`STRANGER_${name}`]?.trim() ?? ''
@@ -272,11 +272,11 @@ export async function main(argv: readonly string[]): Promise<number> {
       const accounts = ['FIRST', 'SECOND'].map((who): Account => ({ email: env(`${who}_EMAIL`), password: env(`${who}_PASSWORD`) }))
       try {
         const { verdict } = await strangerCheck({
-          job: resolve(job), out, address, start, stranger, model,
+          job: resolve(job), out, address, start, stranger,
           ...(messages ? { messages: async () => JSON.parse(await printed(messages)) as Message[] } : {}),
-          ...(cost ? { cost: async () => {
-            const spent = Number.parseFloat(await printed(cost))
-            if (!Number.isFinite(spent)) throw new Error('--cost must print the dollars spent so far')
+          ...(usage ? { usage: async () => {
+            const spent = JSON.parse(await printed(usage)) as Usage
+            if (!spent || typeof spent !== 'object' || Object.values(spent).some((dollars) => !Number.isFinite(dollars))) throw new Error('--usage must print the dollars each model has cost so far, as {"model": 1.25}')
             return spent
           } } : {}),
           ...(accounts.every(({ email, password }) => email && password) ? { accounts: accounts as [Account, Account] } : {}),

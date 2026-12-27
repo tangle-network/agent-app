@@ -33,8 +33,8 @@ export interface StrangerJob {
   parts: { do: string; files?: string[]; saved: KnownAnswer[] }[]
   /** What the app has to work out. A figure the stranger is told, or types, proves nothing and is refused. */
   figures?: KnownAnswer[]
-  /** What to ask the app's assistant. */
-  questions?: string[]
+  /** What to ask the app's assistant, word for word in `asks`. The answer may only be in a file, so a canned reply cannot have it. */
+  questions?: KnownAnswer[]
   /** A file nobody can read. The stranger is not told. `says` adds words that count as saying so. */
   unreadable?: { do: string; file: string; says?: string[] }
   /** The request to someone outside. `do` ends before anything is sent. */
@@ -79,11 +79,13 @@ export function shows(text: string, value: string | string[]): boolean {
   })
 }
 
+/** Every answer the saved record has to show. */
+export const recordOf = (job: StrangerJob): KnownAnswer[] => [...job.parts.flatMap((part) => part.saved), ...(job.figures ?? []), ...(job.ask?.saved ?? [])]
 /** Every answer the job knows. */
-export const answersOf = (job: StrangerJob): KnownAnswer[] => [...job.parts.flatMap((part) => part.saved), ...(job.figures ?? []), ...(job.ask?.saved ?? [])]
+export const answersOf = (job: StrangerJob): KnownAnswer[] => [...recordOf(job), ...(job.questions ?? [])]
 
 /** Everything the stranger is told. */
-const told = (job: StrangerJob): string => [job.who, job.company, ...job.parts.map((part) => part.do), ...(job.questions ?? []), job.unreadable?.do, job.ask?.do, job.ask?.approve, job.ask?.person, job.ask?.answer, ...answersOf(job).map((answer) => answer.asks)].join('\n')
+const told = (job: StrangerJob): string => [job.who, job.company, ...job.parts.map((part) => part.do), job.unreadable?.do, job.ask?.do, job.ask?.approve, job.ask?.person, job.ask?.answer, ...answersOf(job).map((answer) => answer.asks)].join('\n')
 
 export function insideCheckout(path: string): boolean {
   for (let dir = resolve(path); ; dir = dirname(dir)) {
@@ -116,8 +118,9 @@ export function loadJob(file: string): LoadedJob {
     ids.add(id)
     need(asks, `${id}.asks`)
     if (![is].flat().length || [is].flat().some((value) => typeof value !== 'string' || value.replace(/[^\p{L}\p{N}]/gu, '').length < 3)) wrong.push(`${id} is too short: it would be found on any page`)
+    else if ([is].flat().some((value) => shows(String(job.company), value))) wrong.push(`${id} is the company's name: it would be found on any page`)
   }
-  if (!wrong.length) for (const { id, is } of job.figures ?? []) if (shows(words, is)) wrong.push(`the figure ${id} is in the words the stranger reads`)
+  if (!wrong.length) for (const { id, is } of [...(job.figures ?? []), ...(job.questions ?? [])]) if (shows(words, is)) wrong.push(`the answer ${id} is in the words the stranger reads`)
   if (!job.practice && insideCheckout(file)) wrong.push('a hidden job must not lie in a git checkout. Move it, or set practice: true if anyone may read it')
   if (wrong.length) throw new Error(`job: ${wrong.join('; ')}`)
 

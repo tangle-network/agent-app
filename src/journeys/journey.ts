@@ -105,6 +105,8 @@ export interface TurnRecord {
   /** Where evidence was read: after the turn's own prompt, or the whole transcript when the page did not show the prompt. */
   evidenceScope: 'after-prompt' | 'whole-transcript' | null
   replyChars: number
+  /** The new lines below the prompt, for a config with `wordsAfterPrompt`. */
+  words: string | null
   /** Distinct status lines the transcript showed, with when they appeared. */
   stages: { s: number; text: string }[]
   /** Seconds from Send at which the journey pressed Stop, if it did. */
@@ -571,7 +573,7 @@ export class Journey {
     return {
       label: this.recordedFor(page).label, prompt, threadId: threadRouteIn(page.url(), this.config)?.threadId ?? null,
       sentAt: new Date(sentAt).toISOString(), firstProgressS: null, firstProgressText: null, firstTextS: null, firstFailureS: null, completeS: null,
-      outcome: 'timeout', error: null, failures: [], evidenceScope: null, replyChars: 0, stages: [], stopPressedS: null, replyFile: null,
+      outcome: 'timeout', error: null, failures: [], evidenceScope: null, replyChars: 0, words: null, stages: [], stopPressedS: null, replyFile: null,
     }
   }
 
@@ -694,12 +696,13 @@ export class Journey {
     const last = await this.read(page, prompt)
     t.evidenceScope = last.anchored ? 'after-prompt' : 'whole-transcript'
     evidence.observe(last)
+    if (this.config.chat.wordsAfterPrompt) t.words = newWords(last, before)
     const finalText = this.config.chat.assistant ? await this.replyText(page) : ''
     t.replyChars = this.config.chat.assistant ? Math.max(0, finalText.length - baselineChars) : Math.max(0, growth)
     Object.assign(t, scoreTurn({ timedOut: !finished, evidence: evidence.added(), replyChars: t.replyChars, stopPressed: t.stopPressedS !== null }))
     const n = this.turns.length
     t.replyFile = join('turns', `${String(n).padStart(2, '0')}-${t.label}.md`)
-    const reply = this.config.chat.assistant ? finalText.slice(baselineChars).trim() : '(this app configures no assistant selector; read the reply in the video or the trace)'
+    const reply = t.words !== null ? t.words : this.config.chat.assistant ? finalText.slice(baselineChars).trim() : '(this app configures no assistant selector; read the reply in the video or the trace)'
     const failures = t.failures.length ? `\n\n## Failure evidence\n\n${t.failures.map((f) => `- ${f}`).join('\n')}` : ''
     writeFileSync(join(this.outDir, t.replyFile), `# Turn ${n} (${t.label})\n\n## Prompt\n\n${prompt}\n\n## Reply (${t.outcome})\n\n${reply}${failures}\n`)
     this.mark(

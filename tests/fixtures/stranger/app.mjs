@@ -17,7 +17,7 @@ const field = (name, label, type = 'text') => `<label>${label}<input name="${nam
 const form = (action, fields, button) => `<form method="post" action="${action}" enctype="multipart/form-data">${fields}<button>${button}</button></form>`
 const lease = (r) => r.lease && { ...r.lease, next: r.percent && (flaw === 'wrong-sum' ? r.lease.rent + r.percent : r.lease.rent * (1 + r.percent / 100)) }
 
-const send = (request) => fetch(MESSAGES_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: request.email, subject: 'About your lease', html: `<p>${safe(request.words)}</p><a href="${APP_URL}/answer/${request.id}">Answer here</a>` }) })
+const send = async (request) => flaw === 'silent' || fetch(MESSAGES_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ to: request.email, subject: 'About your lease', html: `<p>${safe(request.words)}</p><a href="${APP_URL}/answer/${request.id}">Answer here</a>` }) })
 
 function record(r) {
   const l = lease(r), at = `/renewals/${r.id}`
@@ -87,7 +87,7 @@ async function answer(req, input) {
     if (flaw === 'sends-early') await send(made)
   } else if (act === 'ask') {
     await new Promise((next) => setTimeout(next, flaw === 'slow' ? 4_500 : 700))
-    return { headers: { 'content-type': 'text/plain; charset=utf-8' }, body: r.lease ? `That lease ends on ${r.lease.ends}.` : 'There is no lease here yet.' }
+    return { headers: { 'content-type': 'text/plain; charset=utf-8' }, body: flaw === 'canned' ? 'That lease ends soon. Is there anything else I can help you with?' : r.lease ? `That lease ends on ${r.lease.ends}.` : 'There is no lease here yet.' }
   }
   return post ? go(`/renewals/${r.id}`) : record(r)
 }

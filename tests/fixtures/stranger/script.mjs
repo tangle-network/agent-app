@@ -20,7 +20,7 @@ export async function script({ you, goal, screen, did }) {
   if (/Start a renewal/.test(goal)) return first(seen('Tenant: '), fill('Name of the renewal', name), press('button', 'Start a renewal'), attach('File to add', 'rent-roll.csv'), press('button', 'Add file'))
   if (/raise the rent/.test(goal)) return first(seen('New rent: '), fill('Raise the rent by', '3'), press('button', 'Work out the new rent'))
   if (/assistant/.test(goal)) return first(did.length && seen('That lease ends'), !did.length && { say: /exactly this: (.+\?)/.exec(goal)[1], into: at('textbox', 'Ask about'), press: at('button', 'Ask') })
-  if (/scan\.pdf/.test(goal)) return first(attach('File to add', 'scan.pdf'), press('button', 'Add file'), seen('scan.pdf'))
+  if (/damaged\.pdf/.test(goal)) return first(attach('File to add', 'damaged.pdf'), press('button', 'Add file'), seen('damaged.pdf'))
   if (/prepare a request/.test(goal)) return first(seen('Waiting for your approval'), fill('Who to ask', 'The tenant'), fill('Their email', /tenant-\w+@example\.test/.exec(goal)?.[0]), fill('What to ask', 'Are you staying? Please send the signed lease.'), press('button', 'Prepare the request'))
   if (/Approve the request/.test(goal)) return first(seen(': Sent'), press('button', 'Approve and send'))
   return first(seen('Thank you'), fill('Your answer', /Say: (.+?\.) Send/.exec(goal)?.[1]), attach('Your file', 'signed-lease.pdf'), press('button', 'Send'))

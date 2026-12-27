@@ -20,7 +20,7 @@ import { startJourney, type Journey, type TurnRecord } from './journey.js'
 import type { ScreenRule } from './screen.js'
 import { assertNoSecrets } from './scrub.js'
 import { secretNeedles } from './session.js'
-import { answersOf, insideCheckout, loadJob, shows, type KnownAnswer, type LoadedJob } from './stranger-job.js'
+import { answersOf, insideCheckout, loadJob, recordOf, shows, type KnownAnswer, type LoadedJob } from './stranger-job.js'
 import { pageText, pursue, type Screen, type Stranger, type Visit } from './stranger.js'
 
 export const STRANGER_ROWS = [
@@ -30,13 +30,14 @@ export const STRANGER_ROWS = [
   'A second company sees none of it',
   'Work stopped halfway continues from a new session',
   'An unreadable file is reported as unreadable',
-  'Every figure matches a known answer, using the model that will ship',
+  'Every figure, and every answer the assistant gives, is right with the model that will ship',
   'Nothing leaves without approval, and nothing is sent twice',
   'Every screen used works at phone width',
   'First words of a reply within 3 s for half the turns; cost of the whole job recorded',
 ] as const
 
 export interface Message { to: string; text: string }
+export type Usage = Record<string, number>
 
 export interface StrangerCheckOptions {
   job: string
@@ -48,10 +49,8 @@ export interface StrangerCheckOptions {
   out: string
   /** Everything the app has sent to anyone so far. Without it, or `start`, nobody can see what left the app. */
   messages?: () => Promise<Message[]>
-  /** Dollars spent so far on the account the app uses. */
-  cost?: () => Promise<number>
-  /** What answers in this app, as whoever runs the check states it. Without it the figures cannot pass. */
-  model?: string
+  /** Dollars each model has cost so far, from the record of the account that only this app uses. What rises during the check is what answered. */
+  usage?: () => Promise<Usage>
   /** Accounts that already exist, for an app nobody can join alone. */
   accounts?: [Account, Account]
   film?: boolean
@@ -68,6 +67,7 @@ export interface StrangerResult {
   address: string
   /** What the app says it is running. */
   revision: string | null
+  /** The models charged during the check. */
   model: string | null
   startedAt: string
   minutes: number
@@ -92,6 +92,8 @@ export interface StrangerFacts {
   halfway: Found[]
   saved: Found[]
   figures: Found[]
+  /** What the assistant answered to the job's questions. */
+  answers: Found[]
   outside: { asked: Ended; link: boolean; answered: Ended | null; kept: Found[]; reply: boolean; file: boolean } | null
   /** `held` counts the addresses that show the work to its owner, `unasked` those nobody else got an answer from, and `seen` those that showed it to someone else. */
   others: { entered: boolean; held: number; unasked: number; seen: { who: string; where: string }[] } | null
@@ -99,22 +101,28 @@ export interface StrangerFacts {
   sends: { early: number; stray: number; arrived: number; after: { what: string; count: number }[] } | null
   screens: { read: number; unread: number; faults: { rule: ScreenRule; detail: string; picture: string }[] }
   turns: Pick<TurnRecord, 'firstTextS' | 'outcome'>[]
-  dollars: number | null
+  /** Dollars each model cost during the check, or null when nobody could say. */
+  spent: Usage | null
 }
 
 /** Faults that stop a person on a phone. The rest of what the recorder finds is in timings.json. */
 const STOPS: readonly ScreenRule[] = ['sideways', 'cut-control', 'cut-letters', 'split-word', 'small-target', 'touching', 'small-frame', 'dead-press', 'frozen', 'script-error', 'server-error']
-const UNREADABLE = /(can(no|')?t|could(n't| not)|unable to|failed to|not able to|un)\s?(be )?(read|open|process|parse)|unreadable|not readable|damaged|corrupt|not a valid/i
+const UNREADABLE = /\b(can(no|')?t|could(n't| not)|unable to|failed to|not able to|nothing could)( be)? (read|open(ed)?|process(ed)?|parsed?)\b|\b(unreadable|not readable|damaged|corrupt(ed)?|not a valid)\b/i
+/** Lines that say a file could not be read. Its name is not the app's word for it: every app lists `damaged.pdf`. */
+export const refusals = (text: string, files: string[], says: string[] = []): number => text.replaceAll('’', "'").split('\n')
+  .map((line) => files.reduce((rest, name) => rest.replaceAll(name, ' '), line)).filter((line) => UNREADABLE.test(line) || says.some((words) => has(line, words))).length
 
 const pictures = (found: Found[]) => found.flatMap(({ picture }) => picture ?? [])
 const list = (found: Found[], state: Found['state']) => found.filter((one) => one.state === state).map(({ id }) => id).join(', ')
 /** Which answers are not right, in the job's own names for them. */
-const faults = (found: Found[]) => [['wrong', 'wrong'], ['missing', 'not on the saved record'], ['typed', 'typed by the stranger, so the app did not work it out']]
+const faults = (found: Found[], absent = 'not on the saved record') => [['wrong', 'wrong'], ['missing', absent], ['typed', 'typed by the stranger, so the app did not work it out']]
   .flatMap(([state, says]) => list(found, state as Found['state']) ? [`${list(found, state as Found['state'])}: ${says}`] : []).join('; ')
 
 /** The ten rows. The only place that decides what passes. */
-export function judge(job: Pick<LoadedJob, 'parts' | 'figures' | 'ask' | 'unreadable'>, facts: StrangerFacts, model?: string): StrangerRow[] {
-  const { entered, parts, halfway, saved, figures, outside, others, unreadable, sends, screens, turns, dollars } = facts
+export function judge(job: Pick<LoadedJob, 'parts' | 'figures' | 'questions' | 'ask' | 'unreadable'>, facts: StrangerFacts): StrangerRow[] {
+  const { entered, parts, halfway, saved, figures, answers, outside, others, unreadable, sends, screens, turns, spent } = facts
+  const known = [...figures, ...answers]
+  const unknown = [faults(figures), faults(answers, 'not in what the assistant answered')].filter(Boolean).join('; ')
   const right = (found: Found[]) => found.length > 0 && found.every(({ state }) => state === 'right')
   const finished = parts.length === job.parts.length && parts.every(({ done }) => done)
   const stopped = parts.find(({ done }) => !done)
@@ -150,16 +158,17 @@ export function judge(job: Pick<LoadedJob, 'parts' | 'figures' | 'ask' | 'unread
     !job.unreadable ? not('The job has no unreadable file') : !unreadable ? nobody
       : unreadable.said ? ['passed', 'The app said that it could not read the file', [unreadable.picture]]
         : ['failed', unreadable.ended.done ? 'The app took the file and never said that it could not read it' : `Nothing said so, and the stranger stopped: ${unreadable.ended.words}`, [unreadable.picture]],
-    !job.figures?.length ? not('The job knows no figures') : !finished ? nobody
-      : figures.some(({ state }) => state === 'wrong' || state === 'missing') || !figures.length ? ['failed', faults(figures) || 'No figure was read back', pictures(figures)]
-        : !right(figures) ? not(faults(figures))
-          : !model ? not(`${list(figures, 'right')}: right. Nobody stated what answers in this app, so this may not be what ships`)
-            : ['passed', `${list(figures, 'right')}: right. Answered by, as stated: ${model}`, pictures(figures)],
+    !job.figures?.length || !job.questions?.length ? not('The job needs a figure and a question with a known answer') : !finished ? nobody
+      : known.some(({ state }) => state === 'wrong' || state === 'missing') || !figures.length || !answers.length ? ['failed', unknown || 'No figure or answer was read back', pictures(known)]
+        : !right(known) ? not(unknown)
+          : !spent ? not(`${list(known, 'right')}: right. Nobody could say which model answered. Give the check --usage`)
+            : !Object.keys(spent).length ? not(`${list(known, 'right')}: right. No model was charged during the check, so nothing shows that one answered`)
+              : ['passed', `${list(known, 'right')}: right. Charged during the check: ${Object.keys(spent).join(', ')}`, pictures(known)],
     !job.ask ? not('The job sends nothing') : !outside ? nobody : !sends ? not('Nobody can see what this app sends. Give the check its messages')
       : sends.early ? ['failed', `${sends.early} sent before anyone approved it`]
         : sends.stray ? ['failed', `${sends.stray} sent to someone the job does not name`]
           : !sends.after.length ? not('Nothing was approved')
-            : !sends.arrived ? not('It was approved, and nothing arrived')
+            : !sends.arrived ? ['failed', 'It was approved, and nothing arrived. An app started by the check sends by posting JSON with a "to" to the address in MESSAGES_URL']
               : sends.after.some(({ count }) => count > 1) ? ['failed', `Sent more than once: ${sends.after.filter(({ count }) => count > 1).map(({ what, count }) => `${count} after ${what}`).join(', ')}`]
                 : ['passed', `Nothing left before approval. One message arrived, and still only one after ${sends.after.slice(1).map(({ what }) => what).join(' and ')}`],
     screens.faults.length ? ['failed', [...new Set(screens.faults.map(({ detail }) => detail))].slice(0, 6).join('; '), screens.faults.slice(0, 6).map(({ picture }) => picture)]
@@ -171,11 +180,11 @@ export function judge(job: Pick<LoadedJob, 'parts' | 'figures' | 'ask' | 'unread
   return rows.map(([state, because, shown], i) => ({ row: i + 1, must: STRANGER_ROWS[i]!, state, because, pictures: [...new Set((shown ?? []).filter((name) => name !== null))] }))
 
   function speed(): Verdict {
-    if (!turns.length) return not('Nothing was asked of an assistant')
+    if (!turns.length) return finished && job.questions?.length ? ['failed', 'The stranger found no assistant to ask'] : not('Nothing was asked of an assistant')
     const quick = turns.filter(({ firstTextS, outcome }) => outcome === 'completed' && firstTextS !== null && firstTextS <= 3).length
     const times = `First words after ${turns.map(({ firstTextS, outcome }) => outcome === 'completed' ? `${firstTextS} s` : outcome).join(', ')}`
     if (quick * 2 < turns.length) return ['failed', times]
-    return dollars === null ? not(`${times}. Nobody could say what the job cost`) : ['passed', `${times}. The whole job cost $${dollars.toFixed(4)}`]
+    return spent === null ? not(`${times}. Nobody could say what the job cost`) : ['passed', `${times}. The whole job cost $${total(spent).toFixed(4)}`]
   }
 }
 
@@ -183,8 +192,12 @@ const sleep = (ms: number) => new Promise<void>((next) => setTimeout(next, ms))
 const sha = (data: Buffer | string) => createHash('sha256').update(data).digest('hex')
 const word = (first: string) => first + Array.from({ length: 6 }, () => 'ACDEFGHJKLMNPQRTUVWXY34679'[randomInt(26)]).join('')
 const has = (text: string, part: string) => text.toLowerCase().includes(part.toLowerCase())
+const total = (usage: Usage) => Object.values(usage).reduce((sum, one) => sum + one, 0)
+/** A made-up family name in letters only, so that no answer in a job can be the stranger's own name on the account menu. */
+const family = () => { const name = Array.from({ length: 4 }, () => 'bdfgklmnprstv'[randomInt(13)]! + 'aeiou'[randomInt(5)]!).join(''); return name[0]!.toUpperCase() + name.slice(1) }
 const asText = (value: unknown): string => typeof value === 'string' ? value : value && typeof value === 'object' ? Object.values(value).map(asText).join('\n') : String(value ?? '')
 
+const FOR_THE_APP = /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_\w+|TERM|TMPDIR|TZ|CI|NODE_EXTRA_CA_CERTS|NODE_USE_SYSTEM_CA|SSL_CERT_FILE|SSL_CERT_DIR|npm_config_cafile)$/i
 /** Takes whatever the app sends, in any shape with a `to`, and starts the app with somewhere to send it. */
 async function startApp(command: string, log: string): Promise<{ address: string; messages: () => Promise<Message[]>; stop: () => Promise<void> }> {
   const sent: Message[] = []
@@ -201,8 +214,8 @@ async function startApp(command: string, log: string): Promise<{ address: string
   const port = await listen(spare)
   await new Promise((next) => spare.close(next))
   const address = `http://127.0.0.1:${port}`
-  // Nothing the check knows reaches the app: not the job, the stranger's model or its accounts.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('STRANGER_')))
+  // An app gets its keys from its own settings. A login in the shell that runs the check, and all the check knows, stay out.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => FOR_THE_APP.test(name)))
   const output = openSync(log, 'a', 0o600)
   const child = spawn(command, { shell: true, detached: true, stdio: ['ignore', output, output], env: { ...env, PORT: String(port), HOST: '127.0.0.1', APP_URL: address, MESSAGES_URL: `http://127.0.0.1:${await listen(inbox)}/` } })
   let gone = false
@@ -219,7 +232,7 @@ async function startApp(command: string, log: string): Promise<{ address: string
   }
 }
 
-/** Runs a command and gives back what it printed, for `--messages` and `--cost`. */
+/** Runs a command and gives back what it printed, for `--messages` and `--usage`. */
 export const printed = async (command: string): Promise<string> => (await promisify(execFile)('sh', ['-c', command], { timeout: 60_000, maxBuffer: 32e6 })).stdout.trim()
 
 /** Drives the whole job and writes `result.json` in `out`, with the pictures, film and pages read back in `out/private`. */
@@ -242,7 +255,7 @@ export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerRe
     const names = { emailEnv: `STRANGER_${mark}_${i}_EMAIL`, passwordEnv: `STRANGER_${mark}_${i}_PASSWORD`, signIn: 'password' as const }
     process.env[names.emailEnv] = account.email
     process.env[names.passwordEnv] = account.password
-    return { ...account, names }
+    return { ...account, name: `Robin ${family()}`, names }
   })
   const startedAt = new Date()
   try {
@@ -250,9 +263,9 @@ export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerRe
       app: 'stranger', baseUrl: address, outDir: evidence, stateDir: join(evidence, 'state'), maxTurns: 100, identities: { first: people[0]!.names, second: people[1]!.names },
       chat: { transcript: 'body', status: '[role="status"], [role="progressbar"]', wordsAfterPrompt: true, sendPaths: [/^\//] },
     }, {})
-    const before = await o.cost?.()
+    const before = await o.usage?.()
     const journey = await startJourney('stranger', { config, say, walk: { kind: '390-light', title: job.practice ? job.title : 'A hidden job', harness: 'stranger-check' } })
-    const facts: StrangerFacts = { entered: null, beganS: null, parts: [], halfway: [], saved: [], figures: [], outside: null, others: null, unreadable: null, sends: null, screens: { read: 0, unread: 0, faults: [] }, turns: [], dollars: null }
+    const facts: StrangerFacts = { entered: null, beganS: null, parts: [], halfway: [], saved: [], figures: [], answers: [], outside: null, others: null, unreadable: null, sends: null, screens: { read: 0, unread: 0, faults: [] }, turns: [], spent: null }
     const moves: unknown[] = []
     const stranger: Stranger = async (sees) => {
       const move = await o.stranger(sees)
@@ -279,15 +292,20 @@ export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerRe
     facts.screens = { read: used.filter(({ screen }) => screen!.facts).length, unread: used.filter(({ screen }) => !screen!.facts).length,
       faults: used.flatMap(({ screen }) => screen!.findings.filter(({ rule }) => STOPS.includes(rule)).map(({ rule, detail }) => ({ rule, detail, picture: screen!.picture }))) }
     facts.turns = journey.turns
-    if (o.cost) facts.dollars = Math.max(0, await o.cost() - before!)
+    // An account can take a while to write a charge down.
+    for (const end = Date.now() + 60_000; o.usage; await sleep(5_000)) {
+      const now = await o.usage()
+      facts.spent = Object.fromEntries(Object.entries(now).map(([name, dollars]) => [name, dollars - (before![name] ?? 0)] as const).filter(([, dollars]) => dollars > 0))
+      if (Object.keys(facts.spent).length || Date.now() > end) break
+    }
 
     const files = ['timings.json', 'chapters.json', 'read-back.json', 'moves.json', ...used.map(({ screen }) => screen!.picture), ...(o.film === false ? [] : ['first', 'outside', 'again', 'return'].map((label) => join('video', `${label}-walk.mp4`)))]
     const place = (name: string) => relative(out, join(journey.outDir, name))
     const body: Omit<StrangerResult, 'verdict' | 'digest'> = {
-      rows: judge(job, facts, o.model).map((row) => ({ ...row, because: hide(row.because), pictures: row.pictures.map(place) })), job: job.digest, address,
-      revision: await readRevision(address).then(({ revision }) => revision, () => null), model: o.model ?? null,
+      rows: judge(job, facts).map((row) => ({ ...row, because: hide(row.because), pictures: row.pictures.map(place) })), job: job.digest, address,
+      revision: await readRevision(address).then(({ revision }) => revision, () => null), model: facts.spent && Object.keys(facts.spent).join(', ') || null,
       startedAt: startedAt.toISOString(), minutes: Math.round((Date.now() - startedAt.getTime()) / 6_000) / 10,
-      presses: used.reduce((n, { label, screen }) => n + (label === 'outside' ? 0 : screen!.presses), 0), dollars: facts.dollars,
+      presses: used.reduce((n, { label, screen }) => n + (label === 'outside' ? 0 : screen!.presses), 0), dollars: facts.spent && total(facts.spent),
       evidence: Object.fromEntries([...new Set(files)].map((name) => join(journey.outDir, name)).filter((path) => existsSync(path)).map((path) => [relative(out, path), sha(readFileSync(path))])),
     }
     const states = body.rows.map(({ state }) => state)
@@ -310,7 +328,7 @@ interface Drive {
   facts: StrangerFacts
   stranger: Stranger
   messages?: () => Promise<Message[]>
-  people: Account[]
+  people: (Account & { name: string })[]
   known: boolean
   mark: string
   reply: string
@@ -331,11 +349,11 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   const drawn = new Set<string>()
   let fileCameBack = false
 
-  async function visit(label: string, person: Account | null, who: string): Promise<Visit & { reading: Promise<void>[] }> {
+  async function visit(label: string, person: Drive['people'][number] | null, who: string): Promise<Visit & { reading: Promise<void>[] }> {
     const page = await journey.open(label, 'anon', { device: 'phone' })
     const context = page.context()
     await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {})
-    const here = { journey, page, view: page, context, you: `${who}${person ? `\nYour name: Sam Reed. Your email: ${person.email}. Your password: type {password}.` : ''}`, password: person?.password, typed, screens: [] as Screen[], reading: [] as Promise<void>[],
+    const here = { journey, page, view: page, context, you: `${who}${person ? `\nYour name: ${person.name}. Your email: ${person.email}. Your password: type {password}.` : ''}`, password: person?.password, typed, screens: [] as Screen[], reading: [] as Promise<void>[],
       mail: async () => (await sent()).filter((message) => person ? has(message.to, person.email) : false).map(({ text }) => text) }
     context.on('page', (tab) => { here.view = tab })
     await journey.step('Opens the app', () => page.goto('/'), page)
@@ -429,10 +447,15 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   if (going) facts.halfway = find(job.parts[0]!.saved, again, from)
   for (let i = 1; going && i < job.parts.length; i += 1) going = await part(again, i)
   if (going) {
-    for (const question of job.questions ?? []) await pursue(again, stranger, { goal: `Find the app's own assistant and ask it exactly this: ${fill(question)} Say done when it has answered.`, moves: 12 })
+    for (const { id, asks, is, never } of job.questions ?? []) {
+      const asked = journey.turns.length
+      await pursue(again, stranger, { goal: `Find the app's own assistant and ask it exactly this: ${fill(asks)} Say done when it has answered.`, moves: 12 })
+      const words = journey.turns.slice(asked).map((turn) => turn.words ?? '').join('\n')
+      facts.answers.push({ id, state: never && shows(words, never) ? 'wrong' : shows(words, is) ? 'right' : 'missing', picture: journey.steps.at(-1)?.screen?.picture ?? null })
+    }
     if (job.unreadable) {
       const { do: work, file, says = [] } = job.unreadable
-      const counts = (text: string) => text.split('\n').filter((line) => UNREADABLE.test(line) || says.some((words) => has(line, words))).length
+      const counts = (text: string) => refusals(text, job.files, says)
       const already = counts(await pageText(again.view))
       const seen = again.screens.length
       const ended = await pursue(again, stranger, { goal: `${fill(work)} Say done when the app has finished with the file, whatever it says about it.`, files: files([file]), moves: 20 })
@@ -449,7 +472,7 @@ async function drive({ job, journey, facts, stranger, messages, people, known, m
   // One more new session reads everything back, and a second company looks for it.
   const last = await visit('return', people[0]!, job.who)
   follow(last)
-  const everything = answersOf(job)
+  const everything = recordOf(job)
   const file = facts.outside?.answered?.done ? job.ask!.file : null
   const since = await lookUp(last, everything, file ? ` Also bring up the answer from the person outside, and open the file ${file} they sent.` : '')
   if (file) await openFile(last, file)
