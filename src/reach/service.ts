@@ -416,7 +416,7 @@ export function createReach(options: ReachOptions) {
         if (words.some((item) => !shown.includes(item.id))) return decline('changed', 'They wrote something you have not seen here. Read it before approving.')
         if ((await readableBy(by, asked, words)).length < words.length) return decline('blocked', 'They wrote about a record that is not yours. Someone who can file there has to read it first.')
         const next = { state: 'approved' as const, approval: { contentHash, by, ...policy && { policy }, at }, filer: by, reason: null, retryAt: at }
-        return { next: request.change ? { change: { ...request.change, ...next } } : next, held: words.map((item) => item.id), received: words.map((item) => ({ ...item, state: 'dismissed', by, reason: 'Read before the next message was approved.' })),
+        return { next: request.change ? { change: { ...request.change, ...next } } : next, held: words.map((item) => item.id), received: words.map((item) => ({ ...item, requestId: item.requestId ?? request.id, state: 'dismissed', by, reason: 'Read before the next message was approved.' })),
           steps: [...words.map(() => ({ type: 'dismissed' as const, by, reason: 'read' })), { type: 'approved', by, ...policy && { reason: 'policy' } }] }
       })
       if (!approved && !again) return no ?? missing()
@@ -525,13 +525,13 @@ export function createReach(options: ReachOptions) {
     },
 
     /**
-     * A person files something that was held, onto any ask of the request, even one that has ended: then what is filed is
-     * handed over again. `text` is what their words mean, for a choice they did not answer by name. `ref.id` is the item's.
+     * A person files something that was held, or already settled as read, onto any ask of the request, even one that has
+     * ended: then what is filed is handed over again. A stop it asked for stays. `text` is what their words mean, for a choice they did not answer by name. `ref.id` is the item's.
      */
     async file({ workspaceId, id }: ReachRef, by: string, { requestId, ...said }: { requestId?: string; askId?: string; text?: string } = {}): Promise<ReachResult<ReachRequest>> {
       const item = await store.item(workspaceId, id), request = item && await find({ workspaceId, id: requestId ?? item.requestId ?? '' }), choice = said.askId ? said : { ...item?.suggests, ...said }
       if (!item || !request) return missing()
-      if (item.state !== 'held') return refuse('closed', item.state === 'filed' ? 'This is already filed.' : 'This was dismissed.')
+      if (item.state === 'filed') return refuse('closed', 'This is already filed.')
       if (!request.approval || request.state === 'draft') return refuse('closed', 'Nobody was asked for this yet.')
       const text = choice.text ?? item.text, fits = (ask: ReachAsk) => item.file ? ask.kind === 'file' : answerTo(ask, text ?? '') !== undefined
       const ask = choice.askId ? request.asks.find((one) => one.id === choice.askId && (item.file || one.kind !== 'choice' || fits(one))) : askFor(request.asks, fits, item.askId ?? undefined) ?? askFor(openAsks(request), fits)
@@ -541,9 +541,9 @@ export function createReach(options: ReachOptions) {
       if (file?.scan === 'blocked' || file?.scan === 'unavailable') return refuse('blocked', file.scan === 'blocked' ? 'A safety check blocked this file. Ask for another copy.' : 'The safety check could not run. Try again later.')
       const { reason: _, ...rest } = item, row: ReachReceived = { ...rest, requestId: request.id, askId: ask.id, state: 'filed', by, ...file ? { file } : { text: ask.kind === 'choice' ? answerTo(ask, text!) : text, ...(item.whole ?? item.text) !== text && { whole: item.whole ?? item.text } } }
       const saved = await change(request.id, async (now) => {
-        if ((await store.item(workspaceId, id))?.state !== 'held') return null
+        if (((await store.item(workspaceId, id))?.state ?? 'filed') === 'filed') return null
         const given = gave(now, [ask.id], [], clock())
-        return { ...given, held: [id], received: [row], steps: [{ type: 'filed', by }, ...given.steps ?? []] }
+        return { ...given, unfiled: id, received: [row], steps: [{ type: 'filed', by }, ...given.steps ?? []] }
       })
       return saved ? ok(saved) : refuse('closed', 'This was settled a moment ago.')
     },

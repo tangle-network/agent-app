@@ -119,7 +119,7 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
   )
 
   // What holds up the next message comes with it, also when it is about another request.
-  const unread = current.unread ?? [], open = isOpen(current), held = [...new Map([...received.filter((item) => item.state === 'held'), ...unread].map((item) => [item.id, item])).values()], came = received.filter((item) => item.state === 'filed')
+  const unread = current.unread ?? [], open = isOpen(current), held = [...new Map([...received.filter((item) => item.state === 'held'), ...unread].map((item) => [item.id, item])).values()], came = received.filter((item) => item.state === 'filed'), settled = received.filter((item) => item.state === 'dismissed')
   const mustSay = unread.some((item) => item.mayStop), approving = draft?.state === 'draft' && !blocked && !mustSay
   const stuck = request.state === 'answered' && request.retryAt === null, unsure = request.messages.filter((message) => message.state === 'uncertain')
   // Someone can be asked again after the end, for whatever is still missing.
@@ -128,6 +128,35 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
   const canChange = canWrite && !about.template && !about.remind?.template && about.channel !== 'call'
   const editing = edit?.of === request.id ? edit : null
   const link = url?.of === request.id ? url.url : null
+
+  /** One thing that waits, or was settled as read, with what filing it can mean. */
+  const look = (item: ReachReceived) => {
+    // Words about another record are read here and filed there.
+    const targets = item.file?.scan === 'blocked' || item.requestId && item.requestId !== request.id ? [] : answersFor(request, item), apart = asButtons(targets)
+    const file = (target: ReachTarget, label: string, main: boolean) => button(`file:${item.id}:${target.text ?? ''}`, label, { do: 'file', id: request.id, item: item.id, askId: target.askId, ...target.text !== undefined && { text: target.text } }, main ? 'default' : 'outline')
+    return (
+      <div key={item.id} className="grid gap-3 rounded-lg border border-border p-3">
+        <Answer item={item} request={request} href={fileHref?.(item)} />
+        {item.reason && <p className={`text-sm text-muted-foreground ${WRAP}`}>{item.reason}</p>}
+        {canWrite && (
+          <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-end">
+            {!apart && (
+              <div className="grid min-w-0 gap-1.5 sm:flex-1">
+                <Label htmlFor={`${id}-${item.id}`}>What it answers</Label>
+                <Select value={picked[item.id] ?? '0'} onValueChange={(value) => setPicked((all) => ({ ...all, [item.id]: value }))}>
+                  <SelectTrigger id={`${id}-${item.id}`} className="w-full min-w-0"><SelectValue /></SelectTrigger>
+                  <SelectContent>{targets.map((target, index) => <SelectItem key={index} value={String(index)}>{target.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            )}
+            {(apart ? targets : [targets[Number(picked[item.id] ?? 0)]!]).map((target, _, all) => <span key={target.text ?? ''} className="grid">{file(target, apart && target.text !== undefined ? `File “${target.text}”` : 'File it', all.length === 1)}</span>)}
+            {item.state === 'held' && button(`dismiss:${item.id}`, 'Not an answer', { do: 'dismiss', id: request.id, item: item.id })}
+            {item.state === 'held' && item.text !== undefined && button(`stop:${item.id}`, 'They want no more messages', { do: 'dismiss', id: request.id, item: item.id, stop: true })}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <section aria-label={`Request to ${request.person.name}`} className={cn('grid min-w-0 gap-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5', className)}>
@@ -172,33 +201,7 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
       {held.length > 0 && (
         <div className="grid gap-3">
           <h4 className="text-sm font-medium text-muted-foreground">{unread.length ? 'They wrote this since' : 'Waits for you'}</h4>
-          {held.map((item) => {
-            // Words about another record are read here and filed there.
-            const targets = item.file?.scan === 'blocked' || item.requestId && item.requestId !== request.id ? [] : answersFor(request, item), apart = asButtons(targets)
-            const file = (target: ReachTarget, label: string, main: boolean) => button(`file:${item.id}:${target.text ?? ''}`, label, { do: 'file', id: request.id, item: item.id, askId: target.askId, ...target.text !== undefined && { text: target.text } }, main ? 'default' : 'outline')
-            return (
-              <div key={item.id} className="grid gap-3 rounded-lg border border-border p-3">
-                <Answer item={item} request={request} href={fileHref?.(item)} />
-                {item.reason && <p className={`text-sm text-muted-foreground ${WRAP}`}>{item.reason}</p>}
-                {canWrite && (
-                  <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-end">
-                    {!apart && (
-                      <div className="grid min-w-0 gap-1.5 sm:flex-1">
-                        <Label htmlFor={`${id}-${item.id}`}>What it answers</Label>
-                        <Select value={picked[item.id] ?? '0'} onValueChange={(value) => setPicked((all) => ({ ...all, [item.id]: value }))}>
-                          <SelectTrigger id={`${id}-${item.id}`} className="w-full min-w-0"><SelectValue /></SelectTrigger>
-                          <SelectContent>{targets.map((target, index) => <SelectItem key={index} value={String(index)}>{target.label}</SelectItem>)}</SelectContent>
-                        </Select>
-                      </div>
-                    )}
-                    {(apart ? targets : [targets[Number(picked[item.id] ?? 0)]!]).map((target, _, all) => <span key={target.text ?? ''} className="grid">{file(target, apart && target.text !== undefined ? `File “${target.text}”` : 'File it', all.length === 1)}</span>)}
-                    {button(`dismiss:${item.id}`, 'Not an answer', { do: 'dismiss', id: request.id, item: item.id })}
-                    {item.text !== undefined && button(`stop:${item.id}`, 'They want no more messages', { do: 'dismiss', id: request.id, item: item.id, stop: true })}
-                  </div>
-                )}
-              </div>
-            )
-          })}
+          {held.map(look)}
           {canWrite && unread.length > 0 && <p className="text-sm text-muted-foreground">{mustSay ? 'Nothing goes to them until you have said whether they want no more messages.' : draft?.state === 'draft' ? 'If this answers a question, file it first. Approving the message below settles the rest.' : 'The approved message goes once this is settled.'}</p>}
         </div>
       )}
@@ -216,6 +219,13 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
           )}
         </div>
       )}
+      {settled.length > 0 && (
+        <details>
+          <summary className="min-h-8 cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">Already read ({settled.length})</summary>
+          <div className="mt-2 grid gap-3">{settled.map(look)}</div>
+        </details>
+      )}
+
       {!draft && !editing && (
         <details className="group">
           <summary className="min-h-8 cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground">What was asked</summary>

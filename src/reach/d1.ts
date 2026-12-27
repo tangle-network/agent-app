@@ -58,8 +58,9 @@ export interface ReachPending {
 }
 /** What a write rests on, beside the request being as it was read. When any of it is no longer true, nothing is saved. */
 export interface ReachRests {
-  /** Received items that are still held. */
+  /** Received items that are still held, and one that nobody has filed. */
   held?: string[]
+  unfiled?: string
   /** For a send: the last thing its address said, and that nothing held stops it. */
   send?: { heard: number; pause: number }
 }
@@ -102,12 +103,13 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
 
   return {
     /** Saves a request with its events, what came back and its notices, or nothing. Only one open request holds a person's place for a record. */
-    async commit({ next, expected, events, received = [], notices = [], held, send }: ReachWrite): Promise<boolean> {
+    async commit({ next, expected, events, received = [], notices = [], held, unfiled, send }: ReachWrite): Promise<boolean> {
       const writeId = crypto.randomUUID(), { id, workspaceId, state } = next, here = key({ channel: next.channel, address: addressOf(next) })
       const place = !hasEnded(next) || next.change && next.change.state !== 'failed' ? onlyKey(next) : null, mine = 'EXISTS (SELECT 1 FROM reach_request WHERE id = ? AND write_id = ?)', own: [string, string] = [id, writeId]
       const tests: [string, ...Value[]][] = [
         ...place ? [['NOT EXISTS (SELECT 1 FROM reach_request o WHERE o.only_key = ? AND o.id <> ?)', place, id] as [string, ...Value[]]] : [],
         ...held ? [[`(SELECT COUNT(*) FROM reach_received WHERE state = 'held' AND id IN (SELECT value FROM json_each(?))) = ?`, JSON.stringify(held), held.length] as [string, ...Value[]]] : [],
+        ...unfiled ? [[`EXISTS (SELECT 1 FROM reach_received WHERE id = ? AND state <> 'filed')`, unfiled] as [string, ...Value[]]] : [],
         ...send ? [['COALESCE((SELECT MAX(seq) FROM reach_consent WHERE workspace_id = ? AND channel = ? AND address = ?), 0) = ?', workspaceId, here.channel, here.address, send.heard] as [string, ...Value[]],
           [`${PAUSE} < ?`, id, workspaceId, here.channel, here.address, send.pause] as [string, ...Value[]]] : [],
       ]
