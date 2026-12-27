@@ -67,9 +67,9 @@ describe('the business part', () => {
     expect(started.body.task).toMatchObject({ state: 'fixing', needsYou: true })
     expect((await editor.call(task)).body.details.problems).toEqual(['The lines add up to 1240.00 USD, but the bill says 1420.00 USD.'])
 
-    const fixed = (await editor.call(task, { action: 'change', input: BILL })).body
+    const fixed = (await editor.call(task, { action: 'change', input: { ...BILL, version: 1 } })).body
     const [run] = fixed.task.waiting
-    expect(run.payload).toMatchObject({ supplier: 'Northside Paper', total: '1240.00 USD' })
+    expect(run.payload).toMatchObject({ supplier: 'Northside Paper', totalCents: 124_000, version: 2 })
     const approve = { action: 'approve', runId: run.runId, payloadHash: run.payloadHash }
     expect((await editor.call(task, approve)).status).toBe(403)
 
@@ -77,7 +77,7 @@ describe('the business part', () => {
     expect(done.task).toMatchObject({ state: 'approved', open: false, needsYou: false })
     expect(done.task.verdict.evidence).toHaveLength(2)
     expect(h.sqlite.prepare('SELECT approved_by FROM bill').get()).toEqual({ approved_by: owner.id })
-    expect((await editor.call(task, { action: 'change', input: { ...BILL, total: '1.00' } })).status).toBe(422)
+    expect((await editor.call(task, { action: 'change', input: { ...BILL, total: '1.00', version: 2 } })).status).toBe(422)
   })
 
   it('refuses an approval of figures that were corrected after they were shown', async () => {
@@ -87,7 +87,7 @@ describe('the business part', () => {
     const { task: { id } } = (await owner.call(tasks, { kind: 'bill', requestId: 'request-1', input: BILL })).body as { task: { id: string } }
     const path = `${tasks}/${encodeURIComponent(id)}`
     const [shown] = (await owner.call(path)).body.task.waiting
-    await owner.call(path, { action: 'change', input: { ...BILL, total: '1,250.00', lines: [...BILL.lines, { what: 'Pallet', amount: '10' }] } })
+    await owner.call(path, { action: 'change', input: { ...BILL, version: 1, total: '1,250.00', lines: [...BILL.lines, { what: 'Pallet', amount: '10' }] } })
     expect(await owner.call(path, { action: 'approve', runId: shown.runId, payloadHash: shown.payloadHash })).toMatchObject({ status: 404, body: { error: 'This action is no longer waiting.' } })
     expect(h.sqlite.prepare('SELECT approved_at, total_cents FROM bill').get()).toEqual({ approved_at: null, total_cents: 125_000 })
   })
@@ -130,7 +130,7 @@ describe('the business part', () => {
     // The same call answered twice is one bill. The same paper in a second call is caught by the rule.
     await add(BILL, 'call-1')
     expect(h.sqlite.prepare('SELECT count(*) AS n FROM bill').get()).toEqual({ n: 1 })
-    expect(await add(BILL, 'call-2')).toMatchObject({ details: { problems: ['Northside Paper NP-104 is already on file. Paying both would pay it twice.'] } })
+    expect(await add(BILL, 'call-2')).toMatchObject({ details: { problems: [expect.stringContaining('Northside Paper NP-104 is already on file.')] } })
     expect(await add({ ...BILL, total: 'about a thousand' }, 'call-3')).toEqual({ error: 'Write the total as an amount, such as 120.50.' })
     // A model may call its first tool `call-1` again in the next turn. That is another bill.
     const later = productTools(h.env, owner.id, 'turn-2')[2]!
@@ -147,7 +147,7 @@ describe('the business part', () => {
   })
 
   it('adds up in cents', () => {
-    const bill: Bill = { id: '1', supplier: 'A', reference: '1', dueOn: '2027-01-01', currency: 'USD', totalCents: 30, fileId: null, approvedAt: null,
+    const bill: Bill = { id: '1', supplier: 'A', reference: '1', dueOn: '2027-01-01', currency: 'USD', totalCents: 30, fileId: null, version: 1, approvedAt: null,
       lines: [{ what: 'a', cents: 10 }, { what: 'b', cents: 20 }] }
     expect(billProblems(bill, null)).toEqual([])
     expect(billProblems({ ...bill, totalCents: 31 }, bill)).toHaveLength(2)

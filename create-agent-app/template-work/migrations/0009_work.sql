@@ -101,6 +101,8 @@ CREATE TABLE bill (
   lines TEXT NOT NULL,
   total_cents INTEGER NOT NULL,
   file_id TEXT REFERENCES company_file(id),
+  -- Raised by every saved correction. An approval names the version it was for.
+  version INTEGER NOT NULL DEFAULT 1,
   approved_at INTEGER,
   approved_by TEXT
 );

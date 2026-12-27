@@ -13,23 +13,33 @@ export function localD1() {
   for (const name of readdirSync(MIGRATIONS).filter((file) => /^\d+.*\.sql$/.test(file)).sort()) {
     sqlite.exec(readFileSync(join(MIGRATIONS, name), 'utf8'))
   }
+  // What another person does at one exact moment: `act` runs once, right before the first statement that matches.
+  const waiting: { sql: RegExp; act: () => unknown }[] = []
+  const before = (sql: RegExp, act: () => unknown) => void waiting.push({ sql, act })
+  const reach = async (sql: string) => {
+    const at = waiting.findIndex((item) => item.sql.test(sql))
+    if (at >= 0) await waiting.splice(at, 1)[0]!.act()
+  }
   const statement = (sql: string, values: unknown[] = []) => {
     const run = () => ({ success: true, meta: { changes: sqlite.prepare(sql).run(...values).changes } })
     return {
-      run_: run,
+      sql, run_: run,
       bind: (...next: unknown[]) => statement(sql, next),
-      all: async () => ({ results: sqlite.prepare(sql).all(...values), success: true, meta: {} }),
-      first: async () => sqlite.prepare(sql).get(...values) ?? null,
+      all: async () => { await reach(sql); return { results: sqlite.prepare(sql).all(...values), success: true, meta: {} } },
+      first: async () => { await reach(sql); return sqlite.prepare(sql).get(...values) ?? null },
       raw: async () => sqlite.prepare(sql).raw().all(...values),
-      run: async () => run(),
+      run: async () => { await reach(sql); return run() },
     }
   }
   const d1 = {
     prepare: (sql: string) => statement(sql),
     // One transaction, as in D1: a failing statement undoes the whole batch.
-    batch: async (statements: ReturnType<typeof statement>[]) => sqlite.transaction(() => statements.map((item) => item.run_()))(),
+    batch: async (statements: ReturnType<typeof statement>[]) => {
+      for (const { sql } of statements) await reach(sql)
+      return sqlite.transaction(() => statements.map((item) => item.run_()))()
+    },
   }
-  return { sqlite, d1: d1 as unknown as D1Database }
+  return { sqlite, before, d1: d1 as unknown as D1Database }
 }
 
 export function localBucket(): R2Bucket {
