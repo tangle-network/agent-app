@@ -1,12 +1,13 @@
 /**
  * The stranger: someone who has never seen the app and has only a goal, the screen and a few files. Something outside
- * chooses each move (a model, a person or a command) and this drives it through the recorder. What the stranger says
- * about the work is never evidence. `stranger-check.ts` reads the app for that.
+ * chooses each move (a model, a person or a command) and this drives it through the recorder. That the stranger calls
+ * the work done is never evidence. For evidence they read out what kept screens say in answer to named questions, twice,
+ * without being told what is right, and `stranger-check.ts` compares it.
  */
 import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
 import { createInterface } from 'node:readline'
-import type { BrowserContext, Locator, Page } from 'playwright'
+import type { BrowserContext, ElementHandle, Locator, Page } from 'playwright'
 import { oneLine, type Journey } from './journey.js'
 
 export interface StrangerSees {
@@ -22,7 +23,12 @@ export interface StrangerSees {
   /** What has reached this person's own address. */
   mail: string[]
   movesLeft: number
+  /** Questions to read out the answers to. Then `screen` holds one or more kept screens, and nothing can be pressed. */
+  asks?: string[]
 }
+
+/** What was read out: the value itself, and the words on the screen it stands in. */
+export interface Reading { answer: string; words: string }
 
 export type StrangerMove =
   | { press: string }
@@ -37,10 +43,13 @@ export type StrangerMove =
   | { back: true }
   | { done: string }
   | { stuck: string }
+  /** One for each of `asks`, in order. Null when the screens do not say. */
+  | { read: (Reading | null)[] }
 
 export type Stranger = (sees: StrangerSees) => Promise<StrangerMove>
 
-export interface Screen { text: string; address: string; picture: string | null }
+/** `text` is every word on it, and `seen` how a screen reader gives it. */
+export interface Screen { text: string; seen: string; address: string; picture: string | null }
 
 /** One person in one browser session. */
 export interface Visit {
@@ -65,11 +74,23 @@ Answer with one JSON object and nothing else, one of:
 Names such as e12 are in [ref=...] on the screen. Where a password is asked for, type {password}.
 Do only what the goal says. Use its words and names exactly. Reading a file can take 3 minutes: wait as long as the screen says that the app is working. Say done only when the screen shows it, and stuck when you see no way on.`
 
+const READS = `You read out screens of a web app to someone who cannot see them. You get one or more screens and numbered questions.
+Answer with one JSON object and nothing else: {"read":[...]}, with one entry for each question, in their order. An entry is
+{"answer":"only the value, as it is written there","words":"the words on the screen that say it, with the label beside it"}, or null when the screens do not say.
+Read out what is there. Never work out, correct or guess anything. The words beside a value say what it is: when they say something else than the question, it is not the answer, even if you would expect it to be.
+For a question marked (yes or no), "answer" is "yes" or "no", and "words" are the words on the screen that show it.
+When the screens say two different things about one question, put both in "answer" with " / " between them.`
+
 const KINDS = ['press', 'type', 'choose', 'attach', 'say', 'open', 'wait', 'back', 'done', 'stuck'] as const
 
 /** One move from an answer, or an error that says what was wrong with it. */
-function readMove(answer: string): StrangerMove {
+function readMove(answer: string, asks?: string[]): StrangerMove {
   const move = JSON.parse(answer.slice(answer.indexOf('{'), answer.lastIndexOf('}') + 1)) as Record<string, unknown>
+  if (asks) {
+    const read = move.read as Record<string, unknown>[] | undefined
+    if (!Array.isArray(read) || read.length !== asks.length) throw new Error(`"read" needs ${asks.length} entries, one for each question`)
+    return { read: read.map((one) => one && one.answer !== null && one.answer !== undefined && String(one.answer).trim() ? { answer: String(one.answer), words: String(one.words ?? '') } : null) }
+  }
   const kind = move.say ? 'say' : KINDS.find((name) => name in move)
   const second = ({ type: ['into'], choose: ['from'], attach: ['to'], say: ['into', 'press'] } as Record<string, string[]>)[kind ?? ''] ?? []
   const right = kind === 'wait' ? Number.isFinite(move.wait) : kind === 'back' ? move.back === true : typeof move[kind ?? ''] === 'string'
@@ -85,30 +106,35 @@ export function commandStranger(command: string): Stranger & { close(): void } {
     child.stdin.write(JSON.stringify(sees) + '\n')
     const { value, done } = await lines.next()
     if (done) throw new Error('the stranger ended before the work did')
-    return readMove(String(value))
+    return readMove(String(value), sees.asks)
   }
   return Object.assign(next, { close: () => { child.kill() } })
 }
 
-/** A model behind any address that speaks chat completions. */
+/** A model behind any address that speaks chat completions. A busy or broken answer is asked for again, because it says nothing about the app. */
 export function modelStranger(o: { url: string; key?: string; model: string }): Stranger {
+  const ask = async (messages: { role: string; content: string }[]): Promise<string> => {
+    const response = await fetch(`${o.url.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST', signal: AbortSignal.timeout(180_000),
+      headers: { 'content-type': 'application/json', ...(o.key ? { authorization: `Bearer ${o.key}` } : {}) },
+      body: JSON.stringify({ model: o.model, messages, stream: false }),
+    })
+    if (!response.ok) throw new Error(`the stranger's model answered ${response.status}`)
+    const { choices, error } = (await response.json()) as { choices?: { message?: { content?: string } }[]; error?: { message?: string } }
+    if (error) throw new Error(`the stranger's model failed: ${error.message}`)
+    return choices?.[0]?.message?.content ?? ''
+  }
   return async (sees) => {
-    const messages = [{ role: 'system', content: RULES }, { role: 'user', content: JSON.stringify({ ...sees, screen: undefined }) + `\n\nThe screen:\n${sees.screen}` }]
+    const { asks, screen, ...rest } = sees
+    const messages = [{ role: 'system', content: asks ? READS : RULES }, { role: 'user', content: `${asks ? asks.map((one, i) => `${i + 1}. ${one}`).join('\n') : JSON.stringify(rest)}\n\nThe screen:\n${screen}` }]
     for (let tries = 1; ; tries += 1) {
-      const response = await fetch(`${o.url.replace(/\/$/, '')}/chat/completions`, {
-        method: 'POST', signal: AbortSignal.timeout(180_000),
-        headers: { 'content-type': 'application/json', ...(o.key ? { authorization: `Bearer ${o.key}` } : {}) },
-        body: JSON.stringify({ model: o.model, messages, stream: false }),
-      })
-      if (!response.ok) throw new Error(`the stranger's model answered ${response.status}`)
-      const { choices, error } = (await response.json()) as { choices?: { message?: { content?: string } }[]; error?: { message?: string } }
-      if (error) throw new Error(`the stranger's model failed: ${error.message}`)
-      const answer = choices?.[0]?.message?.content ?? ''
+      const answer = await ask(messages).catch(async (error: Error) => { if (tries === 3) throw error; await new Promise((next) => setTimeout(next, tries * 10_000)); return null })
+      if (answer === null) continue
       try {
-        return readMove(answer)
+        return readMove(answer, asks)
       } catch (error) {
-        if (tries === 3) throw new Error('the stranger\'s model gave no usable move three times')
-        messages.push({ role: 'assistant', content: answer || '(nothing)' }, { role: 'user', content: `${(error as Error).message}. Answer with one JSON object from the list.` })
+        if (tries === 3) throw new Error('the stranger\'s model gave no usable answer three times')
+        messages.push({ role: 'assistant', content: answer || '(nothing)' }, { role: 'user', content: `${(error as Error).message}. Answer with one JSON object as you were told.` })
       }
     }
   }
@@ -121,7 +147,7 @@ export async function pageText(page: Page): Promise<string> {
   return (await Promise.all(page.frames().map((frame) => frame.evaluate(read).catch(() => '')))).join('\n')
 }
 
-const nameOf = (target: Locator) => target.evaluate((el) => {
+const nameOf = (target: Locator | ElementHandle<Element>) => (target as Locator).evaluate((el) => {
   const field = el as HTMLInputElement
   return (el.getAttribute('aria-label') || field.labels?.[0]?.textContent || el.textContent || field.placeholder || el.tagName).trim()
 }).then((name) => oneLine(name, 60))
@@ -135,14 +161,20 @@ async function attach(visit: Visit, target: Locator, path: string): Promise<void
   await chooser.setFiles(path)
 }
 
+export interface Press {
+  at: number
+  /** Presses the same thing again, if it is still there and still says the same. */
+  again: () => Promise<void>
+}
+
 export interface Goal {
   goal: string
   /** Where each file is, by name. */
   files?: Record<string, string>
   /** Only looks: nothing may be attached or said. */
   looking?: boolean
-  /** Presses every button twice at once. */
-  twice?: boolean
+  /** Told of each press, just before it is made. */
+  pressing?: (press: Press) => void
   moves?: number
 }
 
@@ -152,23 +184,33 @@ const read = <T>(work: () => Promise<T>): Promise<T> => work().catch(async () =>
 /** How long a person waits for a file to be read, as long as the screen says that the app is working on it. */
 export const READING_MS = 180_000
 
-/** The screen as the stranger gets it. The browser's own account of one spells out a password field. */
-async function sees(visit: Visit, goal: string, movesLeft: number, did: string[] = [], files: string[] = []): Promise<StrangerSees> {
-  const blank = (text: string) => visit.password ? text.replaceAll(visit.password, '{password}') : text
+/** Keeps the screen as it is now. The browser's own account of one spells out a password field. */
+export async function look(visit: Visit): Promise<Screen> {
   if (visit.view.isClosed()) visit.view = visit.page
-  visit.screens.push({ text: await pageText(visit.view), address: visit.view.url(), picture: visit.journey.steps.at(-1)?.screen?.picture ?? null })
-  return {
-    you: visit.you, goal, address: new URL(visit.view.url()).pathname, did: did.map(blank), files, mail: (await visit.mail()).map(blank), movesLeft,
-    screen: blank(await read(() => visit.view.locator('body').ariaSnapshot({ mode: 'ai' }))).slice(0, 40_000),
-  }
+  const seen = await read(() => visit.view.locator('body').ariaSnapshot({ mode: 'ai' }))
+  const screen = { text: await pageText(visit.view), seen: blank(visit, seen).slice(0, 40_000), address: visit.view.url(), picture: visit.journey.steps.at(-1)?.screen?.picture ?? null }
+  visit.screens.push(screen)
+  return screen
 }
+const blank = (visit: Visit, text: string) => visit.password ? text.replaceAll(visit.password, '{password}') : text
 
-/** One question about what is on the screen, for the few things no word list can settle. Null when the answer is neither. */
-export async function yesOrNo(visit: Visit, stranger: Stranger, question: string): Promise<{ yes: boolean | null; words: string }> {
-  const move = await stranger(await sees(visit, `Answer one question about this screen, and touch nothing. ${question} For yes, give {"done":"the words that say it"}. For no, give {"stuck":"no"}.`, 1))
-  return 'done' in move ? { yes: true, words: move.done } : { yes: 'stuck' in move ? false : null, words: '' }
+/**
+ * Reads out the answers to `asks` from kept screens. `times` readers each start from nothing, every second one with the
+ * questions in the opposite order, so that two agree because the screen says it and not because the first one did.
+ */
+export async function readOut(stranger: Stranger, screens: Screen[], asks: string[], times = 2): Promise<(Reading | null)[][]> {
+  const screen = screens.map(({ seen, text }, i) => `Screen ${i + 1} of ${screens.length}\n${(seen || text).replace(/ \[(ref|cursor)=[^\]]*\]/g, '')}`).join('\n\n')
+  return Promise.all(Array.from({ length: times }, async (_, i) => {
+    const turn = <T>(list: T[]) => i % 2 ? [...list].reverse() : list
+    const move = await stranger({ you: '', goal: 'Read out what the screens say.', address: '', did: [], files: [], mail: [], movesLeft: 1, screen, asks: turn(asks) })
+    return 'read' in move ? turn(move.read) : asks.map(() => null)
+  }))
 }
-export const stillReading = async (visit: Visit, stranger: Stranger): Promise<boolean> => (await yesOrNo(visit, stranger, 'Does it say that the app is still working on a file?')).yes === true
+/** Decides only how long to wait, so once is enough. */
+export const stillReading = async (visit: Visit, stranger: Stranger): Promise<boolean> => {
+  const [[reading] = []] = await readOut(stranger, [await look(visit)], ['Is the app still working on a file? (yes or no)'], 1)
+  return /^yes/i.test(reading?.answer ?? '')
+}
 
 /** Lets the stranger work until they say it is done or that they are stuck. */
 export async function pursue(visit: Visit, stranger: Stranger, o: Goal): Promise<{ done: boolean; words: string }> {
@@ -178,7 +220,9 @@ export async function pursue(visit: Visit, stranger: Stranger, o: Goal): Promise
   let [acted, added] = [Date.now(), false]
   const tab = () => visit.view === page ? undefined : visit.view
   for (let left = o.moves ?? 30; left > 0;) {
-    const move = await stranger(await sees(visit, o.goal, left, did, Object.keys(o.files ?? {})))
+    const { seen, address } = await look(visit)
+    const move = await stranger({ you: visit.you, goal: o.goal, screen: seen, address: new URL(address).pathname, did: did.map((line) => blank(visit, line)), files: Object.keys(o.files ?? {}), mail: (await visit.mail()).map((text) => blank(visit, text)), movesLeft: left })
+    if ('read' in move) throw new Error('the stranger read out a screen where a move was asked for')
     const waits = Date.now() - acted < READING_MS
     if ('done' in move) return { done: true, words: move.done }
     if ('stuck' in move) {
@@ -203,7 +247,11 @@ export async function pursue(visit: Visit, stranger: Stranger, o: Goal): Promise
         visit.typed.push(move.say)
         await journey.sendInThread(page, move.say, { input: at(move.into), send: at(move.press), caption: 'Sends it', timeoutMs: 5 * 60_000 })
       }]
-      if ('press' in move) return [`Presses “${name}”`, () => journey.click(at(move.press), { twice: o.twice })]
+      if ('press' in move) return [`Presses “${name}”`, async () => {
+        const target = at(move.press), handle = o.pressing && await target.elementHandle()
+        if (handle) o.pressing!({ at: Date.now(), again: async () => { if (await nameOf(handle) === name && await handle.isEnabled()) await handle.click({ timeout: 500 }) } })
+        await journey.click(target)
+      }]
       if ('type' in move) return [`Fills in “${name}”`, async () => {
         const target = at(move.into)
         if (!move.type.includes('{password}')) visit.typed.push(move.type)

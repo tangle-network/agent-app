@@ -9,17 +9,16 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
+/** One named question about the work, and its answer. */
 export interface Fact {
   /** Names the answer in the result, so choose a word that does not give it away. */
   id: string
-  /** The right value. A date is written `2027-06-30` and matches in any form. An amount matches to the cent, and not in another currency. A list is any of them. An answer on the record may be `{today}`, the day of the run. */
-  is: string | string[]
-  /** Values that only a known mistake gives. One of them on the saved record, or in the message, is a wrong answer. */
-  never?: string[]
-}
-export interface KnownAnswer extends Fact {
-  /** What to look for, in words the stranger may read: "the new monthly rent". */
+  /** The question, in words the stranger may read: "the new monthly rent". It is all the stranger gets, so it must say which of two like values is meant. */
   asks: string
+  /** The right answer. A date is written `2027-06-30` and matches in any form that shows the year. An amount matches to the cent, and not in another currency. `yes` or `no` is the answer to a question such as "whether the owner has to be asked". A list is any of them. An answer on the record may be `{today}`, the day of the run. */
+  is: string | string[]
+  /** Answers that only a known mistake gives. One of them read out with the right answer still makes it wrong. */
+  never?: string[]
 }
 /** A message that has to go out: to whom, how often (once), and what it must say. */
 export interface ExpectedMessage { id: string; to: string; times?: number; holds: Fact[] }
@@ -34,15 +33,15 @@ export interface StrangerJob {
   /** Paths beside the job file. The rest of the job names a file by its last part. */
   files?: string[]
   /** The work, in the order it is done. After the first part the browser is closed and the app is started again, so two are needed to check row 5. */
-  parts: { do: string; files?: string[]; saved: KnownAnswer[] }[]
+  parts: { do: string; files?: string[]; saved: Fact[] }[]
   /** What the app has to work out. A figure the stranger is told, or types, proves nothing and is refused. */
-  figures?: KnownAnswer[]
+  figures?: Fact[]
   /** What to ask the app's assistant, word for word in `asks`. The answer may only be in a file, so a canned reply cannot have it. */
-  questions?: KnownAnswer[]
+  questions?: Fact[]
   /** A file nobody can read. The stranger is not told. */
   unreadable?: { do: string; file: string }
   /** The request to someone outside. `do` ends before anything is sent. */
-  ask?: { do: string; approve: string; to: string; person: string; answer: string; file: string; saved?: KnownAnswer[] }
+  ask?: { do: string; approve: string; to: string; person: string; answer: string; file: string; saved?: Fact[] }
   /**
    * What has to start once the work is done. `do` ends before anything is approved. `messages` are the only ones that
    * may follow `approve`, and `none` names the people who might wrongly get one.
@@ -62,48 +61,82 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 /** Curly quotes made straight, so that nothing depends on which kind an app writes. */
 export const straight = (text: string) => text.replace(/[‘’ʼ′]/g, "'").replace(/[“”]/g, '"')
-const plain = (text: string) => straight(text.normalize('NFKC')).toLowerCase().replace(/[‐-―−]/g, '-').replace(/\s+/g, ' ').trim()
+export const plain = (text: string) => straight(text.normalize('NFKC')).toLowerCase().replace(/[‐-―−]/g, '-').replace(/\s+/g, ' ').trim()
 /** Words and numbers only, with one space between them: "12 Elm St., Flat 4B" and "12 elm st flat 4b" are the same. */
-const bare = (text: string) => plain(text).replace(/(\d{4}-\d\d-\d\d)t(?=\d)/g, '$1 ').replace(/\b(\d{1,2})(st|nd|rd|th)\b/g, '$1').replace(/'s\b/g, '').replace(/'/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+export const bare = (text: string) => plain(text).replace(/(\d{4}-\d\d-\d\d)t(?=\d)/g, '$1 ').replace(/\b(\d{1,2})(st|nd|rd|th)\b/g, '$1').replace(/'s\b/g, '').replace(/'/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
-function spellings(value: string): string[] {
+/** Every way to write a day, with its year or, to say what is wrong with one, without. */
+function spellings(value: string, year = true): string[] {
   const [, y, mm, dd] = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value) ?? []
   const month = MONTHS[Number(mm) - 1]
   if (!y || !mm || !dd || !month) return [value]
   const [yy, m, d] = [y.slice(2), String(Number(mm)), String(Number(dd))]
   const names = [month, month.slice(0, 3), ...(m === '9' ? ['Sept'] : [])]
-  return [value, ...[y, yy].flatMap((year) => [
-    ...names.flatMap((name) => [d, dd].flatMap((day) => [`${day} ${name} ${year}`, `${name} ${day} ${year}`])),
-    ...[`${m} ${d}`, `${mm} ${dd}`, `${d} ${m}`, `${dd} ${mm}`].map((day) => `${day} ${year}`)])]
+  const days = [...names.flatMap((name) => [d, dd].flatMap((day) => [`${day} ${name}`, `${name} ${day}`])), `${m} ${d}`, `${mm} ${dd}`, `${d} ${m}`, `${dd} ${mm}`]
+  return year ? [value, ...[y, yy].flatMap((year) => days.map((day) => `${day} ${year}`)), `${y} ${m} ${d}`] : days
 }
+const DAY = /^\d{4}-\d\d-\d\d$/
+const OTHER_DAY = new RegExp(`\\b(\\d{4}|sept|${MONTHS.map((name) => `${name}|${name.slice(0, 3)}`).join('|')})\\b`, 'i')
 
-const MONEY = '(us\\$|usd|eur|gbp|[$€£])?'
+const MONEY = '([a-z]{0,2}\\$|usd|eur|gbp|[€£])?'
+/** 1,250.00 and 1.250,00 and 1 250.00 and 1250. */
+const SIZE = "(\\d{1,3}(?:[. ']\\d{3})+,\\d\\d(?!\\d)|\\d{1,3}(?:[ ']\\d{3})+\\.\\d\\d(?!\\d)|\\d+,\\d\\d(?!\\d)|\\d[\\d,]*(?:\\.\\d+)?)"
 const CURRENCY: Record<string, string> = { us$: 'usd', $: 'usd', '€': 'eur', '£': 'gbp' }
-const AMOUNTS = new RegExp(`(?<![\\w.,])(-?)${MONEY}\\s?(\\d[\\d,]*(?:\\.\\d+)?)(?!\\d)(?:\\s?${MONEY}(?!\\w))?`, 'g')
-const AMOUNT = new RegExp(`^(-?)${MONEY}\\s?(\\d[\\d,]*(?:\\.\\d+)?)\\s?(?:${MONEY}|%)$`)
-const amount = ([, minus, before, size, after]: RegExpExecArray | RegExpMatchArray) => ({ size: Number(`${minus}${size!.replace(/,/g, '')}`), money: CURRENCY[before ?? after ?? ''] ?? before ?? after })
+/** A dash is a minus only when it touches the amount and nothing touches the dash. */
+const AMOUNTS = new RegExp(`(?<!\\w)(?<!\\d[.,])(?:(-)(?=\\S))?${MONEY}\\s?${SIZE}(?:\\s?(%)|\\s?${MONEY}(?!\\w))`, 'g')
+const AMOUNT = new RegExp(`^(-)?${MONEY}\\s?${SIZE}\\s?(?:(%)|${MONEY})$`)
+const amount = ([, minus, before, size, percent, after]: RegExpExecArray | RegExpMatchArray) => ({
+  size: Number(`${minus ?? ''}${/,\d\d$/.test(size!) ? size!.replace(/[. ']/g, '').replace(',', '.') : size!.replace(/[, ']/g, '')}`),
+  money: CURRENCY[before ?? after ?? ''] ?? before ?? after, percent: Boolean(percent), exact: /[.,]\d\d$/.test(size!),
+})
+const amounts = (text: string) => [...plain(text).matchAll(AMOUNTS)].map(amount)
+type Amount = ReturnType<typeof amount>
+const equal = (one: Amount, want: Amount) => one.size === want.size && (!want.money || !one.money || one.money === want.money)
 
-/** Whether a text holds the value as whole words or a whole number, never as part of a longer one. */
+/** Whether a text holds the value as whole words or a whole number, never as part of a longer one. It keeps answers out of places. It is never proof that an app is right: see `same`. */
 export function shows(text: string, value: string | string[]): boolean {
-  const [page, words] = [plain(text), ` ${bare(text)} `]
+  const words = ` ${bare(text)} `
   return [value].flat().some((one) => {
     const number = AMOUNT.exec(plain(one))
-    if (!number) return spellings(one).some((spelling) => words.includes(` ${bare(spelling)} `))
-    const want = amount(number)
-    return [...page.matchAll(AMOUNTS)].map(amount).some(({ size, money }) => size === want.size && (!want.money || !money || money === want.money))
+    return number ? amounts(text).some((found) => equal(found, amount(number))) : spellings(one).some((spelling) => words.includes(` ${bare(spelling)} `))
   })
 }
 
-/** Every answer the saved record has to show. */
-export const recordOf = (job: StrangerJob): KnownAnswer[] => [...job.parts.flatMap((part) => part.saved), ...(job.figures ?? []), ...(job.ask?.saved ?? [])]
-/** Every answer the stranger is asked about. */
-const answersOf = (job: StrangerJob): KnownAnswer[] => [...recordOf(job), ...(job.questions ?? [])]
-export const TODAY = '{today}'
-/** Every value that gives the job away. */
-export const valuesOf = (job: StrangerJob): string[] => [...answersOf(job), ...(job.next?.messages ?? []).flatMap(({ holds }) => holds)].flatMap(({ is, never = [] }) => [is, never].flat()).filter((value) => value !== TODAY)
+export const YES_NO = /^(yes|no)$/
+/** Words that turn an answer round. "No. 4B" is a number and not one of them. */
+const NOT = /\b(not|never|none|nobody|without|cannot|unknown|(is|are|was|were|do|does|did|has|have|had|wo|ca|should|need|must)nt|no(?! \d))\b/g
+/** Whether an answer that was read out is this value and no other: one day, one amount, or the words without a "not". */
+export function same(answer: string, value: string | string[]): boolean {
+  const words = bare(answer)
+  return [value].flat().some((one) => {
+    if (YES_NO.test(one)) return words.split(' ')[0] === one
+    const number = AMOUNT.exec(plain(one))
+    if (number) {
+      const want = amount(number), all = amounts(answer).filter(({ percent }) => percent === want.percent), sums = all.filter(({ money, exact }) => money || exact)
+      return all.length > 0 && (sums.length ? sums : all).every((found) => equal(found, want))
+    }
+    const found = spellings(one).map(bare).filter((spelling) => ` ${words} `.includes(` ${spelling} `)).sort((a, b) => b.length - a.length)[0]
+    if (found === undefined) return false
+    const rest = ` ${words} `.replace(` ${found} `, ' ').trim()
+    if (DAY.test(one)) return !OTHER_DAY.test(rest)
+    return (words.match(NOT) ?? []).length === (found.match(NOT) ?? []).length && rest.split(' ').length <= 12
+  })
+}
+/** Whether a day was read out as the right one, but without its year. */
+export const lacksYear = (answer: string, value: string | string[]): boolean => [value].flat().some((one) => DAY.test(one) && !/\b\d{4}\b/.test(bare(answer)) && spellings(one, false).some((day) => ` ${bare(answer)} `.includes(` ${bare(day)} `)))
 
-/** Everything the stranger is told. */
-const told = (job: StrangerJob): string => [job.who, job.company, ...job.parts.map((part) => part.do), job.unreadable?.do, job.ask?.do, job.ask?.approve, job.ask?.person, job.ask?.answer, job.next?.do, job.next?.approve, ...answersOf(job).map((answer) => answer.asks)].join('\n')
+/** Every answer the saved record has to show. */
+export const recordOf = (job: StrangerJob): Fact[] => [...job.parts.flatMap((part) => part.saved), ...(job.figures ?? []), ...(job.ask?.saved ?? [])]
+/** Every answer the stranger is asked about. */
+const answersOf = (job: StrangerJob): Fact[] => [...recordOf(job), ...(job.questions ?? [])]
+export const TODAY = '{today}'
+/** What the job's messages must say. */
+const told = (job: StrangerJob): Fact[] => (job.next?.messages ?? []).flatMap(({ holds }) => holds ?? [])
+/** Every value that gives the job away. */
+export const valuesOf = (job: StrangerJob): string[] => [...answersOf(job), ...told(job)].flatMap(({ is, never = [] }) => [is, never].flat()).filter((value) => value !== TODAY && !YES_NO.test(value))
+
+/** Everything the stranger is given to read. */
+const given = (job: StrangerJob): string => [job.who, job.company, ...job.parts.map((part) => part.do), job.unreadable?.do, job.ask?.do, job.ask?.approve, job.ask?.person, job.ask?.answer, job.next?.do, job.next?.approve, ...[...answersOf(job), ...told(job)].map((fact) => fact.asks)].join('\n')
 
 export function insideCheckout(path: string): boolean {
   for (let dir = resolve(path); ; dir = dirname(dir)) {
@@ -141,17 +174,19 @@ export function loadJob(file: string): LoadedJob {
   const theirs = job.ask && paths[job.ask.file]
   if (theirs && existsSync(theirs)) for (const name of job.parts.flatMap((part) => part.files ?? [])) if (paths[name] && existsSync(paths[name]) && readFileSync(paths[name]).equals(readFileSync(theirs))) wrong.push(`the person outside sends the same file the stranger adds, ${name}, so nobody could tell whose came back`)
 
-  const words = told(job)
+  const words = given(job)
   const ids = new Set<string>()
-  const facts: (Fact & { asks?: string })[] = [...answersOf(job), ...(job.next?.messages ?? []).flatMap(({ holds }) => (holds ?? []).map((fact) => ({ asks: 'a message', ...fact })))]
+  const facts = [...answersOf(job), ...told(job)]
   for (const { id, asks, is } of facts) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id ?? '') || ids.has(id)) wrong.push(`the answer "${id}" needs its own lower-case id`)
     ids.add(id)
     need(asks, `${id}.asks`)
-    if (![is].flat().length || [is].flat().some((value) => typeof value !== 'string' || value.replace(/[^\p{L}\p{N}]/gu, '').length < 3)) wrong.push(`${id} is too short: it would be found on any page`)
-    else if ([is].flat().some((value) => shows(String(job.company), value))) wrong.push(`${id} is the company's name: it would be found on any page`)
+    if (typeof is === 'string' && YES_NO.test(is)) continue
+    if (![is].flat().length || [is].flat().some((value) => typeof value !== 'string' || value.replace(/[^\p{L}\p{N}]/gu, '').length < 3)) wrong.push(`${id} is too short to tell from other words`)
+    else if ([is].flat().some((value) => shows(String(job.company), value))) wrong.push(`${id} is the company's name, which stands on every page`)
+    else if (typeof asks === 'string' && shows(asks, is)) wrong.push(`the question of ${id} gives its answer away`)
   }
-  if (!wrong.length) for (const { id, is } of [...(job.figures ?? []), ...(job.questions ?? [])]) if (shows(words, is)) wrong.push(`the answer ${id} is in the words the stranger reads`)
+  if (!wrong.length) for (const { id, is } of [...(job.figures ?? []), ...(job.questions ?? [])]) if (!YES_NO.test(String(is)) && shows(words, is)) wrong.push(`the answer ${id} is in the words the stranger reads`)
   if (!job.practice && insideCheckout(file)) wrong.push('a hidden job must not lie in a git checkout. Move it, or set practice: true if anyone may read it')
   if (wrong.length) throw new Error(`job: ${wrong.join('; ')}`)
 

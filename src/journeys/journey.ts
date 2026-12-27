@@ -366,8 +366,8 @@ export class Journey {
     return sleep(ms)
   }
 
-  /** Move the visible pointer there, pause, click, pause. `twice` presses again at once, as an impatient person does. In a walk, a press that changes nothing is a fault. */
-  async click(target: Locator, opts: { pauseAfter?: number; twice?: boolean } = {}): Promise<void> {
+  /** Move the visible pointer there, pause, click, pause. In a walk, a press that changes nothing is a fault. */
+  async click(target: Locator, opts: { pauseAfter?: number } = {}): Promise<void> {
     const walk = this.opts.walk
     if (walk) await this.inSight(target)
     // A page that draws itself again takes the element away for a moment. The click below waits for the new one.
@@ -375,7 +375,7 @@ export class Journey {
     const box = await target.boundingBox()
     if (box) await target.page().mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 14 })
     const sign = walk ? await watchPress(target) : await sleep(250)
-    await target.click(opts.twice ? { clickCount: 2 } : {})
+    await target.click()
     this.lastPress = Date.now()
     this.pressed = sign ? sign.name : ''
     const mine = this.presses += 1
