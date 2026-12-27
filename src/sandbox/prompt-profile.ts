@@ -179,7 +179,7 @@ const BOX_MODEL_KEY_ENV = 'OPENCODE_MODEL_API_KEY'
  * names no key fails from its second turn on (SESSION_CREDENTIAL_NOT_RETAINED). A keyless OpenCode turn names the
  * box's own create-time key by reference; the box's egress proxy supplies the value. */
 function isolatedModelKey(model: ResolvedModel, harness: string): ResolvedModel {
-  if (harness !== 'opencode' || model.apiKey || model.apiKeyEnv || model.mode === 'cli') return model
+  if (harness !== 'opencode' || model.apiKey || model.apiKeyEnv || model.cliAuth || model.mode === 'cli') return model
   return { ...model, apiKeyEnv: BOX_MODEL_KEY_ENV }
 }
 
