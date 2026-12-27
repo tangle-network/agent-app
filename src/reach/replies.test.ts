@@ -157,7 +157,7 @@ describe('an answer', () => {
     expect(await t.reach.held('ws_a')).toHaveLength(0)
   })
 
-  it.each([['Married to the sea', status.label], ['Single file please', status.label], ['Married 😂', status.label], ['Single and married', status.label], ['Rent is late', 'Do you own or rent?'], ['Both, own and rent', 'Do you own or rent?'], ['Elm St is closed', 'Where do you live?']])('that names what was offered but says something else is held: %s', async (words, label) => {
+  it.each([['Married to the sea', status.label], ['Single file please', status.label], ['Married 😂', status.label], ['Single and married', status.label], ['Rent is late', 'Do you own or rent?'], ['Both, own and rent', 'Do you own or rent?'], ['Hasta mañana', '¿Mañana o tarde?'], ['Elm St is closed', 'Where do you live?']])('that names what was offered but says something else is held: %s', async (words, label) => {
     expect((await reply(words, { asks: [{ ...status, label }] })).received).toMatchObject([{ text: words, state: 'held' }])
   })
 

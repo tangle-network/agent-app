@@ -21,7 +21,7 @@ const MAY_STOP = new RegExp('\\b(s+t+o+p+\\w*|\\w*su[bs]\\w?cri\\w*|unsub\\w*|op
 /** All that may stand beside a date, a number or the thing named without changing what it says. One word more, and a person looks. */
 const HARMLESS = new RegExp('^(\\d+(st|nd|rd|th|k|am|pm)?|(i|im|we|are|am|is|its|it|the|a|an|in|on|of|since|from|to|and|about|around|approx|approximately|exactly|usd|dollars?|bucks'
   + '|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?|(mon|tues|wednes|thurs|fri|satur|sun)day'
-  + '|soy|estoy|somos|es|son|el|la|en|de|del|desde|hasta|al|y|unos|como|dolares|pesos|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre))$')
+  + '|soy|estoy|somos|es|son|el|la|en|de|del|desde|al|y|unos|como|dolares|pesos|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre))$')
 const STREET = /^\d+\w?( \S+){1,3} (st|street|ave|avenue|rd|road|blvd|boulevard|ln|lane|dr|drive|ct|court|pl|place|way|hwy|highway)( (apt|unit|suite|ste|no) \w{1,4})?$/
 /** All it says is that something is here, or thanks. */
 const BESIDE = /^((ok|okay|thanks|thank you|gracias|hi|hello|hola|here|attached|see|is|are|it|they|this|you go|the|my|a|for|file|files|photo|photos|picture|copy|document|aqui|esta|estan|va|van|adjunto|el|la|los|las|mi|foto|fotos|archivo|documento)( |$))+$/

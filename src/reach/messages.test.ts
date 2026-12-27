@@ -177,10 +177,10 @@ describe('a change to a request that is out', () => {
     await t.agree()
     const request = await t.send({ channel: 'sms', asks: [status] })
     expect(await t.reach.revise(request, { asks: [{ ...status, label: 'Were you married all year?' }] }, 'u_ana')).toMatchObject({ succeeded: false, code: 'invalid', error: expect.stringContaining('own id') })
-    await t.change(request, { asks: [{ id: 'all_year', kind: 'text', label: 'Were you married all year?' }] })
+    await t.change(request, { asks: [{ id: 'all_year', kind: 'text', label: 'All of last year, single or married?' }] })
     // It could answer either, so nobody guesses. A quote settles it.
     expect((await t.reach.receive(text(PHONE, 'Married', { at: t.time.now }))).outcome).toBe('held')
-    expect((await t.reach.receive(text(PHONE, 'From June 2019', { at: t.time.now, quotedId: 't_2' }))).outcome).toBe('filed')
+    expect((await t.reach.receive(text(PHONE, 'Married', { at: t.time.now, quotedId: 't_2' }))).outcome).toBe('filed')
   })
 })
 
