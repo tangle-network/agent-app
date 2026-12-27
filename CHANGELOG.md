@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.259
+
+- Say which lessons an app inherits a check for, and fix the preview steps (#1908)
+
+## 4.0.258
+
+- Accept agent-eval 4 and agent-runtime 17 as peers (#1878)
+
 ## 4.0.257
 
 - Write down what the construction app taught every agent app (#1905)

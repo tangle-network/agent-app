@@ -2,7 +2,7 @@
 
 Every agent app built on agent-app inherits this.
 Part I is the principles, in priority order: the compressed learnings of how not to break, how not to be slow, and how to pick the decision that is fastest, best and most reliable the first time. Part II is the incidents that taught each one and the check that enforces it.
-Before you build or change an app, read Part I whole; it is short on purpose. Then check the Part II rows that touch your change, and rely on the enforcing checks instead of copying their fixes.
+Before you build or change an app, read Part I whole; it is short on purpose. Then check the Part II rows that touch your change. Rely on a check only if it runs in your app: `agent-app-signoff` and the launch kit do. A row whose check lives in another app's repository is a reminder; write that test for your record before you rely on it.
 
 The stance throughout is the one that worked here: configure the maintained primitive rather than write a new one; load lazily; one owner per value; measure what the person feels; and prove every core verb live, as a stranger, on every release. Each principle names the incident that bought it; Part II has the evidence.
 
@@ -171,7 +171,8 @@ The target is at most 150 lines of lane code per app.
 
 ### People outside the app
 
-From the construction app. Test files named here are in its repository under `src/production/`. New work gets most of these from [`/reach`](reach.md), whose own tests cover them.
+From the construction app. In this table and the next four, a test file or `scripts/` name runs only in that app's private repository, so those rows are reminders in yours.
+The shared parts already hold some of them: [`/reach`](reach.md) holds most of this table for asking a person and filing what comes back, `/tasks` refuses an approval of content that changed and asks a person when a send's result is unknown, `/object-store` hands out links that are signed and expire, `/documents` reports a scan as a scan, and `/voice` writes the summary after a call.
 
 | Lesson | Taught by | Enforced by |
 | --- | --- | --- |
