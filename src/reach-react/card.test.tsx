@@ -36,7 +36,9 @@ describe('ReachCard', () => {
     press('Change the words')
     fireEvent.change(screen.getByLabelText('The message'), { target: { value: 'Other words. {link}' } })
     press('Save the draft')
-    await waitFor(() => expect(card.text()).toContain('Other words.'))
+    // The form closes once it is saved, and only then can it be approved.
+    await screen.findByRole('button', { name: 'Approve and send' })
+    expect(card.text()).toContain('Other words.')
     expect(t.mail).toHaveLength(0)
     press('Approve and send')
     await waitFor(() => expect(JSON.stringify(t.mail)).toContain('Other words.'))
@@ -97,7 +99,9 @@ describe('ReachCard', () => {
     expect(t.mail).toHaveLength(1)
     press('Approve and send')
     await waitFor(() => expect(t.mail).toHaveLength(2))
-    await waitFor(() => expect(card.text()).not.toContain('It is complicated'))
+    // Settled words stay to be read or filed, and hold nothing up.
+    await waitFor(() => expect(card.text()).toContain('Already read (2)'))
+    expect(card.text()).not.toContain('They wrote this since')
   })
 
   it('files words that were already settled as read', async () => {
@@ -157,7 +161,8 @@ describe('ReachCard', () => {
     const field = await screen.findByLabelText<HTMLInputElement>('The private link for Dana Ruiz')
     expect((await t.visit(field.value)).status).toBe(200)
     press('Stop asking')
-    expect((await t.state(request)).state).toBe('sent')
+    // The visit opened it. One press stops nothing yet.
+    expect((await t.state(request)).state).toBe('opened')
     const dialog = await screen.findByRole('alertdialog')
     fireEvent.click([...dialog.querySelectorAll('button')].find((button) => button.textContent === 'Stop asking')!)
     await waitFor(async () => expect((await t.state(request)).state).toBe('cancelled'))

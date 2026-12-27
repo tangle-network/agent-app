@@ -32,14 +32,14 @@ function bucket() {
 }
 
 export function app(options: Partial<ReachOptions> = {}) {
-  const { d1, sqlite } = sqliteD1(REACH_D1_SCHEMA_SQL), { files, objects } = bucket()
+  const store = sqliteD1(REACH_D1_SCHEMA_SQL), { files, objects } = bucket()
   const mail: Parameters<ReachMailClient['send']>[] = [], texts: ReachMessage[] = [], notices: ReachNotice[] = [], events: ReachEvent[] = []
   const answers: { request: ReachRequest; received: ReachReceived[]; filer: string }[] = [], members = new Set(['u_ana', 'u_ben'])
   const time = { now: NOON }
   const outcome = { next: (_message: ReachMessage): ReachOutcome => ({ state: 'sent', providerId: `t_${texts.length}`, costMicros: 7_900 }) }
   const phone = { send: async (message: ReachMessage) => { texts.push(message); return outcome.next(message) } }
   const every: ReachOptions = {
-    db: d1, objects, linkUrl: (token) => `${origin}/r/${token}`, now: () => time.now,
+    db: store.d1, objects, linkUrl: (token) => `${origin}/r/${token}`, now: () => time.now,
     senders: {
       email: createEmailSender({ from: 'Harbor Tax <ask@app.example>', product: { name: 'Books Agent', url: origin }, replyDomain: 'in.app.example',
         client: { send: async (...sent) => { mail.push(sent); return { id: `m_${mail.length}` } } } }),
@@ -51,8 +51,8 @@ export function app(options: Partial<ReachOptions> = {}) {
   const reach = createReach(every)
   const page = createReachPage({ reach, name: 'Books Agent' })
   const visit = (url: string, init?: RequestInit) => page(new Request(url, init), new URL(url).pathname.split('/').at(-1)!)
-  return {
-    reach, options: every, d1, sqlite, files, mail, texts, notices, events, answers, members, time, outcome, visit,
+  const kit = {
+    reach, options: every, files, mail, texts, notices, events, answers, members, time, outcome, visit,
     async ask(input: Partial<NewReach> = {}) {
       const drafted = await reach.draft({ ...ask, ...input }, 'u_ana')
       if (!drafted.succeeded) throw new Error(drafted.error)
@@ -90,6 +90,7 @@ export function app(options: Partial<ReachOptions> = {}) {
       return { status: response.status, html: await response.text() }
     },
   }
+  return Object.assign(store, kit)
 }
 export const text = (from: string, words: string, more: Partial<InboundReach> = {}): InboundReach =>
   ({ externalId: crypto.randomUUID(), workspaceId: 'ws_a', channel: 'sms', from, at: NOON + HOUR, text: words, ...more })

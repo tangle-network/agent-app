@@ -71,7 +71,6 @@ export type ReachBefore = { at: number; id: string }
 type Value = string | number | null
 /** What held replies from an address, or about a request, stop meanwhile: 1 its reminders, 2 everything. */
 const PAUSING = `state = 'held' AND id IN (SELECT about FROM reach_address WHERE workspace_id = ? AND channel = 'request' AND address = ? UNION ALL SELECT about FROM reach_address WHERE workspace_id = ? AND channel = ? AND address = ?)`, PAUSE = `COALESCE((SELECT MAX(pause) FROM reach_received WHERE ${PAUSING}), 0)`
-export type ReachStore = ReturnType<typeof createD1ReachStore>
 
 /**
  * The seven tables in {@link REACH_D1_SCHEMA_SQL}. Every `record` goes through the vault but an event's, which holds ids and
