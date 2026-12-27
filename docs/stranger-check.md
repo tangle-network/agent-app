@@ -84,6 +84,7 @@ It exits 0 when all ten passed, 1 when a row failed, 3 when nothing failed but a
 | `figures` | What the app must work out. The check refuses a job that tells the stranger a figure, and does not count one the stranger typed. |
 | `questions` | What the stranger asks the app's assistant, word for word, and the answer it must give. The check refuses a question whose answer is in the words of the job, so the answer can only come from a file added in this run. |
 | `unreadable` | A file nobody can read. Its name never counts as the app saying so. Add `says` for other words that do. |
+| `ask.file` | What the person outside sends. It must differ from every file in `parts`, because the check knows it by its bytes. |
 | `parts` | The browser is closed after the first part, so row 5 needs at least two. |
 
 **A job is hidden unless it says `"practice": true`.**

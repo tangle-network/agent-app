@@ -83,11 +83,12 @@ describe('the job file', () => {
     return join(dir, 'job.json')
   }
 
-  it('refuses a figure the stranger is told, a hidden job in a checkout, and an answer any page would show', () => {
+  it('refuses an answer the stranger is told, a file two people send, a hidden job in a checkout, and an answer any page would show', () => {
     expect(() => loadJob(change('told', (text) => text.replace('raise the rent by 3 percent', 'raise the rent by 3 percent, to 1,524.40')))).toThrow('the answer new-rent is in the words the stranger reads')
     expect(() => loadJob(change('asked', (text) => text.replace('When does the lease on this flat end?', 'Does the lease end on 30 June 2027?')))).toThrow('the answer lease-ends is in the words')
     expect(() => loadJob(change('company', (text) => text.replace('"is": "Dana Ortiz"', '"is": "Elm Street"')))).toThrow('tenant is the company\'s name')
     expect(() => loadJob(change('short', (text) => text.replace('"18292.80"', '"18"')))).toThrow('new-year is too short')
+    expect(() => loadJob(change('same', (text) => text.replace('"file": "signed-lease.pdf"', '"file": "rent-roll.csv"')))).toThrow('so nobody could tell whose came back')
     const hidden = change('hidden', (text) => text.replace('"practice": true,', ''))
     expect(loadJob(hidden).digest).toHaveLength(64)
     writeFileSync(join(root, 'hidden', '.git'), '')

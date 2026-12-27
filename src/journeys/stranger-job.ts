@@ -111,6 +111,10 @@ export function loadJob(file: string): LoadedJob {
   for (const [name, path] of Object.entries(paths)) if (!existsSync(path)) wrong.push(`the file ${name} is not there`)
   for (const name of [...job.parts.flatMap((part) => part.files ?? []), job.ask?.file, job.unreadable?.file]) if (name && !paths[name]) wrong.push(`${name} is not in files`)
 
+  // The check knows the outside person's file by its bytes, so nobody else may add the same one.
+  const theirs = job.ask && paths[job.ask.file]
+  if (theirs && existsSync(theirs)) for (const name of job.parts.flatMap((part) => part.files ?? [])) if (paths[name] && existsSync(paths[name]) && readFileSync(paths[name]).equals(readFileSync(theirs))) wrong.push(`the person outside sends the same file the stranger adds, ${name}, so nobody could tell whose came back`)
+
   const words = told(job)
   const ids = new Set<string>()
   for (const { id, asks, is } of answersOf(job)) {
