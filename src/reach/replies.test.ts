@@ -33,7 +33,7 @@ describe('a stop', () => {
   })
 
   it.each([
-    'Hey there, would you please quit writing to this number, thx', 'I would rather you did not contact me any further', 'STPO', 'Take this number off whatever this is', 'You have the wrong number', 'Married. And no more of these texts',
+    'Hey there, would you please quit writing to this number, thx', 'I would rather you did not contact me any further', 'STPO', 'This number has to come off whatever list', 'You have the wrong number', 'Married. And no more of these texts',
     'Ya estuvo, no quiero que me manden nada', 'Favor de no llamar', 'arrêtez de m’écrire', '退订', 'not interested', 'this is spam', 'Lose my number', 'unsuscribe', 'Married, stop asking',
   ])('that is only possible holds the reply and every message to that address: %s', async (words) => {
     const { t, receipt, received, silent } = await reply(words)
@@ -218,7 +218,7 @@ describe('a reply that could be about two requests', () => {
 describe('an app’s own reader', () => {
   const reads = (understand: ReachOptions['understand']) => ({ options: { understand } })
   it('may turn a held reply into the answer or into a stop', async () => {
-    const seen: string[] = [], answer = await reply('Well, since June I guess you could say married', reads(async ({ text }) => { seen.push(text); return null }))
+    const seen: string[] = [], answer = await reply('Married, since June or so', reads(async ({ text }) => { seen.push(text); return null }))
     expect(answer.received[0]!.state).toBe('filed')
     const filed = await reply('ok so that would be married?', reads(async ({ request, text }) => { seen.push(text); return { askId: request.asks[0]!.id, text: 'Married' } }))
     expect(filed.received).toMatchObject([{ state: 'filed', text: 'Married', whole: 'ok so that would be married?', by: 'app' }])

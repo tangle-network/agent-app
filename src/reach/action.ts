@@ -2,8 +2,8 @@ import type { ReachAction } from './types'
 
 /** What each button must send, and with `?` what it may. */
 const FIELDS: Record<ReachAction['do'], Record<string, 'string' | 'boolean'>> = {
-  approve: { contentHash: 'string' }, change: { 'words?': 'string', 'remind?': 'string', 'channel?': 'string' }, link: {}, close: {}, accept: {}, take_over: {},
-  settle: { key: 'string', arrived: 'boolean' }, file: { item: 'string', 'askId?': 'string', 'text?': 'string' }, dismiss: { item: 'string' },
+  approve: { contentHash: 'string' }, change: { 'words?': 'string', 'remind?': 'string', 'channel?': 'string' }, link: {}, close: {}, accept: {}, take_over: {}, drop: {},
+  settle: { key: 'string', arrived: 'boolean' }, file: { item: 'string', 'askId?': 'string', 'text?': 'string' }, dismiss: { item: 'string', 'stop?': 'boolean' },
 }
 
 /** Reads what a browser sent. Anything a button does not need is dropped, and null means it is not a button we know. */

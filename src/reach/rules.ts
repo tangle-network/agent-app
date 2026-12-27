@@ -1,12 +1,13 @@
 import { OOXML_SPREADSHEET_MIME, OOXML_WORD_MIME, sniffBinary } from '../chat-routes/binary-sniff'
+import { assertSafeKeySegment } from '../object-store'
 import { base64UrlEncode, constantTimeEqual, sha256Hex } from '../crypto'
 import { sniffMimeFromName } from '../web/mime'
-import type { InboundReach, NewReach, ReachAsk, ReachChannel, ReachConsent, ReachNotice, ReachReason, ReachReceived, ReachRequest, ReachWhy } from './types'
+import type { InboundReach, NewReach, ReachAddress, ReachAsk, ReachChannel, ReachConsent, ReachNotice, ReachReason, ReachReceived, ReachRequest, ReachWhy } from './types'
 import { asksToStop } from './words'
 
 export const DAY = 86_400_000
 const MINUTE = 60_000
-const ENDED = new Set(['answered', 'done', 'expired', 'cancelled', 'replaced'])
+const ENDED = new Set(['answered', 'done', 'expired', 'cancelled'])
 /** Channels that ring, buzz or light a screen. They wait for the person's own daytime. */
 const INTERRUPTS = new Set<ReachChannel>(['sms', 'whatsapp', 'imessage', 'call'])
 const TEXTS = new Set<ReachChannel>(['sms', 'whatsapp', 'imessage'])
@@ -55,6 +56,7 @@ function finishWords(input: NewReach, words: string): string {
 export function prepare(input: NewReach, now: number): string | Omit<NewReach, 'words' | 'remind' | 'expiresAt'> & Pick<ReachRequest, 'words' | 'remind' | 'expiresAt'> {
   const { channel, asks, workspaceId, taskId, notBefore, record } = input
   const from = oneLine(input.from), title = oneLine(input.title), name = oneLine(input.person.name)
+  try { assertSafeKeySegment(workspaceId) } catch { return 'The company’s id is part of where files are kept, so it cannot be empty or hold a slash or two dots.' }
   if (!from || !title || !name || [from, title, name].some((text) => text.length > 200)) return 'Say who is asking, what for, and the person’s name, each under 200 characters.'
   const keys = Object.entries(record)
   if (!keys.length || keys.length > 6 || keys.some(([key, id]) => !/^[a-z]\w{0,39}$/i.test(key) || typeof id !== 'string' || !id)) return 'Say what record this is for: one to six named ids.'
@@ -152,12 +154,14 @@ export function consentOf(rows: ReachConsent[]): { agreedBy: string | null; word
 
 type Standing = { ok: true } | { ok: false; code: ReachReason; reason: string } | { ok: 'later'; at: number; code: ReachReason; reason: string }
 /** Whether this request may go on `channel` now, later, or not, and what would help. */
-export function standing(request: ReachRequest, channel: ReachChannel, rows: ReachConsent[], now: number, rules: { quiet: ReachQuiet | null; needed: Record<ReachChannel, ReachConsentNeed> }): Standing {
+export function standing(request: ReachRequest, channel: ReachChannel, { rows, pause }: { rows: ReachConsent[]; pause: number }, now: number, rules: { quiet: ReachQuiet | null; needed: Record<ReachChannel, ReachConsentNeed> }): Standing {
   const { name, timezone } = request.person, { agreedBy, confirmed, stopped } = consentOf(rows), at = addressOf(request, channel), need = rules.needed[channel]
   const no = (code: ReachReason, reason: string) => ({ ok: false as const, code, reason })
   if (stopped) return no('stopped', `${name} asked for no more messages at ${at}. They would have to agree again.`)
   if (need !== 'none' && agreedBy !== request.person.id) return no('no_consent', `${name} has not agreed to ${channel === 'call' ? 'calls' : 'messages'} at ${at}. Record their yes first.`)
   if (need === 'confirmed' && !confirmed) return no('not_confirmed', `${name} agreed, but has not confirmed from ${at}. Ask them to text YES to your number from that phone.`)
+  // Not a refusal: a person settles it, and then it goes or it does not.
+  if (pause > 1) return { ok: 'later', at: now + 60 * MINUTE, code: 'maybe_stop', reason: `${name} may have asked for no more messages. Read what they wrote first.` }
   const wait = Math.max(request.notBefore ?? 0, now)
   if (INTERRUPTS.has(channel) && rules.quiet) {
     if (!timezone) return no('no_timezone', `Add ${name}’s time zone, so this cannot arrive at night.`)
@@ -167,15 +171,25 @@ export function standing(request: ReachRequest, channel: ReachChannel, rows: Rea
   return wait > now ? { ok: 'later', at: wait, code: 'set_later', reason: 'It is set to go later.' } : { ok: true }
 }
 
+/** Where this request's messages went on one channel. A quoted message narrows it to its own. */
+export function usedAddresses({ messages }: ReachRequest, channel: ReachChannel, quotedId?: string): ReachAddress[] {
+  const quoted = quotedId === undefined ? undefined : messages.find((message) => message.providerId === quotedId)
+  return (quoted ? [quoted] : messages.filter((message) => message.channel === channel && message.state !== 'failed')).map((message) => ({ channel: message.channel, address: message.address }))
+}
+export const unique = (addresses: ReachAddress[]) => [...new Map(addresses.map((one) => [`${one.channel} ${addressKey(one.channel, one.address)}`, one])).values()]
+
 /** The request a message answers. Only what had already reached the person counts, and a guess between two is never made. */
 export function matchReply(open: ReachRequest[], reply: InboundReach): ReachRequest[] {
   // Providers often round to the second.
   const seen = open.filter((request) => request.sentAt !== null && request.sentAt <= reply.at + 999)
   if (reply.requestId) return seen.filter((request) => request.id === reply.requestId)
   if (reply.quotedId) return seen.filter((request) => request.messages.some((message) => message.providerId === reply.quotedId))
-  // A request and the one taking its place are one question.
-  return seen.filter((request) => !seen.some((other) => other.id === request.replacedBy))
+  const from = addressKey(reply.channel, reply.from)
+  return seen.filter((request) => usedAddresses(request, reply.channel).some(({ channel, address }) => addressKey(channel, address) === from))
 }
+/** Whether it can only be about what is asked now: nothing it never answered was asked before, or it quotes the newest message. */
+export const isAboutNow = (request: ReachRequest, quotedId?: string) => request.earlier.every(({ asks }) => asks.every((old) => request.answered.includes(old.id) || request.asks.some((ask) => ask.id === old.id)))
+  || request.messages.some((message) => quotedId !== undefined && message.providerId === quotedId && message.contentHash === request.contentHash)
 
 /** The one ask a file or some words can answer, or none when a person has to say. */
 export function askFor(asks: ReachAsk[], fits: (ask: ReachAsk) => boolean, askId?: string): ReachAsk | undefined {
@@ -210,7 +224,7 @@ export function reachBrief(request: ReachRequest, received: ReachReceived[]): st
 
 /** What a notice says to the team. */
 export function noticeText(why: ReachWhy, request: ReachRequest | null, { received = [], stop }: Pick<ReachNotice, 'received' | 'stop'>): string {
-  const name = request?.person.name ?? 'Someone', about = request ? `“${request.title}”` : 'something', reason = request?.reason ?? ''
+  const name = request?.person.name ?? 'Someone', about = request ? `“${request.title}”` : 'something', reason = request?.change?.reason ?? request?.reason ?? ''
   switch (why) {
     case 'held': return `${name} sent ${received.some((item) => item.file) ? 'a file' : 'a message'}${request ? ` about ${about}` : ''} that a person has to look at. ${received[0]?.reason ?? ''}`.trim()
     case 'failed': return `A message to ${name} about ${about} did not arrive. ${reason}`.trim()

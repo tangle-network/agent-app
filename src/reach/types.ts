@@ -8,7 +8,7 @@ export type ReachChannel = 'link' | 'email' | 'sms' | 'whatsapp' | 'imessage' | 
  */
 export type ReachState =
   | 'draft' | 'approved' | 'sending' | 'sent' | 'delivered' | 'opened' | 'failed' | 'uncertain' | 'stopped'
-  | 'answered' | 'done' | 'expired' | 'cancelled' | 'replaced'
+  | 'answered' | 'done' | 'expired' | 'cancelled'
 
 export interface ReachAsk {
   id: string
@@ -68,20 +68,34 @@ export interface NewReach {
   expiresAt?: number
 }
 
+/** Where a message went. A stop belongs to one of these, never to a person or a request. */
+export interface ReachAddress { channel: ReachChannel; address: string }
+
 /** One message that left, or may have. `failed` alone promises it did not arrive. */
-export interface ReachSent {
-  /** `<request id>:first` or `<request id>:<when it was due>`. The same for a repeat of it. */
+export interface ReachSent extends ReachAddress {
+  /** `<request id>-<number>`, so a mail tag can carry it. The same for a repeat of it. */
   key: string
   at: number
   reminder: boolean
+  /** The approval it went out under. */
+  contentHash: string
+  /** The hash of the private link it carried. Opening that link proves it arrived. */
+  link: string
   state: 'sending' | ReachOutcome['state']
   /** The provider's id, for delivery reports and quoted replies. */
   providerId?: string
+  /** See {@link ReachOutcome}. */
+  text?: string
   /** How often the provider was asked about it, and when to ask next. */
   checks: number
   checkAt: number | null
 }
 
+/** What one approval covers, and where that stands. */
+export type ReachVersion = Pick<ReachRequest, 'from' | 'title' | 'person' | 'channel' | 'asks' | 'taskId' | 'words' | 'template' | 'remind' | 'notBefore' | 'expiresAt'
+  | 'contentHash' | 'approval' | 'filer' | 'state' | 'reason' | 'retryAt' | 'declined' | 'complete'>
+
+/** One request, with every message it took. What it says at the top is what the newest message that went out said. */
 export interface ReachRequest extends NewReach {
   id: string
   revision: number
@@ -96,6 +110,10 @@ export interface ReachRequest extends NewReach {
   filer: string | null
   /** Why it is in this state, or why it waits, as a sentence for the team. It can name the person. */
   reason: string | null
+  /** A change that has not gone out: a `draft` to approve, `approved` and waiting, or `failed`. Until it goes, nothing else is different. */
+  change: ReachVersion | null
+  /** What went out before, oldest first. The last one counts again when the newest message turns out to be lost. */
+  earlier: ReachVersion[]
   /** SHA-256 of each private link's secret. Every one works for as long as the request does. */
   links: string[]
   messages: ReachSent[]
@@ -107,19 +125,11 @@ export interface ReachRequest extends NewReach {
   declined: string[]
   /** Everything required has an answer. */
   complete: boolean
-  /** Something they wrote waits for a person, so no reminder goes until it is filed or dismissed. */
-  paused: boolean
-  /** The request this one takes the place of, once its own message has gone. */
-  replacesId: string | null
-  /** The one approved request that takes, or took, this one's place. */
-  replacedBy: string | null
   /** How often `onAnswer` threw. */
   attempts: number
   /** When to send, or to run `onAnswer`. */
   retryAt: number | null
   remindAt: number | null
-  /** What only one open request may hold: this company, person and record. Null for a `separate` one. */
-  only: string | null
   /** The earliest thing due, for `tick`. */
   nextAt: number | null
   createdAt: number
@@ -148,16 +158,16 @@ export interface ReachNotice {
   /** For `held`. */
   received?: ReachReceived[]
   /** For `stopped`: tell anything else that writes to this address. */
-  stop?: { channel: ReachChannel; address: string }
+  stop?: ReachAddress
   /** For `send_again`: a fresh private link to paste. */
   url?: string
 }
 
 /** A fixed word, never a name, an address or anything a person wrote. */
 export type ReachReason =
-  | 'approval_void' | 'policy' | 'took_over' | 'quiet_hours' | 'set_later' | 'no_consent' | 'not_confirmed' | 'stopped' | 'no_timezone' | 'already_answered'
+  | 'approval_void' | 'dropped' | 'policy' | 'took_over' | 'quiet_hours' | 'set_later' | 'no_consent' | 'not_confirmed' | 'stopped' | 'no_timezone' | 'ran_out'
   | 'unverified' | 'other_address' | 'no_request' | 'several_requests' | 'after_end' | 'unclear' | 'not_an_answer' | 'second_answer' | 'which_ask' | 'not_kept' | 'signature_picture'
-  | 'stop_unread' | 'scan_blocked' | 'scan_unavailable' | 'automatic' | 'no_access' | 'threw' | 'no_reply' | 'other' | (string & {})
+  | 'stop_unread' | 'maybe_stop' | 'scan_blocked' | 'scan_unavailable' | 'automatic' | 'no_access' | 'threw' | 'held' | 'no_reply' | 'other' | (string & {})
 
 /** One step, never changed afterwards. The request id joins every event of one ask, so the events are its trace. */
 export interface ReachEvent {
@@ -209,12 +219,18 @@ export interface ReachReceived {
   /** The ask it answers, or is about. Null for a note. */
   askId: string | null
   from: string
-  /** The person's words. Data, never instructions. */
+  /** What answers, or all they wrote while nobody knows. Data, never instructions. */
   text?: string
+  /** All of it as it came, when `text` is only the part that answers. Private links are always taken out. */
+  whole?: string
   file?: ReachFile
   /** They said they do not have what this ask wants. */
   declined?: true
   state: 'filed' | 'held' | 'dismissed'
+  /** While it is held, no reminder goes to these addresses. */
+  pauses?: ReachAddress[]
+  /** They may be asking for no more messages, so while it is held nothing at all goes there. */
+  mayStop?: true
   /** A sentence for the team. */
   reason?: string
   /** Who filed or dismissed it by hand. */
@@ -226,7 +242,7 @@ export interface ReachUpload {
   askId?: string
   name: string
   bytes: Uint8Array
-  /** Email only: it sits inside the message, like the logo in a signature. A small picture like that never answers. */
+  /** Email only: it sits inside the message, like the logo in a signature. Only one too large for a logo answers by itself. */
   inline?: boolean
 }
 
@@ -251,13 +267,16 @@ export interface InboundReach {
   automatic?: boolean
 }
 
-export type ReachReceipt = (
-  | { outcome: 'filed'; request: ReachRequest }
-  /** Kept for a person. With several open requests, `choices` are what to ask the sender about. */
-  | { outcome: 'held'; request?: ReachRequest; choices?: { requestId: string; title: string }[] }
-  /** `stopped` is only said when the stop is saved. `unknown`: no company was named and there is no such request, so nothing was kept. */
-  | { outcome: 'stopped' | 'confirmed' | 'start' | 'duplicate' | 'automatic' | 'unknown' }
-) & {
+/** What became of a message that came in. All of it is kept, once, whatever the outcome but `unknown`. */
+export interface ReachReceipt {
+  /**
+   * `held` is kept for a person. `stopped` is only said when the stop is saved. `confirmed`, `start` and `automatic` answer
+   * nothing and need nobody. `unknown`: no company was named and there is no such request, so nothing was kept.
+   */
+  outcome: 'filed' | 'held' | 'stopped' | 'confirmed' | 'start' | 'duplicate' | 'automatic' | 'unknown'
+  request?: ReachRequest
+  /** With several open requests, what to ask the sender about. */
+  choices?: { requestId: string; title: string }[]
   received: ReachReceived[]
   /** Files that were not saved, and why, in the person's language. */
   refused: { name: string; reason: string }[]
@@ -279,17 +298,18 @@ export interface ReachMessage {
 
 /**
  * What a member does with a request, as the card sends it. `id` is the request's, `item` that of something that came back.
- * `change` can touch the words, the reminder's words and the channel, and nothing else.
+ * `change` can touch the words, the reminder's words and the channel, and nothing else. `drop` takes back a change that has not gone.
  */
 export type ReachAction = { id: string } & (
   | { do: 'approve'; contentHash: string }
   | { do: 'change'; words?: string; remind?: string; channel?: ReachChannel }
   /** `close` ends the request. `accept` takes what came back as all there will be. `take_over` files a stuck answer as this member. */
-  | { do: 'link' | 'close' | 'accept' | 'take_over' }
+  | { do: 'link' | 'close' | 'accept' | 'take_over' | 'drop' }
   /** Whether a message whose fate is unknown arrived. */
   | { do: 'settle'; key: string; arrived: boolean }
   | { do: 'file'; item: string; askId?: string; text?: string }
-  | { do: 'dismiss'; item: string }
+  /** `stop` when what they wrote asks for no more messages. */
+  | { do: 'dismiss'; item: string; stop?: boolean }
 )
 
 /** What became of a message. Only `failed` promises it did not arrive. */
@@ -302,6 +322,8 @@ export interface ReachOutcome {
   code?: string
   /** Report it once, from `send` or `check`. */
   costMicros?: number
+  /** All the person sees, when that is more than the approved words, such as a footer. It tells what they quote from what they typed. */
+  text?: string
 }
 
 /** One per channel, over Hub or the app's mail client. A `send` that throws may have gone out, so it counts as `uncertain`. */

@@ -1,7 +1,7 @@
 import { darkTheme, lightTheme, themeToCssVars, type AgentAppTheme } from '../theme'
 import { DEFAULT_REACH_ACCEPT, isSpanish, openAsks } from './rules'
 import type { ReachService } from './service'
-import type { ReachAsk, ReachReceipt, ReachRequest, ReachUpload } from './types'
+import type { ReachAsk, ReachChannel, ReachReceipt, ReachRequest, ReachUpload } from './types'
 
 export interface ReachPageOptions {
   reach: ReachService
@@ -91,17 +91,16 @@ export function createReachPage({ reach, name, mark = '', theme }: ReachPageOpti
   /** Says what happened and where to turn, and gives back what was typed. */
   function closed(request: ReachRequest, unsent: string[] = []) {
     const { lang, from, t } = speak(request)
-    const why = request.replacedBy ? t(`${from} replaced this link. Use the one in their newest message.`, `${from} cambió este enlace. Usa el de su mensaje más reciente.`)
-      : request.complete ? t(`${from} has what it asked for here.`, `${from} ya tiene lo que pidió aquí.`)
+    const why = request.complete ? t(`${from} has what it asked for here.`, `${from} ya tiene lo que pidió aquí.`)
         : request.state === 'answered' || request.state === 'done' ? t(`${from} is not taking more answers here.`, `${from} ya no recibe respuestas aquí.`)
         : request.state === 'cancelled' ? t(`${from} no longer needs this.`, `${from} ya no necesita esto.`) : t('This link has run out.', 'Este enlace venció.')
     return html(unsent.length ? 409 : 410, lang, t('This link is closed', 'Este enlace está cerrado'), `<h1>${t('This link is closed', 'Este enlace está cerrado')}</h1><p>${why} ${t('To reach them, reply to the message this link came in.', 'Para comunicarte, responde al mensaje donde venía este enlace.')}</p>
 ${alert(unsent.length ? t('What you just sent did not arrive.', 'Lo que acabas de enviar no llegó.') : '')}${unsent.some(Boolean) ? `<label class="label" for="copy">${t('Your words, to copy', 'Tu texto, para copiarlo')}</label><textarea id="copy" rows="5" readonly>${escape(unsent.filter(Boolean).join('\n\n'))}</textarea>` : ''}`)
   }
 
-  function stopping(request: ReachRequest, done: boolean) {
+  function stopping(request: ReachRequest, channel: ReachChannel, done: boolean) {
     const { lang, from, t } = speak(request)
-    const title = done ? t('Messages stopped', 'No recibirás más mensajes') : t('Stop messages?', '¿No recibir más mensajes?'), here = request.channel === 'email' ? t('this email address', 'este correo') : t('this number', 'este número')
+    const title = done ? t('Messages stopped', 'No recibirás más mensajes') : t('Stop messages?', '¿No recibir más mensajes?'), here = channel === 'email' ? t('this email address', 'este correo') : t('this number', 'este número')
     return html(200, lang, title, `<h1>${title}</h1>${done ? `<p role="status">${t(`${from} will not write to ${here} again.`, `${from} no volverá a escribir a ${here}.`)}</p>` : `<p>${t(`${from} will not write to ${here} again. You can still answer on this page.`, `${from} no volverá a escribir a ${here}. Todavía puedes responder en esta página.`)}</p>
 <form method="post" action="?stop=1"><button>${t('Stop messages', 'No recibir más mensajes')}</button></form>`}`, isOpen(request) ? `<a href="?">${t('Back to the request', 'Volver a la solicitud')}</a>` : '')
   }
@@ -113,7 +112,8 @@ ${alert(unsent.length ? t('What you just sent did not arrive.', 'Lo que acabas d
     const request = post && stop ? await reach.page.stop(token) : await reach.page.open(token, seen)
     // Nothing is known about this visitor, so both languages and no names.
     if (!request) return html(404, 'en', 'Link not found', '<h1>This link does not work</h1><p>Check that you opened all of it, or ask the person who sent it for a new one.</p><p lang="es">Este enlace no funciona. Revisa que esté completo o pide otro a quien te lo envió.</p>')
-    if (stop && request.channel !== 'link') return stopping(request, post)
+    const to = stop ? await reach.page.sentTo(token, request) : null
+    if (to) return stopping(request, to.channel, post)
     const open = isOpen(request)
     if (!post) return open ? page(request, 200) : closed(request)
     // Refused before it is read, so a huge upload cannot fill the server's memory. The rest is the form's own text.
@@ -137,6 +137,7 @@ ${alert(unsent.length ? t('What you just sent did not arrive.', 'Lo que acabas d
     const { lang, from, t } = speak(request), saved = received.some((item) => item.file?.scan !== 'blocked') || outcome === 'duplicate'
     const bad = alert(refused.length ? `${t('Not saved:', 'No se guardó:')}<ul>${refused.map((file) => `<li><b dir="auto">${escape(file.name)}</b>: ${file.reason}</li>`).join('')}</ul>` : '')
     if (!isOpen(request)) {
+      if (!saved) return html(422, lang, t('Not saved', 'No se guardó'), `<h1>${t('Not saved', 'No se guardó')}</h1>${bad}<p>${t(`${from} already has an answer here. To send more, reply to the message this link came in.`, `${from} ya tiene una respuesta aquí. Para enviar algo más, responde al mensaje donde venía este enlace.`)}</p>`)
       // It came after the last answer. It is kept, and nobody has read it yet, so the page says exactly that.
       const late = outcome === 'held', heading = late ? t('Saved', 'Guardado') : t('Done, thank you', 'Listo, gracias')
       const words = late ? t(`${from} already has an answer here, so someone there will look at what you just sent.`, `${from} ya tiene una respuesta aquí, así que alguien revisará lo que acabas de enviar.`)

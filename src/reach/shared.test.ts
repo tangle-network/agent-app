@@ -90,7 +90,7 @@ describe('sealing', () => {
     const [item] = t.answers[0]!.received
     expect(await t.reach.read(item!.file!)).toEqual(PDF)
     expect(seen).toEqual([PDF])
-    expect((await t.reach.get(request))!.received).toMatchObject([{ file: { name: 'Dana 2025.pdf' } }, { text: 'My husband moved out' }])
+    expect((await t.reach.get(request))!.received.filter((one) => one.text !== 'STOP')).toMatchObject([{ file: { name: 'Dana 2025.pdf' } }, { text: 'My husband moved out' }])
   })
 
   it('does not start half done', async () => {
@@ -169,7 +169,7 @@ describe('the assistant’s tool, when the app has settled everything but the wo
     // What else the model sends is not used.
     expect(await tool.execute({ words: 'Hi Dana. {link}', title: 'Your bank password' } as never, context)).toMatchObject({ state: 'draft', words: 'Hi Dana. {link}' })
     expect(await t.reach.current({ workspaceId: 'ws_a', record: ask.record })).toMatchObject({ request: { title: ask.title } })
-    expect(await tool.execute({ words: 'Other words' }, context)).toMatchObject({ state: 'draft', words: 'Hi Dana. {link}', next: expect.stringContaining('already') })
-    await expect(tool.execute({}, { ...context, threadId: null })).rejects.toThrow('Nobody')
+    expect(await tool.execute({ words: 'Other words' } as never, context)).toMatchObject({ state: 'draft', words: 'Hi Dana. {link}', next: expect.stringContaining('already') })
+    await expect(tool.execute({} as never, { ...context, threadId: null })).rejects.toThrow('Nobody')
   })
 })

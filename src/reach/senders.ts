@@ -12,17 +12,19 @@ export interface ReachMailClient {
 /** Email through any mail client. `replyDomain` receives answers at an address of their own, see `reachRequestId`. */
 export function createEmailSender({ client, from, product, replyDomain }: { client: ReachMailClient; from: string | ((request: ReachRequest) => string); product: EmailProduct; replyDomain?: string }): ReachSender {
   return {
-    async send({ request, text, url, stopUrl, key }: ReachMessage) {
+    async send({ request, text: words, url, stopUrl, key }: ReachMessage) {
       const es = isSpanish(request.person.language), to = request.person.addresses.email!
       const email = noticeEmail(product, {
         subject: `${request.from}: ${request.title}`, title: request.title,
         // The button and the printed link stand in for a line that is only the address.
-        body: text.split('\n').filter((line) => line.trim() !== url).join('\n').split(/\n{2,}/).filter((part) => part.trim()),
+        body: words.split('\n').filter((line) => line.trim() !== url).join('\n').split(/\n{2,}/).filter((part) => part.trim()),
         action: { label: es ? 'Responder' : 'Answer', url }, showLink: true, language: es ? 'es' : 'en',
         footer: { reason: es ? `${request.from} te pidió esto.` : `${request.from} asked you for this.`, unsubscribeUrl: stopUrl },
       })
       const sent = await client.send({ ...email, from: typeof from === 'string' ? from : from(request), to, ...replyDomain && { replyTo: reachReplyAddress(request.id, replyDomain) } }, { idempotencyKey: key })
-      return 'id' in sent ? { state: 'sent', providerId: sent.id } : { state: 'failed', reason: sent.error, code: 'mail_refused' }
+      // Mail programs quote either form of it, so both are what this person got from us.
+      const text = `${email.text}\n${email.html.replace(/<(style|title)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, '\n').replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code))).replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&nbsp;', ' ')}`
+      return 'id' in sent ? { state: 'sent', providerId: sent.id, text } : { state: 'failed', reason: sent.error, code: 'mail_refused' }
     },
     ...client.check && { check: (_request, id) => client.check!(id) },
   }

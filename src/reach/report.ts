@@ -10,7 +10,7 @@ export interface ReachReport {
   sent: number
   answered: number
   done: number
-  /** From the first message leaving, over the requests that got that far. */
+  /** From the first message leaving, over the requests that got that far. Reminders do not count. */
   times: Record<'deliver' | 'open' | 'answer' | 'finish', { count: number; medianMs: number; p90Ms: number } | null>
   failures: { channel: ReachChannel; reason: string; count: number }[]
   /** `unknown` counts messages whose sender reported no cost. Never read them as free. */
@@ -26,8 +26,10 @@ export function reachReport(newest: ReachEvent[], limit = REPORT_LIMIT): ReachRe
   for (const event of events) requests.set(event.requestId, requests.get(event.requestId) ?? []).get(event.requestId)!.push(event)
   const all = [...requests.values()], reached = (type: ReachEvent['type']) => all.filter((steps) => steps.some((step) => step.type === type))
   const time = (type: ReachEvent['type']) => {
-    const took = all.flatMap((steps) => {
-      const from = steps.find((step) => step.type === 'sending' || step.type === 'sent'), to = steps.find((step) => step.type === type)
+    const took = all.flatMap((every) => {
+      const steps = every.filter((step) => !step.reminder), to = steps.find((step) => step.type === type), left = steps.filter((step) => (step.type === 'sending' || step.type === 'sent') && step.at <= (to?.at ?? 0))
+      // A delivery is of the last message before it. Everything else is counted from the first.
+      const from = type === 'delivered' ? left.at(-1) : left[0]
       return from && to ? [to.at - from.at] : []
     }).sort((a, b) => a - b)
     const at = (share: number) => took[Math.ceil(took.length * share) - 1]!
