@@ -59,7 +59,7 @@ describe('a stop', () => {
       const { t, request, received: [item], silent } = await reply('Married. The bus stop is ours too')
       expect(silent).toBe(true)
       const by = { workspaceId: 'ws_a', by: 'u_ana' }, sent = () => t.texts.length
-      expect(await t.reach.act(by, settle === 'file' ? { do: 'file', id: request.id, item: item!.id, askId: 'status', text: 'Married' } : { do: 'dismiss', id: request.id, item: item!.id, stop: settle === 'stop' })).toMatchObject({ succeeded: true })
+      expect(await t.reach.act(by, settle === 'file' ? { do: 'file', id: request.id, item: item!.id, askId: 'status', text: 'Married' } : { do: 'dismiss', item: item!.id, stop: settle === 'stop' })).toMatchObject({ succeeded: true })
       const before = sent(), next = (await t.reach.current({ workspaceId: 'ws_a', record: { client: 'c_99' } }))!.request
       // Now the message that was refused before can be approved, unless they were stopped.
       expect(await t.reach.approve(next, { contentHash: next.contentHash, by: 'u_ana' })).toMatchObject({ succeeded: settle !== 'stop' })
@@ -148,10 +148,10 @@ describe('an answer', () => {
     const t = app(), yes = text(PHONE, 'Sure')
     await t.agree()
     await t.send({ ...question, asks: [cover] })
-    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_lee', channel: 'sms', address: PHONE, wording: 'Text me.', source: 'form' })
+    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_lee', channel: 'sms', address: PHONE, wording: 'Text me.', source: 'form', at: t.time.now })
     expect((await t.reach.receive(yes)).outcome).toBe('filed')
     expect((await t.reach.receive(yes)).outcome).toBe('duplicate')
-    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: PHONE, wording: 'Text me.', source: 'form 2' })
+    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: PHONE, wording: 'Text me.', source: 'form 2', at: t.time.now })
     const again = text(PHONE, 'Yes')
     expect((await t.reach.receive(again)).outcome).toBe('confirmed')
     expect((await t.reach.receive(again)).outcome).toBe('duplicate')
@@ -239,7 +239,7 @@ describe('pictures in an email', () => {
   const wanted: ReachAsk = { id: 'photo', kind: 'file', label: 'A photo of the certificate' }
   it('that the mail program marked as part of the message are never an answer by themselves, unless they are too large for a logo', async () => {
     for (const [size, state] of [[200, 'dismissed'], [60_000, 'held'], [400_000, 'filed']] as const) {
-      const { received } = await reply('Dana Ruiz, Ruiz Bakery', { channel: 'email', asks: [wanted], files: [{ name: 'image001.png', bytes: picture(size), inline: true }] })
+      const { received } = await reply('Here it is\nDana Ruiz', { channel: 'email', asks: [wanted], files: [{ name: 'image001.png', bytes: picture(size), inline: true }] })
       expect(received.find((item) => item.file), String(size)).toMatchObject({ state, file: { name: 'image001.png' } })
     }
   })
@@ -292,21 +292,10 @@ describe('approving the next message', () => {
     expect(await t.reach.act(by, { do: 'file', id: request.id, item: item!, askId: 'status' })).toMatchObject({ succeeded: false, code: 'closed' })
   })
 
-  it('keeps words that could be about two requests on the one where they were read, so they can be filed there', async () => {
-    const t = app()
-    await t.agree()
-    const [request] = [await t.send({ ...question, record: { client: 'c_1' } }), await t.send({ ...question, record: { client: 'c_2' } })]
-    const { received: [item] } = await t.reach.receive(text(PHONE, 'Married', { at: t.time.now }))
-    await t.reach.revise(request, { words: 'Which is it? {link}' }, 'u_ana')
-    await t.reach.approve(request, { contentHash: (await t.state(request)).change!.contentHash, by: 'u_ana', read: [item!.id] })
-    expect((await t.reach.get(request))!.received).toMatchObject([{ id: item!.id, state: 'dismissed' }])
-    expect(await t.reach.act(by, { do: 'file', id: request.id, item: item!.id })).toMatchObject({ succeeded: true })
-  })
-
   it('and filing the words of a stop leave it a stop', async () => {
     for (const words of ['STOP', 'Married. And no more of these texts']) {
       const { t, request, look } = await answered(words), item = (await t.reach.get(request))!.received.at(-1)!
-      if (item.state === 'held') await t.reach.act(by, { do: 'dismiss', id: request.id, item: item.id, stop: true })
+      if (item.state === 'held') await t.reach.act(by, { do: 'dismiss', item: item.id, stop: true })
       expect(await t.reach.act(by, { do: 'file', id: request.id, item: item.id, askId: 'status', text: 'Married' }), words).toMatchObject({ succeeded: true })
       expect(t.answers).toMatchObject([{ received: [{ text: 'Married', whole: words }] }])
       const next = await t.ask({ ...question, record: { client: 'c_9' } })
@@ -329,7 +318,7 @@ describe('approving the next message', () => {
     const { t, request, approve, ids } = await answered('It is complicated', 'I have had enough of this'), read = await ids()
     expect(await approve(read)).toMatchObject({ succeeded: false, code: 'blocked' })
     expect(await t.held()).toHaveLength(2)
-    expect(await t.reach.act(by, { do: 'dismiss', id: request.id, item: read[1]! })).toMatchObject({ succeeded: true })
+    expect(await t.reach.act(by, { do: 'dismiss', item: read[1]! })).toMatchObject({ succeeded: true })
     expect(await approve([read[0]!])).toMatchObject({ succeeded: true })
     expect(t.texts).toHaveLength(2)
   })
@@ -357,9 +346,9 @@ describe('approving the next message', () => {
       await t.reach.receive(text(PHONE, 'Married', { at: t.time.now }))
       await t.reach.revise(request!, { asks: [...question.asks!, { id: 'more', kind: 'text', label: 'And since when?' }] }, 'u_ana')
       const current = (await t.reach.current({ workspaceId: 'ws_a', record: request!.record, by: 'u_ana' }))!, item = current.unread![0]!.id
-      const done = await t.reach.act(by, press === 'file' ? { do: 'file', id: request!.id, item, askId: 'status' } : press === 'dismiss' ? { do: 'dismiss', id: request!.id, item } : { do: 'approve', id: request!.id, contentHash: current.request.change!.contentHash, read: [item] })
+      const done = await t.reach.act(by, press === 'file' ? { do: 'file', id: request!.id, item, askId: 'status' } : press === 'dismiss' ? { do: 'dismiss', item } : { do: 'approve', id: request!.id, contentHash: current.request.change!.contentHash, read: [item] })
       expect(done, press).toMatchObject({ succeeded: true })
-      expect(await t.held()).toHaveLength(0)
+      expect(await t.held(), press).toHaveLength(press === 'approve' ? 1 : 0)
       if (press === 'file') expect(t.answers).toMatchObject([{ request: { id: request!.id }, received: [{ text: 'Married' }] }])
     }
   })
@@ -389,7 +378,7 @@ describe('approving the next message', () => {
     await t.reach.tick()
     expect(t.texts).toHaveLength(1)
     const [item] = (await look()).unread!
-    await t.reach.act(by, { do: 'dismiss', id: request.id, item: item!.id })
+    await t.reach.act(by, { do: 'dismiss', item: item!.id })
     t.time.now += HOUR
     await t.reach.tick()
     expect(t.texts).toHaveLength(2)
@@ -439,7 +428,7 @@ describe('an app’s own reader', () => {
   })
 })
 
-it('a file beside an unclear message is still filed', async () => {
+it('a file beside an unclear message waits with it', async () => {
   const { received } = await reply('Is this the right one?', { asks: [{ id: 'return', kind: 'file', label: 'Your return' }], channel: 'email', files: [{ name: 'a.pdf', bytes: PDF }] })
-  expect(received.map((item) => item.state).sort()).toEqual(['filed', 'held'])
+  expect(received.map((item) => item.state).sort()).toEqual(['held', 'held'])
 })

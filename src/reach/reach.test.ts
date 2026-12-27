@@ -177,7 +177,7 @@ describe('reminders', () => {
 describe('the rules proven in the live app', () => {
   it('1. a forwarded link cannot change the number or confirm a phone', async () => {
     const t = app()
-    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: '+12025550142', wording: 'Text me.', source: 'form 7' })
+    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: '+12025550142', wording: 'Text me.', source: 'form 7', at: t.time.now })
     const request = await t.send()
     await t.submit(t.url(), { phone: '+15550001111', address: '+15550001111', agree: 'yes', note: 'YES' })
     expect((await t.state(request)).person.addresses).toEqual({ email: 'dana@example.com', sms: '+12025550142', whatsapp: '+12025550142' })
@@ -239,7 +239,7 @@ describe('the rules proven in the live app', () => {
     await t.agree()
     const drafted = await t.reach.draft({ ...ask, ...question, person: lee }, 'u_ana')
     expect(drafted).toMatchObject({ value: { blocked: { reason: 'Lee Park has not agreed to messages at +12025550142. Record their yes first.' } } })
-    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_lee', channel: 'sms', address: '+12025550142', wording: 'Text me.', source: 'form 8' })
+    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_lee', channel: 'sms', address: '+12025550142', wording: 'Text me.', source: 'form 8', at: t.time.now })
     expect(await t.reach.draft({ ...ask, ...question, person: lee }, 'u_ana')).toMatchObject({ value: { blocked: { reason: expect.stringContaining('has not confirmed') } } })
     expect(await t.reach.draft({ ...ask, ...question }, 'u_ana')).toMatchObject({ value: { blocked: { reason: expect.stringContaining('Dana Ruiz has not agreed') } } })
   })
@@ -261,7 +261,7 @@ describe('the rules proven in the live app', () => {
     // Their words may ask for no more messages, so nothing goes there until someone has read them.
     for (const item of await t.held()) await t.reach.dismiss(item, 'u_ben')
     const honest = await t.send()
-    expect((await t.reach.receive(text('Dana Ruiz <Dana@example.com>', 'Attached\n\nOn Tue, Harbor Tax wrote:\n> stop', { ...mail, requestId: honest.id, verified: true }))).outcome).toBe('filed')
+    expect((await t.reach.receive(text('Dana Ruiz <Dana@example.com>', 'Attached\n\nOn Tue, Harbor Tax wrote:\n> Hi Dana, this is Harbor Tax. We need: Last year’s tax return.', { ...mail, requestId: honest.id, verified: true }))).outcome).toBe('filed')
   })
 
   it('7. a repeated delivery, or a second press, saves once', async () => {

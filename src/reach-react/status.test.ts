@@ -44,7 +44,7 @@ describe('what something held can answer', () => {
   it('is the one open question that fits, so one press files it', () => {
     expect(answersFor({ ...request, answered: ['status'] }, words)).toEqual([{ askId: 'when', label: 'When?' }])
     expect(answersFor({ ...request, answered: ['when'] }, words)).toEqual([{ askId: 'status', text: 'No', label: 'No' }])
-    expect(answersFor(request, { ...words, text: undefined, file: { name: 'a.pdf' } as ReachReceived['file'] })).toEqual([{ askId: 'w2', label: 'W-2' }])
+    expect(answersFor(request, { ...words, text: undefined, file: { name: 'a.pdf', type: 'application/pdf' } as ReachReceived['file'] })).toEqual([{ askId: 'w2', label: 'W-2' }])
   })
 
   it('is each option when the words name none, and what the app’s reader says comes first', () => {

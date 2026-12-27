@@ -53,8 +53,6 @@ export interface NewReach {
   record: Record<string, string>
   /** Ask even though this person already has an open request for this record. Without it, `draft` returns the open one. */
   separate?: boolean
-  /** A `/tasks` task for `onAnswer` to wake. */
-  taskId?: string
   /** The exact message. `{link}` is where the private link goes; it is added at the end when missing. */
   words?: string
   template?: ReachTemplate
@@ -92,7 +90,7 @@ export interface ReachSent extends ReachAddress {
 }
 
 /** What one approval covers, and where that stands. */
-export type ReachVersion = Pick<ReachRequest, 'from' | 'title' | 'person' | 'channel' | 'asks' | 'taskId' | 'words' | 'template' | 'remind' | 'notBefore' | 'expiresAt'
+export type ReachVersion = Pick<ReachRequest, 'from' | 'title' | 'person' | 'channel' | 'asks' | 'words' | 'template' | 'remind' | 'notBefore' | 'expiresAt'
   | 'contentHash' | 'approval' | 'filer' | 'state' | 'reason' | 'retryAt' | 'declined' | 'complete'>
 
 /** One request, with every message it took. What it says at the top is what the newest message that went out said. */
@@ -151,7 +149,12 @@ export interface ReachNotice {
   why: ReachWhy
   /** A sentence for the team. It can name the person. */
   text: string
-  /** Null when what came back, or the stop, belongs to no request. */
+  /**
+   * The member to tell: whoever files it, or else the last one who worked on it and may still open it. Null when there is
+   * nobody, or no request: then tell who looks after the app, and leave out what it says about a person.
+   */
+  to: string | null
+  /** Null when what came back, or the stop, belongs to no request, or could belong to several. */
   request: ReachRequest | null
   /** For `held`. */
   received?: ReachReceived[]
@@ -164,7 +167,7 @@ export interface ReachNotice {
 /** A fixed word, never a name, an address or anything a person wrote. */
 export type ReachReason =
   | 'approval_void' | 'dropped' | 'policy' | 'took_over' | 'quiet_hours' | 'set_later' | 'no_consent' | 'not_confirmed' | 'stopped' | 'no_timezone' | 'ran_out'
-  | 'unverified' | 'other_address' | 'no_request' | 'several_requests' | 'after_end' | 'unclear' | 'not_an_answer' | 'second_answer' | 'which_ask' | 'not_kept' | 'signature_picture'
+  | 'unverified' | 'other_address' | 'no_request' | 'several_requests' | 'after_end' | 'unclear' | 'not_an_answer' | 'second_answer' | 'which_ask' | 'not_kept' | 'signature_picture' | 'recording' | 'beside_words'
   | 'stop_unread' | 'maybe_stop' | 'unread' | 'scan_blocked' | 'scan_unavailable' | 'automatic' | 'no_access' | 'threw' | 'held' | 'no_reply' | 'other' | (string & {})
 
 /** One step, never changed afterwards. The request id joins every event of one ask, so the events are its trace. */
@@ -212,6 +215,8 @@ export interface ReachFile {
 export interface ReachReceived {
   id: string
   requestId: string | null
+  /** With no `requestId`: the open requests it could answer. Only someone who may file on all of them may read it. */
+  could?: string[]
   workspaceId: string
   channel: ReachChannel
   /** The ask it answers, or is about. Null for a note. */
@@ -225,8 +230,10 @@ export interface ReachReceived {
   /** They said they do not have what this ask wants. */
   declined?: true
   state: 'filed' | 'held' | 'dismissed'
-  /** While it is held, no reminder goes to these addresses, and for words nothing at all: any of them may ask for no more messages. */
+  /** While it is held, no reminder goes to these addresses, and for words or a voice message nothing at all: it may ask for no more messages. */
   pauses?: ReachAddress[]
+  /** The requests whose next message was approved with this read. It holds up only the others it is about, and still waits for a person. */
+  readFor?: string[]
   /** Something in it looks like that, so a person has to say what it is: approving the next message does not settle it. */
   mayStop?: true
   /** What the app's own reader thinks held words answer. `file` takes it when nothing else is said. */
@@ -255,6 +262,8 @@ export interface InboundReach {
   channel: Exclude<ReachChannel, 'link'>
   from: string
   at: number
+  /** Email only. Our own is told apart; anything else is a line of what they wrote. */
+  subject?: string
   text?: string
   files?: ReachUpload[]
   /** From the reply address, see {@link reachRequestId}. */
@@ -278,7 +287,7 @@ export interface ReachReceipt {
   /** With several open requests, what to ask the sender about. */
   choices?: { requestId: string; title: string }[]
   received: ReachReceived[]
-  /** Files that were not saved, and why, in the person's language. */
+  /** Files that were not saved, and why, in the person's language. The page says so; otherwise something held names them. */
   refused: { name: string; reason: string }[]
 }
 
@@ -297,10 +306,13 @@ export interface ReachMessage {
 }
 
 /**
- * What a member does with a request, as the card sends it. `id` is the request's, `item` that of something that came back.
+ * What a member does with a request, as the card or the list sends it. `id` is the request's, `item` that of something that came back.
  * `change` can touch the words, the reminder's words and the channel, and nothing else. `drop` takes back a change that has not gone.
  */
-export type ReachAction = { id: string } & (
+export type ReachAction =
+  /** `stop` when what they wrote asks for no more messages. */
+  | { do: 'dismiss'; item: string; stop?: boolean }
+  | { id: string } & (
   /** `read`: the ids of the unread words that were shown with it. */
   | { do: 'approve'; contentHash: string; read?: string[] }
   | { do: 'change'; words?: string; remind?: string; channel?: ReachChannel }
@@ -309,8 +321,6 @@ export type ReachAction = { id: string } & (
   /** Whether a message whose fate is unknown arrived. */
   | { do: 'settle'; key: string; arrived: boolean }
   | { do: 'file'; item: string; askId?: string; text?: string }
-  /** `stop` when what they wrote asks for no more messages. */
-  | { do: 'dismiss'; item: string; stop?: boolean }
 )
 
 /** What became of a message. Only `failed` promises it did not arrive. */

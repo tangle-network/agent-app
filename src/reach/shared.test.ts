@@ -79,7 +79,7 @@ describe('sealing', () => {
 
   it('keeps nothing a person wrote, or that names them, in the open', async () => {
     const seen: Uint8Array[] = [], t = app({ seal: await seal(), scan: async (_file, bytes) => { seen.push(bytes); return 'clean' }, notify: async () => { throw new Error('chat is down') } })
-    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: '+12025550142', wording: 'You may text me.', source: 'intake form' })
+    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: '+12025550142', wording: 'You may text me.', source: 'intake form', at: t.time.now })
     const request = await t.send(one)
     await t.submit(t.url(), { 'ask-return': ['Dana 2025.pdf', PDF], note: 'My husband moved out' })
     await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: NOON, text: 'STOP', verified: true })
@@ -126,7 +126,7 @@ describe('one address for the buttons of the card', () => {
     expect(link.succeeded && (await t.visit(link.value.url!)).status).toBe(200)
     await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'dana@example.com', at: NOON, text: 'Is a photo fine?', requestId: draft.id, verified: true })
     const [item] = await t.held()
-    expect(await act({ do: 'dismiss', id: draft.id, item: item!.id })).toMatchObject({ succeeded: true })
+    expect(await act({ do: 'dismiss', item: item!.id })).toMatchObject({ succeeded: true })
     expect(await act({ do: 'close', id: draft.id })).toMatchObject({ succeeded: true })
     expect((await t.state(draft)).state).toBe('cancelled')
   })
@@ -138,13 +138,13 @@ describe('one address for the buttons of the card', () => {
   })
 
   it('does nothing for a stranger, for something else, or beyond the words', async () => {
-    const t = app(), mine = await t.ask(one), other = await t.send({ person: lee, record: { client: 'c_99' } })
+    const t = app({ canFile: async (userId, request) => userId !== 'u_out' && request.record.client !== 'c_99' }), mine = await t.ask(one), other = await t.send({ person: lee, record: { client: 'c_99' } })
     await t.reach.receive({ externalId: 'x', workspaceId: 'ws_a', channel: 'email', from: 'lee@example.com', at: NOON, text: 'Is a photo fine?', requestId: other.id, verified: true })
-    const [item] = await t.held()
+    const { received: [item] } = (await t.reach.get(other))!
     expect(await t.reach.act(by('u_out'), { do: 'close', id: mine.id })).toMatchObject({ code: 'blocked' })
     expect(await t.reach.act(by('u_ana', 'ws_b'), { do: 'close', id: mine.id })).toMatchObject({ code: 'not_found' })
-    // Access was checked for `mine`, so nothing someone else wrote can be reached through it.
-    expect(await t.reach.act(by(), { do: 'dismiss', id: mine.id, item: item!.id })).toMatchObject({ code: 'not_found' })
+    // What someone else wrote is not theirs to read, whichever request the button names.
+    for (const press of [{ do: 'dismiss', item: item!.id }, { do: 'file', id: mine.id, item: item!.id }]) expect(await t.reach.act(by(), press)).toMatchObject({ code: 'not_found' })
     await t.reach.act(by(), { do: 'change', id: mine.id, words: 'Hi. {link}', person: lee, record: { client: 'c_99' }, expiresAt: 1 })
     expect(await t.state(mine)).toMatchObject({ person: { id: 'p_dana' }, record: ask.record, words: 'Hi. {link}' })
     for (const junk of [null, 'close', {}, { do: 'erase', id: mine.id }, { do: 'close', id: 7 }, { do: 'change', id: mine.id, words: 7 }]) expect(await t.reach.act(by(), junk), JSON.stringify(junk)).toMatchObject({ succeeded: false })

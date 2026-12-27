@@ -46,15 +46,21 @@ export function reachAddress(channel: ReachChannel, address: string): string | n
 export const addressKey = (channel: ReachChannel, address: string) =>
   reachAddress(channel, address)?.replace(/^\+521(\d{10})$/, '+52$1').replace(/^\+549(\d{10})$/, '+54$1').replace(/^\+55(\d\d)9([6-9]\d{7})$/, '+55$1$2') ?? null
 
+const PHONES = ['email', 'sms', 'whatsapp', 'imessage', 'call'] as const
+/** Every channel that can use this address, as {@link addressKey} writes it. A stop, and words nobody has read, count for all of them: a number is one phone, whatever carries the message. */
+export const channelsOf = (key: string) => PHONES.filter((channel) => addressKey(channel, key) === key)
+
+/** The line that says how to end texts, or the same in the app's own words. The word alone, as in "stop by Friday", is not it. */
+const SAYS_STOP = /\b(reply|respond|answer|text|send|type|respond[ae]|responder|env[ií][ae]|enviar|manda|escrib[ae]|contesta)( back| with| con)?( the word| la palabra)?[\s:]+["“'«]?(stop|alto)\b/i
 function finishWords(input: NewReach, words: string): string {
   const link = input.channel === 'call' || words.includes('{link}') ? '' : '\n\n{link}'
-  const stop = !TEXTS.has(input.channel) || /\b(stop|alto)\b/i.test(words) ? '' : isSpanish(input.person.language) ? '\nResponde ALTO para no recibir más.' : '\nReply STOP to end.'
+  const stop = !TEXTS.has(input.channel) || SAYS_STOP.test(words) ? '' : isSpanish(input.person.language) ? '\nResponde ALTO para no recibir más.' : '\nReply STOP to end.'
   return words.trim() + link + stop
 }
 
 /** Everything an approval covers, checked and in one form. Returns the problem as a sentence. */
 export function prepare(input: NewReach, now: number): string | Omit<NewReach, 'words' | 'remind' | 'expiresAt'> & Pick<ReachRequest, 'words' | 'remind' | 'expiresAt'> {
-  const { channel, asks, workspaceId, taskId, notBefore, record } = input
+  const { channel, asks, workspaceId, notBefore, record } = input
   const from = oneLine(input.from), title = oneLine(input.title), name = oneLine(input.person.name)
   try { assertSafeKeySegment(workspaceId) } catch { return 'The company’s id is part of where files are kept, so it cannot be empty or hold a slash or two dots.' }
   if (!from || !title || !name || [from, title, name].some((text) => text.length > 200)) return 'Say who is asking, what for, and the person’s name, each under 200 characters.'
@@ -80,7 +86,7 @@ export function prepare(input: NewReach, now: number): string | Omit<NewReach, '
   const expiresAt = input.expiresAt ?? now + 14 * DAY
   if (!(expiresAt > Math.max(now, notBefore ?? 0))) return 'The request would end before it could go out.'
   const first = name.split(' ')[0], es = isSpanish(language)
-  const ready = { workspaceId, from, title, channel, asks, record, ...input.separate && { separate: true }, taskId, template: input.template, notBefore, expiresAt, person: { id: input.person.id, name, language, timezone, addresses } }
+  const ready = { workspaceId, from, title, channel, asks, record, ...input.separate && { separate: true }, template: input.template, notBefore, expiresAt, person: { id: input.person.id, name, language, timezone, addresses } }
   const words = finishWords(ready, input.words?.trim() || (es ? `Hola ${first}, somos ${from}. Necesitamos: ${title}.` : `Hi ${first}, this is ${from}. We need: ${title}.`))
   const plan = channel === 'call' || input.remind === null ? null : input.remind ?? { days: [3, 6] }
   if (plan && (!plan.days.length || plan.days.length > 5 || plan.days.some((day, index) => !(day >= 1 && day > (plan.days[index - 1] ?? 0))))) return 'Give one to five reminder days, each later than the one before.'
@@ -94,7 +100,7 @@ export function prepare(input: NewReach, now: number): string | Omit<NewReach, '
 /** What a person approves. Recomputed from the saved request before every send. */
 export const contentHashOf = (request: Pick<ReachRequest, keyof NewReach>) => sha256Hex(JSON.stringify([
   request.workspaceId, request.from, request.title, request.person.id, request.person.name, request.person.language ?? null, request.person.timezone ?? null,
-  request.channel, addressOf(request), request.words, request.remind, request.asks, request.record, request.taskId ?? null, request.template ?? null, request.notBefore ?? null, request.expiresAt]))
+  request.channel, addressOf(request), request.words, request.remind, request.asks, request.record, request.template ?? null, request.notBefore ?? null, request.expiresAt]))
 
 /** One open request for one person and record. The order of the ids means nothing. */
 export const onlyKey = ({ workspaceId, person, record, separate }: Pick<NewReach, 'workspaceId' | 'person' | 'record' | 'separate'>) =>
@@ -196,8 +202,13 @@ export function askFor(asks: ReachAsk[], fits: (ask: ReachAsk) => boolean, askId
   const fitting = asks.filter((ask) => fits(ask) && (askId === undefined || ask.id === askId))
   return fitting.length === 1 ? fitting[0] : undefined
 }
-/** What people really send: scans, phone photos, voice notes, Word, Excel and plain text. */
-export const DEFAULT_REACH_ACCEPT = ['application/pdf', 'image/*', 'audio/*', 'video/*', OOXML_WORD_MIME, OOXML_SPREADSHEET_MIME, 'text/plain', 'text/csv', 'text/markdown']
+/** What people really send: scans, phone photos, Word, Excel and plain text. A voice message answers only an ask that names `audio/*`; any other time a person listens to it. */
+export const DEFAULT_REACH_ACCEPT = ['application/pdf', 'image/*', 'video/*', OOXML_WORD_MIME, OOXML_SPREADSHEET_MIME, 'text/plain', 'text/csv', 'text/markdown']
+export const isVoice = (item: Pick<ReachReceived, 'file'>) => item.file?.type.startsWith('audio/') === true
+/** Something they said, written or spoken, so it may ask for no more messages. */
+export const isWords = (item: Pick<ReachReceived, 'text' | 'file'>) => item.text !== undefined || isVoice(item)
+/** What it can be filed on. A question can be answered aloud. */
+export const canAnswer = (item: Pick<ReachReceived, 'file'>, ask: ReachAsk) => item.file ? ask.kind === 'file' || ask.kind === 'text' && isVoice(item) : ask.kind !== 'file'
 const family = (type: string) => /^(audio|video)\//.test(type) ? 'recording' : type.startsWith('image/') ? 'image' : type === 'application/pdf' ? 'pdf' : null
 /** Decides a file's type from its bytes. The name only has to agree on the kind: an iPhone photo saved as .jpg is still a photo. */
 export function fileType(name: string, bytes: Uint8Array, accept = DEFAULT_REACH_ACCEPT): { type: string } | { refused: 'empty' | 'type' | 'mismatch' } {

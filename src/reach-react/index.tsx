@@ -1,10 +1,11 @@
 /**
  * `./reach-react`: the card for the member who asks. It shows the exact words, who
  * gets them, where, how and when it reminds, and what approving means. Then it shows
- * where the request stands, what came back and what waits for a person.
+ * where the request stands, what came back and what waits for a person. The list is
+ * everything that waits, from any request, an ended one too, or none.
  *
- * It never fetches. Give it what `reach.current()` returned, and send each
- * {@link ReachAction} to a route that calls `reach.act()`. The server part of
+ * They never fetch. Give the card what `reach.current()` returned and the list what
+ * `reach.held()` returned, and send each {@link ReachAction} to a route that calls `reach.act()`. The server part of
  * reach stays free of React.
  */
 import { useId, useState, type ReactElement, type ReactNode } from 'react'
@@ -12,11 +13,11 @@ import { CornerDownRight, FileText, Link2 } from 'lucide-react'
 import { Button, CopyButton, Input, Label, NeedsYou, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StatusPill, Textarea } from '@tangle-network/ui/primitives'
 import { cn } from '@tangle-network/ui/utils'
 
-import { hasEnded } from '../reach/rules'
-import type { ReachCurrent } from '../reach/service'
+import { hasEnded, isWords } from '../reach/rules'
+import type { ReachCurrent, ReachHeld } from '../reach/service'
 import type { ReachAction, ReachChannel, ReachReceived, ReachRequest, ReachVersion } from '../reach/types'
 import { ConfirmDialog } from '../web-react/confirm-dialog'
-import { answersFor, asButtons, isOpen, reachStatus, type ReachTarget } from './status'
+import { answersFor, asButtons, isOpen, reachStatus } from './status'
 
 export { reachStatus } from './status'
 
@@ -37,7 +38,7 @@ export interface ReachCardProps {
 const BY: Record<ReachChannel, string> = { link: 'a link you send yourself', email: 'email', sms: 'text message', whatsapp: 'WhatsApp', imessage: 'iMessage', call: 'phone call' }
 const WRAP = '[overflow-wrap:anywhere]'
 const NOTE = 'rounded-lg border border-[var(--surface-warning-border)] bg-[var(--surface-warning-bg)] px-3 py-2 text-sm text-[var(--surface-warning-text)]'
-const listed = new Intl.ListFormat('en')
+const listed = new Intl.ListFormat('en'), either = new Intl.ListFormat('en', { type: 'disjunction' })
 
 const Day = ({ at }: { at: number }) => <time dateTime={new Date(at).toISOString()} suppressHydrationWarning>{new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</time>
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -87,16 +88,10 @@ function Covers({ request }: { request: ReachVersion }) {
   )
 }
 
-export function ReachCard({ current, onAction, fileHref, canWrite = true, className }: ReachCardProps): ReactElement {
-  const { request, received, blocked } = current, { change } = request, status = reachStatus(current), draft: ReachVersion | null = change ?? (request.state === 'draft' ? request : null)
-  const id = useId()
+/** One press at a time, and what went wrong with the last. */
+function useActions(onAction: ReachCardProps['onAction'], onUrl?: (url: string) => void) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [url, setUrl] = useState<{ of: string; url: string } | null>(null)
-  const [edit, setEdit] = useState<{ of: string; words: string; remind: string } | null>(null)
-  const [stopping, setStopping] = useState(false)
-  const [picked, setPicked] = useState<Record<string, string>>({})
-
   /** `name` marks the button that is working. True when it was done. */
   async function act(name: string, action: ReachAction): Promise<boolean> {
     if (busy) return false
@@ -105,7 +100,7 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
     try {
       const done = await onAction(action)
       if (!done.succeeded) setError(done.error)
-      else if (done.value.url) setUrl({ of: request.id, url: done.value.url })
+      else if (done.value.url) onUrl?.(done.value.url)
       return done.succeeded
     } catch {
       setError('That did not go through. Check your connection and try again.')
@@ -117,6 +112,68 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
   const button = (name: string, label: string, action: ReachAction, variant: 'default' | 'outline' = 'outline') => (
     <Button type="button" variant={variant} className="h-auto min-h-9 whitespace-normal" loading={busy === name} disabled={busy !== null} onClick={() => void act(name, action)}>{label}</Button>
   )
+  return { busy, error, act, button }
+}
+const Problem = ({ children }: { children: string | null }) => children && <p role="alert" className={`text-sm text-[var(--surface-danger-text)] ${WRAP}`}>{children}</p>
+
+/** One thing that waits, or was settled as read, with what filing it can mean. `here` when the request it belongs to is around it. */
+function Row({ item, requests, here = false, actions: { button }, href, canWrite }: ReachHeld & { here?: boolean; actions: ReturnType<typeof useActions>; href?: string; canWrite: boolean }) {
+  const id = useId(), [picked, setPicked] = useState('0'), several = requests.length > 1
+  const targets = item.file?.scan === 'blocked' ? [] : requests.flatMap((request) => answersFor(request, item).map((target) => ({ ...target, of: request.id, label: several ? `${request.title}: ${target.label}` : target.label })))
+  const apart = !several && asButtons(targets), waits = item.state === 'held'
+  return (
+    <div className="grid gap-3 rounded-lg border border-border p-3">
+      {!here && <p className={`text-sm font-medium text-foreground ${WRAP}`}>{requests.length ? `${requests[0]!.person.name} · ${several ? 'could be about ' : ''}${either.format(requests.map((request) => request.title))}` : `From ${item.from}`}</p>}
+      <Answer item={item} request={several ? undefined : requests[0]} href={href} />
+      {item.reason && <p className={`text-sm text-muted-foreground ${WRAP}`}>{item.reason}</p>}
+      {here && !requests.length && <p className="text-sm text-muted-foreground">It is about something else you asked. It can be filed there.</p>}
+      {canWrite && (
+        <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-end">
+          {!apart && (
+            <div className="grid min-w-0 gap-1.5 sm:flex-1">
+              <Label htmlFor={id}>What it answers</Label>
+              <Select value={picked} onValueChange={setPicked}>
+                <SelectTrigger id={id} className="w-full min-w-0"><SelectValue /></SelectTrigger>
+                <SelectContent>{targets.map((target, index) => <SelectItem key={index} value={String(index)}>{target.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          )}
+          {(apart ? targets : [targets[Number(picked)] ?? targets[0]!]).map((target, _, all) => (
+            <span key={target.text ?? ''} className="grid">
+              {button(`file:${item.id}:${target.text ?? ''}`, apart && target.text !== undefined ? `File “${target.text}”` : 'File it', { do: 'file', id: target.of, item: item.id, askId: target.askId, ...target.text !== undefined && { text: target.text } }, all.length === 1 ? 'default' : 'outline')}
+            </span>
+          ))}
+          {waits && button(`dismiss:${item.id}`, requests.length || here ? 'Not an answer' : 'I have read it', { do: 'dismiss', item: item.id })}
+          {waits && isWords(item) && button(`stop:${item.id}`, 'They want no more messages', { do: 'dismiss', item: item.id, stop: true })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export interface ReachHeldListProps extends Pick<ReachCardProps, 'onAction' | 'fileHref' | 'canWrite' | 'className'> {
+  /** What `reach.held()` returned. */
+  held: ReachHeld[]
+}
+/** Everything that waits for this member, wherever it belongs. Show it where they start their day: a reply after the end, or to an older request, is on no card. */
+export function ReachHeldList({ held, onAction, fileHref, canWrite = true, className }: ReachHeldListProps): ReactElement {
+  const actions = useActions(onAction)
+  return (
+    <section aria-label="What waits for you" className={cn('grid min-w-0 gap-3', className)}>
+      {held.map(({ item, requests }) => <Row key={item.id} item={item} requests={requests} actions={actions} href={fileHref?.(item)} canWrite={canWrite} />)}
+      {!held.length && <p className="text-sm text-muted-foreground">Nothing waits for you.</p>}
+      <Problem>{actions.error}</Problem>
+    </section>
+  )
+}
+
+export function ReachCard({ current, onAction, fileHref, canWrite = true, className }: ReachCardProps): ReactElement {
+  const { request, received, blocked } = current, { change } = request, status = reachStatus(current), draft: ReachVersion | null = change ?? (request.state === 'draft' ? request : null)
+  const id = useId()
+  const [url, setUrl] = useState<{ of: string; url: string } | null>(null)
+  const [edit, setEdit] = useState<{ of: string; words: string; remind: string } | null>(null)
+  const [stopping, setStopping] = useState(false)
+  const actions = useActions(onAction, (made) => setUrl({ of: request.id, url: made })), { busy, error, act, button } = actions
 
   // What holds up the next message comes with it, also when it is about another request.
   const unread = current.unread ?? [], open = isOpen(current), held = [...new Map([...received.filter((item) => item.state === 'held'), ...unread].map((item) => [item.id, item])).values()], came = received.filter((item) => item.state === 'filed'), settled = received.filter((item) => item.state === 'dismissed')
@@ -129,34 +186,8 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
   const editing = edit?.of === request.id ? edit : null
   const link = url?.of === request.id ? url.url : null
 
-  /** One thing that waits, or was settled as read, with what filing it can mean. */
-  const look = (item: ReachReceived) => {
-    // Words about another record are read here and filed there.
-    const targets = item.file?.scan === 'blocked' || item.requestId && item.requestId !== request.id ? [] : answersFor(request, item), apart = asButtons(targets)
-    const file = (target: ReachTarget, label: string, main: boolean) => button(`file:${item.id}:${target.text ?? ''}`, label, { do: 'file', id: request.id, item: item.id, askId: target.askId, ...target.text !== undefined && { text: target.text } }, main ? 'default' : 'outline')
-    return (
-      <div key={item.id} className="grid gap-3 rounded-lg border border-border p-3">
-        <Answer item={item} request={request} href={fileHref?.(item)} />
-        {item.reason && <p className={`text-sm text-muted-foreground ${WRAP}`}>{item.reason}</p>}
-        {canWrite && (
-          <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-end">
-            {!apart && (
-              <div className="grid min-w-0 gap-1.5 sm:flex-1">
-                <Label htmlFor={`${id}-${item.id}`}>What it answers</Label>
-                <Select value={picked[item.id] ?? '0'} onValueChange={(value) => setPicked((all) => ({ ...all, [item.id]: value }))}>
-                  <SelectTrigger id={`${id}-${item.id}`} className="w-full min-w-0"><SelectValue /></SelectTrigger>
-                  <SelectContent>{targets.map((target, index) => <SelectItem key={index} value={String(index)}>{target.label}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-            )}
-            {(apart ? targets : [targets[Number(picked[item.id] ?? 0)]!]).map((target, _, all) => <span key={target.text ?? ''} className="grid">{file(target, apart && target.text !== undefined ? `File “${target.text}”` : 'File it', all.length === 1)}</span>)}
-            {item.state === 'held' && button(`dismiss:${item.id}`, 'Not an answer', { do: 'dismiss', id: request.id, item: item.id })}
-            {item.state === 'held' && item.text !== undefined && button(`stop:${item.id}`, 'They want no more messages', { do: 'dismiss', id: request.id, item: item.id, stop: true })}
-          </div>
-        )}
-      </div>
-    )
-  }
+  /** Another request's words are read here and filed there. */
+  const look = (item: ReachReceived) => <Row key={item.id} item={item} requests={item.requestId && item.requestId !== request.id ? [] : [request]} here actions={actions} href={fileHref?.(item)} canWrite={canWrite} />
 
   return (
     <section aria-label={`Request to ${request.person.name}`} className={cn('grid min-w-0 gap-4 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5', className)}>
@@ -202,7 +233,7 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
         <div className="grid gap-3">
           <h4 className="text-sm font-medium text-muted-foreground">{unread.length ? 'They wrote this since' : 'Waits for you'}</h4>
           {held.map(look)}
-          {canWrite && unread.length > 0 && <p className="text-sm text-muted-foreground">{mustSay ? 'Nothing goes to them until you have said whether they want no more messages.' : draft?.state === 'draft' ? 'If this answers a question, file it first. Approving the message below settles the rest.' : 'The approved message goes once this is settled.'}</p>}
+          {canWrite && unread.length > 0 && <p className="text-sm text-muted-foreground">{mustSay ? 'Nothing goes to them until you have said whether they want no more messages.' : draft?.state === 'draft' ? 'If this answers a question, file it first. Approving the message below settles the rest, but for what is about something else you asked.' : 'The approved message goes once this is settled.'}</p>}
         </div>
       )}
 
@@ -266,7 +297,7 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
           <p className="text-sm text-muted-foreground">Anyone who has it can answer, so send it only to them.</p>
         </div>
       )}
-      {error && <p role="alert" className={`text-sm text-[var(--surface-danger-text)] ${WRAP}`}>{error}</p>}
+      <Problem>{error}</Problem>
 
       {canWrite && !editing && (
         <footer className="grid gap-2 sm:flex sm:flex-wrap">
@@ -291,8 +322,8 @@ export function ReachCard({ current, onAction, fileHref, canWrite = true, classN
 }
 
 /** One thing that came back, under what it was asked for. The person's words are shown as text, never as markup. */
-function Answer({ item, request, href }: { item: ReachReceived; request: ReachRequest; href?: string }) {
-  const ask = request.asks.find((one) => one.id === item.askId), Icon = item.file ? FileText : CornerDownRight
+function Answer({ item, request, href }: { item: ReachReceived; request?: ReachRequest; href?: string }) {
+  const ask = request?.asks.find((one) => one.id === item.askId), Icon = item.file ? FileText : CornerDownRight
   return (
     <div className="grid gap-1 text-sm">
       <p className={`text-muted-foreground ${WRAP}`}>{ask?.label ?? 'A note'} · <Day at={item.at} /></p>

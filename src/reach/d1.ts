@@ -1,5 +1,5 @@
 import type { TaskD1Database, TaskD1Statement } from '../tasks'
-import { addressKey, addressOf, hasEnded, onlyKey } from './rules'
+import { addressKey, addressOf, channelsOf, hasEnded, isWords, onlyKey } from './rules'
 import type { ReachVault } from './seal'
 import { dueAt } from './state'
 import type { ReachAddress, ReachChannel, ReachConsent, ReachEvent, ReachReceived, ReachRequest, ReachState, ReachWhy } from './types'
@@ -70,14 +70,14 @@ export type ReachBefore = { at: number; id: string }
 
 type Value = string | number | null
 /** What held replies from an address, or about a request, stop meanwhile: 1 its reminders, 2 everything. */
-const PAUSING = `state = 'held' AND (request_id = ? OR id IN (SELECT about FROM reach_address WHERE workspace_id = ? AND channel = ? AND address = ?))`, PAUSE = `COALESCE((SELECT MAX(pause) FROM reach_received WHERE ${PAUSING}), 0)`
+const PAUSING = `state = 'held' AND id IN (SELECT about FROM reach_address WHERE workspace_id = ? AND channel = 'request' AND address = ? UNION ALL SELECT about FROM reach_address WHERE workspace_id = ? AND channel = ? AND address = ?)`, PAUSE = `COALESCE((SELECT MAX(pause) FROM reach_received WHERE ${PAUSING}), 0)`
 export type ReachStore = ReturnType<typeof createD1ReachStore>
 
 /**
  * The seven tables in {@link REACH_D1_SCHEMA_SQL}. Every `record` goes through the vault but an event's, which holds ids and
  * fixed words. The other columns stay readable, because the database searches them. `reach_address` holds what finds a
  * request again: each address it wrote to, each provider's message id as `#id`, and each file's key. A held reply is there
- * under the addresses it pauses.
+ * under the addresses and the requests it pauses, and under each request it could answer.
  */
 export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1Database<Statement>, vault: ReachVault) {
   const bind = (sql: string, ...values: Value[]) => db.prepare(sql).bind(...values) as Statement
@@ -90,12 +90,18 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
   }
   const find = (rows: { workspaceId: string; channel: string; address: string; about: string }[], guard = 'true', ...values: Value[]) => bind(`INSERT OR IGNORE INTO reach_address (workspace_id, channel, address, about)
     SELECT e.value ->> 0, e.value ->> 1, e.value ->> 2, e.value ->> 3 FROM json_each(?) e WHERE ${guard}`, JSON.stringify(rows.map((row) => [row.workspaceId, row.channel, row.address, row.about])), ...values)
+  /** What a held reply stops: its request, or each it could answer, and every channel of its addresses. Once it was read for another message, only the requests that still wait for it. */
+  const findsHeld = (row: ReachReceived) => {
+    const about = row.requestId ? [row.requestId] : row.could ?? [], at = (channel: string, addresses: string[]) => addresses.map((address) => ({ workspaceId: row.workspaceId, channel, address, about: row.id }))
+    return [...at('could', row.could ?? []), ...row.pauses ? at('request', about.filter((id) => !row.readFor?.includes(id))) : [],
+      ...row.readFor ? [] : (row.pauses ?? []).flatMap((one) => { const { address } = key(one); return channelsOf(address).flatMap((channel) => at(channel, [address])) })]
+  }
   const key = ({ channel, address }: ReachAddress) => ({ channel, address: addressKey(channel, address) ?? '' })
   const saveReceived = async (rows: ReachReceived[], guard: string, ...values: Value[]) => [bind(`INSERT INTO reach_received (id, workspace_id, request_id, state, pause, at, record)
     SELECT e.value ->> 0, e.value ->> 1, e.value ->> 2, e.value ->> 3, e.value ->> 4, e.value ->> 5, e.value ->> 6 FROM json_each(?) e WHERE ${guard}
     ON CONFLICT (id) DO UPDATE SET request_id = excluded.request_id, state = excluded.state, record = excluded.record`,
-  JSON.stringify(await Promise.all(rows.map(async (row) => [row.id, row.workspaceId, row.requestId, row.state, row.pauses ? row.text === undefined ? 1 : 2 : 0, row.at, await vault.write(row)]))), ...values),
-  find(rows.flatMap((row) => (row.pauses ?? []).map((one) => ({ workspaceId: row.workspaceId, ...key(one), about: row.id }))), guard, ...values)]
+  JSON.stringify(await Promise.all(rows.map(async (row) => [row.id, row.workspaceId, row.requestId, row.state, row.pauses ? isWords(row) ? 2 : 1 : 0, row.at, await vault.write(row)]))), ...values),
+  bind(`DELETE FROM reach_address WHERE about IN (SELECT value FROM json_each(?)) AND channel <> 'file' AND ${guard}`, JSON.stringify(rows.map((row) => row.id)), ...values), find(rows.flatMap(findsHeld), guard, ...values)]
   const saveNotices = async (notices: ReachPending[], at: number, guard = 'true', ...values: Value[]) => bind(`INSERT INTO reach_notice (id, workspace_id, request_id, next_at, record)
     SELECT e.value ->> 0, e.value ->> 1, e.value ->> 2, ?, e.value ->> 3 FROM json_each(?) e WHERE ${guard}`,
   // A stop outlives its request, so it does not go when that is erased.
@@ -111,7 +117,7 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
         ...held ? [[`(SELECT COUNT(*) FROM reach_received WHERE state = 'held' AND id IN (SELECT value FROM json_each(?))) = ?`, JSON.stringify(held), held.length] as [string, ...Value[]]] : [],
         ...unfiled ? [[`EXISTS (SELECT 1 FROM reach_received WHERE id = ? AND state <> 'filed')`, unfiled] as [string, ...Value[]]] : [],
         ...send ? [['COALESCE((SELECT MAX(seq) FROM reach_consent WHERE workspace_id = ? AND channel = ? AND address = ?), 0) = ?', workspaceId, here.channel, here.address, send.heard] as [string, ...Value[]],
-          [`${PAUSE} < ?`, id, workspaceId, here.channel, here.address, send.pause] as [string, ...Value[]]] : [],
+          [`${PAUSE} < ?`, workspaceId, id, workspaceId, here.channel, here.address, send.pause] as [string, ...Value[]]] : [],
       ]
       const where = tests.map(([test]) => ` AND ${test}`).join(''), given = tests.flatMap(([, ...values]) => values), columns = [state, next.revision, dueAt(next), place, writeId, await vault.write(next), id]
       const write = expected === null
@@ -145,24 +151,32 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
     /** The newest things an address said, and what is paused there. The last yes or stop is always among them, because a repeat of a yes is not saved. */
     async consent(workspaceId: string, channel: ReachChannel, address: string, requestId = ''): Promise<{ rows: ReachConsent[]; heard: number; pause: number }> {
       const { results } = await bind(`SELECT seq, record, 0 AS pause FROM (SELECT * FROM reach_consent WHERE workspace_id = ? AND channel = ? AND address = ? ORDER BY seq DESC LIMIT 20) UNION ALL SELECT 0, '', ${PAUSE} ORDER BY seq DESC`,
-        workspaceId, channel, address, requestId, workspaceId, channel, address).all<{ seq: number; record: string; pause: number }>()
+        workspaceId, channel, address, workspaceId, requestId, workspaceId, channel, address).all<{ seq: number; record: string; pause: number }>()
       return { rows: await Promise.all(results.slice(0, -1).map((row) => vault.read<ReachConsent>(row.record))), heard: results[0]!.seq, pause: results.at(-1)!.pause }
     },
-    async addConsent(row: ReachConsent, address: string, notice?: ReachPending): Promise<void> {
-      await run(bind('INSERT INTO reach_consent (workspace_id, channel, address, record) VALUES (?, ?, ?, ?)', row.workspaceId, row.channel, address, await vault.write(row)), ...notice ? [await saveNotices([notice], row.at)] : [])
+    async addConsent(rows: ReachConsent[], address: string, notice?: ReachPending): Promise<void> {
+      await run(...await Promise.all(rows.map(async (row) => bind('INSERT INTO reach_consent (workspace_id, channel, address, record) VALUES (?, ?, ?, ?)', row.workspaceId, row.channel, address, await vault.write(row)))), ...notice ? [await saveNotices([notice], rows[0]!.at)] : [])
     },
     /** What came back for one request, oldest first. */
     receivedFor: (request: { workspaceId: string; id: string }, state?: ReachReceived['state']) =>
       read<ReachReceived>('reach_received', [['request_id', request.id], ['+workspace_id = ?', request.workspaceId], ['+state = ?', state]], 'at, id', 10_000),
+    /** What could answer it, or another. */
+    couldAnswer: (workspaceId: string, id: string) => read<ReachReceived>('reach_received', [['id IN (SELECT about FROM reach_address WHERE workspace_id = ? AND channel = ? AND address = ?)', workspaceId, 'could', id], ['request_id IS NULL AND 0 = ?', 0]], 'at, id', 1_000),
+    /** Which of these requests exist. */
+    async known(ids: string[]): Promise<string[]> {
+      const found: string[] = []
+      for (let from = 0; from < Math.min(ids.length, 50_000); from += 5_000) found.push(...(await bind('SELECT e.value AS id FROM json_each(?) e WHERE EXISTS (SELECT 1 FROM reach_request WHERE id = e.value)', JSON.stringify(ids.slice(from, from + 5_000))).all<{ id: string }>()).results.map((row) => row.id))
+      return found
+    },
     item: async (workspaceId: string, id: string) => (await read<ReachReceived>('reach_received', [['id', id], ['+workspace_id = ?', workspaceId]], 'id', 1))[0] ?? null,
     /** Newest first. */
     held: (workspaceId: string, { limit = 100, before }: { limit?: number; before?: ReachBefore } = {}) =>
       read<ReachReceived>('reach_received', [['workspace_id', workspaceId], ['state', 'held'], ['(at, id) < (?, ?)', before?.at, before?.id]], 'at DESC, id DESC', limit),
     /** The words that stop everything to an address, whichever request they are about, oldest first. */
-    unread: (workspaceId: string, id: string, channel: ReachChannel, address: string) => read<ReachReceived>('reach_received', [[`pause = 2 AND ${PAUSING}`, id, workspaceId, channel, address]], 'at, id', 1_000),
+    unread: (workspaceId: string, id: string, channel: ReachChannel, address: string) => read<ReachReceived>('reach_received', [[`pause = 2 AND ${PAUSING}`, workspaceId, id, workspaceId, channel, address]], 'at, id', 1_000),
     /** Keep what matches no request. False when it was already there. */
     async keep(rows: ReachReceived[], notices: ReachPending[], now: number): Promise<boolean> {
-      const fresh = 'NOT EXISTS (SELECT 1 FROM reach_received WHERE id = ?)', first = rows[0]!.id, [kept, found] = await saveReceived(rows, fresh, first)
+      const fresh = 'NOT EXISTS (SELECT 1 FROM reach_received WHERE id = ?)', first = rows[0]!.id, [kept, , found] = await saveReceived(rows, fresh, first)
       return (await run(await saveNotices(notices, now, fresh, first), found!, kept!))[2]! > 0
     },
     /** Settles a held item that belongs to no request. */

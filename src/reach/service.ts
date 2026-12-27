@@ -4,7 +4,7 @@ import type { TaskD1Database } from '../tasks'
 import { createD1ReachStore, type ReachBefore, type ReachPending, type ReachRests } from './d1'
 import { REPORT_LIMIT, reachReport } from './report'
 import {
-  addressKey, addressOf, askFor, CONSENT_NEEDED, consentOf, contentHashOf, DAY, fileType, hasEnded, isAboutNow, isSpanish, linkFits, matchReply, newLink, newReachId, noticeText,
+  addressKey, addressOf, askFor, canAnswer, channelsOf, CONSENT_NEEDED, consentOf, contentHashOf, DAY, fileType, hasEnded, isAboutNow, isSpanish, isVoice, isWords, linkFits, matchReply, newLink, newReachId, noticeText,
   onlyKey, openAsks, prepare, reachAddress, readQuiet, standing, takesAnswers, tokenId, unique, usedAddresses, type ReachConsentNeed,
 } from './rules'
 import { readAction } from './action'
@@ -13,7 +13,7 @@ import { changed, claim, finishAs, gave, goesNext, heard, LEASE, messageFor, nex
 import type {
   InboundReach, NewReach, ReachAddress, ReachAsk, ReachBlock, ReachChannel, ReachEvent, ReachFile, ReachNotice, ReachOutcome, ReachReason, ReachReceipt, ReachReceived, ReachRequest, ReachResult, ReachSender, ReachTemplate, ReachUpload,
 } from './types'
-import { answerTo, asksToStop, onlyBeside, readWords, saysStart, saysYes, surelyAnswers, withoutLinks } from './words'
+import { answerTo, linkIds, mayAskToStop, onlyBeside, readWords, saysStart, saysYes, surelyAnswers, withoutLinks } from './words'
 
 export interface ReachOptions {
   /** The database that has the tables in `REACH_D1_SCHEMA_SQL`. */
@@ -62,7 +62,11 @@ export interface ReachOptions {
 
 /** Names one request, or one received item, inside one company. An id from another company finds nothing. */
 export interface ReachRef { workspaceId: string; id: string }
-/** `unread` are the words that hold up the message that goes next, from this request or any other to that address. Show them above it. */
+/** The member who looks or presses, from your session. */
+export interface ReachMember { workspaceId: string; by: string }
+/** Something that waits for a person, with the request it belongs to, or each it could answer. None when nobody can tell. */
+export interface ReachHeld { item: ReachReceived; requests: ReachRequest[] }
+/** `unread` is what holds up the message that goes next, from this request or any other to that address. Show it above that. */
 export interface ReachCurrent { request: ReachRequest; received: ReachReceived[]; unread?: ReachReceived[]; blocked?: ReachBlock }
 export type ReachService = ReturnType<typeof createReach>
 /** `existing` when this person already had an open request for the record: it is returned as it is, and nothing new was made. */
@@ -72,6 +76,8 @@ interface Arrival {
   /** One id for one delivery. Each part of it adds its number. */
   id: string
   workspaceId: string; channel: ReachChannel; from: string; at: number; request: ReachRequest | null
+  /** With no request: each it could answer. */
+  could?: string[]
   words: (Pick<ReachReceived, 'askId' | 'text' | 'whole' | 'mayStop' | 'pauses'> & { why?: Hold })[]; declines?: string[]; files: ReachUpload[]
   /** Why a person must look before any of it counts, and why only at the words. */
   hold?: Hold; unsure?: Hold
@@ -107,6 +113,7 @@ const HELD = {
   unverified: 'The sender’s address could not be verified.', other_address: 'It came from another address.', no_request: 'No open request matches it.', several_requests: 'It could answer more than one request.',
   after_end: 'It came after this request had ended.', unclear: 'Nobody can say for certain whether, or with which part of it, they answer.', not_an_answer: 'It does not answer what was asked.', second_answer: 'This was already answered.',
   which_ask: 'Say which ask this file answers.', not_kept: 'Nothing they sent could be read or kept. Look at the message itself.', signature_picture: 'It may only be the picture in a signature.',
+  recording: 'A voice message. Listen to it: it may answer, or ask for no more messages.', beside_words: 'It came with words that a person has to read first.',
   stop_unread: 'They asked for no more messages, from an address that could not be read. Nothing was stopped, so stop it by hand.', stopped: 'They wrote this beside asking for no more messages.',
   maybe_stop: 'They may be asking for no more messages. A person has to say what this is.', scan_blocked: 'A safety check blocked this file.', scan_unavailable: 'The safety check could not run.',
 } satisfies Partial<Record<ReachReason, string>>
@@ -159,14 +166,27 @@ export function createReach(options: ReachOptions) {
     return { reason: now.reason, instead: [...instead, 'link'] }
   }
   const unreadFor = (request: ReachRequest) => store.unread(request.workspaceId, request.id, request.channel, addressKey(request.channel, addressOf(request)) ?? '')
-  /** Words about another record are only for someone who may file there. */
-  async function readableBy(by: string | undefined, { id }: ReachRequest, words: ReachReceived[]): Promise<ReachReceived[]> {
-    const may = await Promise.all(words.map(async ({ requestId }) => {
-      const other = requestId && requestId !== id ? await store.load(requestId) : null
-      return !other || by !== undefined && options.canFile(by, other)
-    }))
-    return words.filter((_, index) => may[index])
+  /**
+   * The requests something held belongs to, or could answer: none when it fits no request. Null when this member may not
+   * file on every one of them, because then it may be about something that is not theirs to read.
+   */
+  async function openTo(by: string, { requestId, could = [] }: ReachReceived): Promise<ReachRequest[] | null> {
+    const about = await Promise.all((requestId ? [requestId] : could).map(store.load)), may = await Promise.all(about.map((request) => request && options.canFile(by, request)))
+    return may.every(Boolean) ? about as ReachRequest[] : null
   }
+  /** Of what holds up a message, what this member may read. Nobody in particular sees only what this request got itself. */
+  async function readableBy(by: string | undefined, { id }: ReachRequest, items: ReachReceived[]): Promise<ReachReceived[]> {
+    const may = await Promise.all(items.map(async (item) => item.requestId === id || by !== undefined && await openTo(by, item) !== null))
+    return items.filter((_, index) => may[index])
+  }
+  /** Who is told: whoever files it, or else the last member who worked on it, and in any case someone who may still open all of it. */
+  async function whoFor(requests: ReachRequest[]): Promise<string | null> {
+    const steps = (await Promise.all(requests.map(store.trace))).flat().reverse()
+    for (const who of new Set([...requests.map((request) => request.filer), ...steps.map((step) => step.by?.replace(/^agent for /, ''))])) if (who && (await Promise.all(requests.map((request) => options.canFile(who, request)))).every(Boolean)) return who
+    return null
+  }
+  /** Takes the private links of requests that exist out of what came in. */
+  const cleaner = async (...texts: string[]) => { const ids = await store.known(linkIds(texts.join('\n'))); return (text: string) => withoutLinks(text, ids) }
   /** Someone may have seen it: a message left, or a link was copied. Then what was asked and given stays, and a change waits beside it. */
   const isOut = (request: ReachRequest) => request.messages.length > 0 || request.links.length > 0 || hasEnded(request)
   async function write(input: NewReach, by: string, before: ReachRequest | null = null): Promise<ReachDraft> {
@@ -192,7 +212,7 @@ export function createReach(options: ReachOptions) {
   /** What became of one message, from its sender, a report or a person. */
   const hear = (request: ReachRequest, key: string, outcome: ReachOutcome, by?: string): Change | null => {
     const message = messageFor(request, { key })
-    return message ? heard(request, message, { ...outcome, ...outcome.text && { text: withoutLinks(outcome.text) } }, clock(), message.channel !== 'link' && Boolean(senders[message.channel]?.check), by) : null
+    return message ? heard(request, message, { ...outcome, ...outcome.text && { text: withoutLinks(outcome.text, [request.id]) } }, clock(), message.channel !== 'link' && Boolean(senders[message.channel]?.check), by) : null
   }
 
   /** Send what was approved, or a reminder. The claim is saved first, so nothing is ever sent twice, and it stands only on the address's last word. Returns the link when a person has to copy it. */
@@ -255,9 +275,10 @@ export function createReach(options: ReachOptions) {
         request = await change(request!.id, (now) => ({ next: { links: [...now.links, link.hash] } }))
         url = options.linkUrl(link.token)
       }
-      if (stop && stop.channel !== 'link') await senders[stop.channel]?.stop?.(stop.address)
-      const text = noticeText(why, request, { received, stop })
-      await options.notify({ id, workspaceId, why, request, text: url ? withLink(text, url) : text, ...why === 'held' && { received }, ...stop && { stop }, ...url && { url } })
+      if (stop) for (const channel of channelsOf(addressKey(stop.channel, stop.address)!)) await senders[channel]?.stop?.(stop.address)
+      const text = noticeText(why, request, { received, stop }), several = await Promise.all((why === 'held' && !request ? received[0]?.could ?? [] : []).map(store.load))
+      const to = several.includes(null) ? null : await whoFor(request ? [request] : several as ReachRequest[])
+      await options.notify({ id, workspaceId, why, to, request, text: url ? withLink(text, url) : text, ...why === 'held' && { received }, ...stop && { stop }, ...url && { url } })
       await store.dropNotice(id)
       return null
     } catch (error) {
@@ -268,19 +289,21 @@ export function createReach(options: ReachOptions) {
   }
 
   /** Every arrival ends here: check, store, save once, then start the next step. Null when the page's request has closed. */
-  async function take({ id, request, workspaceId, channel, from, at, hold, unsure, pauses, as, words, declines = [], files }: Arrival): Promise<ReachReceipt | null> {
+  async function take({ id, request, could, workspaceId, channel, from, at, hold, unsure, pauses, as, words, declines = [], files }: Arrival): Promise<ReachReceipt | null> {
     type Part = Omit<ReachReceived, 'state' | 'reason'> & { why?: Hold; aside?: string }
     const es = Number(isSpanish(request?.person.language)), refused: ReachReceipt['refused'] = [], parts: Part[] = [], stored: string[] = [], first = `${id}-00`
     const all = request?.asks.filter((ask) => ask.kind === 'file') ?? [], open = request ? openAsks(request).filter((ask) => ask.kind === 'file') : [], repeat = () => store.item(workspaceId, first)
     if (await repeat()) return { outcome: 'duplicate', received: [], refused }
     // A page that was refused leaves its ask open, so the person can send that one again.
     const lacking = new Set<string>()
-    const add = (part: Pick<Part, 'askId' | 'text' | 'whole' | 'file' | 'declined' | 'mayStop' | 'pauses' | 'why' | 'aside'>) => { parts.push({ id: `${id}-${String(parts.length).padStart(2, '0')}`, requestId: request?.id ?? null, workspaceId, channel, from, at, ...part }) }
+    const add = (part: Pick<Part, 'askId' | 'text' | 'whole' | 'file' | 'declined' | 'mayStop' | 'pauses' | 'why' | 'aside'>) => { parts.push({ id: `${id}-${String(parts.length).padStart(2, '0')}`, requestId: request?.id ?? null, ...!request && could?.length && { could }, workspaceId, channel, from, at, ...part }) }
     const discard = () => Promise.all(stored.map((key) => objects.delete(key)))
     /** What each part counts as for the request as it is now. */
     const judge = (now: ReachRequest | null) => {
       const taking = now !== null && takesAnswers(now, clock())
-      const why = (part: Part, ends: boolean): Hold | undefined => part.mayStop ? 'maybe_stop' : hold ?? part.why ?? (part.askId && part.text !== undefined && now?.answered.includes(part.askId) ? 'second_answer' : !taking ? 'after_end' : part.askId || ends ? undefined : 'not_an_answer')
+      // Whoever wrote both meant them together: "this is the wrong year". On the page each has a field of its own.
+      const beside = from !== PAGE && parts.some((part) => part.text !== undefined && part.why !== 'not_kept' && (part.mayStop || part.why))
+      const why = (part: Part, ends: boolean): Hold | undefined => part.mayStop ? 'maybe_stop' : hold ?? part.why ?? (part.file && beside ? 'beside_words' : part.askId && part.text !== undefined && now?.answered.includes(part.askId) ? 'second_answer' : !taking ? 'after_end' : part.askId || ends ? undefined : 'not_an_answer')
       const certain = as ? [] : parts.filter((part) => !part.aside && part.askId && !why(part, false)), answers = certain.flatMap((part) => part.declined || lacking.has(part.askId!) ? [] : [part.askId!]), without = certain.flatMap((part) => part.declined ? [part.askId!] : [])
       // Words beside the last answer go with it. Before that they may be a question, or a "no" about what is still missing.
       const given = now && certain.length ? gave(now, answers, without, clock()) : null, ends = given?.next.state === 'answered', codes = parts.map((part) => as || part.aside ? undefined : why(part, ends))
@@ -293,13 +316,16 @@ export function createReach(options: ReachOptions) {
     const receipt = (rows: ReachReceived[], saved?: ReachRequest): ReachReceipt => ({ outcome: as ?? (rows.some((row) => row.state === 'filed') ? 'filed' : 'held'), ...saved && { request: saved }, received: rows, refused })
     try {
       let size = 0
+      const unkept: string[] = []
       for (const [index, { name, bytes, askId, inline }] of files.entries()) {
         const fits = (ask: ReachAsk) => 'type' in fileType(name, bytes, ask.accept)
         // More pages for something they already sent are welcome.
         const ask = askFor(open, fits, askId) ?? askFor(all, fits, askId), wanted = open.filter((item) => !askId || item.id === askId)
-        const checked = (size += bytes.length) > maxBytes || index >= MAX_FILES ? { refused: 'large' as const } : fileType(name, bytes, ask?.accept ?? (askId !== '' && wanted.length === 1 ? wanted[0]!.accept : undefined))
+        let checked = (size += bytes.length) > maxBytes || index >= MAX_FILES ? { refused: 'large' as const } : fileType(name, bytes, ask?.accept ?? (askId !== '' && wanted.length === 1 ? wanted[0]!.accept : undefined))
+        // Nobody asked for a voice message, and it is still something they said.
+        if ('refused' in checked && checked.refused === 'type' && from !== PAGE) { const voice = fileType(name, bytes, ['audio/*']); if ('type' in voice) checked = voice }
         const no = (reason: keyof typeof REFUSED) => { refused.push({ name, reason: REFUSED[reason][es]! }); if (askId) lacking.add(askId) }
-        if ('refused' in checked) { no(checked.refused); continue }
+        if ('refused' in checked) { no(checked.refused); if (!inline || bytes.length >= LOGO) unkept.push(`${name}: ${REFUSED[checked.refused][0]}`); continue }
         const file: ReachFile = { key: '', name: name.slice(0, 255), type: checked.type, size: bytes.length, sha256: await sha256Hex(bytes), scan: 'none', ...vault.sealed && { sealed: true } }
         if (options.scan) file.scan = await options.scan(file, bytes).catch(() => 'unavailable' as const)
         if (file.scan === 'blocked') no('blocked')
@@ -312,12 +338,12 @@ export function createReach(options: ReachOptions) {
           await objects.put(file.key, body, { contentType: vault.sealed ? 'application/octet-stream' : file.type, contentLength: body.length })
         }
         const picture = inline && file.type.startsWith('image/'), beside = words.length > 0 || files.length > 1
-        add({ askId: ask?.id ?? null, file, ...picture && bytes.length < LOGO && beside && { aside: HELD.signature_picture }, why: file.scan === 'blocked' ? 'scan_blocked' : file.scan === 'unavailable' ? 'scan_unavailable' : picture && bytes.length < PHOTO ? 'signature_picture' : ask ? undefined : 'which_ask' })
+        add({ askId: ask?.id ?? null, file, ...picture && bytes.length < LOGO && beside && { aside: HELD.signature_picture }, why: file.scan === 'blocked' ? 'scan_blocked' : file.scan === 'unavailable' ? 'scan_unavailable' : picture && bytes.length < PHOTO ? 'signature_picture' : ask ? undefined : file.type.startsWith('audio/') ? 'recording' : 'which_ask' })
       }
       for (const askId of declines) if (![...parts, ...words].some((part) => part.askId === askId)) add({ askId, declined: true })
       for (const part of words) add({ why: unsure, ...part })
       // The page tells its visitor. Nobody would tell someone who wrote from their own mail app, so a person must.
-      if (!parts.length && from !== PAGE) add({ askId: null, text: refused.map((file) => `${file.name}: ${file.reason}`).join('\n'), why: 'not_kept' })
+      if (from !== PAGE && (unkept.length || !parts.length)) add({ askId: null, text: unkept.join('\n'), why: 'not_kept' })
       if (!request) {
         const { rows } = judge(null), notices: ReachPending[] = as ? [] : [{ workspaceId, requestId: null, why: 'held', tries: 0, ...heldNotice(rows) }], kept = await store.keep(rows, notices, clock())
         if (!kept) await discard()
@@ -345,20 +371,20 @@ export function createReach(options: ReachOptions) {
   }
 
   /**
-   * The one place that ends messages to an address, on a channel, for one company. The stop is saved with the notice that
-   * tells the app and the line. Returns false, and stops nothing, when the address cannot be read.
+   * The one place that ends messages to an address, for one company, on every channel that uses it. The stop is saved with
+   * the notice that tells the app and the lines. Returns false, and stops nothing, when the address cannot be read.
    */
   async function stop({ workspaceId, channel, source, ...input }: { workspaceId: string; channel: ReachChannel; address: string; source: string }): Promise<boolean> {
     const address = addressKey(channel, input.address), at = clock()
     if (!address) return false
-    const open = await store.at(workspaceId, channel, address, true), known = open[0] ?? (await store.at(workspaceId, channel, address, false))[0]
-    if (!consentOf((await store.consent(workspaceId, channel, address)).rows).stopped) {
-      const given = known ? usedAddresses(known, channel).find((one) => addressKey(channel, one.address) === address)?.address ?? addressOf(known, channel) : reachAddress(channel, input.address)!, id = crypto.randomUUID()
-      await store.addConsent({ workspaceId, channel, address: given, personId: known?.person.id ?? '', kind: 'stopped', source, at }, address, { id, workspaceId, requestId: known?.id ?? null, why: 'stopped', stop: { channel, address: given }, tries: 0 })
-      await background(tell(id))
-    }
-    // One that has moved to another channel goes on there.
-    for (const { id } of open) await change(id, (now) => !takesAnswers(now, at) || now.state === 'stopped' || now.channel !== channel || addressKey(channel, addressOf(now)) !== address ? null
+    const channels = channelsOf(address), of = async (open: boolean) => (await Promise.all(channels.map((one) => store.at(workspaceId, one, address, open)))).flat(), open = await of(true), known = open[0] ?? (await of(false))[0]
+    const news = !(await Promise.all(channels.map((one) => store.consent(workspaceId, one, address)))).every(({ rows }) => consentOf(rows).stopped)
+    const given = known && [...known.messages, { channel: known.channel, address: addressOf(known) }].find((one) => addressKey(one.channel, one.address) === address)?.address || reachAddress(channel, input.address)!, id = crypto.randomUUID()
+    // A stop said again is saved again, because a yes counts only when it is newer than the last one.
+    await store.addConsent(channels.map((one) => ({ workspaceId, channel: one, address: given, personId: known?.person.id ?? '', kind: 'stopped', source, at })), address, news ? { id, workspaceId, requestId: known?.id ?? null, why: 'stopped', stop: { channel, address: given }, tries: 0 } : undefined)
+    if (news) await background(tell(id))
+    // One that has moved to another address goes on there.
+    for (const { id } of open) await change(id, (now) => !takesAnswers(now, at) || now.state === 'stopped' || addressKey(now.channel, addressOf(now)) !== address ? null
       : { next: { state: 'stopped', reason: 'They asked for no more messages.', retryAt: null, remindAt: null }, steps: [{ type: 'stopped' }] })
     return true
   }
@@ -383,6 +409,8 @@ export function createReach(options: ReachOptions) {
       const strays = (from: Pick<NewReach, 'words' | 'template'> | null, to?: Pick<NewReach, 'words' | 'template'> | null) => keep && from?.template && !to?.template && to?.words !== undefined && to.words !== from.words
       if (strays({ words, template }, changes) || strays(remind, changes.remind)) return refuse('invalid', 'These words belong to a template the phone company approved. Choose another template to change them.')
       const asked = out ? [request, ...request.earlier].flatMap(({ asks }) => asks) : [], other = changes.asks?.find((ask) => asked.some((one) => one.id === ask.id && JSON.stringify([one.kind, one.label, one.options]) !== JSON.stringify([ask.kind, ask.label, ask.options])))
+      const went = changes.person && request.messages.find(({ channel, address, state }) => { const now = channel !== 'link' && changes.person!.addresses[channel]; return state !== 'failed' && now && (addressKey(channel, now) ?? address) !== addressKey(channel, address) })
+      if (went) return refuse('invalid', `A message already went to ${went.address}, and its link still works. To use another address, close this request and ask again.`)
       if (other) return refuse('invalid', `“${other.label}” is not what was asked under “${other.id}” before. Give it its own id, so no answer is taken for another.`)
       return write({ ...old, ...(!out || request.change && old.state !== 'failed') && { expiresAt, notBefore }, ...keep && { words, template }, remind: remind && { days: remind.days, ...keep && { words: remind.words, template: remind.template } }, ...changes, workspaceId: old.workspaceId }, by, request)
     },
@@ -395,8 +423,8 @@ export function createReach(options: ReachOptions) {
 
     /**
      * `contentHash` is the one shown to the person who approves: the change's, when there is one. `by` is the member whose
-     * authority files the answer. `read` names the unread words shown with it (see {@link ReachCurrent}), and the same press
-     * settles them. It is refused while there are others, or any that may ask for no more messages. Sends now, or when quiet
+     * authority files the answer. `read` names what is unread and was shown with it (see {@link ReachCurrent}), and the same
+     * press settles what this request got. What belongs to another, or could, no longer holds this up and stays held there. It is refused while there are others, or any that may ask for no more messages. Sends now, or when quiet
      * hours end. A `link` request returns the `url` to copy.
      */
     async approve(ref: ReachRef, { contentHash, by, policy, read: shown = [] }: { contentHash: string; by: string; policy?: string; read?: string[] }): Promise<ReachResult<{ request: ReachRequest; url?: string }>> {
@@ -416,8 +444,10 @@ export function createReach(options: ReachOptions) {
         if (words.some((item) => !shown.includes(item.id))) return decline('changed', 'They wrote something you have not seen here. Read it before approving.')
         if ((await readableBy(by, asked, words)).length < words.length) return decline('blocked', 'They wrote about a record that is not yours. Someone who can file there has to read it first.')
         const next = { state: 'approved' as const, approval: { contentHash, by, ...policy && { policy }, at }, filer: by, reason: null, retryAt: at }
-        return { next: request.change ? { change: { ...request.change, ...next } } : next, held: words.map((item) => item.id), received: words.map((item) => ({ ...item, requestId: item.requestId ?? request.id, state: 'dismissed', by, reason: 'Read before the next message was approved.' })),
-          steps: [...words.map(() => ({ type: 'dismissed' as const, by, reason: 'read' })), { type: 'approved', by, ...policy && { reason: 'policy' } }] }
+        const settles = (item: ReachReceived) => item.requestId === request.id || !item.requestId && !item.could?.length
+        return { next: request.change ? { change: { ...request.change, ...next } } : next, held: words.map((item) => item.id),
+          received: words.map((item) => settles(item) ? { ...item, requestId: request.id, state: 'dismissed', by, reason: 'Read before the next message was approved.' } : { ...item, readFor: [...item.readFor ?? [], request.id] }),
+          steps: [...words.filter(settles).map(() => ({ type: 'dismissed' as const, by, reason: 'read' })), { type: 'approved', by, ...policy && { reason: 'policy' } }] }
       })
       if (!approved && !again) return no ?? missing()
       const url = approved && await deliver(ref.id, false)
@@ -455,14 +485,19 @@ export function createReach(options: ReachOptions) {
       return saved ? ok((await store.load(ref.id))!) : refuse('closed', 'There is nothing to take over.')
     },
 
-    /** Record the person's yes, with the words they agreed to. `confirmed` when the phone itself already answered. */
-    async allow({ confirmed = false, ...consent }: { workspaceId: string; personId: string; channel: ReachChannel; address: string; wording: string; source: string; confirmed?: boolean }): Promise<ReachResult<null>> {
-      const { workspaceId, channel, personId, wording } = consent, address = addressKey(channel, consent.address), given = reachAddress(channel, consent.address)
+    /**
+     * Record the person's yes, with the words they agreed to and when they did. `confirmed` when the phone itself already
+     * answered. A yes from before their last stop changes nothing, so a form can be saved again.
+     */
+    async allow({ confirmed = false, ...consent }: { workspaceId: string; personId: string; channel: ReachChannel; address: string; wording: string; source: string; at: number; confirmed?: boolean }): Promise<ReachResult<null>> {
+      const { workspaceId, channel, personId, wording, at } = consent, address = addressKey(channel, consent.address), given = reachAddress(channel, consent.address)
       if (!address || !given || !wording.trim()) return refuse('invalid', address ? 'Keep the words the person agreed to.' : `“${consent.address}” is not a full ${channel} address.`)
-      const now = consentOf((await store.consent(workspaceId, channel, address)).rows), same = now.agreedBy === personId && now.wording === wording
+      if (!(at <= clock() + MINUTE)) return refuse('invalid', 'Say when the person agreed. It cannot be later than now.')
+      const { rows } = await store.consent(workspaceId, channel, address), last = rows.find((row) => row.kind !== 'confirmed'), now = consentOf(rows), same = now.agreedBy === personId && now.wording === wording
       // The same yes again changes nothing, so it cannot push an older stop out of sight or ask the phone twice.
-      if (!same) await store.addConsent({ ...consent, address: given, kind: 'agreed', at: clock() }, address)
-      if (confirmed && !(same && now.confirmed)) await store.addConsent({ ...consent, address: given, kind: 'confirmed', at: clock() }, address)
+      if (last && !same && (now.stopped ? at <= last.at : at < last.at)) return refuse('closed', now.stopped ? 'They asked for no more messages after that. They would have to agree again.' : 'A newer yes is already kept for this address.')
+      if (!same) await store.addConsent([{ ...consent, address: given, kind: 'agreed' }], address)
+      if (confirmed && !(same && now.confirmed)) await store.addConsent([{ ...consent, address: given, kind: 'confirmed' }], address)
       return ok(null)
     },
     /** End messages to an address, for a stop that came in some other way. False when the address cannot be read. */
@@ -482,11 +517,14 @@ export function createReach(options: ReachOptions) {
       const request = match ?? (matched.length ? null : matchReply((await near(false)).filter(hasEnded), message)[0] ?? null), about = matched.length ? matched : request ? [request] : own ? [own] : []
       const theirs = request && address !== null && [...usedAddresses(request, channel), { channel, address: addressOf(request, channel) }].some((one) => addressKey(channel, one.address) === address)
       const hold: Hold | undefined = channel === 'email' && message.verified !== true && request ? 'unverified' : request && !theirs ? 'other_address' : match ? isAboutNow(match, quotedId) ? undefined : 'unclear' : request ? 'after_end' : matched.length ? 'several_requests' : 'no_request'
-      const reply = readWords(channel, message.text ?? '', about.flatMap((one) => [one, ...one.earlier].flatMap((version) => [version.words, version.remind?.words ?? '', version.title, version.from]).concat(one.messages.map((sent) => sent.text ?? '')))), { whole, words, said, clear, asks, stop: stops, more, double } = reply
+      const clean = await cleaner(message.subject ?? '', message.text ?? '')
+      // Their words can be about anything open at this address, so only someone who may open all of it reads them.
+      const could = request ? undefined : (matched.length ? matched : address ? (await store.at(workspaceId, channel, address, true)).filter((one) => one.messages.length) : []).map((one) => one.id)
+      const reply = readWords(channel, clean(message.text ?? ''), about.flatMap((one) => [one, ...one.earlier].flatMap((version) => [version.words, version.remind?.words ?? '', version.title, version.from]).concat(one.messages.map((sent) => sent.text ?? ''))), clean(message.subject ?? '')), { whole, words, said, clear, asks, stop: stops, more, double } = reply
       // Where a stop in it would count: where it came from, and what the request it names wrote to. Until it is read, nothing goes there.
       const where = unique([...address ? [{ channel, address }] : [], ...requestId || quotedId ? about.flatMap((one) => { const used = usedAddresses(one, channel, quotedId); return used.length || one.channel === 'link' ? used : [{ channel: one.channel, address: addressOf(one) }] }) : []])
       const ask = match && !hold ? askFor(openAsks(match), (item) => item.kind !== 'file') : undefined, answer = !ask || !clear || asks || stops && said !== words ? undefined : ask.kind === 'choice' ? answerTo(ask, said) : surelyAnswers(said, ask.label, match!.person.name) ? words : undefined
-      const long = whole.length > MAX_WORDS, arrival: Arrival = { id, workspaceId, channel, from, at, request, hold, pauses: where, words: whole ? [{ askId: null, text: long ? `${whole.slice(0, 1_000)} … All of it is in the file beside this.` : whole }] : [],
+      const long = whole.length > MAX_WORDS, arrival: Arrival = { id, workspaceId, channel, from, at, request, could, hold, pauses: where, words: whole ? [{ askId: null, text: long ? `${whole.slice(0, 1_000)} … All of it is in the file beside this.` : whole }] : [],
         files: long ? [...files, { askId: '', name: 'message.txt', bytes: new TextEncoder().encode(whole) }] : files }
       const receive = async (more: Partial<Arrival> = {}, unread = false) => read((await take({ ...arrival, ...more }))!, unread)
       if (automatic) return receive({ as: 'automatic' })
@@ -501,11 +539,11 @@ export function createReach(options: ReachOptions) {
       if (!files.length && channel !== 'email') {
         const { agreedBy, confirmed } = consentOf(saysYes(said) && rules.needed[channel] === 'confirmed' && address ? (await store.consent(workspaceId, channel, address)).rows : [])
         const confirms = agreedBy !== null && !confirmed
-        if (confirms) await store.addConsent({ workspaceId, channel, address: reachAddress(channel, message.from)!, personId: agreedBy, kind: 'confirmed', source, at: clock() }, address!)
+        if (confirms) await store.addConsent([{ workspaceId, channel, address: reachAddress(channel, message.from)!, personId: agreedBy, kind: 'confirmed', source, at: clock() }], address!)
         if (confirms && answer === undefined) return receive({ as: 'confirmed' })
         if (saysStart(said) && (answer === undefined || ask!.kind === 'text')) return receive({ as: 'start' })
       }
-      const settled = answer !== undefined && !long, receipt = await receive(settled ? { words: [{ askId: ask!.id, text: answer, ...answer !== whole && { whole } }] } : ask || !onlyBeside(reply) ? { unsure: 'unclear' } : {}, true)
+      const settled = answer !== undefined && !long, receipt = await receive(settled ? { words: [{ askId: ask!.id, text: answer, ...answer !== whole && { whole } }] } : ask || !onlyBeside(reply, request?.person.name ?? '') ? { unsure: 'unclear' } : {}, true)
       return matched.length > 1 ? { ...receipt, choices: matched.map((item) => ({ requestId: item.id, title: item.title })) } : receipt
 
       /** Lets the app's own reader look at what is held, now that it is safe. Then a person is told, if one is still needed. */
@@ -513,7 +551,7 @@ export function createReach(options: ReachOptions) {
         const { understand } = options, item = receipt.received.find((row) => row.state === 'held' && row.text !== undefined), told = receipt.received.find((row) => row.state === 'held')
         if (!understand || !told) return receipt
         let stopped = false
-        if (unread && item && match && !hold) try {
+        if (unread && whole && item && match && !hold) try {
           const said = await understand({ request: receipt.request!, text: item.text! })
           const ask = said && said !== 'stop' && openAsks(match).find((one) => one.id === said.askId), means = ask && answerTo(ask, said.text)
           if (said === 'stop') stopped = (await reach.dismiss(item, 'app', { stop: true })).succeeded
@@ -533,13 +571,13 @@ export function createReach(options: ReachOptions) {
       if (!item || !request) return missing()
       if (item.state === 'filed') return refuse('closed', 'This is already filed.')
       if (!request.approval || request.state === 'draft') return refuse('closed', 'Nobody was asked for this yet.')
-      const text = choice.text ?? item.text, fits = (ask: ReachAsk) => item.file ? ask.kind === 'file' : answerTo(ask, text ?? '') !== undefined
-      const ask = choice.askId ? request.asks.find((one) => one.id === choice.askId && (item.file || one.kind !== 'choice' || fits(one))) : askFor(request.asks, fits, item.askId ?? undefined) ?? askFor(openAsks(request), fits)
+      const text = choice.text ?? item.text, fits = (ask: ReachAsk) => canAnswer(item, ask) && (item.file !== undefined || answerTo(ask, text ?? '') !== undefined)
+      const ask = choice.askId ? request.asks.find((one) => one.id === choice.askId && canAnswer(item, one) && (one.kind !== 'choice' || fits(one))) : askFor(request.asks, fits, item.askId ?? undefined) ?? askFor(openAsks(request), fits)
       if (!ask) return refuse('invalid', 'Say which ask this answers, and for a choice which option.')
       const file = item.file && { ...item.file }
       if (file && options.scan && file.scan !== 'clean' && file.scan !== 'blocked') { const bytes = await read(file); file.scan = bytes ? await options.scan(file, bytes).catch(() => 'unavailable' as const) : 'unavailable' }
       if (file?.scan === 'blocked' || file?.scan === 'unavailable') return refuse('blocked', file.scan === 'blocked' ? 'A safety check blocked this file. Ask for another copy.' : 'The safety check could not run. Try again later.')
-      const { reason: _, ...rest } = item, row: ReachReceived = { ...rest, requestId: request.id, askId: ask.id, state: 'filed', by, ...file ? { file } : { text: ask.kind === 'choice' ? answerTo(ask, text!) : text, ...(item.whole ?? item.text) !== text && { whole: item.whole ?? item.text } } }
+      const { reason: _, could: __, readFor: ___, ...rest } = item, row: ReachReceived = { ...rest, requestId: request.id, askId: ask.id, state: 'filed', by, ...file ? { file } : { text: ask.kind === 'choice' ? answerTo(ask, text!) : text, ...(item.whole ?? item.text) !== text && { whole: item.whole ?? item.text } } }
       const saved = await change(request.id, async (now) => {
         if (((await store.item(workspaceId, id))?.state ?? 'filed') === 'filed') return null
         const given = gave(now, [ask.id], [], clock())
@@ -562,23 +600,26 @@ export function createReach(options: ReachOptions) {
     async erase({ workspaceId, id }: ReachRef): Promise<ReachResult<null>> {
       const request = await find({ workspaceId, id }), item = request ? null : await store.item(workspaceId, id)
       if (!request && !item) return missing()
+      // What could be about this request goes with it, though nobody has said so.
+      if (request) for (const one of await store.couldAnswer(workspaceId, id)) await reach.erase(one)
       const items = request ? await store.receivedFor(request) : [item!]
-      for (const one of items) if (one.text !== undefined && one.state === 'held') for (const where of whereOf(one)) await stop({ workspaceId, ...where, source: 'erased before a person read it' })
+      for (const one of items) if (isWords(one) && one.state === 'held') for (const where of whereOf(one)) await stop({ workspaceId, ...where, source: 'erased before a person read it' })
       for (const key of new Set([...await store.erase(id), ...items.flatMap((one) => one.file?.key || [])])) await objects.delete(key)
       return ok(null)
     },
 
     /**
-     * One address for every button of the card. `action` is what the browser sent, so it is checked here, and so is that
-     * this member may file on the record. The company and the member come from your session.
+     * One address for every button of the card and the list. `action` is what the browser sent, so it is checked here, and so
+     * is that this member may file on the record. The company and the member come from your session.
      */
-    async act({ workspaceId, by }: { workspaceId: string; by: string }, action: unknown): Promise<ReachResult<{ url?: string }>> {
-      const sent = readAction(action), request = sent && await find({ workspaceId, id: sent.id })
+    async act({ workspaceId, by }: ReachMember, action: unknown): Promise<ReachResult<{ url?: string }>> {
+      const sent = readAction(action), item = sent && 'item' in sent ? await store.item(workspaceId, sent.item) : null
       if (!sent) return refuse('invalid', 'This button is not known here.')
+      if ('item' in sent && !(item && await openTo(by, item))) return refuse('not_found', 'There is no such item.')
+      if (sent.do === 'dismiss') { const read = await reach.dismiss(item!, by, { stop: sent.stop }); return read.succeeded ? ok({}) : read }
+      const request = await find({ workspaceId, id: sent.id }), ref = { workspaceId, id: sent.id }
       if (!request) return missing()
       if (!await options.canFile(by, request)) return refuse('blocked', 'You cannot file on this record.')
-      const item = 'item' in sent ? await store.item(workspaceId, sent.item) : null, ref = { workspaceId, id: item?.id ?? sent.id }
-      if ('item' in sent && item?.requestId !== request.id && !(await readableBy(by, request, await unreadFor(changed(request)))).some((one) => one.id === sent.item)) return refuse('not_found', 'There is no such item.')
       const done = await (async () => {
         switch (sent.do) {
           case 'approve': return reach.approve(ref, { contentHash: sent.contentHash, by, read: sent.read })
@@ -588,8 +629,7 @@ export function createReach(options: ReachOptions) {
           case 'close': return reach.close(ref, by)
           case 'take_over': return reach.takeOver(ref, by)
           case 'settle': return reach.settle(ref, { key: sent.key, state: sent.arrived ? 'delivered' : 'failed' }, by)
-          case 'file': return reach.file(ref, by, { requestId: item!.requestId ?? request.id, askId: sent.askId, text: sent.text })
-          case 'dismiss': return reach.dismiss(ref, by, { stop: sent.stop })
+          case 'file': return reach.file(item!, by, { requestId: request.id, askId: sent.askId, text: sent.text })
         }
       })()
       return done.succeeded ? ok(done.value && 'url' in done.value && done.value.url ? { url: done.value.url } : {}) : done
@@ -602,7 +642,7 @@ export function createReach(options: ReachOptions) {
       const request = await find(ref)
       return request && { request, events: await store.trace(request), received: await store.receivedFor(request) }
     },
-    /** Where things stand for one record: the newest request that was not cancelled, and what came back. `blocked` says why the draft, or the change, cannot go. `by` is the member who looks: without it, words about another record are left out. */
+    /** Where things stand for one record: the newest request that was not cancelled, and what came back. `blocked` says why the draft, or the change, cannot go. `by` is the member who looks: without it, `unread` has only what this request got itself. */
     async current({ workspaceId, record, personId, by }: { workspaceId: string; record: Record<string, string>; personId?: string; by?: string }): Promise<ReachCurrent | null> {
       const request = (await store.list({ workspaceId, record })).find((one) => (!personId || one.person.id === personId) && one.state !== 'cancelled')
       if (!request) return null
@@ -610,8 +650,16 @@ export function createReach(options: ReachOptions) {
       return { request, received: await store.receivedFor(request), ...['draft', 'approved'].includes(next.state) && { unread: await readableBy(by, next, await unreadFor(next)) }, ...blocked && { blocked } }
     },
     list: store.list,
-    /** What waits for a person, from any request or none, newest first. Pass the last item as `before` for the next page. */
-    held: (workspaceId: string, page?: { limit?: number; before?: ReachBefore }) => store.held(workspaceId, page),
+    /** All that waits for a person and that this member may open, from any request, an ended one too, or none. Newest first. Pass the last item as `before` for the next page. */
+    async held({ workspaceId, by }: ReachMember, { limit = 100, before }: { limit?: number; before?: ReachBefore } = {}): Promise<ReachHeld[]> {
+      const found: ReachHeld[] = []
+      for (;;) {
+        const items = await store.held(workspaceId, { limit, before })
+        for (const item of items) { const requests = await openTo(by, item); if (requests && found.push({ item, requests }) === limit) return found }
+        if (items.length < limit) return found
+        before = items.at(-1)
+      }
+    },
     /** `partial` when there was more to count than one report reads: then it covers the newest steps only. */
     report: async (filter: { workspaceId: string; since?: number }) => reachReport(await store.events(filter, REPORT_LIMIT + 1)),
 
@@ -636,13 +684,16 @@ export function createReach(options: ReachOptions) {
       return { handled: due.length + notices.length, errors }
     },
 
-    /** The private page's three doors. Null when the link was never real; `answer` also when it has closed. */
+    /** The private page's three doors. Null when the link was never real; `answer` also when it has closed. A link that went to an address since put right is closed. */
     page: {
       maxBytes,
       isOpen: (request: ReachRequest) => takesAnswers(request, clock()),
       async open(token: string, seen = false): Promise<ReachRequest | null> {
         const request = await byToken(token), carried = request && await carriedBy(request, token)
-        if (!request || !seen) return request
+        if (!request) return null
+        // Someone else may hold it. They see who it was from, and nothing written since.
+        if (hasMoved(request, carried)) return { ...request, state: 'cancelled', complete: false }
+        if (!seen) return request
         return await change(request.id, (now) => {
           const at = clock(), doubt = now.messages.find((message) => message.key === carried?.key && ['sending', 'uncertain', 'failed'].includes(message.state))
           if (!takesAnswers(now, at)) return null
@@ -662,13 +713,13 @@ export function createReach(options: ReachOptions) {
       /** `submissionId` comes with the form, so pressing Send twice saves once. */
       async answer(token: string, { submissionId, answers, declines = [], files, note = '' }: { submissionId: string; answers: Record<string, string>; declines?: string[]; files: ReachUpload[]; note?: string }): Promise<ReachReceipt | null> {
         const request = await byToken(token)
-        if (!request) return null
-        const to = await reach.page.sentTo(token, request), pauses = to ? [to] : []
+        if (!request || hasMoved(request, await carriedBy(request, token))) return null
+        const clean = await cleaner(note, ...Object.values(answers)), to = await reach.page.sentTo(token, request), pauses = to ? [to] : []
         const words = request.asks.flatMap((ask): Arrival['words'] => {
-          const text = answers[ask.id]?.trim(), answer = text && answerTo(ask, text)
-          return !text ? [] : [{ askId: ask.id, text: answer || text, ...!answer && { why: 'not_an_answer' as const }, ...to && asksToStop(text) && { mayStop: true as const } }]
+          const text = clean(answers[ask.id]?.trim() ?? ''), answer = text && answerTo(ask, text), sure = answer && (ask.kind === 'choice' || surelyAnswers(text, ask.label, request.person.name))
+          return !text ? [] : [{ askId: ask.id, text: answer || text, ...!answer && { why: 'not_an_answer' as const }, ...to && !sure && mayAskToStop(text) && { mayStop: true as const } }]
         })
-        if (note.trim()) words.push({ askId: null, text: withoutLinks(note.trim()), ...to && readWords('sms', note, []).stop && { mayStop: true as const } })
+        if (note.trim()) words.push({ askId: null, text: clean(note.trim()), ...to && mayAskToStop(note) && { mayStop: true as const } })
         // The same form sent again with other words is another answer, not a repeat.
         const same = await sha256Hex(JSON.stringify([answers, declines, note, await Promise.all(files.map((file) => sha256Hex(file.bytes)))]))
         const id = (await sha256Hex(`${request.id} ${submissionId} ${same}`)).slice(0, 37), open = new Set(openAsks(request).map((ask) => ask.id))
@@ -689,5 +740,7 @@ export function createReach(options: ReachOptions) {
   }
   /** The addresses a held reply is about. */
   function whereOf(item: ReachReceived): ReachAddress[] { return item.pauses ?? [{ channel: item.channel, address: item.from }] }
+  /** The message with this link went to an address the request has since put right. */
+  function hasMoved({ person }: ReachRequest, carried?: ReachAddress | null) { const now = carried && carried.channel !== 'link' && person.addresses[carried.channel]; return Boolean(now) && addressKey(carried!.channel, now as string) !== addressKey(carried!.channel, carried!.address) }
   async function carriedBy(request: ReachRequest, token: string) { const hash = await sha256Hex(token.slice(20)); return request.messages.find((message) => message.link === hash) }
 }

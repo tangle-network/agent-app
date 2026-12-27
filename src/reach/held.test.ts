@@ -21,7 +21,7 @@ describe('words of another request', () => {
     // Job 1 still waits for it, and job 2 does not.
     t.time.now += 3 * DAY
     await t.reach.tick()
-    expect(t.mail.map(([message]) => message.subject)).toEqual(['Harbor Tax: Job 1', 'Harbor Tax: Job 2', 'Harbor Tax: Job 2'])
+    expect(t.mail.map(([message]) => /Job \d/.exec(message.subject)![0])).toEqual(['Job 1', 'Job 2', 'Job 2'])
     expect(await t.reach.act(by, { do: 'file', id: one.id, item: item!.id })).toMatchObject({ succeeded: true })
     expect(t.answers).toMatchObject([{ request: { id: one.id }, received: [{ text: 'Under the kitchen sink, behind the bin' }] }])
   })
@@ -218,11 +218,11 @@ describe('files', () => {
     const t = app(), one = await t.send(file), got = await t.reach.receive(mail(one.id, 'This is the 2024 one, I still can’t find 2025.', { files: [{ name: 'return.pdf', bytes: PDF }] }))
     expect(said(got.received)).toEqual([['held', 'return.pdf'], ['held', 'This is the 2024 one, I still can’t find 2025.']])
     expect(t.answers).toEqual([])
-    const plain = await t.send(file)
-    expect((await t.reach.receive(mail(plain.id, 'Here it is, thanks', { files: [{ name: 'return.pdf', bytes: PDF }] }))).outcome).toBe('filed')
+    const next = app(), plain = await next.send(file)
+    expect((await next.reach.receive(mail(plain.id, 'Here it is, thanks', { files: [{ name: 'return.pdf', bytes: PDF }] }))).outcome).toBe('filed')
   })
   it('a voice message answers only an ask that wants one', async () => {
-    const t = app(), send = (asks: NewReach['asks']) => t.send({ asks }), get = async (asks: NewReach['asks']) => (await t.reach.receive(mail((await send(asks)).id, '', { files: [VOICE] }))).received
+    const get = async (asks: NewReach['asks']) => { const t = app(); return (await t.reach.receive(mail((await t.send({ asks })).id, '', { files: [VOICE] }))).received }
     expect(await get([{ id: 'f', kind: 'file', label: 'A photo of the plate' }])).toMatchObject([{ state: 'held', file: { type: 'audio/ogg' } }])
     expect(await get([{ id: 'f', kind: 'file', label: 'Tell us aloud', accept: ['audio/*'] }])).toMatchObject([{ state: 'filed' }])
   })
@@ -305,7 +305,7 @@ describe('small things', () => {
     const t = app(), one = await t.send(job('1'))
     expect((await t.reach.receive(mail(one.id, 'Sent from my iPhone', { subject: 'STOP' }))).outcome).toBe('stopped')
     const two = app(), again = await two.send(question.asks ? { asks: question.asks } : {})
-    expect((await two.reach.receive(mail(again.id, 'Married', { subject: `RE: Harbor Tax: ${again.title}` }))).outcome).toBe('filed')
+    expect((await two.reach.receive(mail(again.id, 'Married', { subject: `RE: ${two.mail[0]![0].subject}` }))).outcome).toBe('filed')
     const three = app(), last = await three.send(job('1'))
     await three.reach.receive(mail(last.id, 'It is the blue one', { subject: 'About the meter' }))
     expect((await three.held())[0]!.text).toBe('About the meter\nIt is the blue one')

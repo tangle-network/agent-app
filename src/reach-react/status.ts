@@ -1,7 +1,7 @@
 import type { StatusTone } from '@tangle-network/ui/primitives'
 
 import type { ReachCurrent } from '../reach/service'
-import { hasEnded, openAsks } from '../reach/rules'
+import { canAnswer, hasEnded, openAsks } from '../reach/rules'
 import type { ReachReceived, ReachRequest, ReachState } from '../reach/types'
 import { answerTo } from '../reach/words'
 
@@ -33,7 +33,7 @@ export interface ReachTarget { askId: string; text?: string; label: string }
  * every open ask it fits. With one ask, filing it is one press, and so is each option of a choice the words do not name.
  */
 export function answersFor(request: ReachRequest, item: ReachReceived): ReachTarget[] {
-  const about = item.suggests?.askId ?? item.askId, open = openAsks(request), all = request.asks.filter((ask) => (ask.kind === 'file') === Boolean(item.file)), likely = all.filter((ask) => ask.id === about || open.includes(ask))
+  const about = item.suggests?.askId ?? item.askId, open = openAsks(request), all = request.asks.filter((ask) => canAnswer(item, ask)), likely = all.filter((ask) => ask.id === about || open.includes(ask))
   const asks = (likely.length ? likely : all).sort((a, b) => Number(b.id === about) - Number(a.id === about))
   return asks.flatMap((ask): ReachTarget[] => {
     const text = item.suggests?.askId === ask.id ? item.suggests.text : undefined, named = ask.kind === 'choice' ? answerTo(ask, text ?? item.text ?? '') : text

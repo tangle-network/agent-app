@@ -23,7 +23,7 @@ export function createEmailSender({ client, from, product, replyDomain }: { clie
       })
       const sent = await client.send({ ...email, from: typeof from === 'string' ? from : from(request), to, ...replyDomain && { replyTo: reachReplyAddress(request.id, replyDomain) } }, { idempotencyKey: key })
       // Mail programs quote either form of it, so both are what this person got from us.
-      const text = `${email.text}\n${email.html.replace(/<(style|title)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, '\n').replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code))).replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&nbsp;', ' ')}`
+      const text = `${email.subject}\n${email.text}\n${email.html.replace(/<(style|title)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, '\n').replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code))).replaceAll('&amp;', '&').replaceAll('&quot;', '"').replaceAll('&nbsp;', ' ')}`
       return 'id' in sent ? { state: 'sent', providerId: sent.id, text } : { state: 'failed', reason: sent.error, code: 'mail_refused' }
     },
     ...client.check && { check: (_request, id) => client.check!(id) },

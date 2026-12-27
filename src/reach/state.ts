@@ -11,7 +11,7 @@ const CHECKS = [MINUTE, 10 * MINUTE, 60 * MINUTE, 360 * MINUTE, DAY, 2 * DAY]
 export type Step = Pick<ReachEvent, 'type'> & Partial<ReachEvent>
 export interface Change { next: Partial<ReachRequest>; steps?: Step[]; received?: ReachReceived[]; tell?: ReachWhy[]; /** Run `onAnswer` once this is saved. */ start?: boolean }
 
-const VERSION = ['from', 'title', 'person', 'channel', 'asks', 'taskId', 'words', 'template', 'remind', 'notBefore', 'expiresAt', 'contentHash', 'approval', 'filer', 'state', 'reason', 'retryAt', 'declined', 'complete'] as const satisfies (keyof ReachVersion)[]
+const VERSION = ['from', 'title', 'person', 'channel', 'asks', 'words', 'template', 'remind', 'notBefore', 'expiresAt', 'contentHash', 'approval', 'filer', 'state', 'reason', 'retryAt', 'declined', 'complete'] as const satisfies (keyof ReachVersion)[]
 export const versionOf = (from: ReachVersion) => Object.fromEntries(VERSION.map((key) => [key, from[key]])) as unknown as ReachVersion
 /** The request as its change would have it: what a person reads, approves and sends. The request itself when there is no change. */
 export const changed = (request: ReachRequest): ReachRequest => request.change ? { ...request, ...versionOf(request.change) } : request

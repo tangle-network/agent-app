@@ -55,7 +55,7 @@ describe('1. stop must stop', () => {
 
   it('counts however many yeses came before it', async () => {
     const t = app()
-    for (let turn = 0; turn < 250; turn++) await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: PHONE, wording: `Text me. ${turn}`, source: 'form', confirmed: true })
+    for (let turn = 0; turn < 250; turn++) await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: PHONE, wording: `Text me. ${turn}`, source: 'form', at: t.time.now, confirmed: true })
     await t.send(question)
     await t.reach.receive(text(PHONE, 'STOP'))
     expect(await cannotReach(t)).toContain('asked for no more messages')
@@ -63,7 +63,7 @@ describe('1. stop must stop', () => {
 
   it.each([['+525512345678', '+5215512345678'], ['+541123456789', '+5491123456789'], ['+551187654321', '+5511987654321']])('from a phone saved as %s, whose texts arrive with one more digit', async (saved, from) => {
     const t = app(), person = { ...dana, addresses: { sms: saved } }
-    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: saved, wording: 'Text me.', source: 'form', confirmed: true })
+    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: saved, wording: 'Text me.', source: 'form', at: t.time.now, confirmed: true })
     const request = await t.send({ ...question, person, asks: [{ id: 'when', kind: 'text', label: 'When?' }] })
     expect(t.texts[0]!.request.person.addresses.sms).toBe(saved)
     expect((await t.reach.receive(text(from, '9pm'))).outcome).toBe('filed')
@@ -215,7 +215,7 @@ describe('3. not every reply is an answer', () => {
   it('a yes that answers a question is not swallowed as consent', async () => {
     const asked = { channel: 'sms' as const, asks: [{ id: 'cover', kind: 'choice' as const, label: 'Does it cover your crew?', options: ['Yes', 'No'] }] }
     const t = app({ consent: { sms: 'agreed' } })
-    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: PHONE, wording: 'Text me.', source: 'form' })
+    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: PHONE, wording: 'Text me.', source: 'form', at: t.time.now })
     await t.send(asked)
     expect((await t.reach.receive(text(PHONE, 'Yes'))).outcome).toBe('filed')
     expect(t.answers[0]!.received).toMatchObject([{ askId: 'cover', text: 'Yes' }])
@@ -225,7 +225,7 @@ describe('3. not every reply is an answer', () => {
     const t = app()
     await t.agree()
     await t.send({ ...question, asks: [{ id: 'cover', kind: 'choice', label: 'Does it cover your crew?', options: ['Yes', 'No'] }] })
-    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_lee', channel: 'sms', address: PHONE, wording: 'Text me.', source: 'form' })
+    await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_lee', channel: 'sms', address: PHONE, wording: 'Text me.', source: 'form', at: t.time.now })
     expect((await t.reach.receive(text(PHONE, 'Yes'))).outcome).toBe('filed')
     expect(await cannotReach(t, 'sms', { ...dana, id: 'p_lee' })).toBeUndefined()
   })

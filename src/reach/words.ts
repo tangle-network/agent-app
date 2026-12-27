@@ -15,7 +15,7 @@ export const asksToStop = (text: string) => STOP.test(plainly(text))
  * A sign of one, in the languages we know a word of. No list finds them all, and nothing rests on this one: whatever is not
  * certain is held, and nothing goes to an address while something it wrote is unread.
  */
-const MAY_STOP = new RegExp('\\b(s+t+o+p+\\w*|\\w*su[bs]\\w?cri\\w*|unsub\\w*|opt\\w* ?(me )?out|quit\\w*|cancel\\w*|remov\\w*|revo[ck]\\w*|block\\w*|spam\\w*|scam\\w*|harass\\w*|refrain|cease|desist|enough|no ?(longer|more)|any ?more|(leave|let) (me|us)|delete|not interested|wrong|off (your|the|this|that|my|of|what\\w*)|end (this|these|the|it|all)|to end|go away|get lost|lose my|fuck\\w*|'
+const MAY_STOP = new RegExp('\\b(s+t+o+p+\\w*|\\w*su[bs]\\w?cri\\w*|unsub\\w*|opt\\w* ?(me )?out|quit\\w*|cancel\\w*|remov\\w*|revo[ck]\\w*|block\\w*|spam\\w*|scam\\w*|harass\\w*|refrain|cease|desist|enough|no ?(longer|more)|any ?more|leave (me|us)|let (me|us) (be|alone|go|out)|delete|not interested|wrong (number|person|phone|e?mail|address|one|guy|man|woman|lady)|off (your|the|this|that|my|of|what\\w*)|end (this|these|the|it|all)|to end|go away|get lost|lose my|fuck\\w*|'
   + 'alto|basta\\w*|baja|pare[mn]?|parar|suspend\\w*|ces[ea]\\w*|dej(a|e|en|ar|ame|enme)|ya (no|estuvo)|(no|nunca) mas|en paz|borr\\w*|elimin\\w*|equivocad\\w*|molest\\w*|abmeld\\w*|arret\\w*|desab\\w*|sair)\\b'
   + '|\\b(dont|do not|did not|not|never|no|nunca|sin|nao|nicht|kein\\w*|pas|non)\\b.{0,60}\\b(text|messag|e?mail|contact|call|writ|send|want|wish|escrib|llam|mand|envi|mensaj|correo|quier|dese|nachricht|schreib)')
 /** All that may stand beside a date, a number or the thing named without changing what it says. One word more, and a person looks. */
@@ -37,15 +37,21 @@ export function answerTo(ask: ReachAsk, text: string): string | undefined {
   return only((option) => option === said) ?? (YES.test(said) ? only((option) => YES.test(option)) : NO.test(said) ? only((option) => NO.test(option)) : options.some((option) => /^\d+$/.test(option.trim())) ? undefined : options[Number(/^\d$/.test(said) ? said : 0) - 1])
 }
 
-/** The random part of a private link, also when a mail program encoded it, wrapped it over two lines or put it inside a link of its own. */
+/** Where a mail program can break a private link over two lines. */
 const WRAP = '(?:=?\\r?\\n[>\\t ]*|[\\u00ad\\u200b-\\u200d])?'
-const LINK = new RegExp(`(?:[0-9a-f]${WRAP}){20}(?:[\\w-]${WRAP}){21}[\\w-]+`, 'gi')
-const GONE = '[private link]'
-/** Everything as it came, but for the private links: they open the request, so they are never kept. */
-export const withoutLinks = (text: string) => text.replace(LINK, GONE).replace(/[\w+/-]{56,}/g, (run) => {
-  const bytes = run.replaceAll('-', '+').replaceAll('_', '/'), open = (from: number) => atob(bytes.slice(from, (bytes.length - from) % 4 === 1 ? -1 : undefined))
-  return [0, 1, 2, 3].some((from) => open(from).search(LINK) >= 0) ? GONE : run
-})
+/** At every place in a text, because a list of numbers right before a link looks like the start of one. */
+const MAYBE_ID = new RegExp(`(?=((?:[0-9a-f]${WRAP}){20})[\\w-])`, 'gi')
+/** A mail program can put a link, encoded, inside a link of its own. */
+const RUN = /[\w+/-]{56,}/g
+const opened = (run: string) => { const bytes = run.replaceAll('-', '+').replaceAll('_', '/'); return [0, 1, 2, 3].map((from) => atob(bytes.slice(from, (bytes.length - from) % 4 === 1 ? -1 : undefined))) }
+/** What could be the request in a private link. Only those that exist are one: phone numbers and invoices look the same. */
+export const linkIds = (text: string) => [...new Set([text, ...(text.match(RUN) ?? []).flatMap(opened)].flatMap((one) => [...one.matchAll(MAYBE_ID)].map((found) => found[1]!.replace(/[^\da-f]/gi, '').toLowerCase())))]
+/** Everything as it came, but for the private links to these requests: they open them, so they are never kept. */
+export function withoutLinks(text: string, ids: string[]): string {
+  if (!ids.length) return text
+  const link = new RegExp(`(?:${ids.map((id) => [...id].join(WRAP)).join('|')})${WRAP}(?:[\\w-]${WRAP}){21}[\\w-]+`, 'gi')
+  return text.replace(link, '[private link]').replace(RUN, (run) => opened(run).some((one) => one.search(link) >= 0) ? '[private link]' : run)
+}
 
 const MARK = /^[\s>]*/, SIGNATURE = /^(--|—|–|((sent|get) (from|outlook)|enviado desde|obtener outlook)\b.*)$/i
 /** The words without a signature, to see what a reply means. What is saved keeps it. */
@@ -66,7 +72,7 @@ const words = (text: string) => bare(text.replace(/\S*\[private link\](\S|\[priv
 const minus = (text: string, ours: string[], atLeast = 1) => ours.reduce((left, line) => line.split(' ').length < atLeast ? left : ` ${left} `.replace(` ${line} `, ' ').trim(), words(text))
 
 export interface ReachWords {
-  /** All of it, without private links. */
+  /** All of it, with a subject of their own on top. */
   whole: string
   /** What they wrote themselves, above the message they quote. */
   words: string
@@ -83,9 +89,10 @@ export interface ReachWords {
   double: boolean
 }
 
-/** Reads a reply. `sent` is everything this person got from us, so what they quote is told from what they typed. */
-export function readWords(channel: ReachChannel, text: string, sent: string[]): ReachWords {
-  const whole = withoutLinks(text.replaceAll('\r', '').trim()), lines = whole.split('\n'), ours = [...new Set(sent.flatMap((one) => withoutLinks(one).split('\n')).map(words))].filter(Boolean).sort((a, b) => b.length - a.length)
+/** Reads a reply. `sent` is everything this person got from us, so what they quote is told from what they typed. A `subject` of their own is their first line. */
+export function readWords(channel: ReachChannel, text: string, sent: string[], subject = ''): ReachWords {
+  const ours = [...new Set(sent.flatMap((one) => one.split('\n')).map(words))].filter(Boolean).sort((a, b) => b.length - a.length)
+  const theirs = subject.replace(/^(\s*(re|fwd?|rv|aw|wg|enc)\s*:)+/i, '').trim(), whole = [...minus(theirs, ours) ? [theirs] : [], text.replaceAll('\r', '').trim()].join('\n').trim(), lines = whole.split('\n')
   const framed = new Set(channel === 'email' ? lines.flatMap((_, end) => { const from = headingFrom(lines, end); return from < 0 ? [] : Array.from({ length: end - from + 1 }, (_, step) => from + step) }) : [])
   const at = channel === 'email' ? lines.findIndex((line, index) => framed.has(index) || line.trimStart().startsWith('>') || DIVIDER.test(line.trim()) || line.split(' ').length > 3 && ours.includes(words(line))
     || /^\W*(from|de|von)\W*:/i.test(line) && lines.slice(index + 1, index + 3).some((next) => HEADER.test(next))) : -1
@@ -100,6 +107,9 @@ export function readWords(channel: ReachChannel, text: string, sent: string[]): 
   }
 }
 
+/** The one check, for every way words arrive, of what is not surely an answer. */
+export const mayAskToStop = (text: string) => readWords('sms', text, []).stop !== null
+
 /**
  * Whether `said` surely answers a question. When it offers two things ("single or married") they name one of them.
  * Otherwise they carry a number or a date, or a street when it asks where. Their own `name` may stand under it. Everything else is for a person, however likely it looks.
@@ -111,8 +121,11 @@ export function surelyAnswers(said: string, question: string, name: string): boo
   const known = [...named, ...bare(name).split(' '), /\b(?:how many|cuant[oa]s) (\S+)/.exec(asked)?.[1]]
   return (offered.length ? named.length === 1 : /\d/.test(text)) && all.every((word) => known.includes(word) || HARMLESS.test(word))
 }
-/** Whether words beside a file only say that it is there. */
-export const onlyBeside = ({ said, clear, asks }: ReachWords) => clear && !asks && BESIDE.test(bare(said))
+/** Whether words beside a file only say that it is there, or who sent it. */
+export function onlyBeside({ said, clear, asks }: ReachWords, name: string): boolean {
+  const theirs = bare(name).split(' '), left = bare(said).split(' ').filter((word) => !theirs.includes(word)).join(' ')
+  return clear && !asks && (!left || BESIDE.test(left))
+}
 
 /** Whether a machine wrote this email: an out-of-office reply or a bounce. Pass its headers. */
 export function isAutomaticMail(headers: Record<string, string>): boolean {
