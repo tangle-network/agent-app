@@ -7,6 +7,7 @@ import {
   addressKey, addressOf, askFor, CONSENT_NEEDED, consentOf, contentHashOf, DAY, fileType, hasEnded, isSpanish, linkFits, matchReply, newLink, newReachId, noticeText,
   onlyKey, openAsks, prepare, reachAddress, readQuiet, standing, takesAnswers, tokenId, type ReachConsentNeed,
 } from './rules'
+import { readAction } from './action'
 import { createVault, type ReachSeal } from './seal'
 import { claimMessage, dueAt, ended, finishAs, gave, heard, LEASE, messageFor, nextReminder, resumed, type Change, type Step } from './state'
 import type {
@@ -379,7 +380,7 @@ export function createReach(options: ReachOptions) {
     return true
   }
 
-  return {
+  const reach = {
     /** Save a request nobody has sent, or return the open one this person already has for the record. `blocked` says why it cannot go and what would work. */
     draft: (input: NewReach, by: string): Promise<ReachDraft> => write(input, by),
 
@@ -396,6 +397,8 @@ export function createReach(options: ReachOptions) {
       const unseen = (request.state === 'draft' || request.state === 'approved') && !request.links.length
       // The old words greet the old person about the old thing, so they go when any of those change.
       const keep = !changes.person && !changes.title && !changes.from && !changes.channel, { words, template, remind, expiresAt, notBefore, ...old } = request
+      const strays = (from: Pick<NewReach, 'words' | 'template'> | null, to?: Pick<NewReach, 'words' | 'template'> | null) => keep && from?.template && !to?.template && to?.words !== undefined && to.words !== from.words
+      if (strays(request, changes) || strays(remind, changes.remind)) return refuse('invalid', 'These words belong to a template the phone company approved. Choose another template to change them.')
       return write({ ...old, ...unseen && { expiresAt, notBefore }, ...keep && { words, template }, remind: remind && { days: remind.days, ...keep && { words: remind.words, template: remind.template } }, ...changes, workspaceId: old.workspaceId },
         by, unseen ? { before: request } : { replaces: request })
     },
@@ -559,6 +562,33 @@ export function createReach(options: ReachOptions) {
       return ok(null)
     },
 
+    /**
+     * One address for every button of the card. `action` is what the browser sent, so it is checked here, and so is that
+     * this member may file on the record. The company and the member come from your session.
+     */
+    async act({ workspaceId, by }: { workspaceId: string; by: string }, action: unknown): Promise<ReachResult<{ url?: string }>> {
+      const sent = readAction(action), request = sent && await find({ workspaceId, id: sent.id })
+      if (!sent) return refuse('invalid', 'This button is not known here.')
+      if (!request) return missing()
+      if (!await options.canFile(by, request)) return refuse('blocked', 'You cannot file on this record.')
+      const item = 'item' in sent ? await store.item(workspaceId, sent.item) : null, ref = { workspaceId, id: item?.id ?? sent.id }
+      if ('item' in sent && item?.requestId !== request.id) return refuse('not_found', 'There is no such item.')
+      const done = await (async () => {
+        switch (sent.do) {
+          case 'approve': return reach.approve(ref, { contentHash: sent.contentHash, by })
+          case 'change': return reach.revise(ref, { ...sent.words !== undefined && { words: sent.words }, ...sent.channel && { channel: sent.channel }, ...sent.remind !== undefined && request.remind && { remind: { ...request.remind, words: sent.remind } } }, by)
+          case 'link': { const url = await reach.link(ref); return url.succeeded ? ok({ url: url.value }) : url }
+          case 'close': return reach.close(ref, by)
+          case 'accept': return reach.accept(ref, by)
+          case 'take_over': return reach.takeOver(ref, by)
+          case 'settle': return reach.settle(ref, { key: sent.key, state: sent.arrived ? 'delivered' : 'failed' }, by)
+          case 'file': return reach.file(ref, by, { askId: sent.askId, text: sent.text })
+          case 'dismiss': return reach.dismiss(ref, by)
+        }
+      })()
+      return done.succeeded ? ok(done.value && 'url' in done.value && done.value.url ? { url: done.value.url } : {}) : done
+    },
+
     /** The bytes of a file that came back, opened when it was sealed. Null when it is no longer kept. */
     read,
     /** One request with its whole trace and everything that came back. */
@@ -640,6 +670,7 @@ export function createReach(options: ReachOptions) {
       },
     },
   }
+  return reach
 
   async function read(file: ReachFile): Promise<Uint8Array | null> {
     const body = file.key ? await objects.get(file.key) : null, bytes = body && new Uint8Array(await new Response(body.stream()).arrayBuffer())

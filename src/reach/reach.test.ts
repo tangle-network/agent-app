@@ -122,7 +122,7 @@ describe('approval', () => {
   it('lets an agent draft, and send only under a stored policy', async () => {
     const t = app(), context = { userId: 'u_ana', workspaceId: 'ws_a', threadId: null }
     const { person, from, channel, record } = ask, args = { personId: 'p_dana', record: { client: 'c_12' }, title: ask.title, asks: ask.asks }
-    const resolve = async (input: typeof args) => input.personId === 'p_dana' ? { person, from, channel, record } : null
+    const resolve = async (input: typeof args) => input.personId === 'p_dana' ? { person, from, channel, record, separate: true } : null
     expect(await createReachTool({ reach: t.reach, resolve }).execute(args, context)).toMatchObject({ state: 'draft', next: 'A person has to approve this before it goes.' })
     expect(t.mail).toHaveLength(0)
     await expect(createReachTool({ reach: t.reach, resolve }).execute({ ...args, personId: 'p_x' }, context)).rejects.toThrow('No such person')

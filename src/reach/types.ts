@@ -277,6 +277,21 @@ export interface ReachMessage {
   reminder: boolean
 }
 
+/**
+ * What a member does with a request, as the card sends it. `id` is the request's, `item` that of something that came back.
+ * `change` can touch the words, the reminder's words and the channel, and nothing else.
+ */
+export type ReachAction = { id: string } & (
+  | { do: 'approve'; contentHash: string }
+  | { do: 'change'; words?: string; remind?: string; channel?: ReachChannel }
+  /** `close` ends the request. `accept` takes what came back as all there will be. `take_over` files a stuck answer as this member. */
+  | { do: 'link' | 'close' | 'accept' | 'take_over' }
+  /** Whether a message whose fate is unknown arrived. */
+  | { do: 'settle'; key: string; arrived: boolean }
+  | { do: 'file'; item: string; askId?: string; text?: string }
+  | { do: 'dismiss'; item: string }
+)
+
 /** What became of a message. Only `failed` promises it did not arrive. */
 export interface ReachOutcome {
   state: 'sent' | 'delivered' | 'failed' | 'uncertain'
