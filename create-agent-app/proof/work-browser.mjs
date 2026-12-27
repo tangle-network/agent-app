@@ -78,15 +78,15 @@ try {
   await shot(owner, 'work-empty')
   await owner.getByRole('link', { name: 'People', exact: true }).first().click()
   await owner.getByRole('button', { name: /invite/i }).first().click()
-  const dialog = owner.getByRole('dialog')
+  const dialog = owner.getByRole('alertdialog')
   await dialog.getByLabel(/email/i).fill('editor@example.test')
-  await dialog.getByRole('button', { name: /invite|create|link/i }).last().click()
+  await dialog.getByRole('button', { name: 'Create invite link' }).click()
   const link = await owner.getByRole('textbox', { name: /Invite link for/ }).inputValue()
   await shot(owner, 'work-invite-link')
 
   const editor = await signUp('editor@example.test', link)
   await shot(editor, 'work-invitation')
-  await editor.getByRole('button', { name: /accept/i }).click()
+  await editor.getByRole('button', { name: 'Accept invitation' }).click()
   // The page opens the company itself, or offers a button when it needs one more press.
   await editor.waitForURL(/view=work/, { timeout: 5000 }).catch(() => editor.getByRole('button', { name: /open/i }).click())
   await editor.getByRole('button', { name: 'Add a bill' }).click()
