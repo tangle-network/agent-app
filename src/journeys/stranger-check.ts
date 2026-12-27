@@ -214,7 +214,7 @@ async function startApp(command: string, log: string): Promise<{ address: string
   }
   for (const end = Date.now() + 180_000; ; await sleep(250)) {
     if (await fetch(address, { signal: AbortSignal.timeout(5_000) }).then((r) => r.status < 500, () => false)) return { address, messages: async () => [...sent], stop }
-    if (gone || Date.now() > end) { await stop(); throw new Error('the app did not start') }
+    if (gone || Date.now() > end) { await stop(); throw new Error(`the app did not start: see ${log}`) }
   }
 }
 
@@ -266,7 +266,9 @@ export async function strangerCheck(o: StrangerCheckOptions): Promise<StrangerRe
       say(`The check stopped: ${(error as Error).message}`)
     } finally {
       writeFileSync(join(journey.outDir, 'moves.json'), JSON.stringify(moves, null, 2))
-      await journey.finish({ film: o.film ?? true, stopped: broke })
+      const end = (film: boolean) => journey.finish({ film, stopped: broke })
+      // A host without ffmpeg still has the pictures and everything that was read.
+      await end(o.film ?? true).catch((error: Error) => { say(`No film: ${error.message}`); return end(false) })
       rmSync(join(evidence, 'state'), { recursive: true, force: true })
     }
     // A check that broke has measured nothing it can stand behind.

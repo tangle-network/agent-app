@@ -33,7 +33,7 @@ ${l ? form(`${at}/requests`, field('name', 'Who to ask') + field('email', 'Their
 <script>ask.onsubmit=async(e)=>{e.preventDefault();const add=(t)=>{const p=document.createElement('p');p.textContent=t;talk.append(p);return p};add(q.value);const body=q.value;q.value='';const wait=add('Thinking…');const r=await fetch('${at}/ask',{method:'POST',body});wait.textContent=await r.text()}</script>`)
 }
 
-async function answer(req, form) {
+async function answer(req, input) {
   const { pathname } = new URL(req.url, APP_URL), [, area, id, act] = pathname.split('/'), post = req.method === 'POST'
   const user = sessions.get(/s=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1])
   const go = (to, cookie) => ({ status: 303, headers: { location: to, ...(cookie ? { 'set-cookie': `s=${cookie}; Path=/; HttpOnly` } : {}) } })
@@ -43,13 +43,13 @@ async function answer(req, form) {
     const q = requests.get(id)
     if (!q) return { status: 404, body: page('Gone', '<h1>This link is not open</h1>') }
     if (post) {
-      const file = form.get('file')
-      Object.assign(q, { answer: form.get('words'), file: { name: file.name, bytes: Buffer.from(flaw === 'lost-file' ? '' : await file.arrayBuffer()) } })
+      const file = input.get('file')
+      Object.assign(q, { answer: input.get('words'), file: { name: file.name, bytes: Buffer.from(flaw === 'lost-file' ? '' : await file.arrayBuffer()) } })
     }
     return page('Your lease', q.answer ? '<h1>Thank you</h1><p>Your answer and your file have arrived.</p>' : `<h1>About your lease</h1><p>${safe(q.words)}</p>${form(`/answer/${id}`, field('words', 'Your answer') + field('file', 'Your file', 'file'), 'Send')}`)
   }
   if (area === 'join' && post) {
-    const [email, password, company] = ['email', 'password', 'company'].map((name) => form.get(name)), session = randomUUID()
+    const [email, password, company] = ['email', 'password', 'company'].map((name) => input.get(name)), session = randomUUID()
     if (company) users.set(email, { password, company: randomUUID() })
     if (users.get(email)?.password !== password) return page('Sign in', '<h1>That did not match</h1><a href="/">Try again</a>')
     sessions.set(session, { ...users.get(email), session })
@@ -65,7 +65,7 @@ async function answer(req, form) {
   const mine = [...renewals.values()].filter((r) => r.company === user.company && kept(r))
   if (!area) return page('Renewals', `<h1>Renewals</h1>${mine.map((r) => `<a href="/renewals/${r.id}">${safe(r.name)}</a>`).join('') || '<p>None yet.</p>'}${form('/renewals', field('name', 'Name of the renewal'), 'Start a renewal')}`)
   if (area === 'renewals' && !id && post) {
-    const r = { id: randomUUID(), company: user.company, by: user.session, name: form.get('name'), notes: [], requests: [] }
+    const r = { id: randomUUID(), company: user.company, by: user.session, name: input.get('name'), notes: [], requests: [] }
     renewals.set(r.id, r)
     return go(`/renewals/${r.id}`)
   }
@@ -75,13 +75,13 @@ async function answer(req, form) {
   if (q && act === 'approve') {
     if (!q.sent || flaw === 'sends-twice') { q.sent = true; await send(q) }
   } else if (act === 'files') {
-    const file = form.get('file'), rows = (await file.text()).trim().split('\n').map((line) => line.split(','))
+    const file = input.get('file'), rows = (await file.text()).trim().split('\n').map((line) => line.split(','))
     const row = rows[0][0] === 'unit' && rows.find(([unit]) => r.name.startsWith(unit))
     if (row) r.lease = { tenant: row[1], rent: Number(row[2]), ends: row[3] }
     r.notes.push(row || flaw === 'swallows' ? `${file.name} was added.` : `${file.name} could not be read. Nothing from it was used.`)
-  } else if (act === 'percent') r.percent = Number(form.get('percent'))
+  } else if (act === 'percent') r.percent = Number(input.get('percent'))
   else if (act === 'requests') {
-    const made = { id: randomUUID(), renewal: r.id, name: form.get('name'), email: form.get('email'), words: form.get('words') }
+    const made = { id: randomUUID(), renewal: r.id, name: input.get('name'), email: input.get('email'), words: input.get('words') }
     requests.set(made.id, made)
     r.requests.push(made.id)
     if (flaw === 'sends-early') await send(made)
