@@ -35,7 +35,7 @@ function Members({ company, session }: { company: Company; session: Session }) {
 }
 
 export function People({ session }: { session: Session }) {
-  return <CompanyPage title="People" view="people">{(company) => <Members company={company} session={session} />}</CompanyPage>
+  return <CompanyPage title="People">{(company) => <Members company={company} session={session} />}</CompanyPage>
 }
 
 /** The page an invitation link opens. Signing in or up first keeps the address, so it comes back here. */

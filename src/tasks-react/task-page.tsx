@@ -226,8 +226,12 @@ export function TaskPage({ client, taskId, renderPayload, children }: TaskPagePr
   const act: Act = async (action, done) => {
     setBusy(true); setNotice(null)
     try {
-      put(await client.act(taskId, action))
-      setNotice({ text: done, failed: false })
+      const next = await client.act(taskId, action)
+      put(next)
+      // An approval is recorded first and carried out after. Say what became of it, not only that it was pressed.
+      const after = action.action === 'approve' ? next.history.slice(next.history.map((line) => line.type).lastIndexOf('run.approved') + 1) : []
+      const failed = after.find((line) => ['run.failed', 'run.retry', 'run.uncertain'].includes(line.type))
+      setNotice(failed ? { text: failed.message, failed: true } : { text: done, failed: false })
       return true
     } catch (cause) {
       setNotice({ text: cause instanceof TaskRequestError ? cause.message : 'This did not go through. Check before you try again.', failed: true })

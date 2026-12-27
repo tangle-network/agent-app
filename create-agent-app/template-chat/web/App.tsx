@@ -10,7 +10,7 @@ import { LocalSessionHistoryPanel } from '@tangle-network/agent-app/web-react'
 import { ApiAccess } from './ApiAccess'
 import { Conversation } from './Conversation'
 import { workspaceTools } from './workspace-tools'
-import { pages, signInNote } from './pages'
+import { pages, signInNote, useWorkspace } from './pages'
 import { historyHref, json, listThreads, post, threadHref, type Session, type Thread } from './api'
 
 const locationParams = new URL(location.href).searchParams
@@ -61,6 +61,7 @@ function Workspace({ session }: { session: Session }) {
   const showInbox = task.review && !initialThreadId &&
     (view === 'reviews' || (!view && (canReview || access.status === 'loading')))
   const newHref = canReview ? '/?view=new' : '/'
+  const workspace = useWorkspace()
   const [threads, setThreads] = useState<Thread[]>([])
   const [loaded, setLoaded] = useState(false)
   const [activeId, setActiveId] = useState(initialThreadId)
@@ -81,6 +82,7 @@ function Workspace({ session }: { session: Session }) {
   }
   return <AgentWorkspaceLayout
     product={product}
+    workspace={workspace}
     navItems={[
       ...(canReview ? [{ id: 'reviews', label: 'Review inbox', icon: Inbox, href: '/?view=reviews' }] : []),
       ...pages.filter((page) => page.icon).map((page) => ({ id: page.view, label: page.label, icon: page.icon!, href: `/?view=${page.view}` })),

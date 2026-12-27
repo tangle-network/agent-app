@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 import {
-  createInMemoryTaskStore, createTaskRoutes, createTaskService, defineTaskKind, type TaskMember,
+  createInMemoryTaskStore, createTaskRoutes, createTaskService, defineTaskKind, TaskActionNotStarted, type TaskMember,
 } from '../../src/tasks'
 import { createTaskClient, TaskList, TaskPage } from '../../src/tasks-react'
 
@@ -20,7 +20,7 @@ const kind = defineTaskKind({
 })
 
 /** The real routes behind the real client, with the network switched off on demand. */
-async function open(role: TaskMember['role'] = 'decide') {
+async function open(role: TaskMember['role'] = 'decide', gone?: string) {
   const store = createInMemoryTaskStore()
   const sent: unknown[] = []
   const routes = createTaskRoutes({
@@ -28,7 +28,10 @@ async function open(role: TaskMember['role'] = 'decide') {
     service: (workspaceId) => createTaskService({
       store, workspaceId, kinds: [kind],
       actions: {
-        send: { prepare: async () => ({ to: 'bo@example.com', text: 'Please send the statement.', account: 'ends 42' }), run: async ({ payload }) => { sent.push(payload) } },
+        send: { prepare: async () => ({ to: 'bo@example.com', text: 'Please send the statement.', account: 'ends 42' }), run: async ({ payload }) => {
+          if (gone) throw new TaskActionNotStarted(gone, { retry: false })
+          sent.push(payload)
+        } },
         check: async () => ({ verdict: { met: true, gaps: [], evidence: [{ criterion: 0, text: 'Accepted at 9:00' }] } }),
       },
     }),
@@ -80,6 +83,17 @@ it('keeps the page and says it may have gone through when the connection drops o
   fireEvent.click(approve)
   await screen.findByText(/may have gone through/)
   expect(screen.getByText('ends 42')).toBeTruthy()
+})
+
+it('says what became of an approval that could not be carried out', async () => {
+  const h = await open('decide', 'Bo moved to another address.')
+  render(<TaskPage client={h.client} taskId={h.task.id} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+  await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Send the letter failed: Bo moved to another address.'))
+  // Nothing was sent, and going on asks for a new approval.
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  await screen.findByRole('button', { name: 'Approve' })
+  expect(h.sent).toEqual([])
 })
 
 it('shows someone who cannot approve what is waiting, without the buttons', async () => {
