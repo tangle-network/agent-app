@@ -40,6 +40,8 @@ function open() {
     add: async (input: object, requestId: string) => call(editor, '', { kind: 'bill', requestId, input }),
     /** Press Approve on the figures this page shows. */
     approve: ({ task: { id, waiting: [run] } }: Page) => call(owner, `/${id}`, { action: 'approve', runId: run!.runId, payloadHash: run!.payloadHash }),
+    /** Write other content into the approval that waits, without touching the bill. */
+    revise: ({ task: { id, waiting: [run] } }: Page, payload: unknown) => call(owner, `/${id}`, { action: 'revise', runId: run!.runId, payloadHash: run!.payloadHash, payload }),
     /** Save a correction of the bill as this page shows it. */
     correct: (page: Page, input: object, who = editor) => call(who, `/${page.task.id}`, { action: 'change', input: { ...input, version: page.details.bill.version } }),
     decide: (id: string, action: string) => call(owner, `/${id}`, { action, note: 'Added twice' }),
@@ -61,6 +63,21 @@ describe('two people and one bill', () => {
     // The page asks again, with the figures as they are now, and says why.
     expect(body.task).toMatchObject({ state: 'approving', waiting: [{ payload: { totalCents: 9_900, version: 2 } }] })
     expect(body.history.map((line) => line.message).join()).toContain('This bill was corrected after these figures were shown.')
+    expect((await h.approve(body)).body.task.state).toBe('approved')
+    expect(h.row(shown.task.id)).toEqual({ cents: 9_900, approved: 1 })
+  })
+
+  it('never approves figures that were written into the approval and not into the bill', async () => {
+    const h = open()
+    const shown = await ready(h)
+    const edited = { ...shown.task.waiting[0]!.payload as object, lines: [{ what: 'Paper', cents: 9_900 }], totalCents: 9_900 }
+    expect((await h.revise(shown, edited)).status).toBe(200)
+    const now = await h.read(shown.task.id)
+    expect(now.task.waiting).toMatchObject([{ payload: { totalCents: 9_900, version: 1 }, blocked: expect.stringContaining('not the figures on file') }])
+    expect(await h.approve(now)).toMatchObject({ status: 422, body: { error: expect.stringContaining('not the figures on file') } })
+    expect(h.row(shown.task.id)).toEqual({ cents: 1_000, approved: 0 })
+    // Correcting the bill itself is the way out.
+    const { body } = await h.correct(now, bill('99.00'))
     expect((await h.approve(body)).body.task.state).toBe('approved')
     expect(h.row(shown.task.id)).toEqual({ cents: 9_900, approved: 1 })
   })

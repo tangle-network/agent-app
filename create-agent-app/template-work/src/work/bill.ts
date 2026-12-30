@@ -81,6 +81,12 @@ const fromRow = (row: BillRow | null): Bill | null => row && {
 const COLUMNS = ['supplier', 'reference', 'due_on', 'currency', 'lines', 'total_cents', 'file_id']
 const valuesOf = (bill: Figures) => [bill.supplier, bill.reference, bill.dueOn, bill.currency, JSON.stringify(bill.lines), bill.totalCents, bill.fileId]
 
+/** Whether these are the figures, the file and the version on file. An approval can be edited while it waits, so its version alone does not say so. */
+function asFiled(bill: Bill, seen: unknown): boolean {
+  const { version, ...figures } = (seen ?? {}) as Approval
+  return bill.version === version && JSON.stringify(valuesOf(bill)) === JSON.stringify(valuesOf(figures))
+}
+
 /**
  * `other` is a second bill with the supplier and number of `bill`. One whose work was stopped does not count, unless it
  * was already approved. Nor does a row whose work never started.
@@ -106,9 +112,10 @@ export function billWork(DB: D1Database) {
     `SELECT found.* FROM bill JOIN bill found ON found.id = (SELECT other.id FROM ${TWIN} LIMIT 1) WHERE bill.id = ?`,
   ).bind(id).first<BillRow>())
   /** Why these figures cannot be approved now, or null. */
-  const refusal = async (task: TaskRecord, seen: Approval): Promise<string | null> => {
+  const refusal = async (task: TaskRecord, seen: unknown): Promise<string | null> => {
     const bill = await get(task)
-    if (bill.version !== seen.version) return 'This bill was corrected after these figures were shown. Check it again, then approve what it says now.'
+    if (bill.version !== (seen as Approval | null)?.version) return 'This bill was corrected after these figures were shown. Check it again, then approve what it says now.'
+    if (!asFiled(bill, seen)) return 'These are not the figures on file. Correct the bill itself, then approve what it says.'
     return billProblems(bill, await findTwin(bill.id)).join(' ') || null
   }
 
@@ -120,20 +127,20 @@ export function billWork(DB: D1Database) {
     approve: {
       prepare: async ({ task }) => approvalOf(await get(task)),
       run: async ({ task, payload, runId }) => {
-        const seen = payload as Approval
+        const bill = await get(task)
         const by = task.runs.find((run) => run.id === runId)?.approval?.by.id
-        // These are the approved figures themselves, so they are checked here. What others can change is checked in the write.
-        const saved = !billProblems(seen, null).length && (await DB.prepare(`UPDATE bill SET approved_at = ?, approved_by = ?
+        // One version is always the same figures, so they are compared here. What others can change is checked in the write.
+        const saved = asFiled(bill, payload) && !billProblems(bill, null).length && (await DB.prepare(`UPDATE bill SET approved_at = ?, approved_by = ?
           WHERE id = ? AND version = ? AND approved_at IS NULL AND NOT EXISTS (SELECT 1 FROM ${TWIN})
             AND EXISTS (SELECT 1 FROM agent_task work WHERE work.id = bill.id AND work.state = 'approving')`)
-          .bind(Date.now(), by ?? null, task.id, seen.version).run()).meta.changes
+          .bind(Date.now(), by ?? null, task.id, bill.version).run()).meta.changes
         if (!saved) {
-          const bill = await get(task)
+          const now = await get(task)
           // An earlier attempt may have written it and lost its answer.
-          const written = bill.approvedAt !== null && bill.version === seen.version
-          if (!written) throw new TaskActionNotStarted(await refusal(task, seen) ?? 'This bill is no longer waiting for approval.', { retry: false })
+          const written = now.approvedAt !== null && asFiled(now, payload)
+          if (!written) throw new TaskActionNotStarted(await refusal(task, payload) ?? 'This bill is no longer waiting for approval.', { retry: false })
         }
-        return { summary: `${nameOf(seen)} is approved for payment.` }
+        return { summary: `${nameOf(bill)} is approved for payment.` }
       },
     },
     // Whether it was a repeat was settled in the write that approved it. A repeat added since is the one to stop.
@@ -183,7 +190,7 @@ export function billWork(DB: D1Database) {
     },
     /** Asked when the approval is shown and again when it is pressed. `approve` asks once more in its write. */
     async blocked(task: TaskRecord, payload: unknown): Promise<string | null> {
-      return payload === null ? null : refusal(task, payload as Approval)
+      return payload === null ? null : refusal(task, payload)
     },
     async details(task: TaskRecord): Promise<BillDetails> {
       const bill = await get(task)
