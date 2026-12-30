@@ -90,6 +90,10 @@ export function createD1TaskStore<Statement extends TaskD1Statement>(db: TaskD1D
         values.push(value)
       }
       if (filter.open !== undefined) where.push(`completed_at IS ${filter.open ? '' : 'NOT '}NULL`)
+      if (filter.before) {
+        where.push('(updated_at < ? OR (updated_at = ? AND id > ?))')
+        values.push(filter.before.updatedAt, filter.before.updatedAt, filter.before.id)
+      }
       return records(`SELECT record FROM agent_task WHERE ${where.join(' AND ')} ORDER BY updated_at DESC, id LIMIT ?`, ...values, filter.limit ?? 100)
     },
     due({ now, limit, kinds, workspaceId, taskId }) {

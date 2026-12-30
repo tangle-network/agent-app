@@ -2,7 +2,8 @@
 // create-agent-app — scaffold a new Tangle agent product on @tangle-network/agent-app.
 //
 // Dependency-light by design: Node built-ins only. The CLI copies one template
-// tree verbatim (`template-chat/` by default, `template/` with `--headless`),
+// tree verbatim (`template-chat/` by default, `template/` with `--headless`;
+// `--work` lays `template-work/` over the chat tree),
 // substitutes a small set of `__TOKEN__` placeholders, and renames
 // files whose template name would otherwise interfere with tooling (a template's
 // own `package.json` must not be read by the scaffolder's package manager; a
@@ -27,6 +28,9 @@ const TEMPLATES = {
   headless: join(HERE, 'template'),
   chat: join(HERE, 'template-chat'),
 }
+// A business on top of the chat workspace: companies and invited people, kept files, one record with its rules,
+// one piece of work with an approval, and chat tools over all of it.
+const WORK_TEMPLATE = join(HERE, 'template-work')
 const COMMON_TEMPLATE = join(HERE, 'template-common')
 
 const { version: packageVersion } = JSON.parse(await readFile(join(HERE, 'package.json'), 'utf8'))
@@ -57,6 +61,7 @@ function parseArgs(argv) {
     }
     else if (a === '--name') args.name = argv[++i]
     else if (a === '--agent-app-version') args.agentAppVersion = argv[++i]
+    else if (a === '--work') args.work = true
     else if (a === '--chat' || a === '--headless') {
       const template = a === '--headless' ? 'headless' : 'chat'
       if (args.template && args.template !== template) throw new Error('--chat and --headless cannot be combined')
@@ -78,6 +83,7 @@ function usage() {
     '',
     'Options:',
     '  --chat                       Full shared chat workspace (the default).',
+    '  --work                       The chat workspace plus companies, invited people, files, and work a person approves.',
     '  --headless                   Tool-loop skeleton without the browser workspace.',
     '  --name <name>                Project name (default: the target dir basename).',
     '  --intent <goal>              Give a chat app one job and a reviewable result.',
@@ -128,13 +134,17 @@ async function walk(dir, base = dir, out = []) {
   return out
 }
 
+// `_append.<name>` in an overlay goes on the end of the `<name>` already written, so the overlay never copies that file.
+const APPEND = '_append.'
+
 async function materializeTemplate(templateDir, targetDir, tokens) {
   const files = await walk(templateDir)
   for (const rel of files) {
     const src = join(templateDir, rel)
     const parts = rel.split(/[\\/]/)
     const baseName = parts[parts.length - 1]
-    const outName = RENAME.get(baseName) ?? baseName
+    const append = baseName.startsWith(APPEND)
+    const outName = append ? baseName.slice(APPEND.length) : RENAME.get(baseName) ?? baseName
     parts[parts.length - 1] = outName
     const dest = join(targetDir, parts.join('/'))
 
@@ -143,7 +153,7 @@ async function materializeTemplate(templateDir, targetDir, tokens) {
     const isText = TEXT_EXT.test(baseName) || TEXT_BASENAMES.has(baseName)
     if (isText) {
       const raw = await readFile(src, 'utf8')
-      await writeFile(dest, applyTokens(raw, tokens))
+      await writeFile(dest, applyTokens(raw, tokens), { flag: append ? 'a' : 'w' })
     } else {
       await cp(src, dest)
     }
@@ -179,6 +189,7 @@ async function main() {
   const templateDir = TEMPLATES[variant]
   if ((args.opening || args.action || args.model) && !args.intent) throw new Error('Supply --intent with the task options.')
   if (args.intent && variant !== 'chat') throw new Error('--intent requires the chat workspace.')
+  if (args.work && variant !== 'chat') throw new Error('--work requires the chat workspace.')
 
   if (existsSync(targetDir)) {
     const entries = await readdir(targetDir).catch(() => [])
@@ -200,6 +211,7 @@ async function main() {
 
   await materializeTemplate(COMMON_TEMPLATE, targetDir, tokens)
   await materializeTemplate(templateDir, targetDir, tokens)
+  if (args.work) await materializeTemplate(WORK_TEMPLATE, targetDir, tokens)
   if (variant === 'chat') await initializeLocalAuth(targetDir)
   if (args.intent) {
     // The prompt is server-only. Public copy goes into a separate data file.
@@ -211,14 +223,17 @@ async function main() {
       '# Your job', '', args.intent, '',
       'Start with the supplied information. Give the most useful result the evidence supports. Identify what remains unknown.',
       'If one missing fact could change the answer, ask for it. Update the result when new information arrives.',
-      'After you answer, the app lets the person review a copy. When a reviewer is configured they can confirm sending that copy.',
-      'Never claim that a reviewer received or approved anything. Only the app shows delivery and review decisions.',
+      // With --work a person approves the work itself, so there is no second review of the chat's words.
+      ...(args.work ? [] : [
+        'After you answer, the app lets the person review a copy. When a reviewer is configured they can confirm sending that copy.',
+        'Never claim that a reviewer received or approved anything. Only the app shows delivery and review decisions.',
+      ]),
       '', rules,
     ].join('\n'))
     await writeFile(join(targetDir, 'task.json'), JSON.stringify({
       opening: args.opening ?? 'What would you like to work on?',
       action: args.action ?? 'Prepare draft',
-      review: true,
+      review: !args.work,
     }, null, 2) + '\n')
     if (args.model) {
       const config = join(targetDir, 'agent.config.ts')
@@ -251,6 +266,7 @@ async function main() {
         'See CUSTOMIZE.md for reviewer setup and a resumable recording with dedicated QA accounts.',
         'Run pnpm check:journey offline. Recording sends real turns and may incur charges.',
       ] : ['Follow CUSTOMIZE.md for deployment and AGENTS.md for the application contract.']),
+      ...(args.work ? ['Open /?view=work and make a company. AGENTS.md says which files to replace for another kind of work.'] : []),
       '',
     ].join('\n'),
   )

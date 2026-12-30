@@ -4,7 +4,7 @@
 
 Source: `src/tasks/index.ts`
 
-43 exports.
+55 exports.
 
 ### `createD1TaskStore`
 
@@ -28,6 +28,14 @@ Source: `src/tasks/index.ts`
 
 ```ts
 interface CreateTaskInput
+```
+
+### `createTaskRoutes`
+
+`function` — The HTTP side of `/tasks`: list, start, read and decide, for the app to mount once.
+
+```ts
+<Member extends TaskMember = TaskMember>(options: TaskRoutesOptions<Member>) => { handle: (request: Request, member: Me…
 ```
 
 ### `createTaskService`
@@ -60,6 +68,22 @@ interface DispatchTaskInput
 
 ```ts
 (task: Pick<TaskRecord, "completedAt">) => boolean
+```
+
+### `StartTask`
+
+`interface` — What an app returns to start a task from a person's input.
+
+```ts
+interface StartTask
+```
+
+### `StoppedRun`
+
+`interface` — A step that was refused.
+
+```ts
+interface StoppedRun
 ```
 
 ### `TaskActionContext`
@@ -96,7 +120,7 @@ type TaskActionHandlers
 
 ### `TaskActionNotStarted`
 
-`class` — Throw from an external action when its effect certainly did not happen, so it can be retried.
+`class` — Throw from an external action when its effect certainly did not happen.
 
 ```ts
 class TaskActionNotStarted
@@ -190,6 +214,22 @@ type TaskEventType
 interface TaskEvidence
 ```
 
+### `TaskInbox`
+
+`interface`
+
+```ts
+interface TaskInbox
+```
+
+### `TaskInputError`
+
+`class` — Throw it from `start` or `change` with a sentence the person can act on.
+
+```ts
+class TaskInputError
+```
+
 ### `TaskKind`
 
 `interface` — A checked definition from {@link defineTaskKind }.
@@ -214,6 +254,14 @@ interface TaskKindInput
 interface TaskListFilter
 ```
 
+### `TaskMember`
+
+`interface` — The signed-in person, resolved by the app from its session.
+
+```ts
+interface TaskMember
+```
+
 ### `TaskNeed`
 
 `type` — One thing only a person can do.
@@ -230,6 +278,14 @@ type TaskNeed
 (task: TaskRecord) => TaskNeed[]
 ```
 
+### `TaskPageData`
+
+`interface`
+
+```ts
+interface TaskPageData
+```
+
 ### `TaskRecord`
 
 `interface`
@@ -244,6 +300,22 @@ interface TaskRecord
 
 ```ts
 type TaskRefusalCode
+```
+
+### `TaskRole`
+
+`type` — `view` reads.
+
+```ts
+type TaskRole
+```
+
+### `TaskRoutesOptions`
+
+`interface`
+
+```ts
+interface TaskRoutesOptions
 ```
 
 ### `TaskRun`
@@ -302,6 +374,22 @@ interface TaskStateSpec
 interface TaskStore
 ```
 
+### `taskSummary`
+
+`function` — What one task shows people.
+
+```ts
+(task: TaskRecord, kind: TaskKind) => TaskSummary
+```
+
+### `TaskSummary`
+
+`interface` — One task as a list, a page, a badge, an email or a chat answer shows it.
+
+```ts
+interface TaskSummary
+```
+
 ### `TaskTerminal`
 
 `type` — How a task can end.
@@ -348,4 +436,12 @@ interface TickInput
 
 ```ts
 interface TickReport
+```
+
+### `WaitingRun`
+
+`interface` — Something a person must approve before it runs, with the exact content.
+
+```ts
+interface WaitingRun
 ```

@@ -107,7 +107,8 @@ class Draft {
     return isOpenTask(this.task) && run.entry === this.task.entry
   }
 
-  fail(run: TaskRun, error: string) {
+  /** `over`: this approval can never run, so it goes, and resuming enters the state again to prepare another. */
+  fail(run: TaskRun, error: string, over = false) {
     this.log('run.failed', `${this.label(run.action)} failed: ${error}`, SYSTEM, { runId: run.id, action: run.action, error })
     if (!this.current(run)) return this.drop(run)
     const event = `${run.action}:failed`
@@ -116,10 +117,13 @@ class Draft {
       this.raise(event, SYSTEM, { error })
       return
     }
-    run.status = 'failed'
-    run.error = error
-    delete run.leaseId
-    delete run.leaseUntil
+    if (over) this.drop(run)
+    else {
+      run.status = 'failed'
+      run.error = error
+      delete run.leaseId
+      delete run.leaseUntil
+    }
     this.stop(`${this.label(run.action)} failed: ${error}`)
   }
 
@@ -393,7 +397,9 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       const failure = 'error' in outcome ? message(outcome.error) : refused
       if (failure !== null) {
         if (live.status === 'uncertain') { draft.changed = false; return }
-        const certain = 'error' in outcome && (outcome.error as Error | null)?.name === 'TaskActionNotStarted'
+        const thrown = 'error' in outcome ? outcome.error as Partial<TaskActionNotStarted> | null : null
+        const certain = thrown?.name === 'TaskActionNotStarted'
+        if (certain && thrown.retry === false) return draft.fail(live, failure, true)
         const mayHaveReached = spec.external && !preparing && live.ref === undefined && !certain
         if (mayHaveReached && (spec.onUnknown ?? 'ask') === 'ask') draft.unknown(live, failure)
         else if (!draft.current(live) && !spec.external) draft.drop(live)
@@ -486,6 +492,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       const content = canonicalRecordJson({ event, payload })
       const result = await mutate<{ moved: boolean; duplicate: boolean }>(taskId, clock(), (draft) => {
         draft.log('task.event', event, input.actor, { event, payload }, input.idempotencyKey)
+        if (input.title?.trim()) draft.task.title = input.title.trim()
         return { moved: draft.raise(event, input.actor, payload), duplicate: false }
       }, {
         key: input.idempotencyKey,
@@ -530,7 +537,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       draft.log('run.approved', `Approved: ${draft.label(run.action)}`, actor, { runId, action: run.action, payloadHash })
     }),
 
-    async revise(taskId, runId, { payload, actor }) {
+    async revise(taskId, runId, { payload, payloadHash, actor }) {
       const prepared = await freeze(payload)
       return change(taskId, (draft) => {
         const run = findRun(draft, runId)
@@ -539,6 +546,7 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
           return new Refusal('invalid', 'This action already started.')
         }
         if (run.payloadHash === prepared.payloadHash) { draft.changed = false; return }
+        if (payloadHash !== undefined && run.payloadHash !== payloadHash) return new Refusal('stale_payload', 'Someone else changed this since you opened it. Read theirs before you save yours.')
         Object.assign(run, prepared, { status: 'awaiting_approval' })
         delete run.approval
         draft.log('run.revised', `Changed: ${draft.label(run.action)}`, actor, { runId, action: run.action, ...prepared })
@@ -561,11 +569,12 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       }
     }),
 
-    resolve: (taskId, runId, { happened, note, actor }) => change(taskId, (draft) => {
+    resolve: (taskId, runId, { happened, attemptId, note, actor }) => change(taskId, (draft) => {
       const refused = person(actor)
       if (refused) return refused
       const run = findRun(draft, runId)
       if (run?.status !== 'uncertain') return new Refusal('not_found', 'This action is not in question.')
+      if (attemptId !== undefined && run.leaseId !== attemptId) return new Refusal('stale_payload', 'It was tried again since this was shown. Look again before you answer.')
       const current = draft.current(run)
       const answer = `${happened ? 'It happened' : 'It did not happen'}: ${draft.label(run.action)}${note ? ` (${note})` : ''}`
       draft.log('run.resolved', answer, actor, { runId, action: run.action, happened, note: note ?? null, ...(happened ? { payload: run.payload } : {}) })
@@ -578,10 +587,11 @@ export function createTaskService(options: TaskServiceOptions): TaskService {
       if (happened && current) draft.raise(`${run.action}:done`, actor, { note })
     }),
 
-    signOff: (taskId, { accept, note, actor }) => change(taskId, (draft) => {
+    signOff: (taskId, { accept, verdictAt, note, actor }) => change(taskId, (draft) => {
       const refused = person(actor)
       if (refused) return refused
       if (draft.task.closing?.phase !== 'signoff') return new Refusal('invalid', 'There is no verified outcome to sign off.')
+      if (verdictAt !== undefined && draft.task.verdict?.at !== verdictAt) return new Refusal('stale_payload', 'The result changed since it was shown. Read it again.')
       if (accept) {
         draft.log('signoff.accepted', `Accepted${note ? `: ${note}` : ''}`, actor, { note: note ?? null })
         draft.enter(draft.task.closing.target, actor, 'signed off')
