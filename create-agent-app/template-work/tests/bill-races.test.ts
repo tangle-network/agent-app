@@ -168,6 +168,15 @@ describe('two people and one bill', () => {
     expect((await ready(h, 'request-c')).task.state).toBe('approving')
   })
 
+  it('refuses a bill it could not keep whole, and keeps one that just fits', async () => {
+    const h = open()
+    const lines = (count: number, what = 'Paper') => bill(`${count}.00`, { lines: Array.from({ length: count }, () => ({ what, amount: '1.00' })) })
+    expect(await h.add(lines(201), 'request-a')).toMatchObject({ status: 422, body: { error: expect.stringContaining('201 lines and 200 fit') } })
+    expect(await h.add(lines(1, 'x'.repeat(301)), 'request-a')).toMatchObject({ status: 422, body: { error: expect.stringContaining('300 characters') } })
+    const { task } = (await h.add(lines(200), 'request-a')).body
+    expect(await h.read(task.id)).toMatchObject({ task: { state: 'approving' }, details: { bill: { totalCents: 20_000 } } })
+  })
+
   it('says so when a repeated press carries other figures', async () => {
     const h = open()
     const { task } = (await h.add(bill('10.00'), 'request-a')).body

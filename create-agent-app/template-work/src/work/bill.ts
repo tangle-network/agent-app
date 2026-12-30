@@ -48,22 +48,26 @@ function cents(value: unknown, field: string): number {
 async function readBill(DB: D1Database, companyId: string, input: Record<string, unknown>): Promise<Figures> {
   const text = (key: string, label: string, max = 200) => {
     const value = typeof input[key] === 'string' ? input[key].trim() : ''
-    if (!value || value.length > max) throw new TaskInputError(`Add ${label}.`)
+    if (!value) throw new TaskInputError(`Add ${label}.`)
+    if (value.length > max) throw new TaskInputError(`Shorten ${label} to ${max} characters.`)
     return value
   }
   const dueOn = text('dueOn', 'the due date')
   if (!/^\d{4}-\d\d-\d\d$/.test(dueOn) || new Date(`${dueOn}T00:00:00Z`).toJSON()?.slice(0, 10) !== dueOn) throw new TaskInputError('Write the due date as a day, such as 2027-03-31.')
   const currency = text('currency', 'the currency').toUpperCase()
   if (!/^[A-Z]{3}$/.test(currency)) throw new TaskInputError('Write the currency as three letters, such as USD.')
-  const lines = Array.isArray(input.lines) ? input.lines.slice(0, 200) : []
+  const lines = Array.isArray(input.lines) ? input.lines : []
   if (!lines.length) throw new TaskInputError('Add at least one line of the bill.')
+  // Nothing is cut: figures that go missing without a word would make a right bill wrong.
+  if (lines.length > 200) throw new TaskInputError(`This bill has ${lines.length} lines and 200 fit. Join some that belong together, so that the total stays the same.`)
   const fileId = typeof input.fileId === 'string' && input.fileId ? input.fileId : null
   if (fileId && !await findFile(DB, companyId, fileId)) throw new TaskInputError('That file is not in this company.')
   return {
     supplier: text('supplier', 'the supplier'), reference: text('reference', 'the bill’s number'), dueOn, currency,
     lines: lines.map((line: { what?: unknown; amount?: unknown }, index) => {
-      const what = typeof line?.what === 'string' ? line.what.trim().slice(0, 300) : ''
+      const what = typeof line?.what === 'string' ? line.what.trim() : ''
       if (!what) throw new TaskInputError(`Say what line ${index + 1} is for.`)
+      if (what.length > 300) throw new TaskInputError(`Shorten what line ${index + 1} is for to 300 characters.`)
       return { what, cents: cents(line.amount, `line ${index + 1}`) }
     }),
     totalCents: cents(input.total, 'the total'), fileId,
