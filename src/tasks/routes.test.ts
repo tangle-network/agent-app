@@ -89,6 +89,16 @@ describe('task routes', () => {
     expect((await h.call(h.member(), '')).body.tasks).toHaveLength(1)
   })
 
+  it('shows a colleague nothing of a task they do not see, not even by repeating its request', async () => {
+    const h = app({ sees: (task, { actor }) => task.ownerId === actor.id })
+    const bo = h.member('one', 'decide', 'bo')
+    const id = await h.start()
+    expect((await h.call(bo, `/${id}`)).status).toBe(404)
+    expect(await h.call(bo, '', { kind: 'letter', requestId: 'request-1', input: { to: 'Cy' } })).toEqual({ status: 422, body: { error: 'That task id is taken.', code: 'invalid' } })
+    expect(await h.routes.start('letter', { to: 'Cy' }, 'request-1', bo)).toEqual({ succeeded: false, code: 'invalid', error: 'That task id is taken.', conflict: false })
+    expect(await h.start()).toBe(id)
+  })
+
   it('refuses an approval or an edit of words that changed since they were shown', async () => {
     const h = app()
     const ana = h.member()

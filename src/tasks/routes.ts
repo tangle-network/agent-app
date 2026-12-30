@@ -155,7 +155,10 @@ export function createTaskRoutes<Member extends TaskMember = TaskMember>(options
       ...await build(input, member, id), id, workspaceId: member.workspaceId, kind,
       ownerId: member.actor.id, actor: member.actor,
     })
-    return created.succeeded ? { succeeded: true, value: summary(created.value.task) } : created
+    if (!created.succeeded) return created
+    // A repeated request id finds the task it started, which may be one this person does not see.
+    if (created.value.duplicate && !await sees(created.value.task, member)) return { succeeded: false, code: 'invalid', error: 'That task id is taken.', conflict: false }
+    return { succeeded: true, value: summary(created.value.task) }
   }
 
   async function act(task: TaskRecord, body: Record<string, unknown>, member: Member): Promise<Response | TaskCallResult<unknown>> {
