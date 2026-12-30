@@ -261,7 +261,7 @@ describe('the job file', () => {
   ])('finds in "%s" the value %s: %s', (text, value, found) => expect(shows(text, value)).toBe(found))
 
   it.each<[string, string, boolean]>([
-    ['$1,524.40 a month (up 3%)', '1524.40', true], ['$1,480.00 / $1,524.40', '1524.40', false], ['Wed, June 30th, 2027', '2027-06-30', true], ['31 March 2027, 30 June 2027', '2027-06-30', false], ['Wed 30 June', '2027-06-30', false],
+    ['$1,524.40 a month (up 3%)', '1524.40', true], ['$1,480.00 / $1,524.40', '1524.40', false], ['1524.40 / 1600', '1524.40', false], ['1600 / 1524.40', '1524.40', false], ['$1,524.40 / month', '1524.40', true], ['Wed, June 30th, 2027', '2027-06-30', true], ['31 March 2027, 30 June 2027', '2027-06-30', false], ['Wed 30 June', '2027-06-30', false],
     ['This is not within the limit', 'within the limit', false], ["The owner doesn't have to be asked", 'have to be asked', false], ['the tenant, Dana Ortiz', 'Dana Ortiz', true], ['Flat No. 4B, 12 Elm St', '12 Elm St', true], ['No, it is within the limit', 'no', true], ['Yes', 'no', false],
   ])('takes the answer "%s" for %s: %s', (answer, value, right) => expect(same(answer, value)).toBe(right))
 

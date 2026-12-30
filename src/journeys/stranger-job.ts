@@ -112,8 +112,13 @@ export function same(answer: string, value: string | string[]): boolean {
     if (YES_NO.test(one)) return words.split(' ')[0] === one
     const number = AMOUNT.exec(plain(one))
     if (number) {
-      const want = amount(number), all = amounts(answer).filter(({ percent }) => percent === want.percent), sums = all.filter(({ money, exact }) => money || exact)
-      return all.length > 0 && (sums.length ? sums : all).every((found) => equal(found, want))
+      const want = amount(number)
+      // A reader puts " / " between two different things the screens say, so the amount on each side has to be this one.
+      const found = answer.split(' / ').flatMap((side) => {
+        const all = amounts(side).filter(({ percent }) => percent === want.percent), sums = all.filter(({ money, exact }) => money || exact)
+        return sums.length ? sums : all
+      })
+      return found.length > 0 && found.every((one) => equal(one, want))
     }
     const found = spellings(one).map(bare).filter((spelling) => ` ${words} `.includes(` ${spelling} `)).sort((a, b) => b.length - a.length)[0]
     if (found === undefined) return false
