@@ -68,9 +68,9 @@ export interface HostedApp {
   commit: string
   wall: Wall['kind']
   doors: Doors
-  /** Starts it with empty data and an empty inbox. The answer is null, or why it did not start. */
+  /** Starts a copy that has never run, with empty data and an empty inbox. The answer is null, or why it did not start. */
   begin(): Promise<string | null>
-  /** Stops it and starts it with the data it has: the first time from a new copy of its commit, so that whatever it kept beside that data is gone. */
+  /** Stops it and starts it with the data it has: the first time after `begin` from a new copy of its commit, so that whatever it kept beside that data is gone. */
   restart(): Promise<string | null>
   end(): Promise<void>
 }
@@ -166,6 +166,9 @@ export async function hostApp(folder: string, o: { log: string; keepOut: string[
     address, commit, wall: wall.kind, doors,
     begin: async () => {
       await stop()
+      // Each job gets the app as it was handed over. What an earlier job left beside its data would hide a fault from this one.
+      if (tries) copy()
+      again = false
       data = join(room, `data-${tries += 1}`)
       mkdirSync(data)
       doors.empty()

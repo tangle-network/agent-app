@@ -152,6 +152,27 @@ describe('where the app runs', () => {
     await expect(hostApp(join(root, 'room/nowhere'), { log: join(root, 'log'), keepOut: [], hidden: false })).rejects.toThrow('is not the top of a git repository')
     if (wall.kind !== 'bwrap') await expect(hostApp(join(root, 'room'), { log: join(root, 'log'), keepOut: [], hidden: true })).rejects.toThrow('could read the hidden job')
   })
+
+  it('begins every job, and restarts it the first time, from a copy that has never run', async () => {
+    const folder = repo(join(root, 'leftovers'))
+    // It answers how many of the three places outside its data still had something from an earlier start.
+    writeFileSync(join(folder, 'app.mjs'), `import { existsSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+const places = ['.', process.env.HOME, process.env.TMPDIR].map((place) => place + '/left.txt')
+const kept = places.filter((place) => existsSync(place)).length
+for (const place of places) writeFileSync(place, 'left')
+createServer((_, res) => res.end(String(kept))).listen(process.env.PORT)`)
+    spawnSync('git', ['-C', folder, '-c', 'user.name=builder', '-c', 'user.email=builder@example.test', '-c', 'core.hooksPath=/dev/null', 'commit', '-qam', 'Leave things behind'])
+    const app = await hostApp(folder, { log: join(root, 'leftovers.log'), keepOut: [], hidden: false })
+    try {
+      const kept: string[] = []
+      for (const start of [app.begin, app.restart, app.restart, app.begin, app.restart, app.restart]) {
+        expect(await start()).toBe(null)
+        kept.push(await (await fetch(app.address)).text())
+      }
+      expect(kept).toEqual(['0', '0', '3', '0', '0', '3'])
+    } finally { await app.end() }
+  }, 60_000)
 })
 
 /** A small server of this test, and what it answers. */

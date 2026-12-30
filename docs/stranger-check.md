@@ -117,7 +117,7 @@ It runs `./start.sh` there, which may install and build, and must not go away an
 
 It gets no other variable of yours except certificates. Days are UTC.
 
-**The first restart is from a new copy of the commit**, with the same `DATA_DIR`. Data the app kept beside its code, in its home or in a temporary folder is gone, and row 5 fails. Later restarts use the copy that is there.
+**Each job begins with a new copy of the commit, and so does its first restart**, which keeps the same `DATA_DIR`. Data the app kept beside its code, in its home or in a temporary folder is gone, and row 5 fails. Later restarts use the copy that is there.
 
 **An app that names another commit is not graded.** `GET /revision.txt` must give the full commit that was started. Otherwise every row is not checked and says so, before a stranger is asked for anything.
 
