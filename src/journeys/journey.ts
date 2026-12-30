@@ -26,7 +26,7 @@ import { join, relative } from 'node:path'
 import type { Browser, BrowserContext, Locator, Page } from 'playwright'
 import { pruneJourneyArtifacts } from './artifacts.js'
 import { loadJourneysConfig, resolveJourneysConfig, threadRouteIn, type JourneysConfig, type ResolvedJourneysConfig, type ThreadRoute } from './config.js'
-import { promptHead, readChatPage } from './page-reading.js'
+import { newWords, promptHead, readChatPage } from './page-reading.js'
 import { scoreTurn, turnLooksActive, TurnEvidence, type TranscriptSnapshot, type TurnOutcome } from './score.js'
 import { checkScreen, screenMemory, settled, watchMotion, watchPress, type ScreenFinding } from './screen.js'
 import { assertNoSecrets, scrubTrace } from './scrub.js'
@@ -796,15 +796,6 @@ export class Journey {
     this.say(`output: ${this.outDir}\ncopy it (run where you will watch it):\n  rsync -a ${host}:${this.outDir}/ "<dest>/${this.id}/"`)
     return { outDir: this.outDir, files }
   }
-}
-
-/** The lines below the prompt that were not there before it, without the ones that only say "Thinking…". */
-function newWords(now: PageReading, before: PageReading): string {
-  let [end, was] = [now.lines.length, before.lines.length]
-  // Below the prompt, only what stood at the foot of the page is old. An answer may repeat an earlier one.
-  while (now.anchored && end > 0 && was > 0 && now.lines[end - 1] === before.lines[was - 1]) { end -= 1; was -= 1 }
-  const old = new Set(now.anchored ? now.status : [...before.lines, ...now.status])
-  return now.lines.slice(0, end).filter((line) => !old.has(line) && !/(…|\.\.\.)$/.test(line) && !/^\d{1,2}:\d\d( ?[ap]m)?$/i.test(line)).join('\n')
 }
 
 export function oneLine(text: string, max: number): string {

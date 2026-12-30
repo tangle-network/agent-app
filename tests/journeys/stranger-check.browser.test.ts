@@ -10,6 +10,7 @@ import { chromium } from 'playwright'
 import { afterAll, describe, expect, it } from 'vitest'
 import { main } from '../../src/journeys/cli'
 import { loadJob, shows, strangerCheck, type StrangerResult } from '../../src/journeys/index'
+import { newWords } from '../../src/journeys/page-reading'
 import { hostApp, wallAround } from '../../src/journeys/stranger-app'
 import { agreed, grade, judge, nothingSeen, together, type StrangerFacts } from '../../src/journeys/stranger-check'
 import { lacksYear, same } from '../../src/journeys/stranger-job'
@@ -263,7 +264,17 @@ describe('the job file', () => {
   it.each<[string, string, boolean]>([
     ['$1,524.40 a month (up 3%)', '1524.40', true], ['$1,480.00 / $1,524.40', '1524.40', false], ['1524.40 / 1600', '1524.40', false], ['1600 / 1524.40', '1524.40', false], ['$1,524.40 / month', '1524.40', true], ['Wed, June 30th, 2027', '2027-06-30', true], ['31 March 2027, 30 June 2027', '2027-06-30', false], ['Wed 30 June', '2027-06-30', false],
     ['This is not within the limit', 'within the limit', false], ["The owner doesn't have to be asked", 'have to be asked', false], ['the tenant, Dana Ortiz', 'Dana Ortiz', true], ['Flat No. 4B, 12 Elm St', '12 Elm St', true], ['No, it is within the limit', 'no', true], ['Yes', 'no', false],
+    ['yes / no', 'yes', false], ['no / yes', 'no', false], ['Yes / until 30 June', 'yes', true],
   ])('takes the answer "%s" for %s: %s', (answer, value, right) => expect(same(answer, value)).toBe(right))
+
+  it('reads an answer that repeats an older line, with and without the prompt on the page', () => {
+    const page = (lines: string[], anchored = false, status: string[] = []) => ({ lines, anchored, status })
+    const before = page(['Lease ends', '2027-06-30', 'Ask'])
+    expect(newWords(page(['Lease ends', '2027-06-30', '2027-06-30', 'Ask']), before)).toBe('2027-06-30')
+    expect(newWords(page(['Lease ends', '2027-06-30', 'Ask']), before)).toBe('')
+    expect(newWords(page(['Lease ends', '2027-06-30', 'Reading', 'It ends then', 'Ask'], false, ['Reading']), before)).toBe('It ends then')
+    expect(newWords(page(['2027-06-30', 'Ask'], true), page(['2027-06-30', 'Anything else?', 'Ask']))).toBe('2027-06-30')
+  })
 
   it('needs both readings, and the words on the screen', () => {
     const is = '2027-06-30', screen = 'Lease ends: 30 June 2027\nThe owner does not have to be asked.', read = (answer: string, words = '') => ({ answer, words })

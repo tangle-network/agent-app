@@ -109,7 +109,8 @@ const NOT = /\b(not|never|none|nobody|without|cannot|unknown|(is|are|was|were|do
 export function same(answer: string, value: string | string[]): boolean {
   const words = bare(answer)
   return [value].flat().some((one) => {
-    if (YES_NO.test(one)) return words.split(' ')[0] === one
+    // Two answers read out as "yes / no" contradict each other, whichever comes first.
+    if (YES_NO.test(one)) return words.split(' ')[0] === one && !answer.split(' / ').some((side) => bare(side).split(' ')[0] === (one === 'yes' ? 'no' : 'yes'))
     const number = AMOUNT.exec(plain(one))
     if (number) {
       const want = amount(number)
