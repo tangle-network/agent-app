@@ -80,6 +80,8 @@ const STATUS: Record<TaskRefusalCode, number> = {
 }
 const MAX_BODY = 200_000
 const LIST_LIMIT = 200
+/** Pages one list reads at most, to get past work this person does not see. */
+const LIST_PAGES = 10
 
 const answer = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } })
 const refuse = (error: string, status: number, code?: string) => answer({ error, ...(code ? { code } : {}) }, status)
@@ -114,12 +116,22 @@ export function createTaskRoutes<Member extends TaskMember = TaskMember>(options
 
   /** What this person sees and what needs them. Chat tools, emails and the list all call this. */
   async function inbox(member: Member, filter: { open?: boolean } = { open: true }): Promise<TaskInbox> {
-    const rows = await options.service(member.workspaceId).list({
-      workspaceId: member.workspaceId, limit: LIST_LIMIT + 1, ...(filter.open === undefined ? {} : { open: filter.open }),
-    })
-    const seen = await Promise.all(rows.slice(0, LIST_LIMIT).map(async (task) => await sees(task, member) ? [summary(task)] : []))
-    const tasks = seen.flat().sort((a, b) => Number(b.needsYou) - Number(a.needsYou) || b.updatedAt - a.updatedAt)
-    return { tasks, needsYou: tasks.filter((task) => task.needsYou).length, more: rows.length > LIST_LIMIT }
+    const service = options.service(member.workspaceId)
+    const found = new Map<string, TaskSummary>()
+    let before: TaskRecord | undefined
+    let more = true
+    for (let page = 0; more && page < LIST_PAGES && found.size < LIST_LIMIT; page += 1) {
+      const rows = await service.list({
+        workspaceId: member.workspaceId, limit: LIST_LIMIT + 1, ...(filter.open === undefined ? {} : { open: filter.open }), ...(before ? { before } : {}),
+      })
+      more = rows.length > LIST_LIMIT
+      const read = rows.slice(0, LIST_LIMIT)
+      before = read.at(-1)
+      const seen = await Promise.all(read.map((task) => sees(task, member)))
+      read.forEach((task, index) => { if (seen[index]) found.set(task.id, summary(task)) })
+    }
+    const tasks = [...found.values()].sort((a, b) => Number(b.needsYou) - Number(a.needsYou) || b.updatedAt - a.updatedAt)
+    return { tasks, needsYou: tasks.filter((task) => task.needsYou).length, more }
   }
 
   /** One task, or null when it is not theirs. */

@@ -408,6 +408,22 @@ describe.each(stores)('tasks on the %s store', (_, makeStore) => {
     expect(await h.tasks.list({ workspaceId: 'ws', open: false, kind: 'drawing-discrepancy' })).toHaveLength(1)
   })
 
+  it('reads a long list page by page, each task once, also when several moved at the same moment', async () => {
+    const h = app(makeStore())
+    for (const id of ['b', 'd', 'a']) await h.create({ id })
+    await h.pass(1)
+    for (const id of ['e', 'c']) await h.create({ id })
+    const pages: string[][] = []
+    for (let before: { updatedAt: number; id: string } | undefined; pages.length < 5;) {
+      const page = await h.tasks.list({ workspaceId: 'ws', limit: 2, ...(before ? { before } : {}) })
+      if (!page.length) break
+      pages.push(page.map(({ id }) => id))
+      before = page.at(-1)
+    }
+    expect(pages.flat()).toEqual((await h.tasks.list({ workspaceId: 'ws' })).map(({ id }) => id))
+    expect(pages.map((page) => page.length)).toEqual([2, 2, 1])
+  })
+
   it('reaches one workspace\'s due work behind a longer queue from others, and touches nothing else', async () => {
     const h = app(makeStore())
     const others = []

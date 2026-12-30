@@ -323,6 +323,8 @@ export interface TaskListFilter {
   /** `true` for tasks still open, `false` for finished ones. */
   open?: boolean
   limit?: number
+  /** The last task of the page before, to read the next one. A list runs from the task that moved last to the oldest. */
+  before?: Pick<TaskRecord, 'updatedAt' | 'id'>
 }
 
 export interface TickInput {

@@ -105,6 +105,16 @@ describe('task routes', () => {
     expect(await h.start()).toBe(id)
   })
 
+  it('finds a person’s older work behind more of their colleagues’ than one page holds', async () => {
+    let clock = 0
+    const h = app({ sees: (task, { actor }) => task.ownerId === actor.id }, () => Math.floor(clock++ / 40))
+    const mine = await h.start()
+    const bo = h.member('one', 'decide', 'bo')
+    for (let i = 0; i < 205; i += 1) await h.start(bo, `request-of-bo-${i}`)
+    expect(await h.routes.inbox(h.member())).toMatchObject({ tasks: [{ id: mine }], needsYou: 1, more: false })
+    expect(await h.routes.inbox(bo)).toMatchObject({ needsYou: 200, more: true })
+  })
+
   it('refuses an approval or an edit of words that changed since they were shown', async () => {
     const h = app()
     const ana = h.member()
