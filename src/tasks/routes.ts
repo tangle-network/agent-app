@@ -33,7 +33,10 @@ export interface TaskRoutesOptions<Member extends TaskMember = TaskMember> {
   kinds: readonly TaskKind[]
   /** The service confined to one workspace: `createTaskService({ ..., workspaceId })`. */
   service(workspaceId: string): TaskService
-  /** Narrower than the workspace, such as the jobs this person is on. Default: every task in it. */
+  /**
+   * Narrower than the workspace, such as the jobs this person is on. Default: every task in it. One list asks it for up
+   * to 2,000 tasks, so answer from what `member` already carries and not with a query for each.
+   */
   sees?(task: TaskRecord, member: Member): boolean | Promise<boolean>
   /**
    * Turns a person's input into a task, by kind. A kind without one cannot be started from outside the app's code.
@@ -53,11 +56,11 @@ export interface TaskRoutesOptions<Member extends TaskMember = TaskMember> {
 }
 
 export interface TaskInbox {
-  /** What needs a person first, then what moved last. */
+  /** What needs a person first, then what moved last. At most 200. */
   tasks: TaskSummary[]
-  /** Open tasks that need a person. Use it for the badge, the email and the chat answer. */
+  /** Open tasks that need a person, also those `tasks` has no room for. Use it for the badge, the email and the chat answer. */
   needsYou: number
-  /** There are more than were read, so `needsYou` is "at least". */
+  /** There is more than `tasks` shows. Past 2,000 tasks not all are read, and `needsYou` is "at least". */
   more: boolean
 }
 
@@ -80,7 +83,7 @@ const STATUS: Record<TaskRefusalCode, number> = {
 }
 const MAX_BODY = 200_000
 const LIST_LIMIT = 200
-/** Pages one list reads at most, to get past work this person does not see. */
+/** Pages one list reads at most. */
 const LIST_PAGES = 10
 
 const answer = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } })
@@ -118,20 +121,31 @@ export function createTaskRoutes<Member extends TaskMember = TaskMember>(options
   async function inbox(member: Member, filter: { open?: boolean } = { open: true }): Promise<TaskInbox> {
     const service = options.service(member.workspaceId)
     const found = new Map<string, TaskSummary>()
-    let before: TaskRecord | undefined
-    let more = true
-    for (let page = 0; more && page < LIST_PAGES && found.size < LIST_LIMIT; page += 1) {
-      const rows = await service.list({
-        workspaceId: member.workspaceId, limit: LIST_LIMIT + 1, ...(filter.open === undefined ? {} : { open: filter.open }), ...(before ? { before } : {}),
-      })
-      more = rows.length > LIST_LIMIT
-      const read = rows.slice(0, LIST_LIMIT)
-      before = read.at(-1)
-      const seen = await Promise.all(read.map((task) => sees(task, member)))
-      read.forEach((task, index) => { if (seen[index]) found.set(task.id, summary(task)) })
+    let pages = 0
+    let more = false
+    // Only open work can need a person. All of it is read first, so older work that needs someone is never left out for
+    // newer work that does not. Of finished work, one list's worth is enough.
+    for (const open of filter.open === undefined ? [true, false] : [filter.open]) {
+      let before: TaskRecord | undefined
+      let unread = true
+      let kept = 0
+      while (unread && pages < LIST_PAGES && (open || kept < LIST_LIMIT)) {
+        pages += 1
+        const rows = await service.list({ workspaceId: member.workspaceId, open, limit: LIST_LIMIT + 1, ...(before ? { before } : {}) })
+        unread = rows.length > LIST_LIMIT
+        const page = rows.slice(0, LIST_LIMIT)
+        before = page.at(-1)
+        const seen = await Promise.all(page.map((task) => sees(task, member)))
+        page.forEach((task, index) => {
+          if (!seen[index]) return
+          found.set(task.id, summary(task))
+          kept += 1
+        })
+      }
+      more ||= unread
     }
     const tasks = [...found.values()].sort((a, b) => Number(b.needsYou) - Number(a.needsYou) || b.updatedAt - a.updatedAt)
-    return { tasks, needsYou: tasks.filter((task) => task.needsYou).length, more }
+    return { tasks: tasks.slice(0, LIST_LIMIT), needsYou: tasks.filter((task) => task.needsYou).length, more: more || tasks.length > LIST_LIMIT }
   }
 
   /** One task, or null when it is not theirs. */

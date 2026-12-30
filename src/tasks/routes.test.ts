@@ -8,7 +8,8 @@ import {
 const letter = defineTaskKind({
   kind: 'letter', label: 'Letter', initial: 'writing',
   states: {
-    writing: { label: 'Writing it', on: { ready: 'sending' }, needsPerson: 'Say who it goes to' },
+    writing: { label: 'Writing it', on: { ready: 'sending', later: 'resting' }, needsPerson: 'Say who it goes to' },
+    resting: { label: 'Waiting for the right day', on: { ready: 'sending' } },
     sending: { label: 'Sending it', enter: ['send'], on: { 'send:done': 'sent', 'send:rejected': 'writing' } },
     sent: { label: 'Sent', terminal: 'succeeded' },
   },
@@ -33,7 +34,7 @@ function app(options: Partial<TaskRoutesOptions> = {}, now?: () => number) {
       return { title: `Letter to ${to}`, goal: 'It arrives.', acceptance: ['It was sent'], data: { to } }
     } },
     change: async (task, input, member, tasks) => {
-      const moved = await tasks.dispatch(task.id, 'ready', { idempotencyKey: String(input.key), actor: member.actor })
+      const moved = await tasks.dispatch(task.id, input.later ? 'later' : 'ready', { idempotencyKey: String(input.key), actor: member.actor })
       if (!moved.succeeded) throw new TaskInputError(moved.error)
     },
     ...options,
@@ -112,8 +113,34 @@ describe('task routes', () => {
     const bo = h.member('one', 'decide', 'bo')
     for (let i = 0; i < 205; i += 1) await h.start(bo, `request-of-bo-${i}`)
     expect(await h.routes.inbox(h.member())).toMatchObject({ tasks: [{ id: mine }], needsYou: 1, more: false })
-    expect(await h.routes.inbox(bo)).toMatchObject({ needsYou: 200, more: true })
+    // All of Bo's 205 are counted, and the list says that it does not show them all.
+    const { tasks, ...rest } = await h.routes.inbox(bo)
+    expect(rest).toEqual({ needsYou: 205, more: true })
+    expect(tasks).toHaveLength(200)
   })
+
+  it('never leaves out work that needs a person for newer work that does not, open or finished', async () => {
+    let clock = 0
+    const h = app({}, () => clock++)
+    const ana = h.member()
+    const old = await h.start()
+    const many = async (name: string, body: object) => {
+      for (let i = 0; i < 200; i += 1) await h.call(ana, `/${await h.start(ana, `${name}-request-${i}`)}`, body)
+    }
+    await many('resting', { action: 'change', input: { key: 'k', later: true } })
+    const open = await h.routes.inbox(ana)
+    expect(open).toMatchObject({ needsYou: 1, more: true })
+    expect(open.tasks).toHaveLength(200)
+    expect(open.tasks[0]).toMatchObject({ id: old, needsYou: true })
+
+    await many('stopped', { action: 'cancel', note: 'No longer needed' })
+    const all = await h.routes.inbox(ana, {})
+    expect(all).toMatchObject({ needsYou: 1, more: true })
+    expect(all.tasks.map((task) => task.open)).toEqual([true, ...Array.from({ length: 199 }, () => false)])
+    expect(all.tasks[0]!.id).toBe(old)
+    // Exactly one list's worth is all there is.
+    expect(await h.routes.inbox(ana, { open: false })).toMatchObject({ needsYou: 0, more: false })
+  }, 30_000)
 
   it('refuses an approval or an edit of words that changed since they were shown', async () => {
     const h = app()
