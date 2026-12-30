@@ -80,6 +80,7 @@ Approvals attach to an action's effects, such as spending or publishing, rather 
 - To decide from outside whether an app passed, without trusting its builder, read [stranger-check.md](docs/stranger-check.md).
 - For deployed sign-in, revision and read-only operator access, see [conformance.md](docs/conformance.md).
   Qualify streamed replies and computer steps in an isolated Worker with scripted peers.
+- To ask a person outside the app for files or answers, read [reach.md](docs/reach.md); do not build another upload link, reminder or stop list.
 - For billing verification, read [spend-verification.md](docs/spend-verification.md).
   Preserve declared ownership, observation coverage, and uncertainty; missing observations cannot certify a clean bill.
 - For dependency provenance or peer checks, read [dependency-source-gate.md](docs/dependency-source-gate.md).

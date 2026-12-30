@@ -401,6 +401,16 @@
       "import": "./dist/tasks-react/index.js",
       "default": "./dist/tasks-react/index.js"
     },
+    "./reach": {
+      "types": "./dist/reach/index.d.ts",
+      "import": "./dist/reach/index.js",
+      "default": "./dist/reach/index.js"
+    },
+    "./reach-react": {
+      "types": "./dist/reach-react/index.d.ts",
+      "import": "./dist/reach-react/index.js",
+      "default": "./dist/reach-react/index.js"
+    },
     "./session-shell": {
       "types": "./dist/session-shell/index.d.ts",
       "import": "./dist/session-shell/index.js",
