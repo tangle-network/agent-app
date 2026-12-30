@@ -90,12 +90,18 @@ describe('task routes', () => {
   })
 
   it('shows a colleague nothing of a task they do not see, not even by repeating its request', async () => {
-    const h = app({ sees: (task, { actor }) => task.ownerId === actor.id })
+    const asked: string[] = []
+    const h = app({
+      sees: (task, { actor }) => task.ownerId === actor.id,
+      start: { letter: ({ to }, { actor }) => { asked.push(actor.id); return { title: `Letter to ${to}`, goal: 'It arrives.', acceptance: ['It was sent'], data: { to } } } },
+    })
     const bo = h.member('one', 'decide', 'bo')
     const id = await h.start()
     expect((await h.call(bo, `/${id}`)).status).toBe(404)
     expect(await h.call(bo, '', { kind: 'letter', requestId: 'request-1', input: { to: 'Cy' } })).toEqual({ status: 422, body: { error: 'That task id is taken.', code: 'invalid' } })
     expect(await h.routes.start('letter', { to: 'Cy' }, 'request-1', bo)).toEqual({ succeeded: false, code: 'invalid', error: 'That task id is taken.', conflict: false })
+    // The app's own code never ran for Bo, so it wrote nothing to the row of that task.
+    expect(asked).toEqual(['ana'])
     expect(await h.start()).toBe(id)
   })
 

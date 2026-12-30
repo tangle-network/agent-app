@@ -151,13 +151,18 @@ export function createTaskRoutes<Member extends TaskMember = TaskMember>(options
     if (!build || !kinds.has(kind)) return { succeeded: false, code: 'invalid', error: 'Choose something this app does.', conflict: false }
     if (member.role === 'view') return { succeeded: false, code: 'person_required', error: 'Your access is read-only.', conflict: false }
     const id = `${member.workspaceId}.${requestId}`
-    const created = await options.service(member.workspaceId).create({
+    const service = options.service(member.workspaceId)
+    // A repeated request id finds the task it started, which may be one this person does not see. Asked before the
+    // app's own code writes to its row, and again for a task that was started in between.
+    const hidden = async (task: TaskRecord | null) => task !== null && !await sees(task, member)
+    const taken = { succeeded: false as const, code: 'invalid' as const, error: 'That task id is taken.', conflict: false }
+    if (await hidden(await service.get(id))) return taken
+    const created = await service.create({
       ...await build(input, member, id), id, workspaceId: member.workspaceId, kind,
       ownerId: member.actor.id, actor: member.actor,
     })
     if (!created.succeeded) return created
-    // A repeated request id finds the task it started, which may be one this person does not see.
-    if (created.value.duplicate && !await sees(created.value.task, member)) return { succeeded: false, code: 'invalid', error: 'That task id is taken.', conflict: false }
+    if (created.value.duplicate && await hidden(created.value.task)) return taken
     return { succeeded: true, value: summary(created.value.task) }
   }
 

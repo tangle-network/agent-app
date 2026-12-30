@@ -10,7 +10,7 @@ The sample is a supplier's bill. For another kind of work, change these and leav
 | The steps, who each step waits for, and what runs | `src/work/bill.ts` | Anything that reaches outside is an `external` action, so a person approves the exact content. Each `UPDATE` names in its `WHERE` what it relies on: the version that was shown, no repeat, work still open. A read before it can be out of date by then. The `verify` action reads the saved row before the work closes. |
 | The table | `migrations/0009_work.sql` | `company_id` on every row, and in every `WHERE`. |
 | The form and the page | `web/work/Bill.tsx` | The server reads every field again and refuses in words. |
-| What chat can do | `src/work/tools.ts` | The person's own access. No tool approves. A message with a file is answered in the sandbox, without these tools: the prompt has the agent read the figures out and file them from the next message. |
+| What chat can do | `src/work/tools.ts` | The person's own access. No tool approves. A message with any kind of file is answered in the sandbox, without these tools: the prompt has the agent read the figures out and file them from the next message. |
 
 `src/work/companies.ts` maps roles: owners and admins approve, editors prepare, viewers read.
 Invitations are links someone copies and sends. A chat belongs to the person who wrote it; the work belongs to the company.

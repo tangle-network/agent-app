@@ -20,7 +20,8 @@ export async function productRoute(_request: Request, _context: ProductContext):
 }
 
 /**
- * What the chat model can look up and do for this signed-in person. Key anything it creates by `turnId` and the
+ * What the chat model can look up and do for this signed-in person. A message with a file is answered in the sandbox,
+ * which does not get these: say in the prompt what the agent does then. Key anything it creates by `turnId` and the
  * call id together: a model may use the same call id in every turn.
  */
 export function productTools(_env: AppEnv, _userId: string, _turnId: string): RouterTurnTool[] {
