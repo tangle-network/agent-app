@@ -18682,6 +18682,27 @@ Source: `src/peer-floors/cli.ts` · depends on `signoff`
 ```
 
 
+## `./peer-floors/upgrade-cli`
+
+Source: `src/peer-floors/upgrade-cli.ts` · depends on `signoff`
+
+### `upgradeApp`
+
+`function` — Work out the move, write the pins when asked, and return the report.
+
+```ts
+({ appDir, to, write, registry: url }: UpgradeOptions) => Promise<string>
+```
+
+### `UpgradeOptions`
+
+`interface`
+
+```ts
+interface UpgradeOptions
+```
+
+
 ## `./plans`
 
 Source: `src/plans/index.ts`

@@ -83,6 +83,7 @@ _165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./operator`](api/operator.md) | 63 | `chat-routes`, `crypto`, `platform`, `stream`, `turn-health`, `web` |
 | [`./peer-floors/check`](api/peer-floors-check.md) | 23 | `signoff` |
 | [`./peer-floors/cli`](api/peer-floors-cli.md) | 1 | `signoff` |
+| [`./peer-floors/upgrade-cli`](api/peer-floors-upgrade-cli.md) | 2 | `signoff` |
 | [`./plans`](api/plans.md) | 26 | — |
 | [`./plans/drizzle`](api/plans-drizzle.md) | 3 | — |
 | [`./platform`](api/platform.md) | 149 | `billing`, `crypto`, `runtime`, `sandbox`, `web` |
@@ -881,6 +882,16 @@ Depends on: `signoff`
 `parsePeerCheckArgs`
 
 [Full API →](api/peer-floors-cli.md)
+
+## `./peer-floors/upgrade-cli`
+
+Source: `src/peer-floors/upgrade-cli.ts` · 2 exports
+
+Depends on: `signoff`
+
+`upgradeApp`, `UpgradeOptions`
+
+[Full API →](api/peer-floors-upgrade-cli.md)
 
 ## `./plans`
 
