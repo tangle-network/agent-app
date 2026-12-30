@@ -110,7 +110,7 @@ export interface StrangerResult {
 
 /** `no year` is the right day without its year, `pasted` a file in place of an answer, `typed` a figure the stranger wrote, and `unsure` what was not read out alike twice. */
 type Grade = 'right' | 'missing' | 'wrong' | 'no year' | 'pasted' | 'typed' | 'unsure'
-export interface Found { id: string; state: Grade; picture: string | null }
+interface Found { id: string; state: Grade; picture: string | null }
 interface Ended { done: boolean; words: string }
 type Step = 'ask' | 'next'
 /** A message as one person got it, for everyone but the first person. `after` is the last approval given before it left, `seconds` how long after the press that asked for it (null when nobody could time it), and `during` what was going on. */
