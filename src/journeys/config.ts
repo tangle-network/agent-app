@@ -55,6 +55,8 @@ export interface ChatContract {
   readonly transcript: string
   /** Assistant reply blocks. `null` measures reply text as transcript growth beyond the prompt. */
   readonly assistant: string | null
+  /** Without `assistant`, count a reply as the new lines below the prompt. For an app whose markup nobody has described. */
+  readonly wordsAfterPrompt?: boolean
   /** Progress lines inside the transcript ("Sending…", "Searching the web"). */
   readonly status: string
   /** Elements that mark a failed turn. */
