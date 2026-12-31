@@ -18,6 +18,7 @@
  * keys (value replaced, key kept, so the shape stays debuggable); recurse arrays
  * + plain objects only; NEVER throw on the one-way path.
  */
+import { KEY_FORMATS } from './key-formats'
 
 /** A named PII pattern. `pattern` is matched case-insensitively at the string
  *  level; keep it non-global (global instances are derived where needed). */
@@ -117,6 +118,7 @@ const ERROR_SECRET_PATTERNS: readonly RedactionPattern[] = [
   ...DEFAULT_REDACTION_PATTERNS,
   { kind: 'email', pattern: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i },
   { kind: 'bearer', pattern: /Bearer\s+[^\s]+/i },
+  // Looser than KEY_FORMATS: an error line can lose a word, so a short or upper-case tail goes too.
   { kind: 'credential', pattern: /\b(?:sk|pk|tc|ghp|xoxb)[_-][A-Za-z0-9_-]{8,}\b/i },
   {
     kind: 'credential',
@@ -130,6 +132,8 @@ const ERROR_SECRET_PATTERNS: readonly RedactionPattern[] = [
     ),
   },
 ]
+
+const KEY_PATTERNS: readonly RedactionPattern[] = [{ kind: 'credential', pattern: new RegExp(KEY_FORMATS) }]
 
 /** Sanitize an untrusted backend error for server logs. This is deliberately
  * separate from public response text: callers should return an opaque message
@@ -160,7 +164,8 @@ export function redactErrorMessage(input: unknown, fallback = 'unknown error'): 
   const raw = safeErrorText(input)
   const message = raw.trim() || fallbackText
   try {
-    const redacted = maskSpans(message, ERROR_SECRET_PATTERNS).trim()
+    // Named fields first: a key inside a field's value must not end that field's mask early.
+    const redacted = maskSpans(maskSpans(message, ERROR_SECRET_PATTERNS), KEY_PATTERNS).trim()
     return redacted.length > 240 ? `${redacted.slice(0, 240)}…` : redacted || fallbackText
   } catch {
     return fallbackText
