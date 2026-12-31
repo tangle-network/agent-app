@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, openSync, closeSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assertNoSecrets, replaceNeedles, scrubJsonl, scrubTrace } from '../../src/journeys/scrub'
+import { assertNoSecrets, blankError, blankFields, replaceNeedles, scrubJsonl, scrubTrace } from '../../src/journeys/scrub'
 import { createZipWriter, inflateEntry, readCentralDirectory, readRaw } from '../../src/journeys/trace-zip'
 
 const PASSWORD = 'correct-horse-battery-staple'
@@ -98,5 +98,47 @@ describe('scrubJsonl and replaceNeedles', () => {
     const b = Buffer.from('a-NEEDLE-b-NEEDLE')
     expect(replaceNeedles(b, ['NEEDLE']).toString()).toBe('a-REDACTED-b-REDACTED')
     expect(replaceNeedles(b, ['absent'])).toBe(b)
+  })
+})
+
+describe('blankError', () => {
+  const typed = 'half of it ") is\nalready too much'
+  /** The browser's own call log, with its colours and what it says about each field. */
+  const log = [
+    'locator.fill: Timeout 1500ms exceeded.', 'Call log:', "\u001b[2m  - waiting for getByLabel('Password')\u001b[22m",
+    '\u001b[2m    - locator resolved to <input value="half of" type="password" name="password"/>\u001b[22m',
+    '\u001b[2m    - locator resolved to <input type="text" id="x" value="half of it…/>\u001b[22m',
+    `\u001b[2m  - elementHandle.type("${typed}")\u001b[22m`, `\u001b[2m    2 × fill("${typed}")\u001b[22m`,
+    '\u001b[2m    - locator resolved to <div role="textbox" class="[&>p]:m-0" contenteditable="true">half of…</div>\u001b[22m',
+    '\u001b[2m    - locator resolved to <textarea rows="2" name="q" class="wide…>half of</textarea>\u001b[22m',
+    '\u001b[2m    - <div class="cover">Please wait</div> intercepts pointer events\u001b[22m',
+  ].join('\n')
+
+  it('takes typed text out of the message, the stack and the cause, and keeps what failed', () => {
+    const cause = new Error(log), error = new Error(`Not signed in. ${log}`, { cause })
+    expect(blankError(error)).toBe(error)
+    for (const text of [error.message, error.stack!, cause.message, cause.stack!, blankError(log)]) {
+      expect(text).not.toContain('half')
+      expect(text).not.toContain('too much')
+      for (const kept of ['Timeout 1500ms exceeded', "waiting for getByLabel('Password')", 'type("REDACTED")', '2 × fill("REDACTED")', 'type="password"', '<div class="cover">Please wait</div> intercepts']) expect(text).toContain(kept)
+    }
+    expect(error.stack).toContain('scrub.test.ts')
+  })
+
+  it('takes a password or cookie out wherever an error says it, the longer one whole', () => {
+    expect(blankError(`${PASSWORD}-2 and ${COOKIE} were refused`, [PASSWORD, `${PASSWORD}-2`, COOKIE])).toBe('REDACTED and REDACTED were refused')
+    expect(blankError(undefined)).toBeUndefined()
+  })
+
+  it('takes typed text out of an error in a trace', () => {
+    const event = { type: 'after', callId: 'call@1', error: { name: 'TimeoutError', message: log, stack: log } }
+    expect(scrubJsonl(JSON.stringify(event), new Set())).not.toContain('half')
+  })
+})
+
+describe('blankFields', () => {
+  it('empties the fields of a page and keeps everything else', () => {
+    expect(blankFields(['- heading "Sign in" [level=1]', '- textbox "Email": a@b.test', '- \'textbox "Note: \\"x\\"" [active]\': half', '- textbox "Password":', '  - /placeholder: "8: letters"', '  - text: half', '- combobox "Plan":', '  - option "Small" [selected]', '- textbox "Empty"', '- text: half past two'].join('\n')))
+      .toBe(['- heading "Sign in" [level=1]', '- textbox "Email": REDACTED', '- \'textbox "Note: \\"x\\"" [active]\': REDACTED', '- textbox "Password":', '  - /placeholder: "8: letters"', '- combobox "Plan":', '  - option "Small" [selected]', '- textbox "Empty"', '- text: half past two'].join('\n'))
   })
 })

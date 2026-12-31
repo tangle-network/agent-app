@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type RequestListener } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -26,7 +26,12 @@ const root = realpathSync(mkdtempSync(join(tmpdir(), 'stranger-')))
 // The small app does not start when a login from this shell reaches it.
 process.env.CLOUDFLARE_API_TOKEN = 'must-not-arrive'
 const wall = wallAround(repo(join(root, 'room')), [])
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+afterAll(() => {
+  // A good copy that fails once in a while leaves no other word about why.
+  for (const name of readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('timings.json')))
+    for (const { caption, durationS, error } of (JSON.parse(readFileSync(join(root, name), 'utf8')) as { steps: { caption: string; durationS: number; error?: string }[] }).steps) if (error) console.log(`${name}: ${caption} failed after ${durationS} s: ${error}`)
+  rmSync(root, { recursive: true, force: true })
+})
 
 const change = (name: string, edit: (text: string) => string) => {
   const dir = join(root, name)
