@@ -15,8 +15,8 @@ const meta: Meta<typeof InsightCard> = {
   title: 'Insights/InsightCard',
   component: InsightCard,
   decorators: [
-    (Story) => (
-      <div className="w-[300px] p-6">
+    (Story, { parameters }) => (
+      <div className={`max-w-[calc(100vw_-_2rem)] p-6 ${parameters.wide ? 'w-[688px]' : 'w-[300px]'}`}>
         <Story />
       </div>
     ),
@@ -72,8 +72,9 @@ export const Unavailable: Story = {
 
 /** The four lane shapes side by side, as a dashboard row would mount them. */
 export const LaneRow: Story = {
+  parameters: { wide: true },
   render: () => (
-    <div className="grid w-[640px] max-w-[calc(100vw_-_2rem)] grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid w-full min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-3">
       <InsightCard {...(SpendToday.args as React.ComponentProps<typeof InsightCard>)} />
       <InsightCard {...(MissionsLanded.args as React.ComponentProps<typeof InsightCard>)} />
       <InsightCard {...(PassRateWithGap.args as React.ComponentProps<typeof InsightCard>)} />
