@@ -4,22 +4,14 @@
 
 Source: `src/reach/index.ts`
 
-44 exports.
+56 exports.
 
 ### `asksToStop`
 
-`function` — A clear request for no more messages, in English or Spanish.
+`function` — A certain request for no more messages, in English or Spanish.
 
 ```ts
 (text: string) => boolean
-```
-
-### `createD1ReachStore`
-
-`function` — The four tables in {@link REACH_D1_SCHEMA_SQL}.
-
-```ts
-<Statement extends TaskD1Statement>(db: TaskD1Database<Statement>) => { commit(next: ReachRequest, expected: number | n…
 ```
 
 ### `createEmailSender`
@@ -27,7 +19,7 @@ Source: `src/reach/index.ts`
 `function` — Email through any mail client.
 
 ```ts
-({ client, from, product, replyDomain }: { client: ReachMailClient; from: string; product: EmailProduct; replyDomain?:…
+({ client, from, product, replyDomain }: { client: ReachMailClient; from: string | ((request: ReachRequest) => string);…
 ```
 
 ### `createLineSender`
@@ -35,7 +27,7 @@ Source: `src/reach/index.ts`
 `function` — Texts, WhatsApp or iMessage over a Hub line.
 
 ```ts
-({ lines, lineId, member }: { lines: ReachLine; lineId: string; member(address: string): Promise<string | null>; }) =>…
+({ lines, lineId, member, stop }: ReachLineOptions) => ReachSender
 ```
 
 ### `createReach`
@@ -51,7 +43,7 @@ Source: `src/reach/index.ts`
 `function` — The private page: who asks, what for, and a place to answer.
 
 ```ts
-({ reach, name, mark, theme, maxBytes }: ReachPageOptions) => (request: Request, token: string) => Promise<Response>
+({ reach, name, mark, theme }: ReachPageOptions) => (request: Request, token: string) => Promise<Response>
 ```
 
 ### `createReachTool`
@@ -59,12 +51,12 @@ Source: `src/reach/index.ts`
 `function` — Lets an agent draft a request.
 
 ```ts
-({ reach, resolve, policy }: ReachToolOptions) => AppToolDefinition<ReachToolArgs>
+(options: ReachToolOptions) => AppToolDefinition<ReachToolArgs>
 ```
 
 ### `DEFAULT_REACH_ACCEPT`
 
-`const` — What people really send: scans, phone photos, voice notes, Word, Excel and plain text.
+`const` — What people really send: scans, phone photos, Word, Excel and plain text.
 
 ```ts
 string[]
@@ -76,6 +68,14 @@ string[]
 
 ```ts
 interface InboundReach
+```
+
+### `isAutomaticMail`
+
+`function` — Whether a machine wrote this email: an out-of-office reply or a bounce.
+
+```ts
+(headers: Record<string, string>) => boolean
 ```
 
 ### `NewReach`
@@ -91,7 +91,23 @@ interface NewReach
 `const` — Apply once through the app's migration runner.
 
 ```ts
-"\nCREATE TABLE reach_request (\n id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, state TEXT NOT NULL, channel TEXT NO…
+"\nCREATE TABLE reach_request (\n id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, state TEXT NOT NULL, revision INTEGE…
+```
+
+### `ReachAction`
+
+`type` — What a member does with a request, as the card or the list sends it.
+
+```ts
+type ReachAction
+```
+
+### `ReachAddress`
+
+`interface` — Where a message went.
+
+```ts
+interface ReachAddress
 ```
 
 ### `ReachAsk`
@@ -100,6 +116,14 @@ interface NewReach
 
 ```ts
 interface ReachAsk
+```
+
+### `ReachBefore`
+
+`type` — A position in a list, newest first: pass the last item of one page to get the next.
+
+```ts
+type ReachBefore
 ```
 
 ### `ReachBlock`
@@ -142,9 +166,17 @@ interface ReachConsent
 type ReachConsentNeed
 ```
 
+### `ReachCurrent`
+
+`interface` — `unread` is what holds up the message that goes next, from this request or any other to that address.
+
+```ts
+interface ReachCurrent
+```
+
 ### `ReachDraft`
 
-`type`
+`type` — `existing` when this person already had an open request for the record: it is returned as it is, and nothing new was made.
 
 ```ts
 type ReachDraft
@@ -166,6 +198,14 @@ interface ReachEvent
 interface ReachFile
 ```
 
+### `ReachHeld`
+
+`interface` — Something that waits for a person, with the request it belongs to, or each it could answer.
+
+```ts
+interface ReachHeld
+```
+
 ### `ReachLine`
 
 `interface` — The part of the Hub SDK's `lines` this uses.
@@ -174,12 +214,28 @@ interface ReachFile
 interface ReachLine
 ```
 
+### `ReachLineOptions`
+
+`interface`
+
+```ts
+interface ReachLineOptions
+```
+
 ### `ReachMailClient`
 
 `interface` — What a mail client says about a send.
 
 ```ts
 interface ReachMailClient
+```
+
+### `ReachMember`
+
+`interface` — The member who looks or presses, from your session.
+
+```ts
+interface ReachMember
 ```
 
 ### `ReachMessage`
@@ -192,7 +248,7 @@ interface ReachMessage
 
 ### `ReachNotice`
 
-`interface` — Something a member of the app's own team has to do.
+`interface`
 
 ```ts
 interface ReachNotice
@@ -230,12 +286,20 @@ interface ReachPageOptions
 interface ReachPerson
 ```
 
-### `ReachReceipt`
+### `ReachReason`
 
-`type`
+`type` — A fixed word, never a name, an address or anything a person wrote.
 
 ```ts
-type ReachReceipt
+type ReachReason
+```
+
+### `ReachReceipt`
+
+`interface` — What became of a message that came in.
+
+```ts
+interface ReachReceipt
 ```
 
 ### `ReachReceived`
@@ -264,10 +328,10 @@ interface ReachRef
 
 ### `reachReport`
 
-`function` — Every number comes from the saved events, so a figure can always be traced to its steps.
+`function` — Every number comes from the saved events, newest first, so a figure can always be traced to its steps.
 
 ```ts
-(events: ReachEvent[]) => ReachReport
+(newest: ReachEvent[], limit?: number) => ReachReport
 ```
 
 ### `ReachReport`
@@ -280,7 +344,7 @@ interface ReachReport
 
 ### `ReachRequest`
 
-`interface`
+`interface` — One request, with every message it took.
 
 ```ts
 interface ReachRequest
@@ -302,12 +366,28 @@ interface ReachRequest
 type ReachResult
 ```
 
+### `ReachSeal`
+
+`interface` — Your own encryption, such as `encryptBytes` and `decryptBytes` from `/crypto` with one key.
+
+```ts
+interface ReachSeal
+```
+
 ### `ReachSender`
 
 `interface` — One per channel, over Hub or the app's mail client.
 
 ```ts
 interface ReachSender
+```
+
+### `ReachSent`
+
+`interface` — One message that left, or may have.
+
+```ts
+interface ReachSent
 ```
 
 ### `ReachService`
@@ -326,12 +406,12 @@ type ReachService
 type ReachState
 ```
 
-### `ReachStore`
+### `ReachTemplate`
 
-`type`
+`type` — What a phone line needs to send approved words as a template, such as its name, language and parameters.
 
 ```ts
-type ReachStore
+type ReachTemplate
 ```
 
 ### `ReachToolArgs`
@@ -344,10 +424,10 @@ interface ReachToolArgs
 
 ### `ReachToolOptions`
 
-`interface`
+`type`
 
 ```ts
-interface ReachToolOptions
+type ReachToolOptions
 ```
 
 ### `ReachUpload`
@@ -356,4 +436,20 @@ interface ReachToolOptions
 
 ```ts
 interface ReachUpload
+```
+
+### `ReachVersion`
+
+`type` — What one approval covers, and where that stands.
+
+```ts
+type ReachVersion
+```
+
+### `ReachWhy`
+
+`type` — Why someone is told.
+
+```ts
+type ReachWhy
 ```

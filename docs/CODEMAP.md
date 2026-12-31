@@ -2,7 +2,7 @@
 
 # @tangle-network/agent-app code map
 
-_165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
+_167 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 
 | Entry | Exports | Depends on |
 |---|---|---|
@@ -96,7 +96,8 @@ _165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./profile-editor/server`](api/profile-editor-server.md) | 38 | `skills` |
 | [`./prompt`](api/prompt.md) | 3 | — |
 | [`./public-consultation`](api/public-consultation.md) | 11 | `chat-routes`, `runtime`, `stream`, `tools` |
-| [`./reach`](api/reach.md) | 44 | `chat-routes`, `crypto`, `email`, `object-store`, `tasks`, `theme`, `tools`, `web` |
+| [`./reach`](api/reach.md) | 56 | `chat-routes`, `crypto`, `email`, `object-store`, `tasks`, `theme`, `tools`, `web` |
+| [`./reach-react`](api/reach-react.md) | 6 | `reach`, `web-react` |
 | [`./record`](api/record.md) | 33 | — |
 | [`./record/drizzle`](api/record-drizzle.md) | 22 | — |
 | [`./redact`](api/redact.md) | 15 | — |
@@ -1007,13 +1008,23 @@ Depends on: `chat-routes`, `runtime`, `stream`, `tools`
 
 ## `./reach`
 
-Source: `src/reach/index.ts` · 44 exports
+Source: `src/reach/index.ts` · 56 exports
 
 Depends on: `chat-routes`, `crypto`, `email`, `object-store`, `tasks`, `theme`, `tools`, `web`
 
-`asksToStop`, `createD1ReachStore`, `createEmailSender`, `createLineSender`, `createReach`, `createReachPage`, `createReachTool`, `DEFAULT_REACH_ACCEPT`, `InboundReach`, `NewReach`, `REACH_D1_SCHEMA_SQL`, `ReachAsk`, `ReachBlock`, `reachBrief`, `ReachChannel`, `ReachConsent`, `ReachConsentNeed`, `ReachDraft`, `ReachEvent`, `ReachFile`, `ReachLine`, `ReachMailClient`, `ReachMessage`, `ReachNotice`, `ReachOptions`, `ReachOutcome`, `ReachPageOptions`, `ReachPerson`, `ReachReceipt`, `ReachReceived`, `ReachRef`, `reachReplyAddress`, `reachReport`, `ReachReport`, `ReachRequest`, `reachRequestId`, `ReachResult`, `ReachSender`, `ReachService`, `ReachState`, `ReachStore`, `ReachToolArgs`, `ReachToolOptions`, `ReachUpload`
+`asksToStop`, `createEmailSender`, `createLineSender`, `createReach`, `createReachPage`, `createReachTool`, `DEFAULT_REACH_ACCEPT`, `InboundReach`, `isAutomaticMail`, `NewReach`, `REACH_D1_SCHEMA_SQL`, `ReachAction`, `ReachAddress`, `ReachAsk`, `ReachBefore`, `ReachBlock`, `reachBrief`, `ReachChannel`, `ReachConsent`, `ReachConsentNeed`, `ReachCurrent`, `ReachDraft`, `ReachEvent`, `ReachFile`, `ReachHeld`, `ReachLine`, `ReachLineOptions`, `ReachMailClient`, `ReachMember`, `ReachMessage`, `ReachNotice`, `ReachOptions`, `ReachOutcome`, `ReachPageOptions`, `ReachPerson`, `ReachReason`, `ReachReceipt`, `ReachReceived`, `ReachRef`, `reachReplyAddress`, `reachReport`, `ReachReport`, `ReachRequest`, `reachRequestId`, `ReachResult`, `ReachSeal`, `ReachSender`, `ReachSent`, `ReachService`, `ReachState`, `ReachTemplate`, `ReachToolArgs`, `ReachToolOptions`, `ReachUpload`, `ReachVersion`, `ReachWhy`
 
 [Full API →](api/reach.md)
+
+## `./reach-react`
+
+Source: `src/reach-react/index.tsx` · 6 exports
+
+Depends on: `reach`, `web-react`
+
+`ReachActed`, `ReachCard`, `ReachCardProps`, `ReachHeldList`, `ReachHeldListProps`, `reachStatus`
+
+[Full API →](api/reach-react.md)
 
 ## `./record`
 

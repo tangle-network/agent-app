@@ -17226,24 +17226,18 @@
           "name": "asksToStop",
           "kind": "function",
           "signature": "(text: string) => boolean",
-          "doc": "A clear request for no more messages, in English or Spanish."
-        },
-        {
-          "name": "createD1ReachStore",
-          "kind": "function",
-          "signature": "<Statement extends TaskD1Statement>(db: TaskD1Database<Statement>) => { commit(next: ReachRequest, expected: number | n…",
-          "doc": "The four tables in {@link REACH_D1_SCHEMA_SQL}."
+          "doc": "A certain request for no more messages, in English or Spanish."
         },
         {
           "name": "createEmailSender",
           "kind": "function",
-          "signature": "({ client, from, product, replyDomain }: { client: ReachMailClient; from: string; product: EmailProduct; replyDomain?:…",
+          "signature": "({ client, from, product, replyDomain }: { client: ReachMailClient; from: string | ((request: ReachRequest) => string);…",
           "doc": "Email through any mail client."
         },
         {
           "name": "createLineSender",
           "kind": "function",
-          "signature": "({ lines, lineId, member }: { lines: ReachLine; lineId: string; member(address: string): Promise<string | null>; }) =>…",
+          "signature": "({ lines, lineId, member, stop }: ReachLineOptions) => ReachSender",
           "doc": "Texts, WhatsApp or iMessage over a Hub line."
         },
         {
@@ -17255,26 +17249,32 @@
         {
           "name": "createReachPage",
           "kind": "function",
-          "signature": "({ reach, name, mark, theme, maxBytes }: ReachPageOptions) => (request: Request, token: string) => Promise<Response>",
+          "signature": "({ reach, name, mark, theme }: ReachPageOptions) => (request: Request, token: string) => Promise<Response>",
           "doc": "The private page: who asks, what for, and a place to answer."
         },
         {
           "name": "createReachTool",
           "kind": "function",
-          "signature": "({ reach, resolve, policy }: ReachToolOptions) => AppToolDefinition<ReachToolArgs>",
+          "signature": "(options: ReachToolOptions) => AppToolDefinition<ReachToolArgs>",
           "doc": "Lets an agent draft a request."
         },
         {
           "name": "DEFAULT_REACH_ACCEPT",
           "kind": "const",
           "signature": "string[]",
-          "doc": "What people really send: scans, phone photos, voice notes, Word, Excel and plain text."
+          "doc": "What people really send: scans, phone photos, Word, Excel and plain text."
         },
         {
           "name": "InboundReach",
           "kind": "interface",
           "signature": "interface InboundReach",
           "doc": "A message from a mailbox or phone line, in the app's own terms."
+        },
+        {
+          "name": "isAutomaticMail",
+          "kind": "function",
+          "signature": "(headers: Record<string, string>) => boolean",
+          "doc": "Whether a machine wrote this email: an out-of-office reply or a bounce."
         },
         {
           "name": "NewReach",
@@ -17285,14 +17285,32 @@
         {
           "name": "REACH_D1_SCHEMA_SQL",
           "kind": "const",
-          "signature": "\"\\nCREATE TABLE reach_request (\\n id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, state TEXT NOT NULL, channel TEXT NO…",
+          "signature": "\"\\nCREATE TABLE reach_request (\\n id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, state TEXT NOT NULL, revision INTEGE…",
           "doc": "Apply once through the app's migration runner."
+        },
+        {
+          "name": "ReachAction",
+          "kind": "type",
+          "signature": "type ReachAction",
+          "doc": "What a member does with a request, as the card or the list sends it."
+        },
+        {
+          "name": "ReachAddress",
+          "kind": "interface",
+          "signature": "interface ReachAddress",
+          "doc": "Where a message went."
         },
         {
           "name": "ReachAsk",
           "kind": "interface",
           "signature": "interface ReachAsk",
           "doc": null
+        },
+        {
+          "name": "ReachBefore",
+          "kind": "type",
+          "signature": "type ReachBefore",
+          "doc": "A position in a list, newest first: pass the last item of one page to get the next."
         },
         {
           "name": "ReachBlock",
@@ -17325,10 +17343,16 @@
           "doc": null
         },
         {
+          "name": "ReachCurrent",
+          "kind": "interface",
+          "signature": "interface ReachCurrent",
+          "doc": "`unread` is what holds up the message that goes next, from this request or any other to that address."
+        },
+        {
           "name": "ReachDraft",
           "kind": "type",
           "signature": "type ReachDraft",
-          "doc": null
+          "doc": "`existing` when this person already had an open request for the record: it is returned as it is, and nothing new was made."
         },
         {
           "name": "ReachEvent",
@@ -17343,16 +17367,34 @@
           "doc": null
         },
         {
+          "name": "ReachHeld",
+          "kind": "interface",
+          "signature": "interface ReachHeld",
+          "doc": "Something that waits for a person, with the request it belongs to, or each it could answer."
+        },
+        {
           "name": "ReachLine",
           "kind": "interface",
           "signature": "interface ReachLine",
           "doc": "The part of the Hub SDK's `lines` this uses."
         },
         {
+          "name": "ReachLineOptions",
+          "kind": "interface",
+          "signature": "interface ReachLineOptions",
+          "doc": null
+        },
+        {
           "name": "ReachMailClient",
           "kind": "interface",
           "signature": "interface ReachMailClient",
           "doc": "What a mail client says about a send."
+        },
+        {
+          "name": "ReachMember",
+          "kind": "interface",
+          "signature": "interface ReachMember",
+          "doc": "The member who looks or presses, from your session."
         },
         {
           "name": "ReachMessage",
@@ -17364,7 +17406,7 @@
           "name": "ReachNotice",
           "kind": "interface",
           "signature": "interface ReachNotice",
-          "doc": "Something a member of the app's own team has to do."
+          "doc": null
         },
         {
           "name": "ReachOptions",
@@ -17391,10 +17433,16 @@
           "doc": null
         },
         {
-          "name": "ReachReceipt",
+          "name": "ReachReason",
           "kind": "type",
-          "signature": "type ReachReceipt",
-          "doc": null
+          "signature": "type ReachReason",
+          "doc": "A fixed word, never a name, an address or anything a person wrote."
+        },
+        {
+          "name": "ReachReceipt",
+          "kind": "interface",
+          "signature": "interface ReachReceipt",
+          "doc": "What became of a message that came in."
         },
         {
           "name": "ReachReceived",
@@ -17417,8 +17465,8 @@
         {
           "name": "reachReport",
           "kind": "function",
-          "signature": "(events: ReachEvent[]) => ReachReport",
-          "doc": "Every number comes from the saved events, so a figure can always be traced to its steps."
+          "signature": "(newest: ReachEvent[], limit?: number) => ReachReport",
+          "doc": "Every number comes from the saved events, newest first, so a figure can always be traced to its steps."
         },
         {
           "name": "ReachReport",
@@ -17430,7 +17478,7 @@
           "name": "ReachRequest",
           "kind": "interface",
           "signature": "interface ReachRequest",
-          "doc": null
+          "doc": "One request, with every message it took."
         },
         {
           "name": "reachRequestId",
@@ -17445,10 +17493,22 @@
           "doc": null
         },
         {
+          "name": "ReachSeal",
+          "kind": "interface",
+          "signature": "interface ReachSeal",
+          "doc": "Your own encryption, such as `encryptBytes` and `decryptBytes` from `/crypto` with one key."
+        },
+        {
           "name": "ReachSender",
           "kind": "interface",
           "signature": "interface ReachSender",
           "doc": "One per channel, over Hub or the app's mail client."
+        },
+        {
+          "name": "ReachSent",
+          "kind": "interface",
+          "signature": "interface ReachSent",
+          "doc": "One message that left, or may have."
         },
         {
           "name": "ReachService",
@@ -17463,10 +17523,10 @@
           "doc": "Where a request is."
         },
         {
-          "name": "ReachStore",
+          "name": "ReachTemplate",
           "kind": "type",
-          "signature": "type ReachStore",
-          "doc": null
+          "signature": "type ReachTemplate",
+          "doc": "What a phone line needs to send approved words as a template, such as its name, language and parameters."
         },
         {
           "name": "ReachToolArgs",
@@ -17476,8 +17536,8 @@
         },
         {
           "name": "ReachToolOptions",
-          "kind": "interface",
-          "signature": "interface ReachToolOptions",
+          "kind": "type",
+          "signature": "type ReachToolOptions",
           "doc": null
         },
         {
@@ -17485,6 +17545,65 @@
           "kind": "interface",
           "signature": "interface ReachUpload",
           "doc": null
+        },
+        {
+          "name": "ReachVersion",
+          "kind": "type",
+          "signature": "type ReachVersion",
+          "doc": "What one approval covers, and where that stands."
+        },
+        {
+          "name": "ReachWhy",
+          "kind": "type",
+          "signature": "type ReachWhy",
+          "doc": "Why someone is told."
+        }
+      ]
+    },
+    {
+      "id": "./reach-react",
+      "source": "src/reach-react/index.tsx",
+      "dependsOn": [
+        "reach",
+        "web-react"
+      ],
+      "error": null,
+      "exports": [
+        {
+          "name": "ReachActed",
+          "kind": "type",
+          "signature": "type ReachActed",
+          "doc": "What `reach.act()` returns, as JSON."
+        },
+        {
+          "name": "ReachCard",
+          "kind": "function",
+          "signature": "({ current, onAction, fileHref, canWrite, className }: ReachCardProps) => ReactElement<unknown, string | JSXElementCons…",
+          "doc": null
+        },
+        {
+          "name": "ReachCardProps",
+          "kind": "interface",
+          "signature": "interface ReachCardProps",
+          "doc": null
+        },
+        {
+          "name": "ReachHeldList",
+          "kind": "function",
+          "signature": "({ held, onAction, fileHref, canWrite, className }: ReachHeldListProps) => ReactElement<unknown, string | JSXElementCon…",
+          "doc": "Everything that waits for this member, wherever it belongs."
+        },
+        {
+          "name": "ReachHeldListProps",
+          "kind": "interface",
+          "signature": "interface ReachHeldListProps",
+          "doc": null
+        },
+        {
+          "name": "reachStatus",
+          "kind": "function",
+          "signature": "({ request, received, unread, blocked }: ReachCurrent) => { label: string; tone: StatusTone; waits: boolean; }",
+          "doc": "Where a request stands, in a few words."
         }
       ]
     },
