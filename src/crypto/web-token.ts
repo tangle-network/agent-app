@@ -6,8 +6,8 @@
  * parser, and the app-tool capability token so the logic lives in one place
  * rather than three near-identical private copies.
  *
- * Internal leaf: not exported from the `/crypto` barrel (that subpath is the
- * AES-GCM field-crypto surface); imported directly by the modules that need it.
+ * `/crypto` exports the base64url encoder and the compare; the rest stays internal
+ * and is imported directly by the modules that need it.
  */
 
 /** base64url-encode raw bytes (RFC 4648 §5, no padding). */
