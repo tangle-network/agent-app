@@ -12,6 +12,8 @@
  * and lines after it count; when it does not, the whole transcript does.
  */
 
+import type { TranscriptSnapshot } from './score.js'
+
 interface PageReadArgs {
   readonly transcript: string
   readonly status: string
@@ -95,7 +97,7 @@ export function readChatPage(c: PageReadArgs): RawPageReading {
   return { lines, failureNodes, retryButtons, status, assistant, transcriptChars: full.trim().length, stopVisible, anchored: anchor !== null }
 }
 
-type Words = Pick<RawPageReading, 'lines' | 'status' | 'anchored'>
+type Words = Pick<TranscriptSnapshot, 'lines' | 'anchored'> & { readonly status: readonly string[] }
 /** The lines below the prompt that were not there before it, without the ones that only say "Thinking…". */
 export function newWords(now: Words, before: Words): string {
   let [end, was] = [now.lines.length, before.lines.length]
