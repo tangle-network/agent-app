@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.264
+
+- Use one list of key formats for the tool view, errors and export (#1916)
+
 ## 4.0.263
 
 - Import the chat turn engine without the supervision code (#1915)
