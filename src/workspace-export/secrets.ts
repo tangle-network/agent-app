@@ -18,10 +18,8 @@ import { KEY_FORMATS } from '../redact/key-formats'
 export const REDACTED = '[redacted]'
 const MASK_BYTE = 0x2a
 
-/** A database file can store one text column right after another, so here a key may also follow a letter. A token's
- * first part either has a longest length or holds no second start, which keeps the time in step with the size of the file.
- * The second form is for a header with a certificate chain. */
-const GLUED_KEY = String.raw`sk-[A-Za-z0-9_-]{20,}|[rs]k_(?:live|test|sb)_[A-Za-z0-9_]{12,}|eyJ[A-Za-z0-9_-]{10,1024}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|eyJ(?:(?!eyJ)[A-Za-z0-9_-]){10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`
+/** A database file can store one text column right after another, so here a key may also follow a letter. */
+const GLUED_KEY = String.raw`sk-[A-Za-z0-9_-]{20,}|[rs]k_(?:live|test|sb)_[A-Za-z0-9_]{12,}`
 
 /** Names whose value is a credential, after camelCase is folded to snake_case. */
 const SECRET_NAME =
@@ -144,8 +142,8 @@ export function createSecretScanner(options: { knownSecrets?: readonly string[] 
           regex.lastIndex += 1
           continue
         }
-        if (!final && end === buffer.length) {
-          // Possibly truncated; leave it for the next chunk to see whole.
+        if (!final && (end === buffer.length || start >= emitEnd)) {
+          // Possibly truncated, or kept for the next chunk anyway; leave it for that one to see whole.
           emitEnd = Math.min(emitEnd, start)
           break
         }

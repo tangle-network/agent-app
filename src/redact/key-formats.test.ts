@@ -71,15 +71,48 @@ it.each(['...', '.', '_', '-x'])('hides a private key that is cut short before %
   expect(exported(`before ${cutKey}${rest}`)).toBe(`before [redacted]${rest}`)
 })
 
-it.each(formats)('hides a %s value on the line after a private key that is cut short', (_name, parts) => {
+/** What a line of a private key can begin with too: such a value is hidden as part of the private key. */
+const alsoALine = ['AKIA', 'AIza']
+
+it.each(formats.filter(([name]) => !alsoALine.includes(name)))('hides a %s value on the line after a private key that is cut short', (_name, parts) => {
   const text = `${cutKey}\n${parts.join('')} after`
   expect(toolView(text)).toBe('[API key]\n[API key] after')
   expect(redactErrorMessage(text)).toBe('[REDACTED:credential]\n[REDACTED:credential] after')
   expect(exported(text)).toBe('[redacted]\n[redacted] after')
 })
 
+/** Lines of a private key that begin as each format does. Without its "-", "_" or "." a prefix is a valid line. */
+const prefixes = [...new Set(formats.filter(([name]) => !name.startsWith('private')).map(([, parts]) => parts.join('').slice(0, 12)))]
+const line = (start: string) => (start + tail(64)).slice(0, 64)
+const breaks: Array<[name: string, lineBreak: string]> = [['\\n', '\n'], ['\\r\\n', '\r\n'], ['an escaped \\n', '\\n'], ['an escaped \\r\\n', '\\r\\n']]
+
+it.each(breaks)('hides a whole private key whatever its lines begin with, broken by %s', async (_name, lineBreak) => {
+  for (const prefix of [...prefixes, ...prefixes.map((p) => p.replace(/[-_.].*/, '')), 'Proc-Type: 4,ENCRYPTED']) {
+    const key = [['-----BEGIN ', 'PRIVATE KEY-----'].join(''), line(''), line(prefix), line('Q'), ['-----END ', 'PRIVATE KEY-----'].join('')].join(lineBreak)
+    expect(toolView(`before ${key} after`)).toBe('before [API key] after')
+    expect(redactErrorMessage(`before ${key} after`)).toBe('before [REDACTED:credential] after')
+    expect(exported(`before ${key} after`)).toBe('before [redacted] after')
+
+    // The same in a file, with the end of one block of bytes in the middle of the key.
+    const filler = '.'.repeat(256 * 1024 - 150)
+    const file = new Blob([filler + key, ' after']).stream().pipeThrough(createSecretScanner().maskBytes(() => {}))
+    expect((await new Response(file).text()).slice(filler.length)).toBe(`${'*'.repeat(key.length)} after`)
+  }
+})
+
+it.each(breaks)('hides a private key that is cut short whatever its lines begin with, broken by %s', (_name, lineBreak) => {
+  for (const prefix of prefixes.map((p) => p.replace(/[-_.].*/, ''))) {
+    const key = [cutKey.split('\n')[0], line(''), line(prefix), line('Q'), line(prefix).slice(0, 30)].join(lineBreak)
+    expect(toolView(`before ${key}...`)).toBe('before [API key]...')
+    expect(redactErrorMessage(`before ${key}...`)).toBe('before [REDACTED:credential]...')
+    expect(exported(`before ${key}...`)).toBe('before [redacted]...')
+  }
+})
+
 it.each([
   ...formats.filter(([name]) => name === 'sk-' || name === 'JWT'),
+  // The first part holds another token start near its end.
+  ['JWT with a start inside', ['ey', 'J', tail(36), 'ey', 'J', 'AifQ.ey', 'J', tail(30), '.', tail(43)]] satisfies (typeof formats)[number],
   // About as long as a header that carries a certificate chain.
   ['long JWT', ['ey', 'J', tail(12).repeat(250), '.ey', 'J', tail(30), '.', tail(43)]] satisfies (typeof formats)[number],
 ])('finds a %s value glued to a letter in an export, as in a database file', (_name, parts) => {
