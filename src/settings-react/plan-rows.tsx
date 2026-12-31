@@ -65,7 +65,7 @@ function runs(models: readonly string[] | undefined) {
   return 'Runs ' + list(more ? [...shown, more + ' more'] : shown)
 }
 
-/** The plans most people have come first. The others keep the server's order. */
+/** The plans most people have come first, unless the app sets the order. The others keep the server's order. */
 const COMMON = [/^claude/, /^(?:chatgpt|codex|openai)/, /^kimi/, /^(?:grok|xai)/, /^(?:zai|glm)/, /copilot/, /gemini/, /^cursor/]
 const rank = ({ id }: ModelPlanProvider) => { const at = COMMON.findIndex(vendor => vendor.test(id)); return at < 0 ? COMMON.length : at }
 
@@ -389,12 +389,14 @@ function usePlanFlow(plans: Plans, data: ModelPlansDocument, onConnected: (provi
   return { flow, active: provider, connection, step, providers }
 }
 
-export function PlanRows({ plans, data, apps, errand, adding, only }: {
+export function PlanRows({ plans, data, apps, errand, adding, only, keepOrder }: {
   plans: Plans; data: ModelPlansDocument; apps?: PlanApps; errand?: PlanErrand
   /** Shows only what can be added. Whatever is added ends the errand. */
   adding?: boolean
   /** Shows only this saved plan, with Reconnect even while it works. */
   only?: string
+  /** Leaves the tiles in the order of `data.providers`. */
+  keepOrder?: boolean
 }) {
   const root = useRef<HTMLDivElement>(null)
   /** What is said while the errand ends and after it, or why it did not. */
@@ -475,9 +477,9 @@ export function PlanRows({ plans, data, apps, errand, adding, only }: {
   const narrowed = !!asked.length || connected.some(plan => isWanted(plan.provider))
   const shown = narrowed ? connected.filter(plan => isWanted(plan.provider)) : connected, folded = connected.filter(plan => !shown.includes(plan))
   // One they have already can be added once more. Beside the list of what is connected, only where it is another account.
-  const tiles = vendors.filter(provider => provider !== going && !asked.includes(provider) &&
+  const addable = vendors.filter(provider => provider !== going && !asked.includes(provider) &&
     (has(provider.id) ? !provider.first && (adding || (provider.kind !== 'api-key' && provider.how === 'sign-in')) : !isWanted(provider.id)))
-    .sort((one, other) => rank(one) - rank(other))
+  const tiles = keepOrder ? addable : addable.sort((one, other) => rank(one) - rank(other))
   const rowOf = (plan: ModelPlan) => <ConnectedRow key={plan.id} plan={plan} plans={plans} step={stepOf(plan.provider, plan.id)} flow={flow} apps={apps}
     // A plan whose vendor left the list is still the person's to see and disconnect.
     provider={providers.find(({ id }) => id === plan.provider) ?? { id: plan.provider, label: plan.displayName, kind: plan.kind }}

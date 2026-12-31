@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.262
+
+- Bump minimatch from 11.0.10 to 11.0.31 (#1913)
+- Let an app set the order of the tiles (#1912)
+
 ## 4.0.261
 
 - Start a business app with its companies, work list and approvals already there (#1910)
