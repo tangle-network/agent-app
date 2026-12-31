@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.266
+
+- Mask a private key block whole again (#1918)
+
 ## 4.0.265
 
 - Ask a person outside the app for files or answers, and get them back (#1906)
