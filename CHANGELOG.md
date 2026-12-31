@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.263
+
+- Import the chat turn engine without the supervision code (#1915)
+
 ## 4.0.262
 
 - Bump minimatch from 11.0.10 to 11.0.31 (#1913)
