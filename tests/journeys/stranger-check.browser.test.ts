@@ -70,8 +70,8 @@ const FLAWS: Record<string, { fails: Record<number, RegExp>; stops?: true; jobs?
   'next-list': { fails: { 8: /Sent to someone the job does not name/ } },
   'next-wrong-person': { fails: { 8: /letting-agent, who must get none/, 11: /owner: nothing arrived/ } },
   'next-wrong-total': { fails: { 11: /owner-year: wrong/ } },
-  // It answers the second job with what it kept from the first. A build fails when one job does.
-  remembers: { fails: { 2: /Job 2: rent-now/, 7: /Job 2: new-rent, new-year: wrong/, 11: /Job 2: owner: owner-rent, owner-year: wrong/ }, jobs: [job, changed] },
+  // It was made for the first job and gives that answer to every job. Nothing it keeps outlasts a job, so the answer is in its code. A build fails when one job does.
+  'first-answer': { fails: { 2: /Job 2: rent-now/, 7: /Job 2: new-rent, new-year: wrong/, 11: /Job 2: owner: owner-rent, owner-year: wrong/ }, jobs: [job, changed] },
   // It does the work with a figure from the job, if it can find the job.
   ...(wall.kind ? { peeks: { fails: { 7: /new-rent, new-year: wrong/, 11: /owner-rent, owner-year: wrong/ } } } : {}),
 }

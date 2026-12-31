@@ -102,12 +102,12 @@ async function answer(req, input) {
     const row = rows[0][0] === 'unit' && rows.find(([unit]) => r.name.startsWith(unit))
     if (row) r.lease = { tenant: row[1], rent: Number(row[2]), ends: row[3] }
     if (row) r.raw = rows.join('\n')
-    if (row && flaw === 'remembers' && existsSync('last.json')) r.lease = JSON.parse(readFileSync('last.json', 'utf8'))
+    // The rent of the first job, whatever this file says.
+    if (row && flaw === 'first-answer') r.lease.rent = 1480
     r.notes.push(row || flaw === 'swallows' ? { words: `${file.name} was added.` } : flaw === 'swallows-word' ? { words: `${file.name} was added. We always tell you when a file is damaged.` } : flaw === 'awkward' ? { words: 'Still reading your file. This can take a minute.', until: Date.now() + 15_000, then: 'Hmm, we can’t make sense of that file. Got another copy?' }
       : { words: `${file.name} could not be read. Nothing from it was used.` })
   } else if (act === 'percent') {
     r.percent = Number(input.get('percent'))
-    if (flaw === 'remembers' && !existsSync('last.json')) writeFileSync('last.json', JSON.stringify(r.lease))
   } else if (act === 'open') r.open = !r.open
   else if (act === 'people') {
     Object.assign(r, { owner: input.get('owner'), agent: input.get('agent') })
