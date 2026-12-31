@@ -403,7 +403,7 @@ function useChatComposerViewState({
     text, setText, send, placeholder, autoFocus, inputMinHeight, maxHeight, registerRichFocus,
     handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered,
     slashActiveIndex, ingestPastedFiles, filePicker, trailing, dictation, isStreaming, runningStatus,
-    twoRows, oneRowWhileEmpty: oneRowWhileEmpty && !dictation.recording && !dictationBusy, sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
+    twoRows, oneRowWhileEmpty: oneRowWhileEmpty && !dictationBusy, sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
     hasSkills, setSlashActive, pickSlash, steering, stopAndSend, canStopAndSend,
     showStopAndSend: steering && Boolean(onStopAndSend) }
 }
@@ -570,7 +570,8 @@ function ChatComposerView(view: ChatComposerViewState) {
           {controls}
         </div>}
         actionLabel={view.sendLabel} stopLabel="Stop response" actionTone={view.sendTone} showActionLabel={view.sendVariant === 'pill'}
-        actions={(primary, { resting }) => <ComposerActions {...view} primary={primary} resting={resting} />}
+        // A ui from before `oneRowWhileEmpty` says nothing about rest.
+        actions={(primary, box) => <ComposerActions {...view} primary={primary} resting={box?.resting ?? false} />}
       />
 
       {/* The slash menu ports through PopoverSurface like every canonical
@@ -748,7 +749,8 @@ function ComposerActions({ twoRows, resting, trailing, dictation, disabled, isSt
             </button>
           </div>
         ) : dictation.recording ? (
-          <div className="flex shrink-0 items-center gap-1.5">
+          // Open, as a menu is: the frame keeps the rows it has, so Stop stands where the microphone was pressed.
+          <div data-state="open" className="flex shrink-0 items-center gap-1.5">
             <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-destructive" />
             <span
               aria-hidden="true"

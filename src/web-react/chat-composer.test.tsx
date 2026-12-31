@@ -1009,6 +1009,18 @@ describe('ChatComposer messages to a running turn', () => {
     expect(screen.getByText('The turn already ended.')).toBeTruthy()
   })
 
+  it('leaves out what needs words from a box at rest, and nowhere else', () => {
+    const props = { onSend: vi.fn(), onCancel: vi.fn(), onStopAndSend: vi.fn(), sendWhileStreaming: true, isStreaming: true, twoRows: true }
+    const { rerender } = render(<ChatComposer {...props} />)
+    const shown = () => ['Stop response', 'Stop and send', 'Send'].filter((name) => screen.queryByLabelText(name))
+    expect(shown()).toEqual(['Stop response', 'Stop and send', 'Send'])
+
+    rerender(<ChatComposer {...props} oneRowWhileEmpty />)
+    expect(shown()).toEqual(['Stop response'])
+    act(() => screen.getByLabelText('Message input').focus())
+    expect(shown()).toEqual(['Stop response', 'Stop and send', 'Send'])
+  })
+
   it('shows Stop alone without the flag, and Send alone once the turn ends', () => {
     const { rerender } = render(<ChatComposer onSend={vi.fn()} onCancel={vi.fn()} isStreaming onStopAndSend={vi.fn()} />)
     expect(screen.queryByLabelText('Send')).toBeNull()

@@ -185,7 +185,7 @@ export interface ChatComposerProps {
    *  the logos of the agent, the model's maker and the coding agent. */
   twoRows?: boolean
   /** With `twoRows`, for a phone: one row while the box is empty and nobody uses it. A press on the words opens it. Words,
-   *  a file, a recording or an open menu keep it open. It does not change a composer with `mention`. */
+   *  a file, a recording or an open menu keep it open. A recording started from the one row stays in it until its words come. It does not change a composer with `mention`. */
   oneRowWhileEmpty?: boolean
   placeholder?: string
 
