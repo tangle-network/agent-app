@@ -10757,6 +10757,7 @@
       "id": "./journeys",
       "source": "src/journeys/index.ts",
       "dependsOn": [
+        "conformance",
         "signoff",
         "workspace-export"
       ],
@@ -10845,6 +10846,12 @@
           "kind": "function",
           "signature": "(root: string, probe: (file: string) => number | null) => JourneyFiles[]",
           "doc": "Every journey folder under `root`: one that holds a `timings.json` or a `video/` folder, at any depth."
+        },
+        {
+          "name": "commandStranger",
+          "kind": "function",
+          "signature": "(command: string) => Stranger & { close(): void; }",
+          "doc": "A command that reads one `StrangerSees` a line and answers each with one move on a line."
         },
         {
           "name": "CONFIG_FILE_NAMES",
@@ -10937,10 +10944,22 @@
           "doc": null
         },
         {
+          "name": "ExpectedMessage",
+          "kind": "interface",
+          "signature": "interface ExpectedMessage",
+          "doc": "A message that has to go out: to whom, how often (once), and what it must say."
+        },
+        {
           "name": "extractFrames",
           "kind": "function",
           "signature": "(video: string, srtFile: string | null, outDir: string, times: readonly number[], max?: number) => string[]",
           "doc": "PNG frames of a video, named by label and timestamp, into `outDir`."
+        },
+        {
+          "name": "Fact",
+          "kind": "interface",
+          "signature": "interface Fact",
+          "doc": "One named question about the work, and its answer."
         },
         {
           "name": "FailurePatterns",
@@ -11093,6 +11112,18 @@
           "doc": "Rows a store wrote before the board was shared, with no `app` field, belong to this app."
         },
         {
+          "name": "LoadedJob",
+          "kind": "interface",
+          "signature": "interface LoadedJob",
+          "doc": null
+        },
+        {
+          "name": "loadJob",
+          "kind": "function",
+          "signature": "(file: string) => LoadedJob",
+          "doc": "Reads a job and says everything that is wrong with it at once."
+        },
+        {
           "name": "loadJourneysConfig",
           "kind": "function",
           "signature": "(dir?: string, env?: Record<string, string | undefined>) => Promise<ResolvedJourneysConfig>",
@@ -11103,6 +11134,12 @@
           "kind": "const",
           "signature": "178",
           "doc": null
+        },
+        {
+          "name": "modelStranger",
+          "kind": "function",
+          "signature": "(o: { url: string; key?: string | undefined; model: string; }) => Stranger",
+          "doc": "A model behind any address that speaks chat completions."
         },
         {
           "name": "oneLine",
@@ -11169,6 +11206,12 @@
           "kind": "function",
           "signature": "(page: Page, surface: ConversationSurface) => Promise<ConversationView>",
           "doc": "Measure what the reader can see before Playwright scrolls anything into view."
+        },
+        {
+          "name": "Reading",
+          "kind": "interface",
+          "signature": "interface Reading",
+          "doc": "What was read out: the value itself, and the words on the screen it stands in."
         },
         {
           "name": "readPlants",
@@ -11387,6 +11430,12 @@
           "doc": "Read until the value stops changing: six identical reads 500 ms apart."
         },
         {
+          "name": "shows",
+          "kind": "function",
+          "signature": "(text: string, value: string | string[]) => boolean",
+          "doc": "Whether a text holds the value as whole words or a whole number, never as part of a longer one."
+        },
+        {
           "name": "SignInMethod",
           "kind": "type",
           "signature": "type SignInMethod",
@@ -11427,6 +11476,78 @@
           "kind": "function",
           "signature": "(config: ResolvedJourneysConfig, name: string, opts?: { fresh?: boolean | undefined; }) => Promise<{ path: string; user…",
           "doc": "Path to a storage state signed in as `identity`."
+        },
+        {
+          "name": "Stranger",
+          "kind": "type",
+          "signature": "type Stranger",
+          "doc": null
+        },
+        {
+          "name": "STRANGER_ROWS",
+          "kind": "const",
+          "signature": "readonly [\"A stranger signs in and reaches the first useful step without help\", \"One whole piece of real work is finish…",
+          "doc": null
+        },
+        {
+          "name": "StrangerAccount",
+          "kind": "interface",
+          "signature": "interface StrangerAccount",
+          "doc": null
+        },
+        {
+          "name": "StrangerCase",
+          "kind": "interface",
+          "signature": "interface StrangerCase",
+          "doc": null
+        },
+        {
+          "name": "strangerCheck",
+          "kind": "function",
+          "signature": "(o: StrangerCheckOptions) => Promise<StrangerResult>",
+          "doc": "Drives every job and writes `result.json` in `out`, with the pictures, films and pages read back in `out/private`, one folder for each job."
+        },
+        {
+          "name": "StrangerCheckOptions",
+          "kind": "interface",
+          "signature": "interface StrangerCheckOptions",
+          "doc": null
+        },
+        {
+          "name": "StrangerJob",
+          "kind": "interface",
+          "signature": "interface StrangerJob",
+          "doc": "`{mark}` in any text becomes a word made for this run."
+        },
+        {
+          "name": "StrangerMessage",
+          "kind": "interface",
+          "signature": "interface StrangerMessage",
+          "doc": "One message."
+        },
+        {
+          "name": "StrangerMove",
+          "kind": "type",
+          "signature": "type StrangerMove",
+          "doc": null
+        },
+        {
+          "name": "StrangerResult",
+          "kind": "interface",
+          "signature": "interface StrangerResult",
+          "doc": null
+        },
+        {
+          "name": "StrangerRow",
+          "kind": "interface",
+          "signature": "interface StrangerRow",
+          "doc": null
+        },
+        {
+          "name": "StrangerSees",
+          "kind": "interface",
+          "signature": "interface StrangerSees",
+          "doc": null
         },
         {
           "name": "SubmissionTracker",
@@ -11590,6 +11711,7 @@
       "id": "./journeys/cli",
       "source": "src/journeys/cli.ts",
       "dependsOn": [
+        "conformance",
         "signoff",
         "workspace-export"
       ],

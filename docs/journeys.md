@@ -299,6 +299,10 @@ agent-app-journeys verdict packet answers.json --reader <name>         # what th
 `takePlanted` pictures the screens that were made to pass or to fail. Take them at the size you ask about, or the size gives them away.
 The packet mixes them in without saying which, and a question counts only when the reader got every one of them right.
 
+## Check an app nobody walked you through
+
+A journey is written by someone who knows the app. `agent-app-journeys stranger` is for the opposite: a person who has never seen it, a job written outside the build, and known answers. See [the outside check](stranger-check.md).
+
 ## The report
 
 Pause on each person's return with captions hidden. Use the
