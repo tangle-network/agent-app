@@ -189,10 +189,11 @@ export function ModelPlanPicker({ plans, manageHref, computeNotice }: { plans: P
 }
 
 /** The plans, without a card around them: for a dialog, or a page that draws its own. `adding` leaves out the ones already
- *  connected, where another list on the page shows those. `only` is the row of one saved plan, for such a list. */
-export function ConnectPlans({ plans, apps, errand, adding, only }: { plans: Plans; apps?: PlanApps; errand?: PlanErrand; adding?: boolean; only?: string }) {
+ *  connected, where another list on the page shows those. `only` is the row of one saved plan, for such a list. `keepOrder` leaves
+ *  the tiles in the order the app lists them. Unset, the ones most people have come first. */
+export function ConnectPlans({ plans, apps, errand, adding, only, keepOrder }: { plans: Plans; apps?: PlanApps; errand?: PlanErrand; adding?: boolean; only?: string; keepOrder?: boolean }) {
   const { state, data } = plans
-  if (data) return <PlanRows plans={plans} data={data} apps={apps} errand={errand} adding={adding} only={only}/>
+  if (data) return <PlanRows plans={plans} data={data} apps={apps} errand={errand} adding={adding} only={only} keepOrder={keepOrder}/>
   if (state.status !== 'error') return <PlanRowsLoading/>
   return <div role="alert" className="flex flex-wrap items-center gap-2 py-3 text-sm">{state.message}
     <Button type="button" variant="outline" size="sm" onClick={state.retry}>Try again</Button></div>
