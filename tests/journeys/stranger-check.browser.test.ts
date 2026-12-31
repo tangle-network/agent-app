@@ -86,7 +86,7 @@ const RIGHT = ['home-link', 'dash', 'preview', 'last-check']
 
 /** `STRANGER_PART=2/4` runs the second quarter of the browser runs, so that four hosts can share them. */
 const [part, parts] = (process.env.STRANGER_PART ?? '1/1').split('/').map(Number) as [number, number]
-const mine = (name: string) => ['works', 'awkward', 'other-commit', ...RIGHT, ...Object.keys(FLAWS)].indexOf(name) % parts === part - 1
+const mine = (name: string) => ['works', 'awkward', 'other-commit', ...RIGHT, ...Object.keys(FLAWS), 'half-typed'].indexOf(name) % parts === part - 1
 const report = (name: string, { verdict, wall, minutes, rows }: StrangerResult) => console.log(`${name}: ${verdict} in ${minutes} min, wall ${wall}\n${rows.map(({ row, state, because }) => `  ${row} ${state}: ${because}`).join('\n')}`)
 const failed = ({ rows }: StrangerResult) => rows.filter(({ state }) => state === 'failed').map(({ row }) => String(row))
 const LIMIT = 1_500_000
@@ -128,6 +128,26 @@ describe.skipIf(!existsSync(chromium.executablePath()))('the outside check in Ch
     report('other-commit', result)
     expect(result).toMatchObject({ verdict: 'not checked', revision: '0123456789abcdef0123456789abcdef01234567', cases: [{ answers: 0 }] })
     expect(result.rows[0]!.because).toContain('Not graded: the check started')
+  }, LIMIT)
+
+  it.runIf(mine('half-typed')).concurrent('keeps a password that was typed halfway, and then shown, from the stranger and out of every file', async () => {
+    const told: string[] = []
+    let half = ''
+    const result = await strangerCheck({ jobs: [job], app: repo(join(root, 'half-typed-app'), 'half-typed'), out: join(root, 'half-typed'), film: false, log: (line) => told.push(line), stranger: async (sees) => {
+      told.push(JSON.stringify(sees))
+      const email = /Your email: (\S+)\./.exec(sees.you)?.[1], name = email && Object.keys(process.env).find((key) => process.env[key] === email)
+      if (name) half = process.env[name.replace(/_EMAIL$/, '_PASSWORD')]!.slice(0, 12)
+      const show = /button "Show password".*?\[ref=(\w+)\]/.exec(sees.screen)?.[1]
+      return show && sees.did.some((line) => line.includes('“Password')) && !sees.did.some((line) => line.includes('“Show')) ? { press: show } : script(sees)
+    } })
+    report('half-typed', result)
+    expect(failed(result)).toEqual(['1', '2'])
+    expect(half).toHaveLength(12)
+    const files = readdirSync(join(root, 'half-typed'), { recursive: true, encoding: 'utf8' }).filter((name) => /\.(json|txt|md)$/.test(name))
+    expect(files.some((name) => name.endsWith('moves.json'))).toBe(true)
+    // It was there to be seen, after the button too, and was not told.
+    expect(told.filter((text) => text.includes('REDACTED') && text.includes('Show password')).length).toBeGreaterThan(1)
+    for (const text of [...told, ...files.map((name) => readFileSync(join(root, 'half-typed', name), 'utf8'))]) expect(text.includes(half.slice(0, 8))).toBe(false)
   }, LIMIT)
 
   it.concurrent.each(Object.entries(FLAWS).filter(([flaw]) => mine(flaw)))('fails an app with the fault "%s" on its own row', async (flaw, { fails, stops, jobs = [job], blocked = [] }) => {

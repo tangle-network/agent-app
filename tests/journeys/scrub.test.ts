@@ -136,6 +136,15 @@ describe('blankError', () => {
   })
 })
 
+describe('a password field in a trace', () => {
+  it('is empty whatever is in it, by its type, its purpose or the mark of the recorder', () => {
+    const html = ['BODY', {}, ...[{ type: 'Password' }, { type: 'text', autocomplete: 'section-a new-password' }, { type: 'text', 'data-journey-secret': '' }].map((own) => ['INPUT', { ...own, value: 'half', __playwright_value_: 'half' }]), ['INPUT', { type: 'text', __playwright_value_: 'Elm Street' }]]
+    const clean = scrubJsonl(JSON.stringify({ type: 'frame-snapshot', snapshot: { html } }), new Set())
+    expect(clean).not.toContain('half')
+    expect(clean).toContain('Elm Street')
+  })
+})
+
 describe('blankFields', () => {
   it('empties the fields of a page and keeps everything else', () => {
     expect(blankFields(['- heading "Sign in" [level=1]', '- textbox "Email": a@b.test', '- \'textbox "Note: \\"x\\"" [active]\': half', '- textbox "Password":', '  - /placeholder: "8: letters"', '  - text: half', '- combobox "Plan":', '  - option "Small" [selected]', '- textbox "Empty"', '- text: half past two'].join('\n')))

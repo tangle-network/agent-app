@@ -27,6 +27,13 @@ const REDACTED = 'REDACTED'
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 type JsonObject = { [key: string]: Json }
 
+/** Fields whose text never leaves the page, however much of it is there and whether the app shows it or not. The recorder sets the last one itself, before it types a secret. */
+export const SECRET_FIELDS = 'input[type="password" i], [autocomplete~="current-password" i], [autocomplete~="new-password" i], [autocomplete~="one-time-code" i], [data-journey-secret]'
+/** Dots in place of the letters, in every picture and film. */
+export const SECRET_STYLE = `:is(${SECRET_FIELDS}) { -webkit-text-security: disc !important }`
+const isSecretField = (attributes: JsonObject) => String(attributes.type ?? '').toLowerCase() === 'password'
+  || /(?:^|\s)(?:current-password|new-password|one-time-code)(?:\s|$)/i.test(String(attributes.autocomplete ?? '')) || 'data-journey-secret' in attributes
+
 const isObject = (v: Json | undefined): v is JsonObject => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 function scrubHeaders(headers: Json | undefined): void {
@@ -54,6 +61,9 @@ function forgetBody(holder: JsonObject, drop: Set<string>): void {
 /** Scrub any HAR-like request/response anywhere in one trace event. */
 function walk(node: Json | undefined, drop: Set<string>): void {
   if (Array.isArray(node)) {
+    // An element in a trace's copy of the page: its name, its attributes and what is in it. The copy holds what was typed so far.
+    const [name, attributes] = node
+    if (typeof name === 'string' && isObject(attributes) && isSecretField(attributes)) for (const key of ['value', '__playwright_value_']) if (attributes[key]) attributes[key] = REDACTED
     for (const v of node) walk(v, drop)
     return
   }
@@ -148,13 +158,13 @@ export function blankError<T>(error: T, needles: readonly string[] = []): T {
   return error
 }
 
-/** An aria snapshot without what is in its fields. A field half filled holds half a password, which no needle finds. */
-export function blankFields(snapshot: string): string {
+/** An aria snapshot without what is in its fields, but for the ones to `keep`. A field half filled holds half a password, which no needle finds. */
+export function blankFields(snapshot: string, keep: (line: string) => boolean = () => false): string {
   let field = -1
   return snapshot.split('\n').flatMap((line) => {
     const depth = line.search(/\S/)
     if (field >= 0 && depth > field) return /^\s*- (?:\/|option\b)/.test(line) ? [line] : []
-    const own = /^(\s*- '?(?:textbox|searchbox|spinbutton|combobox)\b(?:[^"\n]|"(?:[^"\\]|\\.)*")*?):(.*)$/.exec(line)
+    const own = !keep(line) && /^(\s*- '?(?:textbox|searchbox|spinbutton|combobox)\b(?:[^"\n]|"(?:[^"\\]|\\.)*")*?):(.*)$/.exec(line)
     field = own ? depth : -1
     return [own && own[2]!.trim() ? `${own[1]}: ${REDACTED}` : line]
   }).join('\n')

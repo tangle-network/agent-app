@@ -29,7 +29,7 @@ import { loadJourneysConfig, resolveJourneysConfig, threadRouteIn, type Journeys
 import { newWords, promptHead, readChatPage } from './page-reading.js'
 import { scoreTurn, turnLooksActive, TurnEvidence, type TranscriptSnapshot, type TurnOutcome } from './score.js'
 import { checkScreen, screenMemory, settled, watchMotion, watchPress, type ScreenFinding } from './screen.js'
-import { assertNoSecrets, blankError, blankFields, scrubTrace } from './scrub.js'
+import { assertNoSecrets, blankError, blankFields, scrubTrace, SECRET_STYLE } from './scrub.js'
 import { clickUntilSubmitted, composerText, createSubmissionTracker, settleText } from './send.js'
 import { secretNeedles, storageStateFor } from './session.js'
 import { filmWalk, postProcessVideo, type Chapter } from './video.js'
@@ -225,6 +225,12 @@ export class Journey {
       // The shared theme setting (`theme/dom.ts`). A page with no storage follows the browser.
       await context.addInitScript((theme) => { try { localStorage.setItem('theme', theme) } catch { /* no storage here */ } }, walkTheme(walk.kind))
     }
+    // For the film. A constructed sheet, so a page's own content policy does not stop it.
+    await context.addInitScript((css) => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(css)
+      document.adoptedStyleSheets.push(sheet)
+    }, SECRET_STYLE)
     context.setDefaultTimeout(20_000)
     context.setDefaultNavigationTimeout(60_000)
     if (this.opts.cursor) await context.addInitScript(CURSOR_SCRIPT)
@@ -322,7 +328,7 @@ export class Journey {
     const picture = `${name}-${r.device}.png`
     if (shown === r.page) await this.shot(name, r.page, { phone: false })
     else {
-      await shown.screenshot({ path: join(this.outDir, picture) })
+      await shown.screenshot({ path: join(this.outDir, picture), style: SECRET_STYLE })
       this.screenshots.add(join(this.outDir, picture))
     }
     const { width, height } = shown.viewportSize() ?? DESKTOP
@@ -405,6 +411,8 @@ export class Journey {
   /** Type at a readable pace into an input or textarea. */
   async type(target: Locator, text: string, opts: { delay?: number } = {}): Promise<void> {
     await this.click(target, { pauseAfter: 200 })
+    // Before the first letter: typing can stop halfway, and the app can show what is there.
+    if (secretNeedles(this.config).hard.some((secret) => text.includes(secret))) await target.evaluate((el) => el.setAttribute('data-journey-secret', ''))
     const delay = opts.delay ?? 28
     await target.pressSequentially(text, { delay, timeout: 30_000 + text.length * (delay + 60) }).catch((error) => { throw this.safe(error) })
     await sleep(400)
@@ -479,7 +487,7 @@ export class Journey {
     const own = join(this.outDir, `${slug}-${r.device}.png`)
     const cursor = (display: string) => r.page.evaluate((d) => { const c = document.getElementById('__journey_cursor'); if (c) c.style.display = d }, display).catch(() => {})
     await cursor('none')
-    await r.page.screenshot({ path: own, fullPage: opts.fullPage ?? false })
+    await r.page.screenshot({ path: own, fullPage: opts.fullPage ?? false, style: SECRET_STYLE })
     this.screenshots.add(own)
     await cursor('')
     // A recorded phone is its own phone screenshot.
@@ -498,7 +506,7 @@ export class Journey {
       await phone.goto(opts.phoneUrl ?? r.page.url(), { waitUntil: 'load' })
       await phone.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {})
       await sleep(1_500)
-      await phone.screenshot({ path: phonePath, fullPage: opts.fullPage ?? false })
+      await phone.screenshot({ path: phonePath, fullPage: opts.fullPage ?? false, style: SECRET_STYLE })
       this.screenshots.add(phonePath)
     } finally {
       await phone.close()
