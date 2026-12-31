@@ -48,6 +48,17 @@ The recording command sends real app turns. Run only with authorized
 test accounts and budget. The [packed proof](./proof/README.md) uses
 recorded model events in an isolated Worker.
 
+## Start a business app
+
+```sh
+npm create @tangle-network/agent-app my-app -- --work --name 'Oak Books' \
+  --intent 'Keep supplier bills right and get them approved on time.'
+```
+
+`--work` adds a business around the chat. Make a company, invite a colleague with a link you copy, add a supplier's bill with its file, and see code refuse figures that do not add up. A colleague corrects it, an owner approves the exact figures, and the work closes once the approval is on file. Chat can list the work, read it and put a bill on file. It cannot approve.
+
+The bill is the sample. `AGENTS.md` in the new app names the files to replace for another kind of work. Companies, people, files, approvals, history and their tests stay.
+
 ## Choose a published version
 
 The maintained scaffolder requires Node.js 22.13 or newer. Check the published

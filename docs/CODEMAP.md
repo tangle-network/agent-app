@@ -127,7 +127,8 @@ _165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./studio`](api/studio.md) | 68 | `media`, `runtime`, `tools`, `vault`, `web` |
 | [`./studio-react`](api/studio-react.md) | 53 | `runtime`, `studio`, `web-react` |
 | [`./studio/generated-media`](api/studio-generated-media.md) | 39 | `media`, `tools`, `vault`, `web` |
-| [`./tasks`](api/tasks.md) | 43 | `crypto`, `record` |
+| [`./tasks`](api/tasks.md) | 55 | `crypto`, `record` |
+| [`./tasks-react`](api/tasks-react.md) | 11 | `tasks` |
 | [`./teams`](api/teams.md) | 38 | — |
 | [`./teams-react`](api/teams-react.md) | 8 | `teams`, `web-react` |
 | [`./teams/drizzle`](api/teams-drizzle.md) | 27 | — |
@@ -1300,13 +1301,23 @@ Depends on: `media`, `tools`, `vault`, `web`
 
 ## `./tasks`
 
-Source: `src/tasks/index.ts` · 43 exports
+Source: `src/tasks/index.ts` · 55 exports
 
 Depends on: `crypto`, `record`
 
-`createD1TaskStore`, `createInMemoryTaskStore`, `CreateTaskInput`, `createTaskService`, `defineTaskKind`, `DispatchTaskInput`, `isOpenTask`, `TaskActionContext`, `TaskActionDone`, `TaskActionHandler`, `TaskActionHandlers`, `TaskActionNotStarted`, `TaskActionPending`, `TaskActionResult`, `TaskActionSpec`, `TaskActor`, `taskBrief`, `TaskCallResult`, `TaskD1Database`, `TaskD1Statement`, `TaskEvent`, `TaskEventType`, `TaskEvidence`, `TaskKind`, `TaskKindInput`, `TaskListFilter`, `TaskNeed`, `taskNeeds`, `TaskRecord`, `TaskRefusalCode`, `TaskRun`, `TaskRunStatus`, `TASKS_D1_SCHEMA_SQL`, `TaskService`, `TaskServiceOptions`, `TaskStateSpec`, `TaskStore`, `TaskTerminal`, `TaskTimer`, `TaskVerdict`, `TaskVerifySpec`, `TickInput`, `TickReport`
+`createD1TaskStore`, `createInMemoryTaskStore`, `CreateTaskInput`, `createTaskRoutes`, `createTaskService`, `defineTaskKind`, `DispatchTaskInput`, `isOpenTask`, `StartTask`, `StoppedRun`, `TaskActionContext`, `TaskActionDone`, `TaskActionHandler`, `TaskActionHandlers`, `TaskActionNotStarted`, `TaskActionPending`, `TaskActionResult`, `TaskActionSpec`, `TaskActor`, `taskBrief`, `TaskCallResult`, `TaskD1Database`, `TaskD1Statement`, `TaskEvent`, `TaskEventType`, `TaskEvidence`, `TaskInbox`, `TaskInputError`, `TaskKind`, `TaskKindInput`, `TaskListFilter`, `TaskMember`, `TaskNeed`, `taskNeeds`, `TaskPageData`, `TaskRecord`, `TaskRefusalCode`, `TaskRole`, `TaskRoutesOptions`, `TaskRun`, `TaskRunStatus`, `TASKS_D1_SCHEMA_SQL`, `TaskService`, `TaskServiceOptions`, `TaskStateSpec`, `TaskStore`, `taskSummary`, `TaskSummary`, `TaskTerminal`, `TaskTimer`, `TaskVerdict`, `TaskVerifySpec`, `TickInput`, `TickReport`, `WaitingRun`
 
 [Full API →](api/tasks.md)
+
+## `./tasks-react`
+
+Source: `src/tasks-react/index.ts` · 11 exports
+
+Depends on: `tasks`
+
+`createTaskClient`, `LiveRead`, `TaskAction`, `TaskClient`, `TaskList`, `TaskListData`, `TaskListProps`, `TaskPage`, `TaskPageProps`, `TaskRequestError`, `useLiveRead`
+
+[Full API →](api/tasks-react.md)
 
 ## `./teams`
 

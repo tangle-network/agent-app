@@ -33972,6 +33972,14 @@ Source: `src/tasks/index.ts` · depends on `crypto`, `record`
 interface CreateTaskInput
 ```
 
+### `createTaskRoutes`
+
+`function` — The HTTP side of `/tasks`: list, start, read and decide, for the app to mount once.
+
+```ts
+<Member extends TaskMember = TaskMember>(options: TaskRoutesOptions<Member>) => { handle: (request: Request, member: Me…
+```
+
 ### `createTaskService`
 
 `function` — The engine over a store.
@@ -34002,6 +34010,22 @@ interface DispatchTaskInput
 
 ```ts
 (task: Pick<TaskRecord, "completedAt">) => boolean
+```
+
+### `StartTask`
+
+`interface` — What an app returns to start a task from a person's input.
+
+```ts
+interface StartTask
+```
+
+### `StoppedRun`
+
+`interface` — A step that was refused.
+
+```ts
+interface StoppedRun
 ```
 
 ### `TaskActionContext`
@@ -34038,7 +34062,7 @@ type TaskActionHandlers
 
 ### `TaskActionNotStarted`
 
-`class` — Throw from an external action when its effect certainly did not happen, so it can be retried.
+`class` — Throw from an external action when its effect certainly did not happen.
 
 ```ts
 class TaskActionNotStarted
@@ -34132,6 +34156,22 @@ type TaskEventType
 interface TaskEvidence
 ```
 
+### `TaskInbox`
+
+`interface`
+
+```ts
+interface TaskInbox
+```
+
+### `TaskInputError`
+
+`class` — Throw it from `start` or `change` with a sentence the person can act on.
+
+```ts
+class TaskInputError
+```
+
 ### `TaskKind`
 
 `interface` — A checked definition from {@link defineTaskKind }.
@@ -34156,6 +34196,14 @@ interface TaskKindInput
 interface TaskListFilter
 ```
 
+### `TaskMember`
+
+`interface` — The signed-in person, resolved by the app from its session.
+
+```ts
+interface TaskMember
+```
+
 ### `TaskNeed`
 
 `type` — One thing only a person can do.
@@ -34172,6 +34220,14 @@ type TaskNeed
 (task: TaskRecord) => TaskNeed[]
 ```
 
+### `TaskPageData`
+
+`interface`
+
+```ts
+interface TaskPageData
+```
+
 ### `TaskRecord`
 
 `interface`
@@ -34186,6 +34242,22 @@ interface TaskRecord
 
 ```ts
 type TaskRefusalCode
+```
+
+### `TaskRole`
+
+`type` — `view` reads.
+
+```ts
+type TaskRole
+```
+
+### `TaskRoutesOptions`
+
+`interface`
+
+```ts
+interface TaskRoutesOptions
 ```
 
 ### `TaskRun`
@@ -34244,6 +34316,22 @@ interface TaskStateSpec
 interface TaskStore
 ```
 
+### `taskSummary`
+
+`function` — What one task shows people.
+
+```ts
+(task: TaskRecord, kind: TaskKind) => TaskSummary
+```
+
+### `TaskSummary`
+
+`interface` — One task as a list, a page, a badge, an email or a chat answer shows it.
+
+```ts
+interface TaskSummary
+```
+
 ### `TaskTerminal`
 
 `type` — How a task can end.
@@ -34290,6 +34378,107 @@ interface TickInput
 
 ```ts
 interface TickReport
+```
+
+### `WaitingRun`
+
+`interface` — Something a person must approve before it runs, with the exact content.
+
+```ts
+interface WaitingRun
+```
+
+
+## `./tasks-react`
+
+Source: `src/tasks-react/index.ts` · depends on `tasks`
+
+### `createTaskClient`
+
+`function` — Talk to `createTaskRoutes` mounted at `base`, such as `/api/companies/<id>/tasks`.
+
+```ts
+(base: string, request?: { (input: URL | RequestInfo, init?: RequestInit | undefined): Promise<Response>; (input: strin…
+```
+
+### `LiveRead`
+
+`interface`
+
+```ts
+interface LiveRead
+```
+
+### `TaskAction`
+
+`type`
+
+```ts
+type TaskAction
+```
+
+### `TaskClient`
+
+`interface`
+
+```ts
+interface TaskClient
+```
+
+### `TaskList`
+
+`function` — The work, with what needs a person first and the one thing they must do.
+
+```ts
+({ client, hrefFor, all, empty, renderMeta }: TaskListProps) => Element
+```
+
+### `TaskListData`
+
+`type`
+
+```ts
+type TaskListData
+```
+
+### `TaskListProps`
+
+`interface`
+
+```ts
+interface TaskListProps
+```
+
+### `TaskPage`
+
+`function` — One task: what a person must decide first, then the app's own rows, the checked result and what happened.
+
+```ts
+({ client, taskId, renderPayload, children }: TaskPageProps) => Element
+```
+
+### `TaskPageProps`
+
+`interface`
+
+```ts
+interface TaskPageProps
+```
+
+### `TaskRequestError`
+
+`class` — A refusal in the server's own words.
+
+```ts
+class TaskRequestError
+```
+
+### `useLiveRead`
+
+`function` — Read a screen and keep it current while someone looks at it: often while `busy` says work is going on, now and then otherwise, and on return to the tab.
+
+```ts
+<T>(key: string, load: (signal: AbortSignal) => Promise<T>, busy: (data: T) => boolean) => LiveRead<T>
 ```
 
 

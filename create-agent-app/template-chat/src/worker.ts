@@ -17,6 +17,7 @@
  *   POST /api/chat/interactions         answer an ask
  *   CRUD /api/keys                      manage personal API keys
  *   POST /v1/agents/:slug/chat/completions  OpenAI-compatible API
+ *   the product's own                   src/product.ts
  */
 
 export { DetachedTurnStreamDO as TurnStreamDO } from './turn-lock'
@@ -30,6 +31,7 @@ import { config } from '../agent.config'
 import { buildChatApp, type ChatApp } from './chat'
 import type { AppEnv } from './env'
 import { withLimitAlarms } from './limit-alarms'
+import { productRoute, productSchedule } from './product'
 import {
   buildGatewayApp,
   type GatewayAppOptions,
@@ -157,9 +159,13 @@ export function createChatWorker(assembly: WorkerAssembly = defaultAssembly): Ex
         return app.routes.threadMessages(request, { threadId: transcript[1]! })
       }
 
+      const own = await productRoute(request, { env, app, waitUntil: (work) => ctx.waitUntil(work) })
+      if (own) return own
+
       if (pathname === '/' && env.ASSETS) return surfaces.finalize(request, await env.ASSETS.fetch(request))
       return Response.json({ error: 'Not found' }, { status: 404 })
     },
+    scheduled: (_event, rawEnv) => productSchedule(withLimitAlarms(rawEnv)),
   }
 }
 
