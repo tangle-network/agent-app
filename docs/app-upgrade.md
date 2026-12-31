@@ -5,7 +5,7 @@ pnpm dlx --package @tangle-network/agent-app agent-app-upgrade .          # prin
 pnpm dlx --package @tangle-network/agent-app agent-app-upgrade . --write  # change every pin
 ```
 
-It works on an app with nothing installed, and it runs none of the code it downloads.
+It works on an app with nothing installed, and it runs none of the code it downloads. In a Git checkout, add new manifests to Git before running the command so it can include them in the upgrade.
 
 1. It takes the newest agent-app, or `--to <version>`, and finds published versions of the app's other `@tangle-network` packages that accept one another. A package that still fits stays. One that must move goes to the newest release of the major agent-app was tested with, or of the app's own major when a package that stays needs it.
 2. No workspace goes below a version it already has. Where workspaces differ, the plan names each one, and all get the same version. If a package also depends on one of the app's packages, the command looks for a version both can use. When their ranges require two copies, the plan names both under “Change by hand”.

@@ -2,7 +2,7 @@
 
 # @tangle-network/agent-app code map
 
-_165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
+_168 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 
 | Entry | Exports | Depends on |
 |---|---|---|
@@ -37,7 +37,7 @@ _165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./conformance`](api/conformance.md) | 18 | `chat-routes`, `launch-invariants`, `operator`, `signoff` |
 | [`./conformance/cli`](api/conformance-cli.md) | 0 | `chat-routes`, `launch-invariants`, `operator`, `signoff` |
 | [`./copy-quality`](api/copy-quality.md) | 15 | `work-product` |
-| [`./crypto`](api/crypto.md) | 11 | `billing` |
+| [`./crypto`](api/crypto.md) | 13 | `billing` |
 | [`./design-canvas`](api/design-canvas.md) | 99 | `tools`, `web` |
 | [`./design-canvas-react`](api/design-canvas-react.md) | 130 | `brand`, `design-canvas`, `theme`, `web-react` |
 | [`./design-canvas-react/engine`](api/design-canvas-react-engine.md) | 77 | `brand`, `design-canvas`, `theme`, `web-react` |
@@ -63,8 +63,8 @@ _165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./integrations`](api/integrations.md) | 10 | — |
 | [`./integrations-react`](api/integrations-react.md) | 26 | `platform`, `web-react` |
 | [`./interactions`](api/interactions.md) | 64 | `web` |
-| [`./journeys`](api/journeys.md) | 137 | `signoff`, `workspace-export` |
-| [`./journeys/cli`](api/journeys-cli.md) | 1 | `signoff`, `workspace-export` |
+| [`./journeys`](api/journeys.md) | 157 | `conformance`, `signoff`, `workspace-export` |
+| [`./journeys/cli`](api/journeys-cli.md) | 1 | `conformance`, `signoff`, `workspace-export` |
 | [`./knowledge`](api/knowledge.md) | 6 | — |
 | [`./knowledge-loop`](api/knowledge-loop.md) | 11 | `config` |
 | [`./knowledge/prelaunch-audit`](api/knowledge-prelaunch-audit.md) | 2 | — |
@@ -97,9 +97,11 @@ _165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./profile-editor/server`](api/profile-editor-server.md) | 38 | `skills` |
 | [`./prompt`](api/prompt.md) | 3 | — |
 | [`./public-consultation`](api/public-consultation.md) | 11 | `chat-routes`, `runtime`, `stream`, `tools` |
+| [`./reach`](api/reach.md) | 56 | `chat-routes`, `crypto`, `email`, `object-store`, `tasks`, `theme`, `tools`, `web` |
+| [`./reach-react`](api/reach-react.md) | 6 | `reach`, `web-react` |
 | [`./record`](api/record.md) | 33 | — |
 | [`./record/drizzle`](api/record-drizzle.md) | 22 | — |
-| [`./redact`](api/redact.md) | 15 | — |
+| [`./redact`](api/redact.md) | 15 | `web-react`, `workspace-export` |
 | [`./rollout`](api/rollout.md) | 14 | `chat-routes`, `signoff`, `turn-trace` |
 | [`./rollout/cli`](api/rollout-cli.md) | 3 | `chat-routes`, `signoff`, `turn-trace` |
 | [`./rollout/d1`](api/rollout-d1.md) | 10 | `chat-routes`, `signoff`, `turn-trace` |
@@ -127,7 +129,8 @@ _165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./studio`](api/studio.md) | 68 | `media`, `runtime`, `tools`, `vault`, `web` |
 | [`./studio-react`](api/studio-react.md) | 53 | `runtime`, `studio`, `web-react` |
 | [`./studio/generated-media`](api/studio-generated-media.md) | 39 | `media`, `tools`, `vault`, `web` |
-| [`./tasks`](api/tasks.md) | 43 | `crypto`, `record` |
+| [`./tasks`](api/tasks.md) | 55 | `crypto`, `record` |
+| [`./tasks-react`](api/tasks-react.md) | 11 | `tasks` |
 | [`./teams`](api/teams.md) | 38 | — |
 | [`./teams-react`](api/teams-react.md) | 8 | `teams`, `web-react` |
 | [`./teams/drizzle`](api/teams-drizzle.md) | 27 | — |
@@ -152,23 +155,23 @@ _165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./voice`](api/voice.md) | 21 | `media` |
 | [`./voice/react`](api/voice-react.md) | 2 | `media` |
 | [`./web`](api/web.md) | 59 | — |
-| [`./web-react`](api/web-react.md) | 672 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
-| [`./web-react/agent-profile-editor`](api/web-react-agent-profile-editor.md) | 8 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
+| [`./web-react`](api/web-react.md) | 672 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
+| [`./web-react/agent-profile-editor`](api/web-react-agent-profile-editor.md) | 8 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
 | [`./web-react/async`](api/web-react-async.md) | 42 | — |
-| [`./web-react/choice-picker`](api/web-react-choice-picker.md) | 3 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
-| [`./web-react/confirm-dialog`](api/web-react-confirm-dialog.md) | 6 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
-| [`./web-react/document`](api/web-react-document.md) | 7 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
-| [`./web-react/lazy-load-boundary`](api/web-react-lazy-load-boundary.md) | 8 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
-| [`./web-react/popover-surface`](api/web-react-popover-surface.md) | 5 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
-| [`./web-react/terminal`](api/web-react-terminal.md) | 8 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
+| [`./web-react/choice-picker`](api/web-react-choice-picker.md) | 3 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
+| [`./web-react/confirm-dialog`](api/web-react-confirm-dialog.md) | 6 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
+| [`./web-react/document`](api/web-react-document.md) | 7 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
+| [`./web-react/lazy-load-boundary`](api/web-react-lazy-load-boundary.md) | 8 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
+| [`./web-react/popover-surface`](api/web-react-popover-surface.md) | 5 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
+| [`./web-react/terminal`](api/web-react-terminal.md) | 8 | `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product` |
 | [`./web/entry-server`](api/web-entry-server.md) | 1 | — |
 | [`./work-product`](api/work-product.md) | 90 | `eval-campaign`, `tools` |
 | [`./work-product-react`](api/work-product-react.md) | 3 | `web-react`, `work-product` |
 | [`./worker-build`](api/worker-build.md) | 3 | — |
 | [`./workspace-apps`](api/workspace-apps.md) | 54 | `crypto`, `object-store`, `teams`, `tools`, `web-react` |
 | [`./workspace-apps/react`](api/workspace-apps-react.md) | 5 | `crypto`, `object-store`, `teams`, `tools`, `web-react` |
-| [`./workspace-export`](api/workspace-export.md) | 44 | `object-store` |
-| [`./workspace-export/react`](api/workspace-export-react.md) | 5 | `object-store` |
+| [`./workspace-export`](api/workspace-export.md) | 44 | `object-store`, `redact` |
+| [`./workspace-export/react`](api/workspace-export-react.md) | 5 | `object-store`, `redact` |
 | [`./workspace-react`](api/workspace-react.md) | 30 | `session-shell`, `web-react`, `workspace-apps` |
 | [`./workspace-store/d1`](api/workspace-store-d1.md) | 6 | — |
 
@@ -458,11 +461,11 @@ Depends on: `work-product`
 
 ## `./crypto`
 
-Source: `src/crypto/index.ts` · 11 exports
+Source: `src/crypto/index.ts` · 13 exports
 
 Depends on: `billing`
 
-`createFieldCrypto`, `decodeHexKey`, `decryptAesGcm`, `decryptBytes`, `decryptWithKey`, `deriveKey`, `DeriveKeyOptions`, `encryptAesGcm`, `encryptBytes`, `encryptWithKey`, `sha256Hex`
+`base64UrlEncode`, `constantTimeEqual`, `createFieldCrypto`, `decodeHexKey`, `decryptAesGcm`, `decryptBytes`, `decryptWithKey`, `deriveKey`, `DeriveKeyOptions`, `encryptAesGcm`, `encryptBytes`, `encryptWithKey`, `sha256Hex`
 
 [Full API →](api/crypto.md)
 
@@ -692,11 +695,11 @@ Depends on: `web`
 
 ## `./journeys`
 
-Source: `src/journeys/index.ts` · 137 exports
+Source: `src/journeys/index.ts` · 157 exports
 
-Depends on: `signoff`, `workspace-export`
+Depends on: `conformance`, `signoff`, `workspace-export`
 
-`Answer`, `Ask`, `assertNoSecrets`, `AuthPaths`, `buildJourneyChapters`, `Chapter`, `chapterCues`, `CHAT_MESSAGE_SELECTORS`, `ChatContract`, `checkConversation`, `checkPlants`, `checkScreen`, `clickUntilSubmitted`, `collectJourneyFiles`, `CONFIG_FILE_NAMES`, `ConversationSurface`, `ConversationTurn`, `ConversationView`, `ConversationVisit`, `createSubmissionTracker`, `credentialNames`, `CriticResult`, `Cue`, `DEFAULT_AUTH_PATHS`, `DEFAULT_CHAT_CONTRACT`, `DEFAULT_FAILURE_TEXT`, `DEFAULT_STOPPED_TEXT`, `defineJourneys`, `DESKTOP`, `extractFrames`, `FailurePatterns`, `followSavedResult`, `highlightPlan`, `HighlightSegment`, `IndexInput`, `isCounted`, `Journey`, `JourneyChapter`, `journeyChapterAt`, `JourneyChapters`, `journeyChapterVtt`, `JourneyCheckpoint`, `JourneyClip`, `JourneyFiles`, `JourneyIdentity`, `JourneyLeg`, `JourneyReceipt`, `journeyRegistry`, `journeyRows`, `JourneysConfig`, `JourneySessions`, `JourneySummary`, `JourneySummaryEntry`, `JourneyVisit`, `LEGACY_SCOREBOARD_APP`, `loadJourneysConfig`, `MAX_HIGHLIGHTS_S`, `oneLine`, `PHONE`, `Plant`, `PlantedPicture`, `PlantedScreen`, `PlantResult`, `postProcessVideo`, `provePlants`, `QuestionId`, `QUESTIONS`, `readConversation`, `readPlants`, `readVerdict`, `readWalks`, `rebuildVideo`, `renderIndex`, `ResolvedJourneysConfig`, `resolveJourneysConfig`, `routeSubmitPaths`, `runConversationVisit`, `runJourneySessions`, `SCOREBOARD_STATUSES`, `scoreboardDocId`, `scoreboardMetaId`, `ScoreboardOptions`, `ScoreboardResult`, `scoreboardRows`, `ScoreboardStatus`, `ScoreboardWrite`, `scoreTurn`, `SCREEN_RULER`, `SCREEN_RULES`, `ScreenBox`, `ScreenCheckOptions`, `ScreenFacts`, `ScreenFinding`, `screenMemory`, `ScreenMemory`, `ScreenReading`, `ScreenRule`, `scrubTrace`, `secretNeedles`, `SendDriveOps`, `SendOptions`, `sessionUser`, `SessionUser`, `settleText`, `SignInMethod`, `startJourney`, `STATUS_STALE_MS`, `StepOptions`, `StepRecord`, `StepScreen`, `storageStateFor`, `SubmissionTracker`, `takePlanted`, `tallyTurns`, `TeardownInput`, `teardownSummary`, `ThreadRoute`, `threadRouteIn`, `TranscriptSnapshot`, `TurnEvidence`, `TurnFacts`, `turnLooksActive`, `TurnOutcome`, `TurnRecord`, `TurnVerdict`, `Verdict`, `verifyJourneyChapters`, `Walk`, `WALK_KINDS`, `WalkKind`, `WalkRecord`, `WalkStep`, `watchMotion`, `watchPress`, `writePacket`, `writeTeardown`, `writeVerdict`
+`Answer`, `Ask`, `assertNoSecrets`, `AuthPaths`, `buildJourneyChapters`, `Chapter`, `chapterCues`, `CHAT_MESSAGE_SELECTORS`, `ChatContract`, `checkConversation`, `checkPlants`, `checkScreen`, `clickUntilSubmitted`, `collectJourneyFiles`, `commandStranger`, `CONFIG_FILE_NAMES`, `ConversationSurface`, `ConversationTurn`, `ConversationView`, `ConversationVisit`, `createSubmissionTracker`, `credentialNames`, `CriticResult`, `Cue`, `DEFAULT_AUTH_PATHS`, `DEFAULT_CHAT_CONTRACT`, `DEFAULT_FAILURE_TEXT`, `DEFAULT_STOPPED_TEXT`, `defineJourneys`, `DESKTOP`, `ExpectedMessage`, `extractFrames`, `Fact`, `FailurePatterns`, `followSavedResult`, `highlightPlan`, `HighlightSegment`, `IndexInput`, `isCounted`, `Journey`, `JourneyChapter`, `journeyChapterAt`, `JourneyChapters`, `journeyChapterVtt`, `JourneyCheckpoint`, `JourneyClip`, `JourneyFiles`, `JourneyIdentity`, `JourneyLeg`, `JourneyReceipt`, `journeyRegistry`, `journeyRows`, `JourneysConfig`, `JourneySessions`, `JourneySummary`, `JourneySummaryEntry`, `JourneyVisit`, `LEGACY_SCOREBOARD_APP`, `LoadedJob`, `loadJob`, `loadJourneysConfig`, `MAX_HIGHLIGHTS_S`, `modelStranger`, `oneLine`, `PHONE`, `Plant`, `PlantedPicture`, `PlantedScreen`, `PlantResult`, `postProcessVideo`, `provePlants`, `QuestionId`, `QUESTIONS`, `readConversation`, `Reading`, `readPlants`, `readVerdict`, `readWalks`, `rebuildVideo`, `renderIndex`, `ResolvedJourneysConfig`, `resolveJourneysConfig`, `routeSubmitPaths`, `runConversationVisit`, `runJourneySessions`, `SCOREBOARD_STATUSES`, `scoreboardDocId`, `scoreboardMetaId`, `ScoreboardOptions`, `ScoreboardResult`, `scoreboardRows`, `ScoreboardStatus`, `ScoreboardWrite`, `scoreTurn`, `SCREEN_RULER`, `SCREEN_RULES`, `ScreenBox`, `ScreenCheckOptions`, `ScreenFacts`, `ScreenFinding`, `screenMemory`, `ScreenMemory`, `ScreenReading`, `ScreenRule`, `scrubTrace`, `secretNeedles`, `SendDriveOps`, `SendOptions`, `sessionUser`, `SessionUser`, `settleText`, `shows`, `SignInMethod`, `startJourney`, `STATUS_STALE_MS`, `StepOptions`, `StepRecord`, `StepScreen`, `storageStateFor`, `Stranger`, `STRANGER_ROWS`, `StrangerAccount`, `StrangerCase`, `strangerCheck`, `StrangerCheckOptions`, `StrangerJob`, `StrangerMessage`, `StrangerMove`, `StrangerResult`, `StrangerRow`, `StrangerSees`, `SubmissionTracker`, `takePlanted`, `tallyTurns`, `TeardownInput`, `teardownSummary`, `ThreadRoute`, `threadRouteIn`, `TranscriptSnapshot`, `TurnEvidence`, `TurnFacts`, `turnLooksActive`, `TurnOutcome`, `TurnRecord`, `TurnVerdict`, `Verdict`, `verifyJourneyChapters`, `Walk`, `WALK_KINDS`, `WalkKind`, `WalkRecord`, `WalkStep`, `watchMotion`, `watchPress`, `writePacket`, `writeTeardown`, `writeVerdict`
 
 [Full API →](api/journeys.md)
 
@@ -704,7 +707,7 @@ Depends on: `signoff`, `workspace-export`
 
 Source: `src/journeys/cli.ts` · 1 exports
 
-Depends on: `signoff`, `workspace-export`
+Depends on: `conformance`, `signoff`, `workspace-export`
 
 `main`
 
@@ -1014,6 +1017,26 @@ Depends on: `chat-routes`, `runtime`, `stream`, `tools`
 
 [Full API →](api/public-consultation.md)
 
+## `./reach`
+
+Source: `src/reach/index.ts` · 56 exports
+
+Depends on: `chat-routes`, `crypto`, `email`, `object-store`, `tasks`, `theme`, `tools`, `web`
+
+`asksToStop`, `createEmailSender`, `createLineSender`, `createReach`, `createReachPage`, `createReachTool`, `DEFAULT_REACH_ACCEPT`, `InboundReach`, `isAutomaticMail`, `NewReach`, `REACH_D1_SCHEMA_SQL`, `ReachAction`, `ReachAddress`, `ReachAsk`, `ReachBefore`, `ReachBlock`, `reachBrief`, `ReachChannel`, `ReachConsent`, `ReachConsentNeed`, `ReachCurrent`, `ReachDraft`, `ReachEvent`, `ReachFile`, `ReachHeld`, `ReachLine`, `ReachLineOptions`, `ReachMailClient`, `ReachMember`, `ReachMessage`, `ReachNotice`, `ReachOptions`, `ReachOutcome`, `ReachPageOptions`, `ReachPerson`, `ReachReason`, `ReachReceipt`, `ReachReceived`, `ReachRef`, `reachReplyAddress`, `reachReport`, `ReachReport`, `ReachRequest`, `reachRequestId`, `ReachResult`, `ReachSeal`, `ReachSender`, `ReachSent`, `ReachService`, `ReachState`, `ReachTemplate`, `ReachToolArgs`, `ReachToolOptions`, `ReachUpload`, `ReachVersion`, `ReachWhy`
+
+[Full API →](api/reach.md)
+
+## `./reach-react`
+
+Source: `src/reach-react/index.tsx` · 6 exports
+
+Depends on: `reach`, `web-react`
+
+`ReachActed`, `ReachCard`, `ReachCardProps`, `ReachHeldList`, `ReachHeldListProps`, `reachStatus`
+
+[Full API →](api/reach-react.md)
+
 ## `./record`
 
 Source: `src/record/index.ts` · 33 exports
@@ -1033,6 +1056,8 @@ Source: `src/record/drizzle.ts` · 22 exports
 ## `./redact`
 
 Source: `src/redact/index.ts` · 15 exports
+
+Depends on: `web-react`, `workspace-export`
 
 `buildRedactedDocument`, `BuildRedactedDocumentOptions`, `DEFAULT_REDACTION_PATTERNS`, `detectSpans`, `maskSpans`, `RedactedDocSegment`, `RedactedDocument`, `redactErrorMessage`, `redactForIngestion`, `RedactForIngestionOptions`, `RedactionPattern`, `RedactionSpan`, `RevealResult`, `revealSpan`, `RevealSpanOptions`
 
@@ -1300,13 +1325,23 @@ Depends on: `media`, `tools`, `vault`, `web`
 
 ## `./tasks`
 
-Source: `src/tasks/index.ts` · 43 exports
+Source: `src/tasks/index.ts` · 55 exports
 
 Depends on: `crypto`, `record`
 
-`createD1TaskStore`, `createInMemoryTaskStore`, `CreateTaskInput`, `createTaskService`, `defineTaskKind`, `DispatchTaskInput`, `isOpenTask`, `TaskActionContext`, `TaskActionDone`, `TaskActionHandler`, `TaskActionHandlers`, `TaskActionNotStarted`, `TaskActionPending`, `TaskActionResult`, `TaskActionSpec`, `TaskActor`, `taskBrief`, `TaskCallResult`, `TaskD1Database`, `TaskD1Statement`, `TaskEvent`, `TaskEventType`, `TaskEvidence`, `TaskKind`, `TaskKindInput`, `TaskListFilter`, `TaskNeed`, `taskNeeds`, `TaskRecord`, `TaskRefusalCode`, `TaskRun`, `TaskRunStatus`, `TASKS_D1_SCHEMA_SQL`, `TaskService`, `TaskServiceOptions`, `TaskStateSpec`, `TaskStore`, `TaskTerminal`, `TaskTimer`, `TaskVerdict`, `TaskVerifySpec`, `TickInput`, `TickReport`
+`createD1TaskStore`, `createInMemoryTaskStore`, `CreateTaskInput`, `createTaskRoutes`, `createTaskService`, `defineTaskKind`, `DispatchTaskInput`, `isOpenTask`, `StartTask`, `StoppedRun`, `TaskActionContext`, `TaskActionDone`, `TaskActionHandler`, `TaskActionHandlers`, `TaskActionNotStarted`, `TaskActionPending`, `TaskActionResult`, `TaskActionSpec`, `TaskActor`, `taskBrief`, `TaskCallResult`, `TaskD1Database`, `TaskD1Statement`, `TaskEvent`, `TaskEventType`, `TaskEvidence`, `TaskInbox`, `TaskInputError`, `TaskKind`, `TaskKindInput`, `TaskListFilter`, `TaskMember`, `TaskNeed`, `taskNeeds`, `TaskPageData`, `TaskRecord`, `TaskRefusalCode`, `TaskRole`, `TaskRoutesOptions`, `TaskRun`, `TaskRunStatus`, `TASKS_D1_SCHEMA_SQL`, `TaskService`, `TaskServiceOptions`, `TaskStateSpec`, `TaskStore`, `taskSummary`, `TaskSummary`, `TaskTerminal`, `TaskTimer`, `TaskVerdict`, `TaskVerifySpec`, `TickInput`, `TickReport`, `WaitingRun`
 
 [Full API →](api/tasks.md)
+
+## `./tasks-react`
+
+Source: `src/tasks-react/index.ts` · 11 exports
+
+Depends on: `tasks`
+
+`createTaskClient`, `LiveRead`, `TaskAction`, `TaskClient`, `TaskList`, `TaskListData`, `TaskListProps`, `TaskPage`, `TaskPageProps`, `TaskRequestError`, `useLiveRead`
+
+[Full API →](api/tasks-react.md)
 
 ## `./teams`
 
@@ -1532,7 +1567,7 @@ Source: `src/web/index.ts` · 59 exports
 
 Source: `src/web-react/index.tsx` · 672 exports
 
-Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 `acceptRejectionReason`, `ActivityList`, `ActivityRow`, `ActivityTimeline`, `activityTone`, `ActivityTone`, `AddressInput`, `AddressInputProps`, `AddressSuggestion`, `AGENT_HANDLE_PATTERN`, `AGENT_PROFILE_EDITOR_SECTIONS`, `AgentActivityPage`, `AgentActivityPanel`, `AgentActivityPanelProps`, `AgentActivityRecord`, `agentHandle`, `AgentMention`, `AgentMentionOption`, `AgentProfileChoices`, `AgentProfileChoicesProps`, `AgentProfileEditor`, `AgentProfileEditorConfig`, `AgentProfileEditorModelCatalog`, `AgentProfileEditorProps`, `AgentProfileEditorSaveState`, `AgentProfileEditorSection`, `AgentProfileRegistryError`, `AgentProfileRegistryFailure`, `AgentProfileRegistryMcpResult`, `AgentProfileRegistryMcpServer`, `AgentProfileRegistryPort`, `AgentProfileRegistrySkill`, `AgentProfileRegistrySkillsResult`, `AgentProfileResourceKind`, `AgentProfileViewer`, `AgentProfileViewerProps`, `AgentSessionControls`, `AgentSessionControlsProps`, `AgentSettingsPopover`, `AgentSettingsPopoverProps`, `AgentSetupBlock`, `AgentSetupBlockProps`, `ALLOWED_ATTACHMENT_SNIFFED_MIMES`, `ApiAccessKey`, `ApiAccessPanel`, `ApiAccessPanelProps`, `ApiAccessScope`, `ApiAccessWorkspace`, `appendDictatedText`, `appendReasoningSegment`, `assistantRowIdForTurn`, `ATTACHMENT_ACCEPT`, `AttachmentFileResult`, `attachmentInputToPart`, `attachmentKindForMime`, `attachmentPartKey`, `attachmentPartsFromMessageParts`, `base64WireLen`, `baseName`, `buildAnswerData`, `buildMentionPromptBlock`, `buildTurnPhaseEvent`, `CallSource`, `cancelChatInteraction`, `cancelStatusFor`, `canTransitionInteractionStatus`, `CardBody`, `CatalogModel`, `ChangeCard`, `ChatAttachmentInput`, `ChatAttachmentKind`, `ChatAttachmentPart`, `ChatComposer`, `ChatComposerProps`, `ChatEmptyDoor`, `ChatEmptyState`, `ChatEmptyStateProps`, `ChatFreeTextField`, `ChatFundingFailure`, `ChatFundingRecovery`, `ChatInteraction`, `ChatInteractionField`, `ChatInteractionRestoreMode`, `ChatInteractionStatus`, `ChatMention`, `ChatMentionKind`, `ChatMentionPart`, `ChatMessageMetrics`, `ChatMessages`, `ChatMessageSegment`, `ChatMessagesProps`, `ChatNoticeTone`, `chatReasoningFromParts`, `ChatReasoningState`, `ChatSelectField`, `ChatStreamCallbacks`, `ChatStreamToolCall`, `ChatStreamToolResult`, `ChatToolCallInfo`, `chatToolCallPart`, `ChatTryAgainInput`, `ChatTurnFilePartInput`, `ChatTurnPartInput`, `chatTurnRequestInit`, `ChatTurnRequestPayload`, `ChatUiMessage`, `ChecklistCard`, `ChecklistStatus`, `ChoiceOption`, `ChoicePicker`, `ChoicePickerProps`, `clipboardProse`, `CodeLanguage`, `CodePane`, `CommandPalette`, `CommandPaletteItem`, `CommandPaletteProps`, `composerAnswerData`, `composerAnswerDeliveries`, `ComposerAnswerDelivery`, `ComposerContextItem`, `ComposerFile`, `ComposerFilePart`, `ComposerFileRejection`, `ComposerMentionProp`, `ComposerModeControls`, `ComposerModeControlsProps`, `ComposerPlanModeSelection`, `ComposerProfilePill`, `ComposerProfilePillProps`, `ComposerProfileSelection`, `ComposerSendFailure`, `ComposerSendHandler`, `ComposerSendOutcome`, `ComposerSendPartsHandler`, `ComposerSendRejected`, `ComposerSendResult`, `ComposerSkillOption`, `ComposerVoice`, `consumeChatStream`, `ConsumeChatStreamResult`, `CopyButton`, `createDurableInteractionAnswerSubmitter`, `createDurablePlanDecisionClient`, `createInteractionAnswerSubmitter`, `createMemoryInteractionAttemptStore`, `createSessionInteractionAttemptStore`, `createToolRegistry`, `dedupeQuestionInteractionsByContent`, `DEFAULT_EFFORT_LEVELS`, `DEFAULT_INSIGHT_PAGE_SIZE`, `DEFAULT_MASK_LABELS`, `DEFAULT_MENTION_EMPTY_TEXT`, `DEFAULT_MENTION_LIMIT`, `DEFAULT_PROVENANCE_CONFIDENCE_POLICY`, `DEFAULT_SPARKLINE_EMPTY_LABEL`, `DEFAULT_SPARKLINE_HEIGHT`, `DEFAULT_SPARKLINE_LABEL`, `DEFAULT_SPARKLINE_UNAVAILABLE_LABEL`, `DEFAULT_SPARKLINE_WIDTH`, `defaultReconnectDelayMs`, `describeProvenance`, `describeProvenanceSourceStatus`, `DictationAudio`, `DictationControls`, `dictationErrorMessage`, `DiffCard`, `diffRecordGridProposal`, `DISPATCH_MAX_MEDIA_PARTS`, `DISPATCH_MAX_PARTS`, `DISPATCH_REQUEST_MAX_BYTES`, `DISPATCH_STRUCTURAL_RESERVE_BYTES`, `dispatchChatStreamLine`, `DurableChatCard`, `DurableChatCards`, `durableChatCardsFromParts`, `DurableChatCardsProps`, `DurableInteractionAnswerSubmitterOptions`, `DurablePlanCard`, `DurablePlanCardProps`, `DurablePlanClientError`, `DurablePlanCurrentInput`, `DurablePlanDecision`, `DurablePlanDecisionClient`, `DurablePlanDecisionClientOptions`, `DurablePlanDecisionInput`, `DurablePlanDecisionResult`, `DurablePlanFlowCard`, `DurablePlanFlowCardProps`, `DurablePlanFollowUpReceipt`, `EFFORT_METER_SEGMENTS`, `EffortLevel`, `effortLevelLabel`, `effortLevelsFromIds`, `EffortMeter`, `effortMeterFill`, `EffortPicker`, `EffortPickerProps`, `EMPTY_RECORD_GRID_OVERLAY`, `EntryComposer`, `EntryComposerProps`, `EvidenceLineageTable`, `EvidenceLineageTableProps`, `ExceptionList`, `ExceptionListProps`, `Facts`, `fallbackRenderer`, `Favicon`, `FetchSessionPage`, `field`, `fieldAcceptsFreeText`, `fieldAnswer`, `fieldPickerTriggerClass`, `FieldValues`, `fieldValuesFromAnswers`, `FileGrid`, `FileIndexReadyResponse`, `FileIndexResponse`, `FileIndexWarmingResponse`, `FileMention`, `fileMentionsToParts`, `FilePreviewCard`, `filterAcceptedFiles`, `firstUnansweredRequiredField`, `FOLD_AT`, `FoldClass`, `formatActivityCost`, `formatActivityDuration`, `formatDictationElapsed`, `formatDuration`, `formatInsightDelta`, `formatModelCost`, `formatModelPrice`, `formatRecordGridValue`, `formatSessionTimestamp`, `formatSparklineValue`, `formatTokensPerSecond`, `Gauge`, `getChatFundingRecovery`, `groupStatus`, `HarnessGlyph`, `HarnessGlyphProps`, `HarnessPicker`, `HarnessPickerProps`, `hasSecretField`, `hasUnsentText`, `heredocFiles`, `hostOf`, `httpRenderer`, `humanizeTool`, `hydrateChatInteractions`, `INDEX_REFRESH_AFTER_MS`, `Insight`, `InsightAction`, `InsightCard`, `InsightCardProps`, `InsightDeck`, `InsightDeckProps`, `insightDelta`, `InsightDelta`, `insightDeltaTone`, `InsightDirection`, `insightPageCount`, `insightPageSize`, `insightPageSlice`, `InsightPolarity`, `InsightTone`, `INTERACTION_CANCEL_EVENT`, `INTERACTION_EVENT`, `INTERACTION_RESOLVED_EVENT`, `INTERACTION_SUBMIT_TIMEOUT_MESSAGE`, `INTERACTION_SUBMIT_TIMEOUT_MS`, `InteractionActionButton`, `InteractionAnswers`, `InteractionAnswerSubmission`, `InteractionAnswerSubmitterOptions`, `InteractionAnswerValue`, `InteractionAttemptStore`, `InteractionBadge`, `InteractionBadgeVariant`, `InteractionCancelData`, `InteractionData`, `interactionFromWireRequest`, `InteractionOutcome`, `interactionPartKey`, `InteractionPersistedPart`, `InteractionPlanCard`, `InteractionPlanCardProps`, `InteractionQuestionCard`, `InteractionQuestionCardProps`, `InteractionRequest`, `InteractionRequestWire`, `interactionStatusLabels`, `interactionSubmissionSignature`, `InteractionSubmitResult`, `interactionTerminalNotes`, `interactionToPersistedPart`, `isAcceptedFileType`, `isChatAttachmentPart`, `isLateAnswerableStatus`, `isRecordGridCellApplicable`, `isRenderableInteractionKind`, `isSafeInteractionFieldKey`, `isTerminalInteractionStatus`, `isTurnHostControlEvent`, `isTurnIntentEvent`, `isTurnPhaseEvent`, `isTurnStepEvent`, `isUserStopReason`, `KeyValueCard`, `lateAnswerMessage`, `LateAnswerResult`, `lazyRoute`, `LazyRoute`, `LinkLikeComponent`, `LinkLikeProps`, `liveChatMessage`, `LiveHairline`, `loadAttachmentFile`, `loadingProvenanceSources`, `LocalSessionHistoryPanel`, `MaskChip`, `MaskedCode`, `MaskedPiece`, `maskedString`, `maskInline`, `MaskKind`, `MaskLabels`, `MaskResult`, `maskSecrets`, `mediaTypeForMentionPath`, `MENTION_PILL_CLASS`, `mentionInputToPart`, `MentionItem`, `mentionKindForPath`, `mentionPartsFromMessageParts`, `MentionTextSegment`, `mergeActivityPages`, `mergeReviewQueuePages`, `MessageAttachments`, `MessageAttachmentsProps`, `missingAnswerHint`, `MissionActivityLane`, `MissionActivityLaneProps`, `ModelPicker`, `ModelPickerProps`, `nativeAliases`, `nativeTools`, `nextRevealCount`, `NoticeKind`, `noticeOffersTryAgain`, `noticePart`, `noticePartKey`, `NoticePersistedPart`, `ObjectChip`, `ObjectRef`, `observeCall`, `OOXML_SNIFFED_MIMES`, `OVERLAY_SHADOW`, `parseInteractionAnswers`, `ParseInteractionAnswersResult`, `parseInteractionCancel`, `parseInteractionRequest`, `ParseInteractionResult`, `parseJson`, `parseRecordGridInput`, `parseReviewQueueItem`, `parseSkill`, `pendingApprovalOf`, `persistedPartToInteraction`, `pickDictationMimeType`, `PickerTrigger`, `PickerTriggerProps`, `PickerVariant`, `Pill`, `PillTone`, `plural`, `POPOVER_SURFACE_ATTR`, `PopoverSurface`, `PopoverSurfaceProps`, `preloadWhenIdle`, `pretty`, `prettyShell`, `ProducerErrorEvent`, `ProducerNoticeEvent`, `ProducerPassthroughEvent`, `ProducerPassthroughEventType`, `ProducerReasoningEvent`, `ProducerTextEvent`, `ProducerToolCallEvent`, `ProducerToolResultEvent`, `ProducerUsageEvent`, `ProducerWireEvent`, `projectRecordGridRows`, `ProposalApprovalHandlers`, `PROVENANCE_BASES`, `ProvenanceBasis`, `provenanceBasisMeta`, `ProvenanceBasisMeta`, `ProvenanceConfidencePolicy`, `ProvenanceGap`, `ProvenanceGapKind`, `provenanceGaps`, `ProvenanceLegend`, `ProvenanceLegendProps`, `provenanceNextMove`, `ProvenanceRecord`, `ProvenanceSource`, `ProvenanceSourceStatus`, `ProvenanceStamp`, `ProvenanceStampProps`, `ProvenanceStanding`, `provenanceStandingMeta`, `ProvenanceStandingMeta`, `provenanceTriggerLabel`, `ProvenanceValue`, `ProvenanceValueProps`, `ProviderLogo`, `ProviderLogoProps`, `pruneRecordGridOverlay`, `QualityCheckList`, `QualityCheckListProps`, `questionInteractionContentSignature`, `QuestionOptionList`, `QuestionOptionListProps`, `rankAgentMentions`, `rankFileMentions`, `RawDetails`, `readLines`, `readRecordGridCell`, `ReasoningRow`, `ReasoningRowProps`, `reconcileEffortLevels`, `RecordGrid`, `RecordGridBooleanColumn`, `RecordGridCellChange`, `RecordGridCellDiff`, `RecordGridCellOutcome`, `RecordGridCellSource`, `RecordGridColumn`, `RecordGridColumnBase`, `RecordGridCreateOutcome`, `RecordGridCurrencyColumn`, `RecordGridDateColumn`, `RecordGridDependency`, `recordGridEditorText`, `recordGridFail`, `RecordGridNumberColumn`, `recordGridOk`, `RecordGridOverlay`, `RecordGridProposal`, `RecordGridProps`, `RecordGridRow`, `RecordGridRowDiff`, `RecordGridRowDiffKind`, `recordGridRowLabel`, `RecordGridRowOutcome`, `RecordGridSelectColumn`, `RecordGridSelectOption`, `RecordGridSourceBasis`, `RecordGridTextColumn`, `RecordGridValue`, `RecordGridWriteOutcome`, `RefusalQuote`, `refusalText`, `renamePastedImages`, `requestWorkspacePrewarm`, `ResizeHandle`, `ResizeHandleProps`, `resolveChatInteraction`, `ResolvedCall`, `ResolvedTurn`, `resolveProvenanceStanding`, `resolveToolPresentation`, `ResourceFileLimits`, `responseErrorMessage`, `restoreChatInteractions`, `RestoreChatInteractionsOptions`, `ResultItem`, `ResultList`, `ReviewFeedbackDraft`, `ReviewFeedbackForm`, `ReviewFeedbackFormHandle`, `ReviewFeedbackFormProps`, `ReviewInbox`, `ReviewInboxFeedback`, `ReviewInboxItem`, `ReviewInboxProps`, `ReviewQueueItem`, `ReviewQueuePage`, `ReviewQueuePanel`, `ReviewQueuePanelProps`, `ReviewQueueState`, `ReviewVerdict`, `rollUpProvenanceStanding`, `RouteChunkBoundary`, `RouteChunkBoundaryProps`, `RouteLoading`, `RunDrillIn`, `RunDrillInProps`, `safeHref`, `sameRecordGridValue`, `SandboxTerminalConnection`, `SandboxTerminalConnectionResponse`, `ScoreBars`, `ScoreDimension`, `searchSources`, `SeatPaywall`, `SeatPaywallProps`, `segmentMentionContent`, `segmentsFromParts`, `SegmentsFromPartsOptions`, `Sentence`, `SessionActionLabels`, `SessionActions`, `SessionActionsOptions`, `SessionBulkAction`, `SessionHistoryPanel`, `SessionHistoryPanelProps`, `SessionHistoryState`, `SessionPageQuery`, `settleInteractionSubmit`, `settleReasoningSegment`, `settleTurnResponse`, `ShellHttpCall`, `shellHttpCalls`, `shellWords`, `shortId`, `SkillCard`, `skillRenderer`, `SlashCommand`, `SmoothRevealOptions`, `sourceLabel`, `SourceList`, `Sparkline`, `SparklineDirection`, `sparklineGeometry`, `SparklineGeometry`, `SparklineGeometryOptions`, `sparklineLabel`, `SparklineLabelOptions`, `SparklinePoint`, `sparklinePointsAttribute`, `SparklineProps`, `sparklineReadings`, `splitShellOutput`, `stampInteractionAnswers`, `standingFromConfidence`, `staysInView`, `str`, `StreamChatOptions`, `streamChatTurn`, `SubagentCard`, `SubmitInteractionAnswer`, `sumRecordGridColumn`, `tabTerminalConnectionId`, `TeamChips`, `TerminalCard`, `terminalizePendingChatInteractions`, `ThinkingRow`, `toolCallFromPart`, `toolCallsFromParts`, `ToolContext`, `ToolDetailPresentation`, `ToolDetailRenderers`, `toolGlyphs`, `toolOutput`, `ToolRegistry`, `ToolRegistryOptions`, `ToolRenderer`, `ToolRoute`, `ToolRunRecord`, `ToolRunStep`, `ToolSummary`, `trackChatReasoning`, `TrackedChatStreamCallbacks`, `triggerAttachmentDownload`, `TURN_HOST_CONTROL_EVENT`, `TURN_HOST_CONTROL_FIRST`, `TURN_HOST_CONTROL_HEADER`, `TURN_INTENT_EVENT`, `TURN_PHASE_EVENT`, `TURN_PROGRESS_FIRST`, `TURN_PROGRESS_HEADER`, `TURN_RESPONSE_EVENT`, `TURN_ROUTE_PHASE_MESSAGES`, `TURN_STEP_EVENT`, `TURN_STREAM_LOST_CODE`, `TurnFile`, `TurnHostControlEvent`, `TurnHostControlTarget`, `TurnIntentData`, `TurnIntentEvent`, `TurnPhaseData`, `TurnPhaseEvent`, `TurnProgress`, `TurnProgressProps`, `TurnResponseData`, `TurnRoutePhase`, `TurnStepData`, `TurnStepEvent`, `TurnTraceButton`, `TurnTraceButtonProps`, `TurnTraceDrawer`, `TurnTraceDrawerProps`, `turnTraceFlow`, `TurnTraceFlow`, `turnTraceSummary`, `turnTraceUrlForMessage`, `unquote`, `upsertChatInteraction`, `useChatInteractions`, `UseChatInteractionsOptions`, `UseChatInteractionsResult`, `useChatScroll`, `useComposerAttachments`, `UseComposerAttachmentsOptions`, `UseComposerAttachmentsResult`, `useDictation`, `UseDictationOptions`, `useDurablePlanFlow`, `UseDurablePlanFlowOptions`, `UseDurablePlanFlowResult`, `useFileMentions`, `UseFileMentionsOptions`, `UseFileMentionsResult`, `useInfiniteScroll`, `UseInfiniteScrollOptions`, `useModels`, `UseModelsOptions`, `UseModelsResult`, `usePending`, `usePlanModeSelection`, `UsePlanModeSelectionOptions`, `usePopover`, `useSandboxTerminalConnection`, `UseSandboxTerminalConnectionOptions`, `UseSandboxTerminalConnectionResult`, `useSessionActions`, `useSessionHistory`, `UseSessionHistoryOptions`, `useSmoothText`, `useThinkingSeconds`, `useWorkspacePrewarm`, `useWorkspacePrewarmHandle`, `UseWorkspacePrewarmOptions`, `validateRecordGridCell`, `validateRecordGridRow`, `VoiceNoteButton`, `VoiceNoteButtonProps`, `weakerProvenanceStanding`, `withoutRecordGridCreated`, `withoutRecordGridRemoved`, `withoutRecordGridUpdate`, `withRecordGridCreated`, `withRecordGridRemoved`, `withRecordGridServerRow`, `withRecordGridUpdate`, `WorkProductCard`, `WorkProductCardProps`, `workProductPartsFromMessageParts`, `workProductStatusLabel`, `WorkProductStatusPill`, `workProductStatusTone`, `WorkspaceInitial`, `WorkspacePrewarmContext`, `WorkspacePrewarmHandle`, `WorkspacePrewarmRequestOptions`, `WorkspaceSwitcher`, `WorkspaceSwitcherItem`, `WorkspaceSwitcherProps`, `WorkSummary`
 
@@ -1542,7 +1577,7 @@ Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-app
 
 Source: `src/web-react/agent-profile-editor.tsx` · 8 exports
 
-Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 `AGENT_PROFILE_EDITOR_SECTIONS`, `AgentProfileEditor`, `AgentProfileEditorConfig`, `AgentProfileEditorModelCatalog`, `AgentProfileEditorProps`, `AgentProfileEditorSaveState`, `AgentProfileEditorSection`, `AgentProfileResourceKind`
 
@@ -1560,7 +1595,7 @@ Source: `src/web-react/async/index.ts` · 42 exports
 
 Source: `src/web-react/choice-picker.tsx` · 3 exports
 
-Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 `ChoiceOption`, `ChoicePicker`, `ChoicePickerProps`
 
@@ -1570,7 +1605,7 @@ Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-app
 
 Source: `src/web-react/confirm-dialog.tsx` · 6 exports
 
-Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 `Confirm`, `ConfirmDialog`, `ConfirmDialogProps`, `ConfirmOptions`, `ConfirmProvider`, `useConfirm`
 
@@ -1580,7 +1615,7 @@ Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-app
 
 Source: `src/web-react/document.tsx` · 7 exports
 
-Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 `AppDocument`, `appDocumentLinks`, `AppDocumentProps`, `describeRouteError`, `installFetchResponseObserver`, `svgFaviconHref`, `ThemeClassSync`
 
@@ -1590,7 +1625,7 @@ Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-app
 
 Source: `src/web-react/lazy-load-boundary.tsx` · 8 exports
 
-Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 `hasUnsentText`, `LazyLoadBoundary`, `lazyRoute`, `LazyRoute`, `preloadWhenIdle`, `RouteChunkBoundary`, `RouteChunkBoundaryProps`, `RouteLoading`
 
@@ -1600,7 +1635,7 @@ Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-app
 
 Source: `src/web-react/popover-surface.tsx` · 5 exports
 
-Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 `POPOVER_SURFACE_ATTR`, `PopoverSurface`, `PopoverSurfaceProps`, `useBrowserLayoutEffect`, `usePopover`
 
@@ -1610,7 +1645,7 @@ Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-app
 
 Source: `src/web-react/terminal.ts` · 8 exports
 
-Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
+Depends on: `brand`, `catalog`, `chat-routes`, `chat-store`, `harness`, `hub-approvals`, `hub-approvals-react`, `interactions`, `missions`, `plans`, `platform`, `profile-editor`, `redact`, `runtime`, `session-shell`, `theme`, `trace`, `turn-trace`, `voice`, `web`, `work-product`
 
 `SandboxTerminalConnection`, `SandboxTerminalConnectionResponse`, `SandboxTerminalPanel`, `SandboxTerminalPanelProps`, `tabTerminalConnectionId`, `useSandboxTerminalConnection`, `UseSandboxTerminalConnectionOptions`, `UseSandboxTerminalConnectionResult`
 
@@ -1676,7 +1711,7 @@ Depends on: `crypto`, `object-store`, `teams`, `tools`, `web-react`
 
 Source: `src/workspace-export/index.ts` · 44 exports
 
-Depends on: `object-store`
+Depends on: `object-store`, `redact`
 
 `ArchivableBox`, `createExportEngine`, `createMemoryExportStorage`, `createR2ExportStorage`, `createSecretScanner`, `createWorkspaceExport`, `D1ExportDatabase`, `D1TableCoverage`, `d1WorkspaceTables`, `D1WorkspaceTablesOptions`, `DEFAULT_SANDBOX_EXCLUDE`, `ExportArchiveSource`, `ExportDataClass`, `ExportEngine`, `ExportEngineOptions`, `ExportFile`, `ExportFilesSource`, `ExportJob`, `ExportJsonSource`, `ExportPlan`, `ExportPrincipal`, `ExportProgress`, `ExportRetryLater`, `ExportRow`, `ExportRowsSource`, `ExportSource`, `ExportStatus`, `ExportStorage`, `ExportUnit`, `isCredentialFile`, `isSecretName`, `kvFiles`, `KVFilesNamespace`, `MANIFEST_SCHEMA`, `R2ExportBucket`, `r2Files`, `R2FilesBucket`, `REDACTED`, `sandboxArchive`, `sandboxFiles`, `SecretScanner`, `StoredEntry`, `UnitStatus`, `WorkspaceExportOptions`
 
@@ -1686,7 +1721,7 @@ Depends on: `object-store`
 
 Source: `src/workspace-export/react.tsx` · 5 exports
 
-Depends on: `object-store`
+Depends on: `object-store`, `redact`
 
 `useWorkspaceExport`, `UseWorkspaceExportOptions`, `WorkspaceExportPanel`, `WorkspaceExportPanelProps`, `WorkspaceExportState`
 

@@ -18100,7 +18100,10 @@
     {
       "id": "./redact",
       "source": "src/redact/index.ts",
-      "dependsOn": [],
+      "dependsOn": [
+        "web-react",
+        "workspace-export"
+      ],
       "error": null,
       "exports": [
         {
@@ -30973,6 +30976,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35034,6 +35038,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35371,6 +35376,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35418,6 +35424,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35483,6 +35490,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35554,6 +35562,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35631,6 +35640,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35690,6 +35700,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -36757,7 +36768,8 @@
       "id": "./workspace-export",
       "source": "src/workspace-export/index.ts",
       "dependsOn": [
-        "object-store"
+        "object-store",
+        "redact"
       ],
       "error": null,
       "exports": [
@@ -36987,7 +36999,7 @@
           "name": "REDACTED",
           "kind": "const",
           "signature": "\"[redacted]\"",
-          "doc": "Keeps credentials out of workspace exports."
+          "doc": null
         },
         {
           "name": "sandboxArchive",
@@ -37031,7 +37043,8 @@
       "id": "./workspace-export/react",
       "source": "src/workspace-export/react.tsx",
       "dependsOn": [
-        "object-store"
+        "object-store",
+        "redact"
       ],
       "error": null,
       "exports": [
