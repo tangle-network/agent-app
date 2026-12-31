@@ -37,9 +37,10 @@ export function createInMemoryTaskStore(): TaskStore {
     async history(id) {
       return structuredClone(events.get(id) ?? [])
     },
-    async list(filter) {
-      return structuredClone([...tasks.values()].filter((task) => matches(task, filter))
-        .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)).slice(0, filter.limit ?? 100))
+    async list({ before, ...filter }) {
+      const order = (a: Pick<TaskRecord, 'updatedAt' | 'id'>, b: Pick<TaskRecord, 'updatedAt' | 'id'>) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)
+      return structuredClone([...tasks.values()].filter((task) => matches(task, filter) && (!before || order(before, task) < 0))
+        .sort(order).slice(0, filter.limit ?? 100))
     },
     async due({ now, limit, kinds, workspaceId, taskId }) {
       return structuredClone([...tasks.values()]

@@ -23,7 +23,7 @@ navigable and is the seam a future package split would cut along.
   L2  Data / domain       design-canvas · sequences · intakes · teams      (drizzle peer)
         │  depends on ▼
   L1  Core mechanism      tools · runtime · sandbox · eval · trace · platform · config
-      (substrate peers)    knowledge-loop · profile · run · preset-cloudflare · missions·*
+      (substrate peers)    knowledge-loop · reach · profile · run · preset-cloudflare · missions·*
         │  depends on ▼
   L0  Foundation          crypto · web · stream · redact · harness · missions · tasks · store
       (zero peers)         prompt · model-resolution · policy-filters · tangle · delegation · skills · knowledge
@@ -65,7 +65,7 @@ agent→app side channel; `defineAppTool` registers product tools here)* ·
 `runtime` → tools *(bounded tool loop + model adapter)* · `eval` → tools
 *(bridge + re-exports agent-eval)* · `sandbox` → crypto/harness/runtime/tools
 *(per-turn streaming)* · `trace` → missions *(flow observability)* · `config` →
-knowledge/runtime · `knowledge-loop` → config · `profile` → skills · `run` →
+knowledge/runtime · `reach` → crypto/email/object-store/theme/tools, plus the import-free `chat-routes/binary-sniff` and `web/mime` leaves *(asking a person outside the app and getting the answer back)* · `knowledge-loop` → config · `profile` → skills · `run` →
 harness · `platform` → billing/runtime/web, plus the import-free `sandbox/warm-cache` leaf · `app-oauth` *(optional Better Auth OAuth provider and MCP resource verifier; host owns identity, tables, consent, and live grants)* · `hosted-agent` *(a person's text or call answered from their own isolated box; peer `sandbox`)* · `hosted-agent/application` *(native application callback and workspace attachment; Sandbox 0.58.1 or later)* · `agent-enrollment` *(authenticated durable target for one private agent's SDK session; verified with Sandbox 0.58.4 and 0.59.0)* · `preset-cloudflare` →
 billing/crypto/knowledge/tools/web · `turn-stream` → stream/chat-routes
 *(shared DO-backed turn replay/broadcast/lock; structural Cloudflare, server-only)*.
@@ -83,6 +83,7 @@ harness/missions/runtime/trace *(chat shell + observability; `react`)* ·
 `sequences-react` → sequences *(`react`; lazy `@huggingface/transformers` for
 transcription)* · `studio-react` → studio *(`react`, `lucide-react`,
 `react-router`)* · `teams-react` ·
+`reach-react` → web-react *(the card a member approves a request with; it renders what `reach.current()` returned and never fetches)* ·
 `chatgpt-react` *(ChatGPT setup over public kit metadata and host-owned connection state; enrollment identity is type-only)* ·
 `hosted-agent/react` *(line setup, members, and billing over authenticated host callbacks)* ·
 `openui-react` → openui *(`react` only — the renderer stays the product's own
@@ -102,7 +103,8 @@ consumer of L0/L1 installs none of them): `konva`/`react-konva` → only
 | A new structured agent→app tool (proposal/citation/custom) | `tools` — `defineAppTool` + a dispatch case |
 | A bounded turn tool-loop or model/stream adapter | `runtime` |
 | Durable multi-step work (gates, budgets, schedules) | `missions` |
-| An outcome that waits on people for days and must be verified (follow-ups, replies, sign-off) | `tasks` |
+| An outcome that waits on people for days and must be verified (follow-ups, replies, sign-off) | `tasks`: `defineTaskKind`, `createD1TaskStore`, and `createTaskRoutes` for its HTTP side. The work list, approvals, sign-off and history are `tasks-react`. A running example: `create-agent-app --work` |
+| Asking someone outside the app for files or answers (private link, email, text, WhatsApp, iMessage, call) and filing what comes back | `reach` — `createReach` over a D1 store, one small sender per channel, `createReachPage` for the no-account page, `createReachTool` so an agent can draft. A task that has to wait for the answer is woken from `onAnswer`. See [docs/reach.md](./docs/reach.md) |
 | Per-turn sandbox streaming / question detection | `sandbox` — `streamSandboxPrompt` and `driveSandboxTurn` accept one server-resolved `profile`; both share profile selection, validation, limits, and fingerprinting |
 | A value computed once and read by every isolate in a data center until it expires (a connected-tool catalog, a billing verdict) | `sandbox` — `createWarmCache(namespace, { isolate?, env? })`: isolate `Map`, then the Workers cache; `forget` drops both. `isolate: false` when a refusal must end it in every isolate of the data center at once (the Workers cache is per data center) |
 | Preventing two requests from provisioning the same workspace box | `sandbox` — `runForegroundSandboxSingleFlight` over an inspectable claim store |

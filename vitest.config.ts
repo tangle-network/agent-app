@@ -12,7 +12,7 @@ const timingProofs = [
   'tests/computer-step-durability.integration.test.ts',
   'tests/chat-routes/router-reasoning-release.test.ts',
 ]
-const excluded = ['**/node_modules/**', '**/dist/**', 'create-agent-app/template/**', 'create-agent-app/template-chat/**']
+const excluded = ['**/node_modules/**', '**/dist/**', 'create-agent-app/template/**', 'create-agent-app/template-chat/**', 'create-agent-app/template-work/**']
 
 export default defineConfig({
   test: {

@@ -1,0 +1,10 @@
+
+# Files people add (src/work/files.ts). Create it with
+# `wrangler r2 bucket create __PACKAGE_NAME__-files`; local development needs nothing.
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "__PACKAGE_NAME__-files"
+
+# Retries, reminders and deadlines of the work (productSchedule in src/product.ts).
+[triggers]
+crons = ["* * * * *"]

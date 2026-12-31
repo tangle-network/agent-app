@@ -39,6 +39,7 @@ export default {
     '.worktrees/**',
     'create-agent-app/template/**',
     'create-agent-app/template-chat/**',
+    'create-agent-app/template-work/**',
     'playground/**',
   ],
   // Journeys and real TLS checks use these host tools rather than npm dependencies.

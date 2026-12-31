@@ -23,6 +23,7 @@ const { packageManager, devDependencies } = shellManifest
 const PNPM_VERSION = packageManager.replace(/^pnpm@/, '')
 const createAgentAppDir = join(repo, 'create-agent-app')
 const workspaceProof = fileURLToPath(new URL('../../create-agent-app/proof/workspace-browser.mjs', import.meta.url))
+const workProof = fileURLToPath(new URL('../../create-agent-app/proof/work-browser.mjs', import.meta.url))
 const require = createRequire(import.meta.url)
 const semver = require('semver')
 const npmPackagePath = require.resolve('npm/package.json')
@@ -34,6 +35,10 @@ const dependencyCohort = process.env.AGENT_APP_TEST_COHORT
 const AGENT_EVAL = '@tangle-network/agent-eval'
 // `--bare` proves only the bare consumers and skips the generated projects.
 const bareOnly = process.argv.includes('--bare')
+// `--only=work` proves one generated project while working on it.
+const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice('--only='.length)
+const variants = ['headless', 'chat', 'work'].filter((variant) => !only || variant === only)
+if (!variants.length) throw new Error(`No generated project is called ${only}`)
 
 function commandLabel(command, args) {
   return [command, ...args].map((value) => JSON.stringify(value)).join(' ')
@@ -387,7 +392,7 @@ function installAndRunScaffolder({
 
   const cliArgs = [project, '--name', `generated-${variant}`]
   // Exercise the public no-flag workspace default; headless is explicit.
-  if (variant === 'headless') cliArgs.push('--headless')
+  if (variant !== 'chat') cliArgs.push(`--${variant}`)
   run(installedCli, cliArgs, { cwd: runner, env, timeout: PACK_TIMEOUT_MS })
 
   if (variant === 'chat') {
@@ -437,7 +442,7 @@ function installAndRunScaffolder({
   run('pnpm', ['install', '--strict-peer-dependencies', '--store-dir', storeDir], { cwd: project, env })
   assertGeneratedPeerFloors(project, env)
   run('pnpm', ['typecheck'], { cwd: project, env })
-  if (variant === 'chat') {
+  if (variant !== 'headless') {
     run('pnpm', ['build'], { cwd: project, env })
     // A colour token nothing defines makes a surface invisible without failing the build.
     run('pnpm', ['exec', 'agent-app-theme-check', '--src', 'src', '--src', 'web'], { cwd: project, env })
@@ -449,7 +454,7 @@ function installAndRunScaffolder({
     { cwd: project, env },
   )
   assertGeneratedWorkerDefaults(project, env)
-  if (variant === 'chat') {
+  if (variant !== 'headless') {
     assertGeneratedAppDefaults(project, env)
     const html = readFileSync(join(project, 'dist/client/index.html'), 'utf8')
     if (html.includes('/main.tsx') || !/assets\/[^"']+\.js/.test(html) || !/assets\/[^"']+\.css/.test(html)) {
@@ -472,7 +477,7 @@ function installAndRunScaffolder({
     // project/home scratch is removed, including when the Worker dies mid-flow.
     const evidence = browserEvidenceDir()
     process.stdout.write(`Generated workspace evidence retained at ${evidence}\n`)
-    run(process.execPath, [workspaceProof, project, evidence], { env: browserEnv })
+    run(process.execPath, [variant === 'work' ? workProof : workspaceProof, project, evidence], { env: browserEnv })
   }
   assertEqual(
     readFileSync(workspacePath, 'utf8'),
@@ -595,6 +600,14 @@ function main(scratch) {
     'template-chat/web/env.d.ts',
     'template-chat/vite.config.mjs',
     'template-chat/tailwind.config.mjs',
+    'template-chat/src/product.ts',
+    'template-chat/web/pages.tsx',
+    'template-work/_append.wrangler.toml',
+    'template-work/migrations/0009_work.sql',
+    'template-work/src/product.ts',
+    'template-work/src/work/bill.ts',
+    'template-work/tests/work.e2e.test.ts',
+    'template-work/web/pages.tsx',
   ])
   if (createFiles.has('template-chat/public/index.html')) throw new Error('Scaffolder still ships the replaced diagnostic page')
   if ((createFiles.get('index.mjs').mode & 0o111) === 0) {
@@ -609,10 +622,10 @@ function main(scratch) {
   )
   process.stdout.write(`${JSON.stringify({ agentAppIntegrity: agentAppPack.integrity, scaffolderIntegrity: createAgentAppPack.integrity })}\n`)
 
-  proveBareConsumers({ env, packedAgentApp, scratch })
+  if (!only) proveBareConsumers({ env, packedAgentApp, scratch })
   if (bareOnly) return
 
-  for (const variant of ['headless', 'chat']) {
+  for (const variant of variants) {
     installAndRunScaffolder({
       env,
       packedAgentApp,

@@ -245,6 +245,38 @@ describe.each(stores)('tasks on the %s store', (_, makeStore) => {
     expect((await h.read(id)).state).toBe('waiting')
   })
 
+  it('asks again when the approved content can no longer go, instead of trying the same approval for ever', async () => {
+    let text = 'Meet on Monday'
+    const run = vi.fn(async ({ payload }: TaskActionContext): Promise<void> => {
+      if (payload !== text) throw new TaskActionNotStarted('The day changed.', { retry: false })
+    })
+    const h = app(makeStore(), { actions: { send_request: { prepare: async () => text, run } } })
+    const { id } = await h.create()
+    await h.pass(0)
+    text = 'Meet on Tuesday'
+    await h.approveOnly(id); await h.pass(0); await h.pass(DAY)
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(await h.read(id)).toMatchObject({ runs: [], attention: { reason: 'Email the discrepancy failed: The day changed.' } })
+    value(await h.tasks.resume(id, { actor: gc })); await h.pass(0)
+    expect((await h.read(id)).runs).toMatchObject([{ status: 'awaiting_approval', payload: 'Meet on Tuesday' }])
+    await h.approveOnly(id); await h.pass(0)
+    expect((await h.read(id)).state).toBe('waiting')
+  })
+
+  it('refuses an answer about an attempt that was already answered and made again', async () => {
+    const run = vi.fn(async (_: TaskActionContext): Promise<void> => { throw new Error('socket closed') })
+    const h = app(makeStore(), { actions: { send_request: { prepare: async () => 'hello', run } } })
+    const { id } = await h.create()
+    await h.pass(0); await h.approveOnly(id); await h.pass(0)
+    const [shown] = (await h.read(id)).runs
+    const answer = () => h.tasks.resolve(id, shown!.id, { happened: false, attemptId: shown!.leaseId!, actor: gc })
+    value(await answer()); await h.pass(0)
+    expect(run).toHaveBeenCalledTimes(2)
+    expect(await answer()).toMatchObject({ code: 'stale_payload' })
+    await h.pass(DAY)
+    expect(run).toHaveBeenCalledTimes(2)
+  })
+
   it('separates a send that failed before starting from one that may have gone out', async () => {
     const run = vi.fn(async (_: TaskActionContext): Promise<void> => {})
     const h = app(makeStore(), { actions: { send_request: { prepare: async () => 'hello', run } } })
@@ -374,6 +406,22 @@ describe.each(stores)('tasks on the %s store', (_, makeStore) => {
     expect(await h.tasks.cancel(id, { reason: 'again', actor: gc })).toMatchObject({ code: 'terminal' })
     expect(await h.tasks.list({ workspaceId: 'ws', open: true })).toEqual([])
     expect(await h.tasks.list({ workspaceId: 'ws', open: false, kind: 'drawing-discrepancy' })).toHaveLength(1)
+  })
+
+  it('reads a long list page by page, each task once, also when several moved at the same moment', async () => {
+    const h = app(makeStore())
+    for (const id of ['b', 'd', 'a']) await h.create({ id })
+    await h.pass(1)
+    for (const id of ['e', 'c']) await h.create({ id })
+    const pages: string[][] = []
+    for (let before: { updatedAt: number; id: string } | undefined; pages.length < 5;) {
+      const page = await h.tasks.list({ workspaceId: 'ws', limit: 2, ...(before ? { before } : {}) })
+      if (!page.length) break
+      pages.push(page.map(({ id }) => id))
+      before = page.at(-1)
+    }
+    expect(pages.flat()).toEqual((await h.tasks.list({ workspaceId: 'ws' })).map(({ id }) => id))
+    expect(pages.map((page) => page.length)).toEqual([2, 2, 1])
   })
 
   it('reaches one workspace\'s due work behind a longer queue from others, and touches nothing else', async () => {

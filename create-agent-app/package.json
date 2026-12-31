@@ -1,6 +1,6 @@
 {
   "name": "@tangle-network/create-agent-app",
-  "version": "4.0.257",
+  "version": "4.0.265",
   "description": "Create a tested Tangle agent application with either a tool loop or a complete chat interface.",
   "keywords": [
     "tangle",
@@ -24,7 +24,8 @@
     "index.mjs",
     "template-common",
     "template",
-    "template-chat"
+    "template-chat",
+    "template-work"
   ],
   "publishConfig": {
     "access": "public"

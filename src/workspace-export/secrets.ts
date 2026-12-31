@@ -13,31 +13,15 @@
  * Everything here fails toward redaction: a false positive costs the owner one
  * masked value; a false negative would publish a credential.
  */
+import { KEY_FORMATS } from '../redact/key-formats'
 
 export const REDACTED = '[redacted]'
 const MASK_BYTE = 0x2a
 
-const CREDENTIAL_PATTERNS: readonly string[] = [
-  String.raw`sk-ant-[A-Za-z0-9_-]{16,}`,
-  String.raw`sk-(?:proj-|tan-|or-v1-|svcacct-)?[A-Za-z0-9_-]{20,}`,
-  String.raw`(?:sk|rk)_(?:live|test|sb)_[A-Za-z0-9_]{12,}`,
-  String.raw`whsec_[A-Za-z0-9+/=]{16,}`,
-  String.raw`gh[pousr]_[A-Za-z0-9]{30,}`,
-  String.raw`github_pat_[A-Za-z0-9_]{40,}`,
-  String.raw`xox[abposr]-[A-Za-z0-9-]{10,}`,
-  String.raw`AKIA[0-9A-Z]{16}`,
-  String.raw`AIza[0-9A-Za-z_-]{35}`,
-  String.raw`ya29\.[0-9A-Za-z_-]{20,}`,
-  String.raw`glpat-[A-Za-z0-9_-]{20,}`,
-  String.raw`npm_[A-Za-z0-9]{36}`,
-  String.raw`hf_[A-Za-z0-9]{30,}`,
-  String.raw`r8_[A-Za-z0-9]{30,}`,
-  String.raw`gsk_[A-Za-z0-9]{40,}`,
-  String.raw`xai-[A-Za-z0-9]{40,}`,
-  String.raw`lak_[A-Za-z0-9_-]{16,}`,
-  String.raw`eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`,
-  String.raw`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[A-Za-z0-9+/=\r\n\t ]*(?:-----END [A-Z0-9 ]*PRIVATE KEY-----)?`,
-]
+/** A database file can store one text column right after another, so here a key may also follow a letter. A token's
+ * first part either has a longest length or holds no second start, which keeps the time in step with the size of the file.
+ * The second form is for a header with a certificate chain. */
+const GLUED_KEY = String.raw`sk-[A-Za-z0-9_-]{20,}|[rs]k_(?:live|test|sb)_[A-Za-z0-9_]{12,}|eyJ[A-Za-z0-9_-]{10,1024}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|eyJ(?:(?!eyJ)[A-Za-z0-9_-]){10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}`
 
 /** Names whose value is a credential, after camelCase is folded to snake_case. */
 const SECRET_NAME =
@@ -82,7 +66,7 @@ export function createSecretScanner(options: { knownSecrets?: readonly string[] 
     .filter((s) => typeof s === 'string' && s.length >= 8)
     .sort((a, b) => b.length - a.length)
     .map(escapeRegExp)
-  const source = [...known, ...CREDENTIAL_PATTERNS].join('|')
+  const source = [...known, KEY_FORMATS, GLUED_KEY].join('|')
   const pattern = () => new RegExp(source, 'g')
 
   function maskText(text: string): { text: string; count: number } {

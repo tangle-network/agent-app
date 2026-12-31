@@ -2,10 +2,11 @@
  * Secret masking for every raw view of a tool call. Runs on the text before anything renders, so a bearer
  * header, a provider key or a secret-named JSON field never reaches the DOM, a copy button or a title attribute.
  *
- * The rules are the shapes `createSecretScanner` (`/workspace-export`) recognizes, plus an `Authorization: Bearer`
+ * The rules are the key formats every other mask here uses (`redact/key-formats.ts`), plus an `Authorization: Bearer`
  * header and the `dd1.` / `dd2.` token shape a product may issue its agent. Long hex ids are shortened for reading,
  * never hidden: they are references, not secrets.
  */
+import { KEY_FORMATS } from '../../redact/key-formats'
 
 /** What a masked span was. A product relabels them (Disco calls its bearer a "director token"). */
 export type MaskKind = 'bearer' | 'token' | 'key' | 'secret'
@@ -43,12 +44,14 @@ const RULES: Rule[] = [
   { re: /(Authorization:\s*Bearer\s+)([^\s"'\\]+)/gi, mask: 'bearer', keep: 1 },
   { re: /(\bBearer\s+)((?:dd[12]\.|sk-|ghp_|gho_|xox[bp]-|eyJ)[^\s"'\\]{8,})/g, mask: 'bearer', keep: 1 },
   { re: /\bdd[12]\.[A-Za-z0-9_\-.]{12,}/g, mask: 'token' },
-  { re: /\b(?:sk-(?:ant-|proj-)?|ghp_|gho_|xox[bp]-)[A-Za-z0-9_-]{16,}/g, mask: 'key' },
   {
     re: /("(?:[a-z_]*_)?(?:token|secret|password|api_?key|authorization|access_?key|private_?key)"\s*:\s*")((?:[^"\\\u0000-\u0003]|\\.)+)(")/gi,
     mask: 'secret', keep: 1, tail: 3,
   },
   { re: /\b((?:[A-Z][A-Z0-9_]*_)?(?:TOKEN|SECRET|PASSWORD|API_KEY)=)([^\s$"'\u0000-\u0003][^\s"'\u0000-\u0003]{7,})/g, mask: 'secret', keep: 1 },
+  // Last: a key inside a named field's value must not stop that rule from hiding the whole value.
+  // The view also hides shorter "sk-" values. An export leaves those alone: notebooks use such names for styles.
+  { re: new RegExp(String.raw`${KEY_FORMATS}|\bsk-[A-Za-z0-9_-]{16,}`, 'g'), mask: 'key' },
 ]
 
 const START = '\u0000'

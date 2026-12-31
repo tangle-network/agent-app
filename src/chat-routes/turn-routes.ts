@@ -3,12 +3,12 @@
  * Phase 1). One factory composing the pieces every product re-wired by hand:
  *
  *   body parse/validate      → `/web` `parseJsonObjectBody` + `./wire`
- *   turn identity            → `/stream` `resolveChatTurn` + agent-runtime `/durable`
+ *   turn identity            → `/stream` `resolveChatTurn` + agent-runtime `/chat-turn`
  *                              `deriveExecutionId`
  *   producer                 → function after admission, or declared Router
  *                              and Sandbox backends. Router model calls overlap
  *                              admission by default; tools wait for commit.
- *   turn engine              → agent-runtime `/durable` `handleChatTurn` (verbatim)
+ *   turn engine              → agent-runtime `/chat-turn` `handleChatTurn` (verbatim)
  *   durability               → `/stream` turn-buffer tap, wired BY DEFAULT
  *                              (tee + drain keeps the turn running after a
  *                              client drop; replay serves the buffered tail);
