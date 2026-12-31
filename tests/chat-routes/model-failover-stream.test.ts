@@ -1055,6 +1055,65 @@ describe('createChatTurnRoutes — failover attribution through the full route a
   })
 })
 
+// The stream stops at a failure another model may not have, also when no other model is asked. Until its end was read behind
+// it, such a turn kept its lock and the conversation took no further message.
+describe('createChatTurnRoutes — the lock of a turn whose every model failed', () => {
+  const failure = DEAD_MODEL_SEQUENCE.at(-2)!, ended = DEAD_MODEL_SEQUENCE.at(-1)!
+  const quota = { type: 'error', data: { message: OPENCODE_QUOTA_MESSAGE, code: 'provider_quota_exhausted' } }
+  const gateway = { type: 'error', data: { message: 'opencode execution failed: the provider returned 502 (exit code 1)' } }
+
+  async function turn(models: string[], open: () => AsyncIterable<unknown>) {
+    const { createChatTurnRoutes } = await import('../../src/chat-routes/index')
+    const lock: string[] = [], pending: Promise<unknown>[] = []
+    const routes = createChatTurnRoutes({
+      projectId: 'failover-lock-test',
+      authorize: async () => ({ ok: true, tenantId: 'ws-1', userId: 'u-1', context: undefined }),
+      store: { listMessages: async () => [], appendMessage: async (input: Record<string, unknown>) => ({ id: 'm', ...input }) } as never,
+      turnStore: createMemoryTurnEventStore(),
+      turnLock: {
+        acquire: async () => ({ acquired: true, handle: 'lock' }),
+        release: async () => { lock.push('released') },
+        park: async () => { lock.push('parked'); return true },
+      },
+      produce: () => createSandboxChatProducer({ model: models[0], fallbackModels: models.slice(1), errorNotice: true, openEvents: open, log: () => {} }),
+      log: () => {},
+    })
+    const response = await routes.turn(
+      new Request('http://app.test/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ threadId: 't-1', content: 'q?' }) }),
+      { waitUntil: (p: Promise<unknown>) => void pending.push(p) },
+    )
+    const began = Date.now(), reader = response.body!.getReader(), decoder = new TextDecoder()
+    let text = '', failedAfterMs = -1
+    for (;;) {
+      const next = await reader.read()
+      if (next.done) break
+      text += decoder.decode(next.value, { stream: true })
+      if (failedAfterMs < 0 && text.includes('"type":"error"')) failedAfterMs = Date.now() - began
+    }
+    await Promise.all(pending)
+    return { lock, failedAfterMs }
+  }
+
+  it.each([
+    ['one model, unavailable', ['dead-a'], failure],
+    ['one model, out of quota', ['dead-a'], quota],
+    ['one model behind a 502', ['dead-a'], gateway],
+    ['two models, both unavailable', ['dead-a', 'dead-b'], failure],
+  ])('releases it once the box said the run ended: %s', async (_name, models, error) => {
+    expect((await turn(models, () => feed([error, ended]))).lock).toEqual(['released'])
+  })
+
+  it('parks it when the box never says so, and shows the failure at once', async () => {
+    for (const rest of [[], [{ type: 'done', data: { status: 'failed' } }]]) {
+      expect((await turn(['dead-a'], () => feed([failure, ...rest]))).lock).toEqual(['parked'])
+    }
+    const silent = await turn(['dead-a'], async function* () { yield failure; await new Promise(() => {}) })
+    expect(silent.lock).toEqual(['parked'])
+    expect(silent.failedAfterMs).toBeGreaterThanOrEqual(0)
+    expect(silent.failedAfterMs).toBeLessThan(1_000)
+  })
+})
+
 describe('runDetachedTurn — failover attribution on the autonomous lane', () => {
   it('completes on the fallback and stamps the serving model + trail onto the result and the durable row', async () => {
     const store = createMemoryTurnEventStore()

@@ -60,6 +60,7 @@ import {
   type ModelFailoverAttempt,
 } from '../model-resolution/failover'
 import type { ModelPolicy } from '../policy-filters/index'
+import { isTerminalPromptEvent } from '../sandbox/prompt-events'
 import { asRecord, asString } from '../stream/index'
 
 /** Terminal event types that end an attempt with a failure verdict. */
@@ -350,7 +351,13 @@ export interface ModelFailoverStreamHandle {
   attempts(): ModelFailoverAttempt[]
   /** True when the preferred model did not serve — the attributability signal. */
   usedFallback(): boolean
+  /** After every model failed: whether the box itself said that each of their runs ended. The stream stops at a failure,
+   *  so the end behind it is read here, for 2 s at most. Without it a run may still be going on. */
+  runsEnded(): Promise<boolean>
 }
+
+/** How long the box's own end of a failed run is waited for. It follows the failure at once. */
+const RUN_END_WAIT_MS = 2_000
 
 /** Default ceiling for opening/starting one source through its first event. */
 export const DEFAULT_MODEL_STREAM_OPEN_TIMEOUT_MS = 120_000
@@ -470,6 +477,22 @@ async function closeIterator(iterator: AsyncIterator<unknown>, log?: ModelFailov
   }
 }
 
+/** Read a failed run on to the box's own end of it. False when that does not come in time, or the stream ends without it. */
+async function readRunEnd(iterator: AsyncIterator<unknown>): Promise<boolean> {
+  const deadline = deadlineAfter(RUN_END_WAIT_MS)
+  try {
+    for (;;) {
+      const next = await Promise.race([Promise.resolve(iterator.next()), deadline.promise])
+      if (next === TIMED_OUT || next.done) return false
+      if (isTerminalPromptEvent(next.value)) return true
+    }
+  } catch {
+    return false
+  } finally {
+    deadline.clear()
+  }
+}
+
 /**
  * Wrap `open` in reactive model failover, streaming from the first model in
  * `models` that reaches its commit point.
@@ -511,7 +534,7 @@ export function streamWithModelFailover(
   let serving: string | undefined
   let trail: ModelFailoverAttempt[] = []
   let fellBack = false
-  const attemptState = { index: 0 }
+  const attemptState: AttemptState = { index: 0, ends: [] }
   let finalTimeout: {
     code: ModelAttemptTimeoutCode
     model: string
@@ -633,6 +656,8 @@ export function streamWithModelFailover(
     servingModel: () => serving,
     attempts: () => trail,
     usedFallback: () => fellBack,
+    runsEnded: async () => attemptState.ends.length === attemptState.index && attemptState.index > 0
+      && (await Promise.all(attemptState.ends)).every(Boolean),
   }
 }
 
@@ -674,8 +699,11 @@ function createProgressQueue(): {
   }
 }
 
+/** The attempts opened, and for each that failed in its stream, whether the box said its run ended. */
+interface AttemptState { index: number; ends: Array<Promise<boolean>> }
+
 function createModelAttemptDrainer(
-  attemptState: { index: number },
+  attemptState: AttemptState,
   options: ModelFailoverStreamOptions,
   openTimeoutMs: ReturnType<typeof resolveTimeoutMs>,
   firstResponseTimeoutMs: number | null,
@@ -799,8 +827,11 @@ function createModelAttemptDrainer(
       }
       if (failure?.outage) {
         firstResponseDeadline.clear()
-        abort()
-        void closeIterator(iterator, options.log)
+        // The failure moves on at once. Only the read of the run's end goes on behind it, then the stream is given up.
+        attemptState.ends.push(readRunEnd(iterator).finally(() => {
+          abort()
+          void closeIterator(iterator, options.log)
+        }))
         return {
           outcome: {
             committed: false,

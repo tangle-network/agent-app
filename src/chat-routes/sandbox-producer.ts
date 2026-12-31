@@ -590,6 +590,9 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
       // The status goes with the reason, so the event reads on the wire as the text above reads.
       yield toProducerWireEvent({ type: 'error', data: { message: diagnostic.reason, code: diagnostic.code, retryable,
         ...(statusCode !== undefined ? { statusCode } : {}), details: { failureNote: diagnostic.failureNote } } })
+      // The failover stream stops at a failure, before the box's end of the run. The person has the failure by now; the
+      // stream's own end waits for that word, because without it the route keeps the turn's lock.
+      if (await failover?.runsEnded()) projectionState.terminalObserved = true
     } finally {
       reasoningClock.settle()
     }
