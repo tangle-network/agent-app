@@ -23061,7 +23061,7 @@
         {
           "name": "ConnectPlans",
           "kind": "function",
-          "signature": "({ plans, apps, errand, adding, only }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: ModelPlansDocum…",
+          "signature": "({ plans, apps, errand, adding, only, keepOrder }: { plans: { state: AsyncResourceState<ModelPlansDocument>; data: Mode…",
           "doc": "The plans, without a card around them: for a dialog, or a page that draws its own."
         },
         {
