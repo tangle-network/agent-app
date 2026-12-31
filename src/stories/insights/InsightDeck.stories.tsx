@@ -3,6 +3,7 @@ import { useState } from 'react'
 
 import { InsightDeck, type Insight } from '../../web-react'
 import type { AsyncResourceState } from '../../web-react/async'
+import { missionsLanded, passRateWithGap, spendToday } from './insight-examples'
 
 /**
  * The paged deck over `web-react/async`: paging arrives as a staggered
@@ -15,7 +16,7 @@ const meta: Meta<typeof InsightDeck> = {
   component: InsightDeck,
   decorators: [
     (Story) => (
-      <div className="w-[720px] max-w-full p-6">
+      <div className="w-[720px] max-w-[calc(100vw_-_2rem)] p-6">
         <Story />
       </div>
     ),
@@ -30,40 +31,9 @@ function ready(value: readonly Insight[]): AsyncResourceState<readonly Insight[]
 }
 
 const INSIGHTS: Insight[] = [
-  {
-    id: 'spend-today',
-    eyebrow: 'Spend',
-    title: 'Spend today',
-    value: 41.2,
-    unit: 'USD',
-    previous: 33.8,
-    polarity: 'lower-is-better',
-    series: [18, 22, 21, 26, 30, 29, 33.8, 36, 41.2],
-    description: 'Sandbox minutes across all workspaces, since 00:00 UTC.',
-    action: { label: 'Open spend report', onClick: () => console.log('open spend report') },
-  },
-  {
-    id: 'missions-landed',
-    eyebrow: 'Missions',
-    title: 'Missions landed',
-    value: 128,
-    unit: 'runs',
-    previous: 104,
-    polarity: 'higher-is-better',
-    series: [61, 74, 70, 88, 95, 104, 112, 121, 128],
-    description: 'Completed runs in the last 24 hours.',
-  },
-  {
-    id: 'pass-rate',
-    eyebrow: 'Eval',
-    title: 'Pass rate',
-    value: 94.6,
-    unit: '%',
-    previous: 91.2,
-    polarity: 'higher-is-better',
-    series: [88.1, 89.4, Number.NaN, 90.2, 91.2, 93.0, 94.6],
-    description: 'weightedComposite across the release suite; one lane failed to report.',
-  },
+  { id: 'spend-today', ...spendToday },
+  { id: 'missions-landed', ...missionsLanded },
+  { id: 'pass-rate', ...passRateWithGap },
   {
     id: 'cost-per-run',
     eyebrow: 'Spend',

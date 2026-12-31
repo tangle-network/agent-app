@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react'
 
 import { InsightCard } from '../../web-react'
+import { missionsLanded, passRateWithGap, spendToday } from './insight-examples'
 
 /**
  * The single card, one story per state the honesty rules produce: a real move
@@ -26,47 +27,13 @@ export default meta
 type Story = StoryObj<typeof InsightCard>
 
 /** Rising spend — bad news on an up arrow, because the caller said so. */
-export const SpendToday: Story = {
-  args: {
-    eyebrow: 'Spend',
-    title: 'Spend today',
-    value: 41.2,
-    unit: 'USD',
-    previous: 33.8,
-    polarity: 'lower-is-better',
-    series: [18, 22, 21, 26, 30, 29, 33.8, 36, 41.2],
-    description: 'Sandbox minutes across all workspaces, since 00:00 UTC.',
-    action: { label: 'Open spend report', onClick: () => console.log('open spend report') },
-  },
-}
+export const SpendToday: Story = { args: spendToday }
 
 /** Rising missions landed — the same arrow, good news. */
-export const MissionsLanded: Story = {
-  args: {
-    eyebrow: 'Missions',
-    title: 'Missions landed',
-    value: 128,
-    unit: 'runs',
-    previous: 104,
-    polarity: 'higher-is-better',
-    series: [61, 74, 70, 88, 95, 104, 112, 121, 128],
-    description: 'Completed runs in the last 24 hours.',
-  },
-}
+export const MissionsLanded: Story = { args: missionsLanded }
 
 /** Eval pass rate with a gap in the series — the line breaks, the label says so. */
-export const PassRateWithGap: Story = {
-  args: {
-    eyebrow: 'Eval',
-    title: 'Pass rate',
-    value: 94.6,
-    unit: '%',
-    previous: 91.2,
-    polarity: 'higher-is-better',
-    series: [88.1, 89.4, Number.NaN, 90.2, 91.2, 93.0, 94.6],
-    description: 'weightedComposite across the release suite; one lane failed to report.',
-  },
-}
+export const PassRateWithGap: Story = { args: passRateWithGap }
 
 /** A pre-formatted total carries no delta — there is nothing to subtract. */
 export const NoBaseline: Story = {
@@ -106,7 +73,7 @@ export const Unavailable: Story = {
 /** The four lane shapes side by side, as a dashboard row would mount them. */
 export const LaneRow: Story = {
   render: () => (
-    <div className="grid w-[640px] max-w-full grid-cols-2 gap-3">
+    <div className="grid w-[640px] max-w-[calc(100vw_-_2rem)] grid-cols-1 gap-3 sm:grid-cols-2">
       <InsightCard {...(SpendToday.args as React.ComponentProps<typeof InsightCard>)} />
       <InsightCard {...(MissionsLanded.args as React.ComponentProps<typeof InsightCard>)} />
       <InsightCard {...(PassRateWithGap.args as React.ComponentProps<typeof InsightCard>)} />

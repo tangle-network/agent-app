@@ -153,9 +153,9 @@ export interface InsightAction {
 }
 
 export interface InsightCardProps {
-  /** The lane the metric belongs to ("Spend", "Missions"), set small above the
-   *  title. A deck of cards from different surfaces needs the grouping word
-   *  before the metric's own name, not after it. */
+  /** Optional grouping when it disambiguates a metric in a mixed deck
+   *  ("Release evals" above "Pass rate"). Omit it when the title already
+   *  identifies the metric ("Spend today"). */
   eyebrow?: string
   /** What was measured, in the reader's words ("Spend today"). */
   title: string
