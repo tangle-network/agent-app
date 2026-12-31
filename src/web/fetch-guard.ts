@@ -4,7 +4,9 @@
  * services. URL canonicalization covers alternate IPv4 spellings. No imports.
  */
 export function isBlockedFetchHostname(hostname: string): boolean {
-  const input = hostname.toLowerCase().replace(/\.+$/, '')
+  const input = hostname.toLowerCase().replace(/\.$/, '')
+  // A second dot leaves an empty label, which names no host.
+  if (input.endsWith('.')) return true
   let host: string
   try {
     host = new URL(`http://${input.includes(':') && !input.startsWith('[') ? `[${input}]` : input}`).hostname.replace(/^\[|\]$/g, '')
