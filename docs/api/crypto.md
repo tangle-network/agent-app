@@ -4,7 +4,23 @@
 
 Source: `src/crypto/index.ts`
 
-11 exports.
+13 exports.
+
+### `base64UrlEncode`
+
+`function` — base64url-encode raw bytes (RFC 4648 §5, no padding).
+
+```ts
+(bytes: Uint8Array<ArrayBufferLike>) => string
+```
+
+### `constantTimeEqual`
+
+`function` — Length-independent-leak-free compare of two same-charset strings.
+
+```ts
+(a: string, b: string) => boolean
+```
 
 ### `createFieldCrypto`
 

@@ -26,7 +26,7 @@ import { join, relative } from 'node:path'
 import type { Browser, BrowserContext, Locator, Page } from 'playwright'
 import { pruneJourneyArtifacts } from './artifacts.js'
 import { loadJourneysConfig, resolveJourneysConfig, threadRouteIn, type JourneysConfig, type ResolvedJourneysConfig, type ThreadRoute } from './config.js'
-import { promptHead, readChatPage } from './page-reading.js'
+import { newWords, promptHead, readChatPage } from './page-reading.js'
 import { scoreTurn, turnLooksActive, TurnEvidence, type TranscriptSnapshot, type TurnOutcome } from './score.js'
 import { checkScreen, screenMemory, settled, watchMotion, watchPress, type ScreenFinding } from './screen.js'
 import { assertNoSecrets, scrubTrace } from './scrub.js'
@@ -105,6 +105,8 @@ export interface TurnRecord {
   /** Where evidence was read: after the turn's own prompt, or the whole transcript when the page did not show the prompt. */
   evidenceScope: 'after-prompt' | 'whole-transcript' | null
   replyChars: number
+  /** The new lines below the prompt, for a config with `wordsAfterPrompt`. */
+  words?: string | null
   /** Distinct status lines the transcript showed, with when they appeared. */
   stages: { s: number; text: string }[]
   /** Seconds from Send at which the journey pressed Stop, if it did. */
@@ -145,6 +147,9 @@ export interface SendOptions {
    *  instead of replacing it. The default select-all-and-delete erased the
    *  `@agent` pills of GTM's first agent-mentions runs (2026-10-27). */
   keepDraft?: boolean
+  /** The message box and its Send button, for an app whose composer the config does not describe. */
+  input?: Locator
+  send?: Locator
 }
 
 /** What the page shows right now, read in one evaluate. */
@@ -171,12 +176,17 @@ export class Journey {
   private signs: Promise<ScreenFinding | null>[] = []
   private readonly startedAt = Date.now()
 
-  constructor(readonly id: string, readonly config: ResolvedJourneysConfig, readonly browser: Browser, private readonly opts: { cursor: boolean; walk?: Walk }) {
+  constructor(readonly id: string, readonly config: ResolvedJourneysConfig, readonly browser: Browser, private readonly opts: { cursor: boolean; walk?: Walk; say?: (line: string) => void }) {
     this.outDir = join(config.outDir, id)
     this.rawDir = join(config.stateDir, 'raw', `${id}-${new Date().toISOString().replace(/[:.]/g, '-')}`)
     mkdirSync(join(this.outDir, 'video'), { recursive: true })
     mkdirSync(join(this.outDir, 'turns'), { recursive: true })
     mkdirSync(this.rawDir, { recursive: true, mode: 0o700 })
+  }
+
+  /** One line of progress. A caller that must keep something out of the log passes its own `say`. */
+  private say(line: string, warn = false): void {
+    (this.opts.say ?? (warn ? console.warn : console.log))(line)
   }
 
   /**
@@ -255,7 +265,7 @@ export class Journey {
   mark(caption: string, page?: Page): void {
     const label = page ? this.recordedFor(page).label : null
     this.chapters.push({ at: Date.now(), caption, label, kind: 'step' })
-    console.log(`[${secs(Date.now() - this.startedAt).toFixed(1)}s] ${label ? `${label}: ` : ''}${caption}`)
+    this.say(`[${secs(Date.now() - this.startedAt).toFixed(1)}s] ${label ? `${label}: ` : ''}${caption}`)
   }
 
   /**
@@ -284,8 +294,8 @@ export class Journey {
       return undefined
     } finally {
       entry.durationS = secs(Date.now() - start)
-      if (this.opts.walk) await this.look(entry, start, opts, page).catch((error) => console.warn(`${caption}: the screen was not read: ${error}`))
-      else if (failure && opts.detour) console.log(`  goes on: ${opts.detour}`)
+      if (this.opts.walk) await this.look(entry, start, opts, page).catch((error) => this.say(`${caption}: the screen was not read: ${error}`, true))
+      else if (failure && opts.detour) this.say(`  goes on: ${opts.detour}`)
     }
   }
 
@@ -344,7 +354,7 @@ export class Journey {
     const label = page ? this.recordedFor(page).label : null
     const chapter: Chapter = { at: Date.now(), caption, label, kind: 'wait', until: Date.now() }
     this.chapters.push(chapter)
-    console.log(`[${secs(Date.now() - this.startedAt).toFixed(1)}s] ${label ? `${label}: ` : ''}(wait) ${caption}`)
+    this.say(`[${secs(Date.now() - this.startedAt).toFixed(1)}s] ${label ? `${label}: ` : ''}(wait) ${caption}`)
     try {
       return await work()
     } finally {
@@ -409,8 +419,8 @@ export class Journey {
    * Shift+Enter, because Enter sends. Retries fast when hydration dropped
    * keystrokes. Never `fill()` a rich-text composer.
    */
-  async typePrompt(page: Page, prompt: string, opts: { delay?: number; keepDraft?: boolean } = {}): Promise<void> {
-    const box = this.composerInput(page)
+  async typePrompt(page: Page, prompt: string, opts: Pick<SendOptions, 'delay' | 'keepDraft' | 'input'> = {}): Promise<void> {
+    const box = opts.input ?? this.composerInput(page)
     await box.waitFor({ state: 'visible', timeout: 30_000 })
     await sleep(1_200)
     const delay = opts.delay ?? (prompt.length > 400 ? 8 : 22)
@@ -533,15 +543,15 @@ export class Journey {
     } finally {
       page.off('request', count)
     }
-    if (tracker.count > 1) console.warn(`the composer submitted ${tracker.count} times; a duplicate thread may exist (left in place)`)
+    if (tracker.count > 1) this.say(`the composer submitted ${tracker.count} times; a duplicate thread may exist (left in place)`, true)
     return this.measureTurn(page, prompt, sentAt, evidence, before, 0, opts)
   }
 
   /** A follow-up in the open thread: type, one Send press, measure. */
   async sendInThread(page: Page, prompt: string, opts: SendOptions = {}): Promise<TurnRecord> {
     this.budgetTurn()
-    await this.typePrompt(page, prompt, { delay: opts.delay, keepDraft: opts.keepDraft })
-    const send = this.composerButton(page, this.config.chat.sendName)
+    await this.typePrompt(page, prompt, opts)
+    const send = opts.send ?? this.composerButton(page, this.config.chat.sendName)
     const before = await this.read(page, prompt)
     const evidence = new TurnEvidence(this.patterns(), prompt)
     evidence.begin(before)
@@ -563,7 +573,7 @@ export class Journey {
     return {
       label: this.recordedFor(page).label, prompt, threadId: threadRouteIn(page.url(), this.config)?.threadId ?? null,
       sentAt: new Date(sentAt).toISOString(), firstProgressS: null, firstProgressText: null, firstTextS: null, firstFailureS: null, completeS: null,
-      outcome: 'timeout', error: null, failures: [], evidenceScope: null, replyChars: 0, stages: [], stopPressedS: null, replyFile: null,
+      outcome: 'timeout', error: null, failures: [], evidenceScope: null, replyChars: 0, words: null, stages: [], stopPressedS: null, replyFile: null,
     }
   }
 
@@ -634,7 +644,7 @@ export class Journey {
           }
           const status = s.status.filter((line) => !standingStatus.has(line))
           growthBase ??= s.transcriptChars
-          const chars = s.assistantChars >= 0 ? s.assistantChars - baselineChars : s.transcriptChars - growthBase - status.join(' ').length
+          const chars = this.config.chat.wordsAfterPrompt ? newWords(s, before).length : s.assistantChars >= 0 ? s.assistantChars - baselineChars : s.transcriptChars - growthBase - status.join(' ').length
           growth = Math.max(growth, chars)
           const stage = status.join(' | ').replace(/\b\d+(\.\d+)?\s?s\b/g, '').trim()
           if (stage && stage !== lastStage) {
@@ -659,7 +669,7 @@ export class Journey {
           if (t.stopPressedS === null && stopDue && s.stopVisible) {
             t.stopPressedS = since()
             this.mark(`Presses Stop after ${t.stopPressedS} s`, page)
-            await this.click(this.composerButton(page, this.config.chat.stopName), { pauseAfter: 200 }).catch((e) => console.warn(`Stop press failed: ${e}`))
+            await this.click(this.composerButton(page, this.config.chat.stopName), { pauseAfter: 200 }).catch((e) => this.say(`Stop press failed: ${e}`, true))
           }
           if (status.length > 0) sawActive = true
           const active = turnLooksActive({ stopVisible: s.stopVisible, statusLines: status.length, msSinceStatusChanged: Date.now() - statusChangedAt })
@@ -686,12 +696,13 @@ export class Journey {
     const last = await this.read(page, prompt)
     t.evidenceScope = last.anchored ? 'after-prompt' : 'whole-transcript'
     evidence.observe(last)
+    if (this.config.chat.wordsAfterPrompt) t.words = newWords(last, before)
     const finalText = this.config.chat.assistant ? await this.replyText(page) : ''
     t.replyChars = this.config.chat.assistant ? Math.max(0, finalText.length - baselineChars) : Math.max(0, growth)
     Object.assign(t, scoreTurn({ timedOut: !finished, evidence: evidence.added(), replyChars: t.replyChars, stopPressed: t.stopPressedS !== null }))
     const n = this.turns.length
     t.replyFile = join('turns', `${String(n).padStart(2, '0')}-${t.label}.md`)
-    const reply = this.config.chat.assistant ? finalText.slice(baselineChars).trim() : '(this app configures no assistant selector; read the reply in the video or the trace)'
+    const reply = t.words ?? (this.config.chat.assistant ? finalText.slice(baselineChars).trim() : '(this app configures no assistant selector; read the reply in the video or the trace)')
     const failures = t.failures.length ? `\n\n## Failure evidence\n\n${t.failures.map((f) => `- ${f}`).join('\n')}` : ''
     writeFileSync(join(this.outDir, t.replyFile), `# Turn ${n} (${t.label})\n\n## Prompt\n\n${prompt}\n\n## Reply (${t.outcome})\n\n${reply}${failures}\n`)
     this.mark(
@@ -716,7 +727,7 @@ export class Journey {
     await r.phone?.close().catch(() => {})
     const endedAt = Date.now()
     const rawTrace = join(r.rawDir, 'trace.raw.zip')
-    if (!this.opts.walk) await r.context.tracing.stop({ path: rawTrace }).catch((e) => console.warn(`tracing.stop failed for ${r.label}: ${e}`))
+    if (!this.opts.walk) await r.context.tracing.stop({ path: rawTrace }).catch((e) => this.say(`tracing.stop failed for ${r.label}: ${e}`, true))
     const video = r.page.video()
     await r.context.close()
     r.stopped = { rawTrace, webm: video ? await video.path().catch(() => null) : null, endedAt }
@@ -762,10 +773,10 @@ export class Journey {
       try {
         const clean = join(this.outDir, 'video', `${r.label}-trace.zip`)
         const result = scrubTrace(rawTrace, clean, [...needles.hard, ...needles.soft])
-        console.log(`trace ${r.label}: ${result.entries} entries, ${result.dropped} sensitive bodies dropped, ${result.rewritten} rewritten`)
+        this.say(`trace ${r.label}: ${result.entries} entries, ${result.dropped} sensitive bodies dropped, ${result.rewritten} rewritten`)
         files.push(clean)
       } catch (error) {
-        console.warn(`trace ${r.label} not written: ${(error as Error).message}`)
+        this.say(`trace ${r.label} not written: ${(error as Error).message}`, true)
       }
     }
     writeFileSync(join(this.outDir, 'chapters.json'), JSON.stringify(this.chapters.map((c) => ({ ...c, at: new Date(c.at).toISOString(), until: c.until ? new Date(c.until).toISOString() : undefined, offsetS: secs(c.at - this.startedAt) })), null, 2))
@@ -777,12 +788,12 @@ export class Journey {
       ...this.screenshots,
       ...this.turns.flatMap((turn) => turn.replyFile ? [join(this.outDir, turn.replyFile)] : []),
     ]))
-    console.log(`\n${this.id}: ${this.steps.length} steps, ${this.turns.length} turns, wall ${secs(Date.now() - this.startedAt)} s`)
+    this.say(`\n${this.id}: ${this.steps.length} steps, ${this.turns.length} turns, wall ${secs(Date.now() - this.startedAt)} s`)
     for (const t of this.turns) {
-      console.log(`  turn[${t.label}] ${t.outcome}: progress ${t.firstProgressS ?? '-'} s, first text ${t.firstTextS ?? '-'} s, end ${t.completeS ?? '-'} s, ${t.replyChars} chars${t.error ? ` | ${oneLine(t.error, 100)}` : ''}`)
+      this.say(`  turn[${t.label}] ${t.outcome}: progress ${t.firstProgressS ?? '-'} s, first text ${t.firstTextS ?? '-'} s, end ${t.completeS ?? '-'} s, ${t.replyChars} chars${t.error ? ` | ${oneLine(t.error, 100)}` : ''}`)
     }
     const host = process.env.JOURNEYS_HOST_ALIAS ?? hostname()
-    console.log(`output: ${this.outDir}\ncopy it (run where you will watch it):\n  rsync -a ${host}:${this.outDir}/ "<dest>/${this.id}/"`)
+    this.say(`output: ${this.outDir}\ncopy it (run where you will watch it):\n  rsync -a ${host}:${this.outDir}/ "<dest>/${this.id}/"`)
     return { outDir: this.outDir, files }
   }
 }
@@ -796,7 +807,7 @@ export function oneLine(text: string, max: number): string {
  * Open a journey. Without `config`, reads `journeys.config.mjs` from the working directory. With a `walk`, or run by
  * `agent-app-journeys walk`, it reads every screen at that walk's width and in its theme.
  */
-export async function startJourney(id: string, opts: { config?: JourneysConfig | ResolvedJourneysConfig; cursor?: boolean; headless?: boolean; walk?: Partial<Walk> & { kind: WalkKind } } = {}): Promise<Journey> {
+export async function startJourney(id: string, opts: { config?: JourneysConfig | ResolvedJourneysConfig; cursor?: boolean; headless?: boolean; say?: (line: string) => void; walk?: Partial<Walk> & { kind: WalkKind } } = {}): Promise<Journey> {
   if (!/^[a-z0-9][a-z0-9-]{1,60}$/.test(id)) throw new Error('journey id: lowercase letters, digits and dashes')
   const config = opts.config ? resolveJourneysConfig(opts.config) : await loadJourneysConfig()
   const kind = opts.walk?.kind ?? process.env.JOURNEYS_WALK as WalkKind | undefined
@@ -809,5 +820,5 @@ export async function startJourney(id: string, opts: { config?: JourneysConfig |
     throw new Error('journeys need the optional `playwright` peer: install playwright in the app that runs them')
   }
   const browser = await chromium.launch({ headless: opts.headless ?? true })
-  return new Journey(walk ? `${id}-${walk.kind}` : id, config, browser, { cursor: opts.cursor ?? true, ...(walk ? { walk } : {}) })
+  return new Journey(walk ? `${id}-${walk.kind}` : id, config, browser, { cursor: opts.cursor ?? true, say: opts.say, ...(walk ? { walk } : {}) })
 }

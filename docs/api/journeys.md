@@ -4,7 +4,7 @@
 
 Source: `src/journeys/index.ts`
 
-137 exports.
+157 exports.
 
 ### `Answer`
 
@@ -116,6 +116,14 @@ interface ChatContract
 
 ```ts
 (root: string, probe: (file: string) => number | null) => JourneyFiles[]
+```
+
+### `commandStranger`
+
+`function` — A command that reads one `StrangerSees` a line and answers each with one move on a line.
+
+```ts
+(command: string) => Stranger & { close(): void; }
 ```
 
 ### `CONFIG_FILE_NAMES`
@@ -238,12 +246,28 @@ readonly RegExp[]
 { width: number; height: number; }
 ```
 
+### `ExpectedMessage`
+
+`interface` — A message that has to go out: to whom, how often (once), and what it must say.
+
+```ts
+interface ExpectedMessage
+```
+
 ### `extractFrames`
 
 `function` — PNG frames of a video, named by label and timestamp, into `outDir`.
 
 ```ts
 (video: string, srtFile: string | null, outDir: string, times: readonly number[], max?: number) => string[]
+```
+
+### `Fact`
+
+`interface` — One named question about the work, and its answer.
+
+```ts
+interface Fact
 ```
 
 ### `FailurePatterns`
@@ -446,6 +470,22 @@ interface JourneyVisit
 "hardware"
 ```
 
+### `LoadedJob`
+
+`interface`
+
+```ts
+interface LoadedJob
+```
+
+### `loadJob`
+
+`function` — Reads a job and says everything that is wrong with it at once.
+
+```ts
+(file: string) => LoadedJob
+```
+
 ### `loadJourneysConfig`
 
 `function` — `JOURNEYS_CONFIG`, else the first config file in `dir`.
@@ -460,6 +500,14 @@ interface JourneyVisit
 
 ```ts
 178
+```
+
+### `modelStranger`
+
+`function` — A model behind any address that speaks chat completions.
+
+```ts
+(o: { url: string; key?: string | undefined; model: string; }) => Stranger
 ```
 
 ### `oneLine`
@@ -548,6 +596,14 @@ type QuestionId
 
 ```ts
 (page: Page, surface: ConversationSurface) => Promise<ConversationView>
+```
+
+### `Reading`
+
+`interface` — What was read out: the value itself, and the words on the screen it stands in.
+
+```ts
+interface Reading
 ```
 
 ### `readPlants`
@@ -838,6 +894,14 @@ interface SessionUser
 (read: () => Promise<string>, wait?: (ms: number) => Promise<void>, timeoutMs?: number) => Promise<string>
 ```
 
+### `shows`
+
+`function` — Whether a text holds the value as whole words or a whole number, never as part of a longer one.
+
+```ts
+(text: string, value: string | string[]) => boolean
+```
+
 ### `SignInMethod`
 
 `type`
@@ -892,6 +956,102 @@ interface StepScreen
 
 ```ts
 (config: ResolvedJourneysConfig, name: string, opts?: { fresh?: boolean | undefined; }) => Promise<{ path: string; user…
+```
+
+### `Stranger`
+
+`type`
+
+```ts
+type Stranger
+```
+
+### `STRANGER_ROWS`
+
+`const`
+
+```ts
+readonly ["A stranger signs in and reaches the first useful step without help", "One whole piece of real work is finish…
+```
+
+### `StrangerAccount`
+
+`interface`
+
+```ts
+interface StrangerAccount
+```
+
+### `StrangerCase`
+
+`interface`
+
+```ts
+interface StrangerCase
+```
+
+### `strangerCheck`
+
+`function` — Drives every job and writes `result.json` in `out`, with the pictures, films and pages read back in `out/private`, one folder for each job.
+
+```ts
+(o: StrangerCheckOptions) => Promise<StrangerResult>
+```
+
+### `StrangerCheckOptions`
+
+`interface`
+
+```ts
+interface StrangerCheckOptions
+```
+
+### `StrangerJob`
+
+`interface` — `{mark}` in any text becomes a word made for this run.
+
+```ts
+interface StrangerJob
+```
+
+### `StrangerMessage`
+
+`interface` — One message.
+
+```ts
+interface StrangerMessage
+```
+
+### `StrangerMove`
+
+`type`
+
+```ts
+type StrangerMove
+```
+
+### `StrangerResult`
+
+`interface`
+
+```ts
+interface StrangerResult
+```
+
+### `StrangerRow`
+
+`interface`
+
+```ts
+interface StrangerRow
+```
+
+### `StrangerSees`
+
+`interface`
+
+```ts
+interface StrangerSees
 ```
 
 ### `SubmissionTracker`

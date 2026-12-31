@@ -1,5 +1,5 @@
 /** Admission-to-settlement execution for one authenticated chat turn. */
-import { deriveExecutionId, handleChatTurn, type ChatTurnIdentity } from '@tangle-network/agent-runtime/durable'
+import { deriveExecutionId, handleChatTurn, type ChatTurnIdentity } from '@tangle-network/agent-runtime/chat-turn'
 import { toChatMessageParts } from '../chat-store/parts'
 import { redactEvents, valueRedactor, type ValueRedactor } from './redact-values'
 import {

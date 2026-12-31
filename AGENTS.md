@@ -77,8 +77,10 @@ Approvals attach to an action's effects, such as spending or publishing, rather 
 - For scheduled jobs, report routes, auth lookups, turn settlement or platform-limit alarms, read [launch-invariants.md](docs/launch-invariants.md); every agent app proves them with `agent-app-invariants`.
   For where a turn's lifecycle is decided, read [turn-lifecycle-owner.md](docs/turn-lifecycle-owner.md).
 - To prove an app's product flows as a person uses them (recorded journeys, scored chat turns, a reviewer's INDEX.md), read [journeys.md](docs/journeys.md); every agent app records them with `agent-app-journeys`.
+- To decide from outside whether an app passed, without trusting its builder, read [stranger-check.md](docs/stranger-check.md).
 - For deployed sign-in, revision and read-only operator access, see [conformance.md](docs/conformance.md).
   Qualify streamed replies and computer steps in an isolated Worker with scripted peers.
+- To ask a person outside the app for files or answers, read [reach.md](docs/reach.md); do not build another upload link, reminder or stop list.
 - For billing verification, read [spend-verification.md](docs/spend-verification.md).
   Preserve declared ownership, observation coverage, and uncertainty; missing observations cannot certify a clean bill.
 - For dependency provenance or peer checks, read [dependency-source-gate.md](docs/dependency-source-gate.md).

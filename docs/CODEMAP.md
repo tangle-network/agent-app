@@ -2,7 +2,7 @@
 
 # @tangle-network/agent-app code map
 
-_165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
+_167 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 
 | Entry | Exports | Depends on |
 |---|---|---|
@@ -37,7 +37,7 @@ _165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./conformance`](api/conformance.md) | 18 | `chat-routes`, `launch-invariants`, `operator`, `signoff` |
 | [`./conformance/cli`](api/conformance-cli.md) | 0 | `chat-routes`, `launch-invariants`, `operator`, `signoff` |
 | [`./copy-quality`](api/copy-quality.md) | 15 | `work-product` |
-| [`./crypto`](api/crypto.md) | 11 | `billing` |
+| [`./crypto`](api/crypto.md) | 13 | `billing` |
 | [`./design-canvas`](api/design-canvas.md) | 99 | `tools`, `web` |
 | [`./design-canvas-react`](api/design-canvas-react.md) | 130 | `brand`, `design-canvas`, `theme`, `web-react` |
 | [`./design-canvas-react/engine`](api/design-canvas-react-engine.md) | 77 | `brand`, `design-canvas`, `theme`, `web-react` |
@@ -63,8 +63,8 @@ _165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./integrations`](api/integrations.md) | 10 | — |
 | [`./integrations-react`](api/integrations-react.md) | 26 | `platform`, `web-react` |
 | [`./interactions`](api/interactions.md) | 64 | `web` |
-| [`./journeys`](api/journeys.md) | 137 | `signoff`, `workspace-export` |
-| [`./journeys/cli`](api/journeys-cli.md) | 1 | `signoff`, `workspace-export` |
+| [`./journeys`](api/journeys.md) | 157 | `conformance`, `signoff`, `workspace-export` |
+| [`./journeys/cli`](api/journeys-cli.md) | 1 | `conformance`, `signoff`, `workspace-export` |
 | [`./knowledge`](api/knowledge.md) | 6 | — |
 | [`./knowledge-loop`](api/knowledge-loop.md) | 11 | `config` |
 | [`./knowledge/prelaunch-audit`](api/knowledge-prelaunch-audit.md) | 2 | — |
@@ -96,6 +96,8 @@ _165 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./profile-editor/server`](api/profile-editor-server.md) | 38 | `skills` |
 | [`./prompt`](api/prompt.md) | 3 | — |
 | [`./public-consultation`](api/public-consultation.md) | 11 | `chat-routes`, `runtime`, `stream`, `tools` |
+| [`./reach`](api/reach.md) | 56 | `chat-routes`, `crypto`, `email`, `object-store`, `tasks`, `theme`, `tools`, `web` |
+| [`./reach-react`](api/reach-react.md) | 6 | `reach`, `web-react` |
 | [`./record`](api/record.md) | 33 | — |
 | [`./record/drizzle`](api/record-drizzle.md) | 22 | — |
 | [`./redact`](api/redact.md) | 15 | — |
@@ -458,11 +460,11 @@ Depends on: `work-product`
 
 ## `./crypto`
 
-Source: `src/crypto/index.ts` · 11 exports
+Source: `src/crypto/index.ts` · 13 exports
 
 Depends on: `billing`
 
-`createFieldCrypto`, `decodeHexKey`, `decryptAesGcm`, `decryptBytes`, `decryptWithKey`, `deriveKey`, `DeriveKeyOptions`, `encryptAesGcm`, `encryptBytes`, `encryptWithKey`, `sha256Hex`
+`base64UrlEncode`, `constantTimeEqual`, `createFieldCrypto`, `decodeHexKey`, `decryptAesGcm`, `decryptBytes`, `decryptWithKey`, `deriveKey`, `DeriveKeyOptions`, `encryptAesGcm`, `encryptBytes`, `encryptWithKey`, `sha256Hex`
 
 [Full API →](api/crypto.md)
 
@@ -692,11 +694,11 @@ Depends on: `web`
 
 ## `./journeys`
 
-Source: `src/journeys/index.ts` · 137 exports
+Source: `src/journeys/index.ts` · 157 exports
 
-Depends on: `signoff`, `workspace-export`
+Depends on: `conformance`, `signoff`, `workspace-export`
 
-`Answer`, `Ask`, `assertNoSecrets`, `AuthPaths`, `buildJourneyChapters`, `Chapter`, `chapterCues`, `CHAT_MESSAGE_SELECTORS`, `ChatContract`, `checkConversation`, `checkPlants`, `checkScreen`, `clickUntilSubmitted`, `collectJourneyFiles`, `CONFIG_FILE_NAMES`, `ConversationSurface`, `ConversationTurn`, `ConversationView`, `ConversationVisit`, `createSubmissionTracker`, `credentialNames`, `CriticResult`, `Cue`, `DEFAULT_AUTH_PATHS`, `DEFAULT_CHAT_CONTRACT`, `DEFAULT_FAILURE_TEXT`, `DEFAULT_STOPPED_TEXT`, `defineJourneys`, `DESKTOP`, `extractFrames`, `FailurePatterns`, `followSavedResult`, `highlightPlan`, `HighlightSegment`, `IndexInput`, `isCounted`, `Journey`, `JourneyChapter`, `journeyChapterAt`, `JourneyChapters`, `journeyChapterVtt`, `JourneyCheckpoint`, `JourneyClip`, `JourneyFiles`, `JourneyIdentity`, `JourneyLeg`, `JourneyReceipt`, `journeyRegistry`, `journeyRows`, `JourneysConfig`, `JourneySessions`, `JourneySummary`, `JourneySummaryEntry`, `JourneyVisit`, `LEGACY_SCOREBOARD_APP`, `loadJourneysConfig`, `MAX_HIGHLIGHTS_S`, `oneLine`, `PHONE`, `Plant`, `PlantedPicture`, `PlantedScreen`, `PlantResult`, `postProcessVideo`, `provePlants`, `QuestionId`, `QUESTIONS`, `readConversation`, `readPlants`, `readVerdict`, `readWalks`, `rebuildVideo`, `renderIndex`, `ResolvedJourneysConfig`, `resolveJourneysConfig`, `routeSubmitPaths`, `runConversationVisit`, `runJourneySessions`, `SCOREBOARD_STATUSES`, `scoreboardDocId`, `scoreboardMetaId`, `ScoreboardOptions`, `ScoreboardResult`, `scoreboardRows`, `ScoreboardStatus`, `ScoreboardWrite`, `scoreTurn`, `SCREEN_RULER`, `SCREEN_RULES`, `ScreenBox`, `ScreenCheckOptions`, `ScreenFacts`, `ScreenFinding`, `screenMemory`, `ScreenMemory`, `ScreenReading`, `ScreenRule`, `scrubTrace`, `secretNeedles`, `SendDriveOps`, `SendOptions`, `sessionUser`, `SessionUser`, `settleText`, `SignInMethod`, `startJourney`, `STATUS_STALE_MS`, `StepOptions`, `StepRecord`, `StepScreen`, `storageStateFor`, `SubmissionTracker`, `takePlanted`, `tallyTurns`, `TeardownInput`, `teardownSummary`, `ThreadRoute`, `threadRouteIn`, `TranscriptSnapshot`, `TurnEvidence`, `TurnFacts`, `turnLooksActive`, `TurnOutcome`, `TurnRecord`, `TurnVerdict`, `Verdict`, `verifyJourneyChapters`, `Walk`, `WALK_KINDS`, `WalkKind`, `WalkRecord`, `WalkStep`, `watchMotion`, `watchPress`, `writePacket`, `writeTeardown`, `writeVerdict`
+`Answer`, `Ask`, `assertNoSecrets`, `AuthPaths`, `buildJourneyChapters`, `Chapter`, `chapterCues`, `CHAT_MESSAGE_SELECTORS`, `ChatContract`, `checkConversation`, `checkPlants`, `checkScreen`, `clickUntilSubmitted`, `collectJourneyFiles`, `commandStranger`, `CONFIG_FILE_NAMES`, `ConversationSurface`, `ConversationTurn`, `ConversationView`, `ConversationVisit`, `createSubmissionTracker`, `credentialNames`, `CriticResult`, `Cue`, `DEFAULT_AUTH_PATHS`, `DEFAULT_CHAT_CONTRACT`, `DEFAULT_FAILURE_TEXT`, `DEFAULT_STOPPED_TEXT`, `defineJourneys`, `DESKTOP`, `ExpectedMessage`, `extractFrames`, `Fact`, `FailurePatterns`, `followSavedResult`, `highlightPlan`, `HighlightSegment`, `IndexInput`, `isCounted`, `Journey`, `JourneyChapter`, `journeyChapterAt`, `JourneyChapters`, `journeyChapterVtt`, `JourneyCheckpoint`, `JourneyClip`, `JourneyFiles`, `JourneyIdentity`, `JourneyLeg`, `JourneyReceipt`, `journeyRegistry`, `journeyRows`, `JourneysConfig`, `JourneySessions`, `JourneySummary`, `JourneySummaryEntry`, `JourneyVisit`, `LEGACY_SCOREBOARD_APP`, `LoadedJob`, `loadJob`, `loadJourneysConfig`, `MAX_HIGHLIGHTS_S`, `modelStranger`, `oneLine`, `PHONE`, `Plant`, `PlantedPicture`, `PlantedScreen`, `PlantResult`, `postProcessVideo`, `provePlants`, `QuestionId`, `QUESTIONS`, `readConversation`, `Reading`, `readPlants`, `readVerdict`, `readWalks`, `rebuildVideo`, `renderIndex`, `ResolvedJourneysConfig`, `resolveJourneysConfig`, `routeSubmitPaths`, `runConversationVisit`, `runJourneySessions`, `SCOREBOARD_STATUSES`, `scoreboardDocId`, `scoreboardMetaId`, `ScoreboardOptions`, `ScoreboardResult`, `scoreboardRows`, `ScoreboardStatus`, `ScoreboardWrite`, `scoreTurn`, `SCREEN_RULER`, `SCREEN_RULES`, `ScreenBox`, `ScreenCheckOptions`, `ScreenFacts`, `ScreenFinding`, `screenMemory`, `ScreenMemory`, `ScreenReading`, `ScreenRule`, `scrubTrace`, `secretNeedles`, `SendDriveOps`, `SendOptions`, `sessionUser`, `SessionUser`, `settleText`, `shows`, `SignInMethod`, `startJourney`, `STATUS_STALE_MS`, `StepOptions`, `StepRecord`, `StepScreen`, `storageStateFor`, `Stranger`, `STRANGER_ROWS`, `StrangerAccount`, `StrangerCase`, `strangerCheck`, `StrangerCheckOptions`, `StrangerJob`, `StrangerMessage`, `StrangerMove`, `StrangerResult`, `StrangerRow`, `StrangerSees`, `SubmissionTracker`, `takePlanted`, `tallyTurns`, `TeardownInput`, `teardownSummary`, `ThreadRoute`, `threadRouteIn`, `TranscriptSnapshot`, `TurnEvidence`, `TurnFacts`, `turnLooksActive`, `TurnOutcome`, `TurnRecord`, `TurnVerdict`, `Verdict`, `verifyJourneyChapters`, `Walk`, `WALK_KINDS`, `WalkKind`, `WalkRecord`, `WalkStep`, `watchMotion`, `watchPress`, `writePacket`, `writeTeardown`, `writeVerdict`
 
 [Full API →](api/journeys.md)
 
@@ -704,7 +706,7 @@ Depends on: `signoff`, `workspace-export`
 
 Source: `src/journeys/cli.ts` · 1 exports
 
-Depends on: `signoff`, `workspace-export`
+Depends on: `conformance`, `signoff`, `workspace-export`
 
 `main`
 
@@ -1003,6 +1005,26 @@ Depends on: `chat-routes`, `runtime`, `stream`, `tools`
 `ConsultationAgent`, `ConsultationConsumer`, `ConsultationExecution`, `ConsultationExecutionControl`, `ConsultationIdentity`, `createKnowledgePublication`, `createPublicConsultation`, `KnowledgePublication`, `PreparedConsultationExecution`, `PublicConsultationOptions`, `PublishedKnowledgePage`
 
 [Full API →](api/public-consultation.md)
+
+## `./reach`
+
+Source: `src/reach/index.ts` · 56 exports
+
+Depends on: `chat-routes`, `crypto`, `email`, `object-store`, `tasks`, `theme`, `tools`, `web`
+
+`asksToStop`, `createEmailSender`, `createLineSender`, `createReach`, `createReachPage`, `createReachTool`, `DEFAULT_REACH_ACCEPT`, `InboundReach`, `isAutomaticMail`, `NewReach`, `REACH_D1_SCHEMA_SQL`, `ReachAction`, `ReachAddress`, `ReachAsk`, `ReachBefore`, `ReachBlock`, `reachBrief`, `ReachChannel`, `ReachConsent`, `ReachConsentNeed`, `ReachCurrent`, `ReachDraft`, `ReachEvent`, `ReachFile`, `ReachHeld`, `ReachLine`, `ReachLineOptions`, `ReachMailClient`, `ReachMember`, `ReachMessage`, `ReachNotice`, `ReachOptions`, `ReachOutcome`, `ReachPageOptions`, `ReachPerson`, `ReachReason`, `ReachReceipt`, `ReachReceived`, `ReachRef`, `reachReplyAddress`, `reachReport`, `ReachReport`, `ReachRequest`, `reachRequestId`, `ReachResult`, `ReachSeal`, `ReachSender`, `ReachSent`, `ReachService`, `ReachState`, `ReachTemplate`, `ReachToolArgs`, `ReachToolOptions`, `ReachUpload`, `ReachVersion`, `ReachWhy`
+
+[Full API →](api/reach.md)
+
+## `./reach-react`
+
+Source: `src/reach-react/index.tsx` · 6 exports
+
+Depends on: `reach`, `web-react`
+
+`ReachActed`, `ReachCard`, `ReachCardProps`, `ReachHeldList`, `ReachHeldListProps`, `reachStatus`
+
+[Full API →](api/reach-react.md)
 
 ## `./record`
 
