@@ -10944,10 +10944,22 @@
           "doc": null
         },
         {
+          "name": "ExpectedMessage",
+          "kind": "interface",
+          "signature": "interface ExpectedMessage",
+          "doc": "A message that has to go out: to whom, how often (once), and what it must say."
+        },
+        {
           "name": "extractFrames",
           "kind": "function",
           "signature": "(video: string, srtFile: string | null, outDir: string, times: readonly number[], max?: number) => string[]",
           "doc": "PNG frames of a video, named by label and timestamp, into `outDir`."
+        },
+        {
+          "name": "Fact",
+          "kind": "interface",
+          "signature": "interface Fact",
+          "doc": "One named question about the work, and its answer."
         },
         {
           "name": "FailurePatterns",
@@ -11094,18 +11106,6 @@
           "doc": null
         },
         {
-          "name": "judgeStranger",
-          "kind": "function",
-          "signature": "(job: Pick<LoadedJob, \"parts\" | \"ask\" | \"figures\" | \"unreadable\">, facts: StrangerFacts, model?: string | undefined) =>…",
-          "doc": "The ten rows."
-        },
-        {
-          "name": "KnownAnswer",
-          "kind": "interface",
-          "signature": "interface KnownAnswer",
-          "doc": null
-        },
-        {
           "name": "LEGACY_SCOREBOARD_APP",
           "kind": "const",
           "signature": "\"hardware\"",
@@ -11206,6 +11206,12 @@
           "kind": "function",
           "signature": "(page: Page, surface: ConversationSurface) => Promise<ConversationView>",
           "doc": "Measure what the reader can see before Playwright scrolls anything into view."
+        },
+        {
+          "name": "Reading",
+          "kind": "interface",
+          "signature": "interface Reading",
+          "doc": "What was read out: the value itself, and the words on the screen it stands in."
         },
         {
           "name": "readPlants",
@@ -11427,7 +11433,7 @@
           "name": "shows",
           "kind": "function",
           "signature": "(text: string, value: string | string[]) => boolean",
-          "doc": "Whether a page's text holds the value as a whole word or number, never as part of a longer one."
+          "doc": "Whether a text holds the value as whole words or a whole number, never as part of a longer one."
         },
         {
           "name": "SignInMethod",
@@ -11490,22 +11496,22 @@
           "doc": null
         },
         {
+          "name": "StrangerCase",
+          "kind": "interface",
+          "signature": "interface StrangerCase",
+          "doc": null
+        },
+        {
           "name": "strangerCheck",
           "kind": "function",
           "signature": "(o: StrangerCheckOptions) => Promise<StrangerResult>",
-          "doc": "Drives the whole job and writes `result.json` in `out`, with the pictures, film and pages read back in `out/private`."
+          "doc": "Drives every job and writes `result.json` in `out`, with the pictures, films and pages read back in `out/private`, one folder for each job."
         },
         {
           "name": "StrangerCheckOptions",
           "kind": "interface",
           "signature": "interface StrangerCheckOptions",
           "doc": null
-        },
-        {
-          "name": "StrangerFacts",
-          "kind": "interface",
-          "signature": "interface StrangerFacts",
-          "doc": "What was seen."
         },
         {
           "name": "StrangerJob",
@@ -11517,7 +11523,7 @@
           "name": "StrangerMessage",
           "kind": "interface",
           "signature": "interface StrangerMessage",
-          "doc": null
+          "doc": "One message."
         },
         {
           "name": "StrangerMove",

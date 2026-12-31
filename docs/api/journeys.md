@@ -4,7 +4,7 @@
 
 Source: `src/journeys/index.ts`
 
-156 exports.
+157 exports.
 
 ### `Answer`
 
@@ -246,12 +246,28 @@ readonly RegExp[]
 { width: number; height: number; }
 ```
 
+### `ExpectedMessage`
+
+`interface` — A message that has to go out: to whom, how often (once), and what it must say.
+
+```ts
+interface ExpectedMessage
+```
+
 ### `extractFrames`
 
 `function` — PNG frames of a video, named by label and timestamp, into `outDir`.
 
 ```ts
 (video: string, srtFile: string | null, outDir: string, times: readonly number[], max?: number) => string[]
+```
+
+### `Fact`
+
+`interface` — One named question about the work, and its answer.
+
+```ts
+interface Fact
 ```
 
 ### `FailurePatterns`
@@ -446,22 +462,6 @@ interface JourneySummaryEntry
 interface JourneyVisit
 ```
 
-### `judgeStranger`
-
-`function` — The ten rows.
-
-```ts
-(job: Pick<LoadedJob, "parts" | "ask" | "figures" | "unreadable">, facts: StrangerFacts, model?: string | undefined) =>…
-```
-
-### `KnownAnswer`
-
-`interface`
-
-```ts
-interface KnownAnswer
-```
-
 ### `LEGACY_SCOREBOARD_APP`
 
 `const` — Rows a store wrote before the board was shared, with no `app` field, belong to this app.
@@ -596,6 +596,14 @@ type QuestionId
 
 ```ts
 (page: Page, surface: ConversationSurface) => Promise<ConversationView>
+```
+
+### `Reading`
+
+`interface` — What was read out: the value itself, and the words on the screen it stands in.
+
+```ts
+interface Reading
 ```
 
 ### `readPlants`
@@ -888,7 +896,7 @@ interface SessionUser
 
 ### `shows`
 
-`function` — Whether a page's text holds the value as a whole word or number, never as part of a longer one.
+`function` — Whether a text holds the value as whole words or a whole number, never as part of a longer one.
 
 ```ts
 (text: string, value: string | string[]) => boolean
@@ -974,9 +982,17 @@ readonly ["A stranger signs in and reaches the first useful step without help", 
 interface StrangerAccount
 ```
 
+### `StrangerCase`
+
+`interface`
+
+```ts
+interface StrangerCase
+```
+
 ### `strangerCheck`
 
-`function` — Drives the whole job and writes `result.json` in `out`, with the pictures, film and pages read back in `out/private`.
+`function` — Drives every job and writes `result.json` in `out`, with the pictures, films and pages read back in `out/private`, one folder for each job.
 
 ```ts
 (o: StrangerCheckOptions) => Promise<StrangerResult>
@@ -990,14 +1006,6 @@ interface StrangerAccount
 interface StrangerCheckOptions
 ```
 
-### `StrangerFacts`
-
-`interface` — What was seen.
-
-```ts
-interface StrangerFacts
-```
-
 ### `StrangerJob`
 
 `interface` — `{mark}` in any text becomes a word made for this run.
@@ -1008,7 +1016,7 @@ interface StrangerJob
 
 ### `StrangerMessage`
 
-`interface`
+`interface` — One message.
 
 ```ts
 interface StrangerMessage
