@@ -1,5 +1,23 @@
 # Changelog
 
+## 4.0.265
+
+- Ask a person outside the app for files or answers, and get them back (#1906)
+- Check an app from outside, as a person who has never seen it (#1909)
+
+## 4.0.264
+
+- Use one list of key formats for the tool view, errors and export (#1916)
+
+## 4.0.263
+
+- Import the chat turn engine without the supervision code (#1915)
+
+## 4.0.262
+
+- Bump minimatch from 11.0.10 to 11.0.31 (#1913)
+- Let an app set the order of the tiles (#1912)
+
 ## 4.0.261
 
 - Start a business app with its companies, work list and approvals already there (#1910)

@@ -202,6 +202,8 @@ export interface NoticeEmailInput {
   note?: string
   /** Inbox preview line. Defaults to the first paragraph. */
   preheader?: string
+  /** The language of the labels the layout adds itself. Defaults to English. */
+  language?: 'en' | 'es'
   footer: EmailFooter
 }
 
@@ -217,6 +219,7 @@ export function noticeEmail(product: EmailProduct, input: NoticeEmailInput): Ema
     ...(input.secondaryAction ? { secondary: input.secondaryAction } : {}),
     ...(input.showLink ? { showPrimaryLink: true } : {}),
     ...(input.note ? { note: input.note } : {}),
+    ...(input.language ? { language: input.language } : {}),
     footer: input.footer,
   })
 }

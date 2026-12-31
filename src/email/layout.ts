@@ -92,7 +92,14 @@ interface EmailContent {
   showPrimaryLink?: boolean
   /** A short line under the buttons, e.g. an expiry. */
   note?: string
+  /** The language of the words this layout adds itself. Defaults to English. */
+  language?: 'en' | 'es'
   footer: EmailFooter
+}
+
+const ADDED = {
+  en: { link: 'Or open this link:', manage: 'Manage notifications', unsubscribe: 'Unsubscribe' },
+  es: { link: 'O abre este enlace:', manage: 'Administrar avisos', unsubscribe: 'No recibir más' },
 }
 
 const MARK_CONTENT_ID = 'tangle-mark'
@@ -257,13 +264,13 @@ function small(html: string, margin: string, size = 13): string {
   return `<p class="t-muted" style="margin:${margin};font-family:${FONT};font-size:${size}px;line-height:${size + 7}px;color:${L.inkMuted}">${html}</p>`
 }
 
-function footerLines(footer: EmailFooter, product: EmailProduct): { html: string[]; text: string[] } {
+function footerLines({ footer, language = 'en' }: EmailContent, product: EmailProduct): { html: string[]; text: string[] } {
   const where = footer.workspaceName ? `${footer.workspaceName} · ${product.name}` : product.name
   const manage = footer.manageUrl ? resolveEmailUrl(footer.manageUrl, product) : null
   const unsubscribe = footer.unsubscribeUrl ? resolveEmailUrl(footer.unsubscribeUrl, product) : null
   const links = [
-    ...(manage ? [link('Manage notifications', manage, 'text-decoration:underline')] : []),
-    ...(unsubscribe ? [link('Unsubscribe', unsubscribe, 'text-decoration:underline')] : []),
+    ...(manage ? [link(ADDED[language].manage, manage, 'text-decoration:underline')] : []),
+    ...(unsubscribe ? [link(ADDED[language].unsubscribe, unsubscribe, 'text-decoration:underline')] : []),
   ]
   const html = [
     escapeHtml(where),
@@ -274,8 +281,8 @@ function footerLines(footer: EmailFooter, product: EmailProduct): { html: string
   const text = [
     where,
     footer.reason,
-    ...(manage ? [`Manage notifications: ${manage}`] : []),
-    ...(unsubscribe ? [`Unsubscribe: ${unsubscribe}`] : []),
+    ...(manage ? [`${ADDED[language].manage}: ${manage}`] : []),
+    ...(unsubscribe ? [`${ADDED[language].unsubscribe}: ${unsubscribe}`] : []),
     ...(footer.postalAddress ? [footer.postalAddress] : []),
   ]
   return { html, text }
@@ -286,21 +293,21 @@ const PREHEADER_SPACER = '&#847;&zwnj;&nbsp;'.repeat(40)
 
 function renderHtml(content: EmailContent, product: EmailProduct): string {
   const primaryHref = content.primary ? resolveEmailUrl(content.primary.url, product) : null
-  const footer = footerLines(content.footer, product)
+  const footer = footerLines(content, product)
   const body = [
     `<h1 class="t-ink" style="margin:0 0 12px;font-family:${FONT};font-size:22px;line-height:28px;font-weight:600;letter-spacing:-0.01em;color:${L.ink}">${escapeHtml(content.title)}</h1>`,
     ...content.paragraphs.map((text) => paragraph(text, '0 0 12px')),
     ...(content.sections ?? []).map((entry) => section(entry, product)),
     buttons(content, product),
     content.showPrimaryLink && primaryHref
-      ? small(`Or open this link: ${link(primaryHref, primaryHref, 'word-break:break-all')}`, '20px 0 0')
+      ? small(`${ADDED[content.language ?? 'en'].link} ${link(primaryHref, primaryHref, 'word-break:break-all')}`, '20px 0 0')
       : '',
     content.note ? small(escapeHtml(content.note), content.showPrimaryLink ? '8px 0 0' : '20px 0 0') : '',
   ].join('')
 
   return [
     '<!DOCTYPE html>',
-    '<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">',
+    `<html lang="${content.language ?? 'en'}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">`,
     '<head>',
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -349,7 +356,7 @@ function renderText(content: EmailContent, product: EmailProduct): string {
     .map((action) => `${action.label}: ${resolveEmailUrl(action.url, product)}`)
   if (actions.length > 0) blocks.push(actions.join('\n'))
   if (content.note) blocks.push(content.note)
-  blocks.push(['--', ...footerLines(content.footer, product).text].join('\n'))
+  blocks.push(['--', ...footerLines(content, product).text].join('\n'))
   return `${blocks.join('\n\n')}\n`
 }
 

@@ -172,7 +172,7 @@ The target is at most 150 lines of lane code per app.
 ### People outside the app
 
 From the construction app. In this table and the next four, a test file or `scripts/` name runs only in that app's private repository, so those rows are reminders in yours.
-The shared parts already hold some of them: `/tasks` refuses an approval of content that changed and asks a person when a send's result is unknown, `/object-store` hands out links that are signed and expire, `/documents` reports a scan as a scan, and `/voice` writes the summary after a call.
+The shared parts already hold some of them: [`/reach`](reach.md) holds most of this table for asking a person and filing what comes back, `/tasks` refuses an approval of content that changed and asks a person when a send's result is unknown, `/object-store` hands out links that are signed and expire, `/documents` reports a scan as a scan, and `/voice` writes the summary after a call.
 
 | Lesson | Taught by | Enforced by |
 | --- | --- | --- |

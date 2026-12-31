@@ -10,6 +10,7 @@
  */
 
 export { sha256Hex } from './digest'
+export { base64UrlEncode, constantTimeEqual } from './web-token'
 
 const IV_LENGTH = 12
 const TAG_LENGTH = 16

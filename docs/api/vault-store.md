@@ -779,7 +779,7 @@ interface VaultHeadListStats
 `function`
 
 ```ts
-(state: Pick<VaultHeadState, "metadata" | "revision" | "contentHash" | "deleted">, fence: VaultVisibilityFence) => bool…
+(state: Pick<VaultHeadState, "metadata" | "contentHash" | "revision" | "deleted">, fence: VaultVisibilityFence) => bool…
 ```
 
 ### `VaultHeadMetadata`
