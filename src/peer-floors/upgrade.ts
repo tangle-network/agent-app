@@ -44,7 +44,7 @@ export function pinnedVersions(manifests: readonly Manifest[], wanted = (name: s
 }
 
 type MatchingSet =
-  | { succeeded: true; versions: Record<string, string>; missing: string[] }
+  | { succeeded: true; versions: Record<string, string>; missing: string[]; secondCopies: string[] }
   | { succeeded: false; error: string }
 
 /** Whether one version can satisfy every range. If any can, one just at or just above a number in them does. */
@@ -87,9 +87,10 @@ export function matchingSet(pins: Record<string, string>, registry: Registry, sh
     if (!seen.has(id)) seen.set(id, overlap([range, wanted]))
     return !seen.get(id)
   }))?.[0]
+  const sharedCopies = new Set<string>()
   const accepts = (name: string, version: string, dependency: string, selected: string) => {
     const manifest = registry[name]!.versions[version]
-    const direct = manifest?.dependencies?.[dependency]
+    const direct = sharedCopies.has(`${name} ${dependency}`) && manifest?.dependencies?.[dependency]
     const peer = manifest?.peerDependencies?.[dependency]
     return (!direct || satisfiesRange(selected, direct)) && (!peer || satisfiesRange(selected, peer))
   }
@@ -128,15 +129,32 @@ export function matchingSet(pins: Record<string, string>, registry: Registry, sh
     }
     return null
   }
-  const found = search(domains)
+  let found = search(domains)
   if (!found) return { succeeded: false, error: failure }
+  const secondCopies = (set: Map<string, string[]>) => [...set].flatMap(([name, [version]]) =>
+    Object.entries(registry[name]!.versions[version!]?.dependencies ?? {}).flatMap(([dependency, range]) => {
+      const selected = set.get(dependency)?.[0]
+      if (!selected || satisfiesRange(selected, range)) return []
+      return [{ pair: `${name} ${dependency}`, message: `${name} ${version} brings its own ${dependency} ${range}, and the app gets ${selected}: two copies` }]
+    }))
+  // Try sharing each ordinary dependency while preserving the peer ranges and the pairs already shared.
+  const tried = new Set<string>()
+  for (;;) {
+    const next = secondCopies(found).find(({ pair }) => !tried.has(pair))
+    if (!next) break
+    tried.add(next.pair)
+    sharedCopies.add(next.pair)
+    const shared = search(domains)
+    if (shared) found = shared
+    else sharedCopies.delete(next.pair)
+  }
   const chosen = [...found].map(([name, [version]]) => [name, version!] as const)
   const lacking = chosen.flatMap(([name, version]) => needsOf(name, version))
   const missing = [...new Set(lacking.map(([peer]) => peer))]
   for (const peer of missing) {
     if (!overlap(lacking.filter(([other]) => other === peer).map(([, range]) => range))) return { succeeded: false, error: `no ${peer} suits them all: ${wants(chosen, peer)}` }
   }
-  return { succeeded: true, versions: Object.fromEntries(chosen), missing: missing.map(peer => `add ${peer}: ${wants(chosen, peer)}`) }
+  return { succeeded: true, versions: Object.fromEntries(chosen), missing: missing.map(peer => `add ${peer}: ${wants(chosen, peer)}`), secondCopies: secondCopies(found).map(({ message }) => message) }
 }
 
 /** Other libraries a moved package needs that the app has too old or not at all. The app chooses those versions itself. */

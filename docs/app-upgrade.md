@@ -8,7 +8,7 @@ pnpm dlx --package @tangle-network/agent-app agent-app-upgrade . --write  # chan
 It works on an app with nothing installed, and it runs none of the code it downloads.
 
 1. It takes the newest agent-app, or `--to <version>`, and finds published versions of the app's other `@tangle-network` packages that accept one another. A package that still fits stays. One that must move goes to the newest release of the major agent-app was tested with, or of the app's own major when a package that stays needs it.
-2. No workspace goes below a version it already has. Where workspaces differ, the plan names each one, and all get the same version.
+2. No workspace goes below a version it already has. Where workspaces differ, the plan names each one, and all get the same version. If a package also depends on one of the app's packages, the command looks for a version both can use. When their ranges require two copies, the plan names both under “Change by hand”.
 3. With `--write` it changes each pin: dependencies, pnpm catalogs, overrides for the whole app, and the release-age lists, where a moved package is added when nothing there covers it. It writes only after every package has been read, so a failed download changes nothing.
 4. It leaves these alone and lists them for you when they disagree with the new versions: an override for one package only, a patch made for a version, a range, and a place it does not know.
 5. It names each other library, such as React or Playwright, that fit before the move and is too old after it, and each package the app lacks. Two packages that need different versions of a missing one stop the move.

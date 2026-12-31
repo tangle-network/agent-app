@@ -268,3 +268,21 @@ it('keeps the selected interface compatible with an ordinary dependency of the u
   await upgradeApp({ appDir: app(), registry, write: true })
   expect(JSON.parse(read('package.json')).dependencies[`${T}agent-interface`]).toBe('5.10.60')
 })
+
+it('takes a version that a package brings itself, and names the second copy when none suits both', async () => {
+  releases = {
+    [`${T}agent-app`]: { '4.0.80': {}, '4.0.256': { peerDependencies: { [`${T}ui`]: '^2.0.0', [`${T}charts`]: '^4.0.0 || ^5.0.0' }, devDependencies: { [`${T}charts`]: '5.0.0' } } },
+    [`${T}ui`]: { '1.0.0': {}, '2.0.0': { dependencies: { [`${T}charts`]: '^4.0.72' } } },
+    [`${T}charts`]: { '4.0.28': {}, '4.0.78': {}, '5.0.0': {} },
+  }
+  const manifest = `{ "dependencies": { "${T}agent-app": "4.0.80", "${T}charts": "4.0.28", "${T}ui": "1.0.0" } }`
+  write(app(), { 'package.json': manifest })
+  const one = await upgradeApp({ appDir: app(), registry })
+  expect(one).toContain(`${T}charts 4.0.28 -> 4.0.78`)
+  expect(one).toContain('0 changes by hand')
+
+  releases[`${T}ui`]!['2.0.0'] = { dependencies: { [`${T}charts`]: '^3.0.0' } }
+  const two = await upgradeApp({ appDir: app(), registry })
+  expect(two).toContain(`${T}ui 2.0.0 brings its own ${T}charts ^3.0.0, and the app gets 4.0.28: two copies`)
+  expect(two).toContain('1 changes by hand')
+})

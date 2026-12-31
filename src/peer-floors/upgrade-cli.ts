@@ -95,6 +95,7 @@ export async function upgradeApp({ appDir, to, write = false, registry: url = 'h
     .map(at => `${name} ${at} is not published, so what it needs and offers was not checked`))
   const required = [
     ...set.missing,
+    ...set.secondCopies,
     ...outgrownNeeds(manifests, versions, floors, registry),
     ...leftByHand(manifests, versions),
     ...unpublished,
