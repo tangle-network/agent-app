@@ -8,6 +8,7 @@
  */
 import type { AgentProfileMcpServer } from '@tangle-network/agent-interface/profile'
 import { parseSkillFrontmatter } from '../skills/frontmatter'
+import { isBlockedFetchHostname } from '../web/fetch-guard'
 
 /** Why a GitHub source cannot be used. Each one renders its own message and next step. */
 export type GitHubSourceProblem =
@@ -238,9 +239,8 @@ export function publicHttpsUrlProblem(value: string): string | null {
   if (url.protocol !== 'https:') return 'Use a public HTTPS address that starts with https://.'
   if (url.username || url.password) return 'Remove the credentials from the URL. Use a secret reference in a header instead.'
   if (url.search || url.hash) return 'Remove the query and fragment from the URL. Send credentials as a secret reference in a header.'
-  const host = url.hostname.toLowerCase()
-  if (!host.includes('.') || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.startsWith('[') || host.endsWith('.local') ||
-    host.endsWith('.internal') || host.endsWith('.localhost') || host === 'localhost') {
+  const host = url.hostname.replace(/\.+$/, '')
+  if (!host.includes('.') || /^\d+\.\d+\.\d+\.\d+$/.test(host) || isBlockedFetchHostname(host)) {
     return 'Use a public address. Private, local, and IP addresses are not reachable from here.'
   }
   return null
