@@ -106,7 +106,7 @@ export interface TurnRecord {
   evidenceScope: 'after-prompt' | 'whole-transcript' | null
   replyChars: number
   /** The new lines below the prompt, for a config with `wordsAfterPrompt`. */
-  words: string | null
+  words?: string | null
   /** Distinct status lines the transcript showed, with when they appeared. */
   stages: { s: number; text: string }[]
   /** Seconds from Send at which the journey pressed Stop, if it did. */
@@ -702,7 +702,7 @@ export class Journey {
     Object.assign(t, scoreTurn({ timedOut: !finished, evidence: evidence.added(), replyChars: t.replyChars, stopPressed: t.stopPressedS !== null }))
     const n = this.turns.length
     t.replyFile = join('turns', `${String(n).padStart(2, '0')}-${t.label}.md`)
-    const reply = t.words !== null ? t.words : this.config.chat.assistant ? finalText.slice(baselineChars).trim() : '(this app configures no assistant selector; read the reply in the video or the trace)'
+    const reply = t.words ?? (this.config.chat.assistant ? finalText.slice(baselineChars).trim() : '(this app configures no assistant selector; read the reply in the video or the trace)')
     const failures = t.failures.length ? `\n\n## Failure evidence\n\n${t.failures.map((f) => `- ${f}`).join('\n')}` : ''
     writeFileSync(join(this.outDir, t.replyFile), `# Turn ${n} (${t.label})\n\n## Prompt\n\n${prompt}\n\n## Reply (${t.outcome})\n\n${reply}${failures}\n`)
     this.mark(
