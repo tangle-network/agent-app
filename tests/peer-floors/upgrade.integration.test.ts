@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { upgradeApp } from '../../src/peer-floors/upgrade-cli'
 
 const T = '@tangle-network/'
-type Release = { peerDependencies?: Record<string, string>; devDependencies?: Record<string, string>; files?: Record<string, string> }
+type Release = { dependencies?: Record<string, string>; peerDependencies?: Record<string, string>; devDependencies?: Record<string, string>; files?: Record<string, string> }
 
 let root: string
 let server: Server
@@ -237,4 +237,34 @@ patchedDependencies:
   expect(report).toContain(`${T}agent-app has a patch made for 4.0.80; check that it still applies to 4.0.256`)
   expect(report).toContain(`needs react >=19.3.0, and the app has 19.2.0`)
   expect(report).toContain('2 changes by hand')
+})
+
+it('upgrades only the app’s own Git files', async () => {
+  releases = { [`${T}agent-app`]: { '1.0.0': {}, '1.0.1': {} } }
+  const manifest = JSON.stringify({ dependencies: { [`${T}agent-app`]: '1.0.0' } })
+  const excluded = ['tests/fixtures/peer-floors/package.json', '.claude/worktrees/other/package.json', 'generated/package.json']
+  write(app(), {
+    'package.json': manifest,
+    '.gitignore': '.claude/\ngenerated/\n',
+    ...Object.fromEntries(excluded.map(file => [file, manifest])),
+  })
+  for (const args of [['init', '-q'], ['add', '.']]) {
+    expect(spawnSync('git', args, { cwd: app() }).status).toBe(0)
+  }
+  await upgradeApp({ appDir: app(), registry, write: true })
+  expect(JSON.parse(read('package.json')).dependencies[`${T}agent-app`]).toBe('1.0.1')
+  for (const file of excluded) expect(read(file), file).toBe(manifest)
+})
+
+it('keeps the selected interface compatible with an ordinary dependency of the upgraded UI', async () => {
+  releases = {
+    [`${T}agent-app`]: { '1.0.0': {}, '1.0.1': { peerDependencies: { [`${T}ui`]: '^12.0.72' } } },
+    [`${T}ui`]: { '12.0.71': {}, '12.0.72': { dependencies: { [`${T}agent-interface`]: '^5.10.60' } } },
+    [`${T}agent-interface`]: { '5.10.42': {}, '5.10.60': {} },
+  }
+  write(app(), { 'package.json': JSON.stringify({ dependencies: {
+    [`${T}agent-app`]: '1.0.0', [`${T}ui`]: '12.0.71', [`${T}agent-interface`]: '5.10.42',
+  } }) })
+  await upgradeApp({ appDir: app(), registry, write: true })
+  expect(JSON.parse(read('package.json')).dependencies[`${T}agent-interface`]).toBe('5.10.60')
 })

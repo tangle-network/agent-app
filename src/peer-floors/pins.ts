@@ -4,25 +4,42 @@
  * One list serves finding the versions, changing them and saying what is left for a person, so a place that is
  * found but not changed is always named. Each entry keeps the offset of its text, so an edit leaves the rest alone.
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { trackedFiles } from '../signoff/worker-defaults'
 import { satisfiesRange } from './range'
 import { sourceDirectoryEntries } from './source-entries'
 
 export const SCOPE = '@tangle-network/'
-const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.wrangler', '.react-router', '.next', '.turbo', '.cache', '.worktrees'])
+const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.wrangler', '.react-router', '.next', '.turbo', '.cache', '.worktrees', '.claude', 'fixtures', '__fixtures__'])
 
-/** Every file under the app that this looks at, by repo-relative path. */
+/** Regular app files, relative to the app root. In a Git checkout, only tracked files are eligible. */
 export function appFiles(appDir: string, wanted: (path: string) => boolean): string[] {
+  const root = realpathSync(appDir)
+  for (let dir = root; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) {
+      return trackedFiles(root).filter(rel => {
+        if (!wanted(rel) || rel.split('/').some(part => SKIP.has(part))) return false
+        const file = join(root, rel)
+        return lstatSync(file, { throwIfNoEntry: false })?.isFile() && realpathSync(file) === file
+      })
+    }
+    if (dir === dirname(dir)) break
+  }
+  // An unpacked app can also be upgraded. Keep nested checkouts outside its file list.
   const walk = (dir: string): string[] => sourceDirectoryEntries(dir, appDir, []).flatMap(({ entry, full, rel }) =>
-    entry.isDirectory() ? (SKIP.has(entry.name) ? [] : walk(full)) : entry.isFile() && wanted(rel) ? [rel] : [])
+    entry.isDirectory() ? (SKIP.has(entry.name) || existsSync(join(full, '.git')) ? [] : walk(full)) : entry.isFile() && wanted(rel) ? [rel] : [])
   return walk(appDir)
 }
 
 interface Entry { path: string[]; value: string; at: number }
 
-function jsonEntries(text: string): Entry[] {
-  JSON.parse(text) // A broken manifest stops here, with its reason.
+function jsonEntries(text: string, file: string): Entry[] {
+  try {
+    JSON.parse(text)
+  } catch (error) {
+    throw new Error(`Invalid manifest ${file}: ${error instanceof Error ? error.message : error}`, { cause: error })
+  }
   const entries: Entry[] = []
   const token = /\s*("(?:[^"\\]|\\.)*"|[{}[\],:]|[^\s{}[\],:"]+)/y
   const next = () => token.exec(text)![1]!
@@ -116,7 +133,7 @@ const VERSION = /^[\^~]?(\d+\.\d+\.\d+)$/
 export function readManifests(appDir: string): Manifest[] {
   return appFiles(appDir, path => /(^|\/)(package\.json|pnpm-workspace\.yaml)$/.test(path)).map((file): Manifest => {
     const text = readFileSync(join(appDir, file), 'utf8')
-    const { entries, unread } = file.endsWith('.yaml') ? yamlEntries(text) : { entries: jsonEntries(text), unread: [] }
+    const { entries, unread } = file.endsWith('.yaml') ? yamlEntries(text) : { entries: jsonEntries(text, file), unread: [] }
     const places = entries.map((entry): Place => {
       const { kind, key } = placeOf(entry.path) ?? { kind: null, key: entry.path.at(-1) ?? '' }
       return { ...entry, kind, key, target: readSelector(key) }

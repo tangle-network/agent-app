@@ -14,6 +14,7 @@ import { appFiles, SCOPE, type Manifest } from './pins'
 import { satisfiesRange } from './range'
 
 export interface PublishedVersion {
+  dependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
   peerDependenciesMeta?: Record<string, { optional?: boolean }>
   devDependencies?: Record<string, string>
@@ -86,11 +87,14 @@ export function matchingSet(pins: Record<string, string>, registry: Registry, sh
     if (!seen.has(id)) seen.set(id, overlap([range, wanted]))
     return !seen.get(id)
   }))?.[0]
-  const fits = (a: string, va: string, b: string, vb: string) => {
-    const ab = registry[a]!.versions[va]?.peerDependencies?.[b]
-    const ba = registry[b]!.versions[vb]?.peerDependencies?.[a]
-    return (!ab || satisfiesRange(vb, ab)) && (!ba || satisfiesRange(va, ba)) && !clash(a, va, b, vb)
+  const accepts = (name: string, version: string, dependency: string, selected: string) => {
+    const manifest = registry[name]!.versions[version]
+    const direct = manifest?.dependencies?.[dependency]
+    const peer = manifest?.peerDependencies?.[dependency]
+    return (!direct || satisfiesRange(selected, direct)) && (!peer || satisfiesRange(selected, peer))
   }
+  const fits = (a: string, va: string, b: string, vb: string) =>
+    accepts(a, va, b, vb) && accepts(b, vb, a, va) && !clash(a, va, b, vb)
   const wants = (from: readonly (readonly [string, string])[], peer: string) => from.flatMap(([name, version]) =>
     needsOf(name, version).filter(([other]) => other === peer).map(([, range]) => `${name} ${version} needs ${peer} ${range}`)).join(', and ')
   /** Drop every version that no version of some other package can stand beside. */
