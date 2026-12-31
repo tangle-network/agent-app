@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.265
+
+- Ask a person outside the app for files or answers, and get them back (#1906)
+- Check an app from outside, as a person who has never seen it (#1909)
+
 ## 4.0.264
 
 - Use one list of key formats for the tool view, errors and export (#1916)
