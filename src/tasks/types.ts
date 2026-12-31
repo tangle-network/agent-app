@@ -19,6 +19,8 @@ export interface TaskTimer {
 export interface TaskStateSpec {
   /** What a person reads. */
   label: string
+  /** Set when only a person here can move the task on: what they must do, in words they read. */
+  needsPerson?: string
   terminal?: TaskTerminal
   /**
    * Event name to next state. Besides the app's own events the engine raises
@@ -261,11 +263,17 @@ export interface TaskActionHandler {
 
 export type TaskActionHandlers = Readonly<Record<string, TaskActionHandler | TaskActionHandler['run']>>
 
-/** Throw from an external action when its effect certainly did not happen, so it can be retried. */
+/**
+ * Throw from an external action when its effect certainly did not happen. It is tried again with the same approval,
+ * unless `retry: false` says the approved content can no longer go. That approval is then over: the engine raises
+ * `<action>:failed`, or stops for a person, whose `resume` enters the state again and so asks for a new approval.
+ */
 export class TaskActionNotStarted extends Error {
-  constructor(message: string) {
+  readonly retry: boolean
+  constructor(message: string, options: { retry?: boolean } = {}) {
     super(message)
     this.name = 'TaskActionNotStarted'
+    this.retry = options.retry ?? true
   }
 }
 
@@ -301,6 +309,8 @@ export interface DispatchTaskInput {
   /** A repeat with the same key and content changes nothing. */
   idempotencyKey: string
   payload?: unknown
+  /** The task's new name, when the event changed what it is about. */
+  title?: string
   actor: TaskActor
 }
 
@@ -313,6 +323,8 @@ export interface TaskListFilter {
   /** `true` for tasks still open, `false` for finished ones. */
   open?: boolean
   limit?: number
+  /** The last task of the page before, to read the next one. A list runs from the task that moved last to the oldest. */
+  before?: Pick<TaskRecord, 'updatedAt' | 'id'>
 }
 
 export interface TickInput {
@@ -340,13 +352,19 @@ export interface TaskService {
   propose(taskId: string, input: { action: string; payload?: unknown; actor: TaskActor; idempotencyKey?: string }): Promise<TaskCallResult<TaskRecord>>
   /** `payloadHash` is the one shown to the person; a payload changed since then is refused. */
   approve(taskId: string, runId: string, input: { payloadHash: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
-  /** Replace a payload that has not run. Any approval of the old one is void. */
-  revise(taskId: string, runId: string, input: { payload: unknown; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
+  /**
+   * Replace a payload that has not run. Any approval of the old one is void. Pass the `payloadHash` the person
+   * was editing, and a change someone else saved meanwhile is refused instead of overwritten.
+   */
+  revise(taskId: string, runId: string, input: { payload: unknown; payloadHash?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
   reject(taskId: string, runId: string, input: { note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
-  /** Say whether an `uncertain` run happened. */
-  resolve(taskId: string, runId: string, input: { happened: boolean; note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
-  /** Accept or decline a verified outcome. A decline needs a note, which becomes the gap. */
-  signOff(taskId: string, input: { accept: boolean; note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
+  /** Say whether an `uncertain` run happened. Pass the `attemptId` shown, and an answer about an earlier attempt is refused. */
+  resolve(taskId: string, runId: string, input: { happened: boolean; attemptId?: string; note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
+  /**
+   * Accept or decline a verified outcome. A decline needs a note, which becomes the gap. Pass the `verdictAt` of the
+   * result shown, and an answer about an earlier result is refused.
+   */
+  signOff(taskId: string, input: { accept: boolean; verdictAt?: number; note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
   /** Clear `attention`: retry the failed actions, or enter the current state again when none failed. */
   resume(taskId: string, input: { note?: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>
   cancel(taskId: string, input: { reason: string; actor: TaskActor }): Promise<TaskCallResult<TaskRecord>>

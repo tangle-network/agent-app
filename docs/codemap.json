@@ -26120,6 +26120,12 @@
           "doc": null
         },
         {
+          "name": "createTaskRoutes",
+          "kind": "function",
+          "signature": "<Member extends TaskMember = TaskMember>(options: TaskRoutesOptions<Member>) => { handle: (request: Request, member: Me…",
+          "doc": "The HTTP side of `/tasks`: list, start, read and decide, for the app to mount once."
+        },
+        {
           "name": "createTaskService",
           "kind": "function",
           "signature": "(options: TaskServiceOptions) => TaskService",
@@ -26142,6 +26148,18 @@
           "kind": "function",
           "signature": "(task: Pick<TaskRecord, \"completedAt\">) => boolean",
           "doc": null
+        },
+        {
+          "name": "StartTask",
+          "kind": "interface",
+          "signature": "interface StartTask",
+          "doc": "What an app returns to start a task from a person's input."
+        },
+        {
+          "name": "StoppedRun",
+          "kind": "interface",
+          "signature": "interface StoppedRun",
+          "doc": "A step that was refused."
         },
         {
           "name": "TaskActionContext",
@@ -26171,7 +26189,7 @@
           "name": "TaskActionNotStarted",
           "kind": "class",
           "signature": "class TaskActionNotStarted",
-          "doc": "Throw from an external action when its effect certainly did not happen, so it can be retried."
+          "doc": "Throw from an external action when its effect certainly did not happen."
         },
         {
           "name": "TaskActionPending",
@@ -26240,6 +26258,18 @@
           "doc": null
         },
         {
+          "name": "TaskInbox",
+          "kind": "interface",
+          "signature": "interface TaskInbox",
+          "doc": null
+        },
+        {
+          "name": "TaskInputError",
+          "kind": "class",
+          "signature": "class TaskInputError",
+          "doc": "Throw it from `start` or `change` with a sentence the person can act on."
+        },
+        {
           "name": "TaskKind",
           "kind": "interface",
           "signature": "interface TaskKind",
@@ -26258,6 +26288,12 @@
           "doc": null
         },
         {
+          "name": "TaskMember",
+          "kind": "interface",
+          "signature": "interface TaskMember",
+          "doc": "The signed-in person, resolved by the app from its session."
+        },
+        {
           "name": "TaskNeed",
           "kind": "type",
           "signature": "type TaskNeed",
@@ -26270,6 +26306,12 @@
           "doc": "What a task is waiting on a person for, for an inbox or a badge."
         },
         {
+          "name": "TaskPageData",
+          "kind": "interface",
+          "signature": "interface TaskPageData",
+          "doc": null
+        },
+        {
           "name": "TaskRecord",
           "kind": "interface",
           "signature": "interface TaskRecord",
@@ -26279,6 +26321,18 @@
           "name": "TaskRefusalCode",
           "kind": "type",
           "signature": "type TaskRefusalCode",
+          "doc": null
+        },
+        {
+          "name": "TaskRole",
+          "kind": "type",
+          "signature": "type TaskRole",
+          "doc": "`view` reads."
+        },
+        {
+          "name": "TaskRoutesOptions",
+          "kind": "interface",
+          "signature": "interface TaskRoutesOptions",
           "doc": null
         },
         {
@@ -26324,6 +26378,18 @@
           "doc": "Persistence."
         },
         {
+          "name": "taskSummary",
+          "kind": "function",
+          "signature": "(task: TaskRecord, kind: TaskKind) => TaskSummary",
+          "doc": "What one task shows people."
+        },
+        {
+          "name": "TaskSummary",
+          "kind": "interface",
+          "signature": "interface TaskSummary",
+          "doc": "One task as a list, a page, a badge, an email or a chat answer shows it."
+        },
+        {
           "name": "TaskTerminal",
           "kind": "type",
           "signature": "type TaskTerminal",
@@ -26358,6 +26424,88 @@
           "kind": "interface",
           "signature": "interface TickReport",
           "doc": null
+        },
+        {
+          "name": "WaitingRun",
+          "kind": "interface",
+          "signature": "interface WaitingRun",
+          "doc": "Something a person must approve before it runs, with the exact content."
+        }
+      ]
+    },
+    {
+      "id": "./tasks-react",
+      "source": "src/tasks-react/index.ts",
+      "dependsOn": [
+        "tasks"
+      ],
+      "error": null,
+      "exports": [
+        {
+          "name": "createTaskClient",
+          "kind": "function",
+          "signature": "(base: string, request?: { (input: URL | RequestInfo, init?: RequestInit | undefined): Promise<Response>; (input: strin…",
+          "doc": "Talk to `createTaskRoutes` mounted at `base`, such as `/api/companies/<id>/tasks`."
+        },
+        {
+          "name": "LiveRead",
+          "kind": "interface",
+          "signature": "interface LiveRead",
+          "doc": null
+        },
+        {
+          "name": "TaskAction",
+          "kind": "type",
+          "signature": "type TaskAction",
+          "doc": null
+        },
+        {
+          "name": "TaskClient",
+          "kind": "interface",
+          "signature": "interface TaskClient",
+          "doc": null
+        },
+        {
+          "name": "TaskList",
+          "kind": "function",
+          "signature": "({ client, hrefFor, all, empty, renderMeta }: TaskListProps) => Element",
+          "doc": "The work, with what needs a person first and the one thing they must do."
+        },
+        {
+          "name": "TaskListData",
+          "kind": "type",
+          "signature": "type TaskListData",
+          "doc": null
+        },
+        {
+          "name": "TaskListProps",
+          "kind": "interface",
+          "signature": "interface TaskListProps",
+          "doc": null
+        },
+        {
+          "name": "TaskPage",
+          "kind": "function",
+          "signature": "({ client, taskId, renderPayload, children }: TaskPageProps) => Element",
+          "doc": "One task: what a person must decide first, then the app's own rows, the checked result and what happened."
+        },
+        {
+          "name": "TaskPageProps",
+          "kind": "interface",
+          "signature": "interface TaskPageProps",
+          "doc": null
+        },
+        {
+          "name": "TaskRequestError",
+          "kind": "class",
+          "signature": "class TaskRequestError",
+          "doc": "A refusal in the server's own words."
+        },
+        {
+          "name": "useLiveRead",
+          "kind": "function",
+          "signature": "<T>(key: string, load: (signal: AbortSignal) => Promise<T>, busy: (data: T) => boolean) => LiveRead<T>",
+          "doc": "Read a screen and keep it current while someone looks at it: often while `busy` says work is going on, now and then otherwise, and on return to the tab."
         }
       ]
     },

@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.261
+
+- Start a business app with its companies, work list and approvals already there (#1910)
+
+## 4.0.260
+
+- Keep the space before the refused count in a turn's summary (#1911)
+
 ## 4.0.259
 
 - Say which lessons an app inherits a check for, and fix the preview steps (#1908)

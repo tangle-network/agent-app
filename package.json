@@ -1,6 +1,6 @@
 {
   "name": "@tangle-network/agent-app",
-  "version": "4.0.259",
+  "version": "4.0.261",
   "packageManager": "pnpm@11.28.8",
   "description": "Build agent applications with typed chat, tools, sandboxes, integrations, billing, and evaluation.",
   "keywords": [
@@ -394,6 +394,11 @@
       "types": "./dist/tasks/index.d.ts",
       "import": "./dist/tasks/index.js",
       "default": "./dist/tasks/index.js"
+    },
+    "./tasks-react": {
+      "types": "./dist/tasks-react/index.d.ts",
+      "import": "./dist/tasks-react/index.js",
+      "default": "./dist/tasks-react/index.js"
     },
     "./session-shell": {
       "types": "./dist/session-shell/index.d.ts",
