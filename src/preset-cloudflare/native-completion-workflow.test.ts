@@ -10,6 +10,7 @@ import type { NativeCompletionSessionSource } from '../chat-routes/native-comple
 import type { NativeCompletionHandoffOptions } from '../chat-routes/native-turn-timing'
 import type { ChatTurnMessageStore } from '../chat-routes/turn-route-contracts'
 import { TURN_EVENTS_MIGRATION_SQL } from '../stream/turn-buffer'
+import { acquireDurableTurnLock, peekDurableTurnLock } from '../turn-stream/adapters'
 import { createMemoryTurnStreamHarness, MEMORY_TURN_STREAM_AUTH_SECRET } from '../turn-stream/memory'
 import { createTurnTrace } from '../turn-trace/recorder'
 import { sqliteD1 } from '../../tests/launch-invariants/sqlite-d1'
@@ -316,9 +317,10 @@ const POLL_MS = 5_000
 
 /**
  * The shipped owner on a migrated SQLite D1, its Workflow and the TurnStreamDO lock, observing one box run that is live
- * until `endWork`. Only `Date` is faked: each Workflow sleep moves the clock by its own duration.
+ * until `endWork`. Only `Date` is faked: each Workflow wait moves the clock to what ends it, its own duration, or an event
+ * the request sends to the instance. With `failsWith` the run ends in that error.
  */
-async function projectionHarness() {
+async function projectionHarness(failsWith?: string) {
   const db = sqliteD1(`${TURN_EVENTS_MIGRATION_SQL};
     CREATE TABLE message(id TEXT PRIMARY KEY, thread TEXT, role TEXT, content TEXT, parts TEXT);
     CREATE TABLE native_completion (execution_id TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL, checkpoint TEXT NOT NULL,
@@ -339,11 +341,37 @@ async function projectionHarness() {
       return { id }
     },
   }
+  const { namespace } = createMemoryTurnStreamHarness(), auth = { secret: MEMORY_TURN_STREAM_AUTH_SECRET }
+  const take = (executionId: string) => acquireDurableTurnLock(namespace, { workspaceId: 'workspace', threadId: 'thread', scope: 'workspace', executionId }, auth)
+  let created: NativeCompletionPayload | undefined, finished = false, wakes = 0, settled = 0
+  const events: Array<{ type: string }> = [], due: Array<{ at: number; run(): Promise<void> }> = []
+  /** Let the time pass that a Workflow waits, with what the request does meanwhile. True when an event of `type` ended it. */
+  const pass = async (duration: string | number, type?: string) => {
+    const until = Date.now() + (typeof duration === 'number' ? duration : Number(duration.split(' ')[0]) * 1_000)
+    for (;;) {
+      const event = events.findIndex(sent => sent.type === type)
+      if (event >= 0) { events.splice(event, 1); return true }
+      const next = due.findIndex(({ at }) => at <= until)
+      if (next < 0) break
+      const [action] = due.splice(next, 1)
+      vi.setSystemTime(Math.max(Date.now(), action!.at))
+      await action!.run()
+    }
+    vi.setSystemTime(until)
+    return false
+  }
   const owner = createNativeCompletionOwner<NativeCompletionPayload, NativeCompletionSessionSource>({
     database: db.d1, table: 'native_completion', messages, model: () => 'native/model',
-    lock: { namespace: createMemoryTurnStreamHarness().namespace, auth: { secret: MEMORY_TURN_STREAM_AUTH_SECRET } },
+    lock: { namespace, auth },
     workflow: { prefix: 'projection', binding: {
-      create: async () => ({ status: async () => ({ status: 'queued' }) }),
+      create: async ({ params }) => {
+        created = params
+        return { status: async () => ({ status: 'queued' }), sendEvent: async event => {
+          if (finished) throw new Error('The instance has finished')
+          wakes += 1
+          events.push(event)
+        } }
+      },
       get: async () => { throw new Error('Each registration creates its own Workflow') },
     } },
     reconcile: async () => true,
@@ -355,16 +383,20 @@ async function projectionHarness() {
       : { turnId: 'native-1', sessionId: 'session-1', completedAt: new Date().toISOString(), result: { text: 'The answer', success: true } },
     session: () => ({
       status: async () => ({ id: 'session-1', status: live() ? 'running' : 'idle' }),
-      runs: async () => [{ executionId: 'native-1', sessionId: 'session-1', status: live() ? 'active' : 'completed',
+      runs: async () => [{ executionId: 'native-1', sessionId: 'session-1', status: live() ? 'active' : failsWith ? 'failed' : 'completed',
         startedAt: 1, eventCount: 1, lastEventId: '1' }],
       messages: async () => [],
+      result: async () => ({ executionId: 'native-1', sessionId: 'session-1', success: false, status: 'failed', error: failsWith }),
+      events: async function* () {},
     }),
   } as unknown as NativeCompletionSessionSource
   const registeredAt = Date.now()
+  const taken = await take('turn-1')
+  if (!taken.acquired) throw new Error('The first turn did not get the lock')
   const payload: NativeCompletionPayload = {
     executionId: 'turn-1', nativeExecutionId: 'native-1', turnId: 'native-1', sessionId: 'session-1', workspaceId: 'workspace',
     threadId: 'thread', userId: 'member', turnStreamId: 'stream-1', registeredAt,
-    lock: { workspaceId: 'workspace', threadId: 'thread', scope: 'workspace', executionId: 'turn-1', lockId: 'lock-1' },
+    lock: { workspaceId: 'workspace', threadId: 'thread', scope: 'workspace', executionId: 'turn-1', lockId: taken.lock.lockId },
   }
   const trace = createTurnTrace({ startedAt: registeredAt, executionId: 'turn-1' })
   let handoff: NativeCompletionHandoffOptions | undefined
@@ -379,20 +411,29 @@ async function projectionHarness() {
     closedAt,
     answer: () => db.sqlite.prepare<[], { content: string }>("SELECT content FROM message WHERE role = 'assistant'").get()?.content,
     status: () => db.sqlite.prepare<[], { status: string }>('SELECT status FROM turn_status').get()?.status,
+    answers: () => db.sqlite.prepare<[], { count: number }>("SELECT count(*) AS count FROM message WHERE role = 'assistant'").get()!.count,
+    wakes: () => wakes,
+    settled: () => settled,
+    /** What the request does at a moment the Workflow may be waiting through. */
+    at: (afterMs: number, run: () => Promise<void>) => { due.push({ at: registeredAt + afterMs, run }) },
+    /** The conversation's next message asks for its lock. */
+    next: async () => (await take('turn-2')).acquired,
+    holder: async () => (await peekDurableTurnLock(namespace, { workspaceId: 'workspace', threadId: 'thread', scope: 'workspace' }, auth))?.executionId,
     /** Run the owner's Workflow to its end; `beforeEachPoll` runs at each observation's clock. */
-    workflow: (beforeEachPoll: () => void | Promise<void> = () => {}) => runNativeCompletionWorkflow(owner.workflow({
-      event: { payload }, initialize: () => {}, source: async () => source,
+    workflow: (beforeEachPoll: () => void | Promise<void> = () => {}, whileSettling: () => Promise<void> = async () => {}) => runNativeCompletionWorkflow(owner.workflow({
+      event: { payload: created! }, initialize: () => {}, source: async () => source,
       step: {
         do: async <T>(name: string, callback: (context: unknown) => Promise<T>) => {
           if (name.includes(':observe:drive:')) await beforeEachPoll()
           return callback(undefined)
         },
-        sleep: async (_name: string, duration) => {
-          vi.setSystemTime(Date.now() + (typeof duration === 'number' ? duration : Number(duration.split(' ')[0]) * 1_000))
+        sleep: async (_name: string, duration) => { await pass(duration) },
+        waitForEvent: async (_name: string, { type, timeout }) => {
+          if (!await pass(timeout!, type)) throw new Error('Execution timed out after 5000ms')
         },
       },
-      settle: async () => {}, timing: async () => {}, exportTrace: async () => {},
-    })),
+      settle: async () => { settled += 1; await whileSettling() }, timing: async () => {}, exportTrace: async () => {},
+    })).finally(() => { finished = true }),
   }
 }
 
@@ -449,6 +490,8 @@ describe('native completion projection lease', () => {
     await first.registration.projectionEnded(true)
     expect(first.answer()).toBe('The answer')
     expect(first.status()).toBe('complete')
+    expect(first.wakes()).toBe(0)
+    expect(await first.next()).toBe(true)
 
     // The request stopped renewing; the Workflow closed the admission and owns the answer. A late early release writes nothing.
     vi.setSystemTime(new Date('2026-12-20T13:00:00Z'))
@@ -460,5 +503,54 @@ describe('native completion projection lease', () => {
     await late.registration.projectionEnded(true)
     expect(late.answer()).toBeUndefined()
     expect(late.status()).toBe('running')
+  })
+
+  // A refused key held the conversation until the next poll: up to 5 s, and 15 s once an answer had run for two minutes.
+  type Peer = Awaited<ReturnType<typeof projectionHarness>>
+  const saw = (peer: Peer) => peer.registration.projectionEnded(false)
+  it.each<[string, number, (peer: Peer) => Promise<void>]>([
+    ['at its start', 11_000, saw],
+    ['at the moment of a poll', 15_000, saw],
+    ['after ten minutes', 602_000, saw],
+    ['by breaking off its stream', 11_000, peer => peer.projection().end()],
+  ])('saves an answer that fails %s and frees the conversation within a second, once', async (_case, failsAfterMs, ends) => {
+    const peer = await projectionHarness('Incorrect API key provided')
+    const failedAt = peer.endWork(failsAfterMs)
+    peer.at(failsAfterMs, () => ends(peer))
+
+    // The request says so a second time while the Workflow settles the turn.
+    const receipt = await peer.workflow(undefined, () => saw(peer))
+
+    console.log(`next message accepted ${Date.now() - failedAt} ms after the answer failed`)
+    expect(Date.now() - failedAt).toBeLessThanOrEqual(1_000)
+    expect(receipt).toMatchObject({ state: 'failed' })
+    expect(peer.status()).toBe('error')
+    expect([peer.settled(), peer.answers()]).toEqual([1, 1])
+    // The next message has the lock, and nothing that comes late from the failed turn takes it away.
+    expect(await peer.next()).toBe(true)
+    await saw(peer)
+    expect(await peer.holder()).toBe('turn-2')
+    expect([peer.settled(), peer.answers()]).toEqual([1, 1])
+  })
+
+  it('waits out its poll in an instance nobody wakes, and when its wait ends in anything but a timeout', async () => {
+    for (const [wakes, waits] of [[undefined, ['sleep']], [true, ['event', 'sleep']]] as const) {
+      const calls: string[] = []
+      let passes = 0
+      await runNativeCompletionWorkflow({
+        event: { payload: { ...payload, ...(wakes && { wakes }) } },
+        step: {
+          do: async <T>(_name: string, callback: (context: unknown) => Promise<T>) => callback(undefined),
+          sleep: async () => { calls.push('sleep') },
+          waitForEvent: async () => { calls.push('event'); throw new Error('The engine is restarting') },
+        },
+        observe: async () => ++passes < 2 ? { state: 'running' as const }
+          : { state: 'completed' as const, receipt: { state: 'completed' as const, text: 'done', parts: [], usage: {}, completedTurnIds: ['turn-1'] } },
+        persistTranscript: async () => 'assistant:turn-1',
+        settle: async () => {},
+        releaseLock: async () => {},
+      })
+      expect(calls).toEqual(waits)
+    }
   })
 })

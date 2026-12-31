@@ -44,6 +44,8 @@ export type CloudflareWorkflowSleepDuration =
 export interface CloudflareWorkflowStepLike {
   do<T>(name: string, callback: (context: unknown) => Promise<T>): Promise<T>
   sleep(name: string, duration: CloudflareWorkflowSleepDuration): Promise<void>
+  /** Resolves with an event of this type sent to the instance, and throws once the timeout passes without one. */
+  waitForEvent?(name: string, options: { type: string; timeout?: CloudflareWorkflowSleepDuration }): Promise<unknown>
 }
 
 /** The states returned by the Sandbox `driveTurn` primitive. */
@@ -81,6 +83,9 @@ export interface DetachedTurnWorkflowTickOptions<
    *  turn polls less often. It must depend only on the pass number, so a
    *  replayed Workflow takes the same steps. Default: 5 seconds. */
   pollDelay?: CloudflareWorkflowSleepDuration | ((attempt: number) => CloudflareWorkflowSleepDuration)
+  /** The type of event that ends the wait after a running pass early. It must be the same on every replay of one
+   *  instance. Without it, or on a step that has no `waitForEvent`, every wait lasts its full delay. */
+  wakeOn?: string
   stepName?: string
   /**
    * Wait out transient Sandbox failures instead of failing the pass. A drive
@@ -117,6 +122,18 @@ interface TransientPass {
 function transientPass(value: unknown): TransientPass['transient'] | undefined {
   const transient = (value as Partial<TransientPass> | null)?.transient
   return transient && typeof transient.at === 'number' && typeof transient.code === 'string' ? transient : undefined
+}
+
+/** Wait for the delay, or until the instance is sent `wakeOn`. */
+async function waitOrWake(step: CloudflareWorkflowStepLike, name: string, delay: CloudflareWorkflowSleepDuration, wakeOn?: string): Promise<void> {
+  if (!wakeOn || !step.waitForEvent) return step.sleep(name, delay)
+  try {
+    await step.waitForEvent(name, { type: wakeOn, timeout: delay })
+  } catch (error) {
+    // Cloudflare ends an unanswered wait with "Execution timed out after 5000ms". Anything else came at once, and
+    // going on without the delay would spend the instance's steps on passes that follow each other directly.
+    if (!/timed out/i.test(error instanceof Error ? error.message : String(error))) await step.sleep(`${name}:unanswered`, delay)
+  }
 }
 
 function assertIdentity(payload: DetachedTurnWorkflowIdentity): void {
@@ -211,7 +228,7 @@ export async function runDetachedTurnWorkflowTick<
     } else {
       transientSince = undefined
       transientAttempts = 0
-      await options.step.sleep(`${name}:wait:${attempt}`, delayFor(attempt))
+      await waitOrWake(options.step, `${name}:wait:${attempt}`, delayFor(attempt), options.wakeOn)
     }
     attempt += 1
   }
