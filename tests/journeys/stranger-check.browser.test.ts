@@ -266,6 +266,7 @@ describe('the job file', () => {
     ['$1,524.40 a month (up 3%)', '1524.40', true], ['$1,480.00 / $1,524.40', '1524.40', false], ['1524.40 / 1600', '1524.40', false], ['1600 / 1524.40', '1524.40', false], ['$1,524.40 / month', '1524.40', true], ['Wed, June 30th, 2027', '2027-06-30', true], ['31 March 2027, 30 June 2027', '2027-06-30', false], ['Wed 30 June', '2027-06-30', false],
     ['This is not within the limit', 'within the limit', false], ["The owner doesn't have to be asked", 'have to be asked', false], ['the tenant, Dana Ortiz', 'Dana Ortiz', true], ['Flat No. 4B, 12 Elm St', '12 Elm St', true], ['No, it is within the limit', 'no', true], ['Yes', 'no', false],
     ['yes / no', 'yes', false], ['no / yes', 'no', false], ['Yes / until 30 June', 'yes', true],
+    ['Dana Ortiz / Lee Marsh', 'Dana Ortiz', false], ['Lee Marsh / Dana Ortiz', 'Dana Ortiz', false], ['Dana Ortiz / the tenant, Dana Ortiz', 'Dana Ortiz', true], ['12 Elm St / Flat 4B', '12 Elm St Flat 4B', true],
   ])('takes the answer "%s" for %s: %s', (answer, value, right) => expect(same(answer, value)).toBe(right))
 
   it('reads an answer that repeats an older line, with and without the prompt on the page', () => {
@@ -275,6 +276,26 @@ describe('the job file', () => {
     expect(newWords(page(['Lease ends', '2027-06-30', 'Ask']), before)).toBe('')
     expect(newWords(page(['Lease ends', '2027-06-30', 'Reading', 'It ends then', 'Ask'], false, ['Reading']), before)).toBe('It ends then')
     expect(newWords(page(['2027-06-30', 'Ask'], true), page(['2027-06-30', 'Anything else?', 'Ask']))).toBe('2027-06-30')
+  })
+
+  it('takes two spellings of one value as one answer', () => {
+    expect(same('Dana Ortiz / D. Ortiz', ['Dana Ortiz', 'D. Ortiz'])).toBe(true)
+    expect(same('Dana Ortiz / Lee Marsh', ['Dana Ortiz', 'D. Ortiz'])).toBe(false)
+  })
+
+  it('reads an answer below the prompt that is the same as the last one', () => {
+    const page = (lines: string[], above?: string[]) => ({ lines, above, anchored: above !== undefined, status: [] })
+    const before = page(['Previous question', '2027-06-30', 'Ask'])
+    expect(newWords(page(['2027-06-30', 'Ask'], ['Previous question', '2027-06-30', 'Next question']), before)).toBe('2027-06-30')
+    // Nothing has been answered yet.
+    expect(newWords(page(['Ask'], ['Previous question', '2027-06-30', 'Next question']), before)).toBe('')
+    // The page shows only the last exchange, and the old answer still stands there: it is no answer to this question.
+    expect(newWords(page(['2027-06-30', 'Ask'], ['Next question']), before)).toBe('')
+    // The foot of the page has a word that is also at its top.
+    expect(newWords(page(['It ends then', 'Ask'], ['Ask', '2027-06-30', 'Next question']), page(['Ask', '2027-06-30', 'Ask']))).toBe('It ends then')
+    // The same question was asked before, so the page was read from there.
+    const asked = page(['2027-06-30', 'Ask'], ['Next question'])
+    expect(newWords(page(['2027-06-30', 'Ask'], ['Next question', '2027-06-30', 'Next question']), asked)).toBe('2027-06-30')
   })
 
   it('needs both readings, and the words on the screen', () => {
