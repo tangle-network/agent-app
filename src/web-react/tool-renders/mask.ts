@@ -41,17 +41,18 @@ interface Rule {
 const RULES: Rule[] = [
   // A header line or a curl -H argument. The value is a variable name or a literal: both are masked. Value classes
   // exclude the sentinels, so a value an earlier rule masked is never masked (or counted) twice.
-  { re: /(Authorization:\s*Bearer\s+)([^\s"'\\]+)/gi, mask: 'bearer', keep: 1 },
-  { re: /(\bBearer\s+)((?:dd[12]\.|sk-|ghp_|gho_|xox[bp]-|eyJ)[^\s"'\\]{8,})/g, mask: 'bearer', keep: 1 },
-  { re: /\bdd[12]\.[A-Za-z0-9_\-.]{12,}/g, mask: 'token' },
+  // A value ends where a private key begins: the last rule hides that one to its own end.
+  { re: /(Authorization:\s*Bearer\s+)((?:(?!-----BEGIN )[^\s"'\\])+)/gi, mask: 'bearer', keep: 1 },
+  { re: /(\bBearer\s+)((?:dd[12]\.|sk-|ghp_|gho_|xox[bp]-|eyJ)(?:(?!-----BEGIN )[^\s"'\\]){8,})/g, mask: 'bearer', keep: 1 },
+  { re: /\bdd[12]\.(?:(?!-----BEGIN )[A-Za-z0-9_\-.]){12,}/g, mask: 'token' },
   {
     re: /("(?:[a-z_]*_)?(?:token|secret|password|api_?key|authorization|access_?key|private_?key)"\s*:\s*")((?:[^"\\\u0000-\u0003]|\\.)+)(")/gi,
     mask: 'secret', keep: 1, tail: 3,
   },
-  { re: /\b((?:[A-Z][A-Z0-9_]*_)?(?:TOKEN|SECRET|PASSWORD|API_KEY)=)([^\s$"'\u0000-\u0003][^\s"'\u0000-\u0003]{7,})/g, mask: 'secret', keep: 1 },
+  { re: /\b((?:[A-Z][A-Z0-9_]*_)?(?:TOKEN|SECRET|PASSWORD|API_KEY)=)((?!-----BEGIN )[^\s$"'\u0000-\u0003](?:(?!-----BEGIN )[^\s"'\u0000-\u0003]){7,})/g, mask: 'secret', keep: 1 },
   // Last: a key inside a named field's value must not stop that rule from hiding the whole value.
   // The view also hides shorter "sk-" values. An export leaves those alone: notebooks use such names for styles.
-  { re: new RegExp(String.raw`${KEY_FORMATS}|\bsk-[A-Za-z0-9_-]{16,}`, 'g'), mask: 'key' },
+  { re: new RegExp(String.raw`${KEY_FORMATS}|\bsk-(?:(?!-----BEGIN )[A-Za-z0-9_-]){16,}`, 'g'), mask: 'key' },
 ]
 
 const START = '\u0000'
