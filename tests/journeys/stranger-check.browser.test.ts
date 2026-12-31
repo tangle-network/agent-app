@@ -146,7 +146,8 @@ describe('where the app runs', () => {
     const look = (...command: string[]) => spawnSync(command[0]!, [...command.slice(1), 'peek.mjs', '--for', job], { cwd: join(root, 'room'), encoding: 'utf8' }).stdout.trim()
     expect(look(process.execPath)).toMatch(/^found \d/)
     expect(look(...wall.command, process.execPath)).toBe('found null')
-  })
+    // It looks through whatever this computer holds.
+  }, 60_000)
 
   it('refuses a job the app could see, and an app that is not a repository', async () => {
     expect(() => wallAround(join(root, 'room'), ['/usr/share/jobs'])).toThrow('must not lie in /usr')
