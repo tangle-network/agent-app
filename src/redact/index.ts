@@ -114,20 +114,21 @@ export function maskSpans(
 
 const ERROR_SECRET_KEY = String.raw`(?:access[_-]?key[_-]?id|secret[_-]?access[_-]?key|session[_-]?token|security[_-]?token|x-amz-(?:credential|signature|security-token)|aws[_-]?access[_-]?key[_-]?id|aws[_-]?secret[_-]?access[_-]?key|aws[_-]?session[_-]?token|api[_-]?key|client[_-]?secret|credential|token|secret|password|signature|sig|authorization)`
 
+/** A value ends where a private key begins: the key formats below hide that one to its own end. */
 const ERROR_SECRET_PATTERNS: readonly RedactionPattern[] = [
   ...DEFAULT_REDACTION_PATTERNS,
   { kind: 'email', pattern: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i },
-  { kind: 'bearer', pattern: /Bearer\s+[^\s]+/i },
+  { kind: 'bearer', pattern: /Bearer\s+(?:(?!-----BEGIN )\S)+/i },
   // Looser than KEY_FORMATS: an error line can lose a word, so a short or upper-case tail goes too.
-  { kind: 'credential', pattern: /\b(?:sk|pk|tc|ghp|xoxb)[_-][A-Za-z0-9_-]{8,}\b/i },
+  { kind: 'credential', pattern: /\b(?:sk|pk|tc|ghp|xoxb)[_-](?:(?!-----BEGIN )[A-Za-z0-9_-]){8,}\b/i },
   {
     kind: 'credential',
-    pattern: /["']?\b(?:cookie|set-cookie)\b["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\r\n}]*)/i,
+    pattern: /["']?\b(?:cookie|set-cookie)\b["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|(?:(?!-----BEGIN )[^\r\n}])*)/i,
   },
   {
     kind: 'credential',
     pattern: new RegExp(
-      String.raw`["']?\b${ERROR_SECRET_KEY}\b["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|(?:Bearer|Basic)\s+[^\s,;&}"']+|[^\r\n,;&}]+?)(?=\s+(?:["']?\b[A-Za-z][A-Za-z0-9_-]*["']?\s*[:=]|(?:Bearer|Basic)\b)|\s*,\s*["']?\b[A-Za-z][A-Za-z0-9_-]*["']?\s*[:=]|\s*[,;&}]|\s*[\r\n]|$)`,
+      String.raw`["']?\b${ERROR_SECRET_KEY}\b["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|(?:Bearer|Basic)\s+(?:(?!-----BEGIN )[^\s,;&}"'])+|(?:(?!-----BEGIN )[^\r\n,;&}])+?)(?=\s*-----BEGIN |\s+(?:["']?\b[A-Za-z][A-Za-z0-9_-]*["']?\s*[:=]|(?:Bearer|Basic)\b)|\s*,\s*["']?\b[A-Za-z][A-Za-z0-9_-]*["']?\s*[:=]|\s*[,;&}]|\s*[\r\n]|$)`,
       'i',
     ),
   },
