@@ -20,6 +20,8 @@ Some agents have a way of working beside their thinking levels, such as Ultracod
 
 `ChatComposer twoRows` gives the words the whole width and puts larger controls on a row under them. The button for who answers joins the logos of the agent, the model's maker and the coding agent, beside the agent's name; the exact model is in its tooltip and accessible name. Use it where the composer is the page's main control. The other composers keep one row.
 
+On a phone, `oneRowWhileEmpty` lets that composer rest in one row while it is empty and nobody uses it, so the conversation has the room.
+
 ## Forms and other settings
 
 A form uses `ThinkingLine` from `@tangle-network/ui/chat`, the thinking line of the composer's panel on its own. A form's model is `ModelPicker variant="field"` and its coding agent `HarnessPicker variant="field"`: a field that shows the logo, the name and the price, and opens the same list. Give each an accessible name. `defaultOption` offers no choice of its own as the first row.
