@@ -17,7 +17,7 @@
  * A responder that fails leaves a notice under its own name and the others
  * still answer; the turn fails only when every responder did.
  */
-import type { ChatTurnIdentity } from '@tangle-network/agent-runtime/durable'
+import type { ChatTurnIdentity } from '@tangle-network/agent-runtime/chat-turn'
 import type { TurnTrace } from '../turn-trace/recorder'
 import { errorResponse } from './turn-admission'
 import type { ChatRouteEvent, ChatTurnAgentsOptions, ChatTurnAgentTarget, ChatTurnProduceArgs, ChatTurnRouteProducer, ChatTurnUsage } from './turn-route-contracts'

@@ -2,7 +2,7 @@
  * A turn's trace for its owner: where `createChatTurnRoutes` sends and reads each turn's spans, the trace fields of
  * the turn receipt, and `routes.trace`, which serves one turn's spans to a caller who may read its thread.
  */
-import { deriveExecutionId } from '@tangle-network/agent-runtime/durable'
+import { deriveExecutionId } from '@tangle-network/agent-runtime/chat-turn'
 import { createIntelligenceTurnTraceReader, createIntelligenceTurnTraceSink, otlpTraceId, type TurnTraceReader } from '../turn-trace/otel'
 import { turnTraceId, type TurnTraceSink } from '../turn-trace/recorder'
 import { turnTraceUrl } from '../turn-trace/url'

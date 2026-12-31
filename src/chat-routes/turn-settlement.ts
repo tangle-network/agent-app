@@ -1,5 +1,5 @@
 /** Lifecycle hooks and trace settlement for the route's existing live projection. */
-import type { ChatTurnIdentity } from '@tangle-network/agent-runtime/durable'
+import type { ChatTurnIdentity } from '@tangle-network/agent-runtime/chat-turn'
 import { TURN_SPAN_KINDS, type TurnTraceSink, type TurnTraceSnapshot, type TurnTraceSummary } from '../turn-trace/recorder'
 import { otlpTraceId } from '../turn-trace/otel'
 import { noteMeasuredTurnFacts, readableTurnFailure } from '../turn-trace/turn-facts'
