@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.276
+
+- Tell an operator key everything it may do, and how to get the rest (#1935)
+- Read every event stream with agent-core's parser (#1934)
+
 ## 4.0.275
 
 - Keep one cached model list per Router address, key and default (#1933)
