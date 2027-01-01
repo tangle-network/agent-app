@@ -831,7 +831,7 @@
     "typecheck": "tsc --noEmit --checkers 1",
     "docs:gen": "agent-docs",
     "knip": "knip",
-    "signoff": "pnpm run build && node dist/signoff/cli.js",
+    "signoff": "tsup src/signoff/cli.ts --no-config --silent --format esm --target node22 --out-dir node_modules/.cache/signoff && node node_modules/.cache/signoff/cli.js",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "adopt:sync": "node scripts/adopt-sync.mjs"
