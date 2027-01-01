@@ -210,7 +210,7 @@ export function askFor(asks: ReachAsk[], fits: (ask: ReachAsk) => boolean, askId
 }
 /** What people really send: scans, phone photos, Word, Excel and plain text. A voice message answers only an ask that names `audio/*`; any other time a person listens to it. */
 export const DEFAULT_REACH_ACCEPT = ['application/pdf', 'image/*', 'video/*', OOXML_WORD_MIME, OOXML_SPREADSHEET_MIME, 'text/plain', 'text/csv', 'text/markdown']
-export const isVoice = (item: Pick<ReachReceived, 'file'>) => item.file?.type.startsWith('audio/') === true
+const isVoice = (item: Pick<ReachReceived, 'file'>) => item.file?.type.startsWith('audio/') === true
 /** Something they said, written or spoken, so it may ask for no more messages. */
 export const isWords = (item: Pick<ReachReceived, 'text' | 'file'>) => item.text !== undefined || isVoice(item)
 /** What it can be filed on. A question can be answered aloud. */
