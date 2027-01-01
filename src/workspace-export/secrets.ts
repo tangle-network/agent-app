@@ -63,8 +63,7 @@ export function createSecretScanner(options: { knownSecrets?: readonly string[] 
   const known = [...new Set(options.knownSecrets ?? [])]
     .filter((s) => typeof s === 'string' && s.length >= 8)
     .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp)
-  const pattern = (formats: string) => new RegExp([...known, formats, GLUED_KEY].join('|'), 'g')
+  const pattern = (formats: string) => new RegExp([...known.map(escapeRegExp), formats, GLUED_KEY].join('|'), 'g')
 
   function maskText(text: string): { text: string; count: number } {
     let count = 0
@@ -148,7 +147,13 @@ export function createSecretScanner(options: { knownSecrets?: readonly string[] 
           emitEnd = Math.min(emitEnd, start)
           break
         }
-        buffer.fill(MASK_BYTE, start, maskEnd(buffer, end))
+        let stop = maskEnd(buffer, end)
+        // Where a known secret ends is certain, whatever bytes follow: the mask covers all of it.
+        if (stop < end) for (const secret of known) {
+          const at = match[0].lastIndexOf(secret)
+          if (at >= 0) stop = Math.max(stop, start + at + secret.length)
+        }
+        buffer.fill(MASK_BYTE, start, stop)
         masked += 1
       }
       if (masked) onMask(masked)

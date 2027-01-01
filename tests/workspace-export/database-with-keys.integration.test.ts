@@ -17,8 +17,8 @@ const begin = ['-----BEGIN ', 'PRIVATE KEY-----'].join('')
 const end = ['-----END ', 'PRIVATE KEY-----'].join('')
 const lines = (seed: number, count: number) => Array.from({ length: count }, (_, at) => letters(seed * 100 + at, 64)).join('\n')
 
-const mask = async (file: Uint8Array) =>
-  Buffer.from(await new Response(new Blob([file as BlobPart]).stream().pipeThrough(createSecretScanner().maskBytes(() => {}))).arrayBuffer())
+const mask = async (file: Uint8Array, knownSecrets: string[] = []) =>
+  Buffer.from(await new Response(new Blob([file as BlobPart]).stream().pipeThrough(createSecretScanner({ knownSecrets }).maskBytes(() => {}))).arrayBuffer())
 
 interface Row { id: number; note: string; text: string }
 const tables: Array<[name: string, secret: (row: number) => string]> = [
@@ -67,3 +67,27 @@ it.each(tables.flatMap(([name, secret]) => [512, 4096].map((pageSize) => [name, 
     expect(hidden).toBeGreaterThan(90)
   },
 )
+
+it('hides a known secret to its last letter before bytes that are not text, and keeps the database readable', async () => {
+  const known = ['opaque', letters(7, 12)].join('-')
+  const key = ['sk', '-', letters(8, 22)].join('')
+  for (const secret of [known, key + known]) {
+    expect((await mask(Buffer.from(`${secret}\0 and more`), [known])).toString()).toBe(`${'*'.repeat(secret.length)}\0 and more`)
+  }
+
+  const folder = mkdtempSync(join(tmpdir(), 'database-with-known-secret-'))
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }))
+  const source = new DatabaseSync(join(folder, 'source.db'))
+  source.exec('CREATE TABLE messages (id INTEGER PRIMARY KEY, text TEXT)')
+  const add = source.prepare('INSERT INTO messages (text) VALUES (?)')
+  for (let row = 1; row <= 200; row++) add.run(known)
+  source.close()
+
+  writeFileSync(join(folder, 'copy.db'), await mask(readFileSync(join(folder, 'source.db')), [known]))
+  const copy = new DatabaseSync(join(folder, 'copy.db'))
+  expect(copy.prepare('PRAGMA integrity_check').get()).toEqual({ integrity_check: 'ok' })
+  const rows = copy.prepare('SELECT id, text FROM messages ORDER BY id').all() as unknown as Row[]
+  copy.close()
+  expect(rows.map(({ id, text }) => [id, text])).toEqual(rows.map((_, at) => [at + 1, '*'.repeat(known.length)]))
+  expect(rows).toHaveLength(200)
+})
