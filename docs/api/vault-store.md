@@ -416,7 +416,7 @@ number
 
 ### `VAULT_BOX_STATE_KEY`
 
-`const` — What the workspace Vault coordinator knows about its box's copy of the Vault.
+`const`
 
 ```ts
 "vaultBoxState"

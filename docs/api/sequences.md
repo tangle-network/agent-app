@@ -672,7 +672,7 @@ interface SequencePlan
 
 ### `SEQUENCES_MCP_PROTOCOL_VERSIONS`
 
-`const` — Generic streamable-HTTP JSON-RPC 2.0 envelope for a tools-only MCP server.
+`const`
 
 ```ts
 readonly ["2025-06-18", "2025-03-26", "2024-11-05"]

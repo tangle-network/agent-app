@@ -19,7 +19,7 @@ readonly AgentProfileEditorSection[]
 `function`
 
 ```ts
-(props: AgentProfileEditorProps) => Element
+({ value, onChange, disabled, className, config, allowedResourceKinds, filePathPrefix, allowExecutableFiles, requireGit…
 ```
 
 ### `AgentProfileEditorConfig`

@@ -32,7 +32,7 @@ interface CdpResponseSource
 
 ### `checkShellAlignment`
 
-`function` — Drive Chromium over every route × width × theme and judge each page.
+`function` — Judge every route × width × theme.
 
 ```ts
 (options: ShellAlignmentOptions) => Promise<ShellAlignmentReport>
@@ -40,7 +40,7 @@ interface CdpResponseSource
 
 ### `checkSurfaceLadder`
 
-`function` — Drive Chromium over every route × width × theme and judge each page.
+`function` — Judge every route × width × theme.
 
 ```ts
 (options: SurfaceLadderOptions) => Promise<SurfaceLadderReport>
@@ -56,10 +56,10 @@ interface CdpResponseSource
 
 ### `checkWorkspaceSurface`
 
-`function` — Drive Chromium over every route × width × theme.
+`function` — Judge every route × width × theme.
 
 ```ts
-(options: WorkspaceSurfaceOptions) => Promise<WorkspaceSurfaceReport>
+(options: PageCheckOptions) => Promise<WorkspaceSurfaceReport>
 ```
 
 ### `collectShellDividers`
@@ -67,7 +67,7 @@ interface CdpResponseSource
 `function` — Runs in the page (Playwright serializes it).
 
 ```ts
-() => Omit<ShellDividerSample, "width" | "route" | "theme">
+() => Omit<ShellDividerSample, keyof PageSite>
 ```
 
 ### `collectSurfaceLadder`
@@ -83,7 +83,7 @@ interface CdpResponseSource
 `function` — Runs in the page.
 
 ```ts
-() => Omit<WorkspaceSurfaceSample, "width" | "route" | "theme">
+() => Omit<WorkspaceSurfaceSample, keyof PageSite>
 ```
 
 ### `composite`
@@ -696,10 +696,10 @@ interface WorkspaceSurfaceFinding
 
 ### `WorkspaceSurfaceOptions`
 
-`interface`
+`type`
 
 ```ts
-interface WorkspaceSurfaceOptions
+type WorkspaceSurfaceOptions
 ```
 
 ### `WorkspaceSurfaceReport`

@@ -124,6 +124,7 @@
       "id": "./agent-enrollment",
       "source": "src/agent-enrollment/index.ts",
       "dependsOn": [
+        "crypto",
         "hosted-agent"
       ],
       "error": null,
@@ -224,6 +225,7 @@
       "id": "./agent-enrollment/drizzle",
       "source": "src/agent-enrollment/drizzle.ts",
       "dependsOn": [
+        "crypto",
         "hosted-agent"
       ],
       "error": null,
@@ -2791,6 +2793,7 @@
       "source": "src/chat-routes/index.ts",
       "dependsOn": [
         "chat-store",
+        "crypto",
         "harness",
         "interactions",
         "launch-invariants",
@@ -6478,7 +6481,6 @@
       "id": "./design-canvas-react",
       "source": "src/design-canvas-react/index.ts",
       "dependsOn": [
-        "brand",
         "design-canvas",
         "theme",
         "web-react"
@@ -6686,13 +6688,13 @@
         {
           "name": "DesignCanvas",
           "kind": "function",
-          "signature": "(props: DesignCanvasFullProps) => Element",
+          "signature": "({ document: initialDocument, rev: initialRev, canWrite, mode, onApplyOperations, onSelectionChange, renderAgentPanel,…",
           "doc": null
         },
         {
           "name": "DesignCanvasChromeLazy",
           "kind": "function",
-          "signature": "LazyExoticComponent<(props: DesignCanvasFullProps) => Element>",
+          "signature": "LazyExoticComponent<({ document: initialDocument, rev: initialRev, canWrite, mode, onApplyOperations, onSelectionChange…",
           "doc": "Raw chrome only — use when supplying a custom renderWorkspace/renderThumbnail."
         },
         {
@@ -7232,7 +7234,7 @@
         {
           "name": "WorkspaceView",
           "kind": "function",
-          "signature": "(props: WorkspaceViewProps) => Element",
+          "signature": "({ canWrite, onApplyOperations, onSelectionChange, className, stack, activePage, onFitRef, onExport, onExportRef, fitOn…",
           "doc": null
         },
         {
@@ -7271,7 +7273,6 @@
       "id": "./design-canvas-react/engine",
       "source": "src/design-canvas-react/engine.ts",
       "dependsOn": [
-        "brand",
         "design-canvas",
         "theme",
         "web-react"
@@ -7746,7 +7747,6 @@
       "id": "./design-canvas-react/lazy",
       "source": "src/design-canvas-react/lazy.tsx",
       "dependsOn": [
-        "brand",
         "design-canvas",
         "theme",
         "web-react"
@@ -7756,7 +7756,7 @@
         {
           "name": "DesignCanvasChromeLazy",
           "kind": "function",
-          "signature": "LazyExoticComponent<(props: DesignCanvasFullProps) => Element>",
+          "signature": "LazyExoticComponent<({ document: initialDocument, rev: initialRev, canWrite, mode, onApplyOperations, onSelectionChange…",
           "doc": "Raw chrome only — use when supplying a custom renderWorkspace/renderThumbnail."
         },
         {
@@ -9492,7 +9492,9 @@
     {
       "id": "./hub-approvals",
       "source": "src/hub-approvals/index.ts",
-      "dependsOn": [],
+      "dependsOn": [
+        "crypto"
+      ],
       "error": null,
       "exports": [
         {
@@ -10375,6 +10377,7 @@
       "id": "./interactions",
       "source": "src/interactions/index.ts",
       "dependsOn": [
+        "redact",
         "web"
       ],
       "error": null,
@@ -11881,6 +11884,7 @@
       "id": "./launch-invariants",
       "source": "src/launch-invariants/index.ts",
       "dependsOn": [
+        "crypto",
         "signoff",
         "turn-health",
         "web"
@@ -12283,6 +12287,7 @@
       "id": "./launch-invariants/cli",
       "source": "src/launch-invariants/cli.ts",
       "dependsOn": [
+        "crypto",
         "signoff",
         "turn-health",
         "web"
@@ -12301,6 +12306,7 @@
       "id": "./launch-invariants/testing",
       "source": "src/launch-invariants/testing.ts",
       "dependsOn": [
+        "crypto",
         "signoff",
         "turn-health",
         "web"
@@ -14782,7 +14788,7 @@
           "name": "PLAN_SUBMITTED_EVENT",
           "kind": "const",
           "signature": "\"plan.submitted\"",
-          "doc": "Durable-plan application-shell contract."
+          "doc": null
         },
         {
           "name": "PlanDecisionBody",
@@ -15398,7 +15404,7 @@
           "name": "PLATFORM_KEY_PREFIX",
           "kind": "const",
           "signature": "\"sk-tan-\"",
-          "doc": "Platform agent keys at an agent app's own API."
+          "doc": null
         },
         {
           "name": "PlatformAgentKeyVerification",
@@ -15926,6 +15932,7 @@
       "id": "./preflight",
       "source": "src/preflight/index.ts",
       "dependsOn": [
+        "redact",
         "signoff"
       ],
       "error": null,
@@ -16020,6 +16027,7 @@
       "id": "./preflight/cli",
       "source": "src/preflight/cli.ts",
       "dependsOn": [
+        "redact",
         "signoff"
       ],
       "error": null,
@@ -17310,6 +17318,7 @@
       "source": "src/public-consultation/index.ts",
       "dependsOn": [
         "chat-routes",
+        "crypto",
         "runtime",
         "stream",
         "tools"
@@ -19358,6 +19367,7 @@
       "source": "src/sandbox/index.ts",
       "dependsOn": [
         "chat-routes",
+        "crypto",
         "harness",
         "model-resolution",
         "profile",
@@ -20340,7 +20350,7 @@
           "name": "ReuseChecks",
           "kind": "interface",
           "signature": "interface ReuseChecks",
-          "doc": "What isolates share about a running box: its id and the checks a reuse may trust (see `ReuseChecks` in `./index`)."
+          "doc": null
         },
         {
           "name": "ReuseStateD1Like",
@@ -21060,7 +21070,7 @@
           "name": "WarmReceiptReport",
           "kind": "type",
           "signature": "type WarmReceiptReport",
-          "doc": "Warm receipts: the record that a warm step already ran for exactly the inputs it depends on, so a second warm with the same inputs does no work."
+          "doc": null
         },
         {
           "name": "WarmReceiptStore",
@@ -21845,7 +21855,7 @@
           "name": "SEQUENCES_MCP_PROTOCOL_VERSIONS",
           "kind": "const",
           "signature": "readonly [\"2025-06-18\", \"2025-03-26\", \"2024-11-05\"]",
-          "doc": "Generic streamable-HTTP JSON-RPC 2.0 envelope for a tools-only MCP server."
+          "doc": null
         },
         {
           "name": "SequencesMcpServerInfo",
@@ -23567,13 +23577,13 @@
           "name": "checkShellAlignment",
           "kind": "function",
           "signature": "(options: ShellAlignmentOptions) => Promise<ShellAlignmentReport>",
-          "doc": "Drive Chromium over every route × width × theme and judge each page."
+          "doc": "Judge every route × width × theme."
         },
         {
           "name": "checkSurfaceLadder",
           "kind": "function",
           "signature": "(options: SurfaceLadderOptions) => Promise<SurfaceLadderReport>",
-          "doc": "Drive Chromium over every route × width × theme and judge each page."
+          "doc": "Judge every route × width × theme."
         },
         {
           "name": "checkWorkerDefaults",
@@ -23584,13 +23594,13 @@
         {
           "name": "checkWorkspaceSurface",
           "kind": "function",
-          "signature": "(options: WorkspaceSurfaceOptions) => Promise<WorkspaceSurfaceReport>",
-          "doc": "Drive Chromium over every route × width × theme."
+          "signature": "(options: PageCheckOptions) => Promise<WorkspaceSurfaceReport>",
+          "doc": "Judge every route × width × theme."
         },
         {
           "name": "collectShellDividers",
           "kind": "function",
-          "signature": "() => Omit<ShellDividerSample, \"width\" | \"route\" | \"theme\">",
+          "signature": "() => Omit<ShellDividerSample, keyof PageSite>",
           "doc": "Runs in the page (Playwright serializes it)."
         },
         {
@@ -23602,7 +23612,7 @@
         {
           "name": "collectWorkspaceSurface",
           "kind": "function",
-          "signature": "() => Omit<WorkspaceSurfaceSample, \"width\" | \"route\" | \"theme\">",
+          "signature": "() => Omit<WorkspaceSurfaceSample, keyof PageSite>",
           "doc": "Runs in the page."
         },
         {
@@ -24063,8 +24073,8 @@
         },
         {
           "name": "WorkspaceSurfaceOptions",
-          "kind": "interface",
-          "signature": "interface WorkspaceSurfaceOptions",
+          "kind": "type",
+          "signature": "type WorkspaceSurfaceOptions",
           "doc": null
         },
         {
@@ -25165,8 +25175,8 @@
         {
           "name": "asRecord",
           "kind": "function",
-          "signature": "(value: unknown) => JsonRecord | undefined",
-          "doc": "Resolve an unknown value to a JsonRecord if it is a non-array object or return undefined"
+          "signature": "(value: unknown) => Record<string, unknown> | undefined",
+          "doc": "The value as a record, or undefined when it is anything else."
         },
         {
           "name": "asString",
@@ -26151,7 +26161,7 @@
         {
           "name": "StudioComposer",
           "kind": "function",
-          "signature": "(props: StudioComposerProps) => Element",
+          "signature": "({ workspaceId, onGenerated, variant, pickReferenceImage, sendTone, className, }: StudioComposerProps) => Element",
           "doc": null
         },
         {
@@ -26193,7 +26203,7 @@
         {
           "name": "StudioHistoryScreen",
           "kind": "function",
-          "signature": "(props: StudioHistoryScreenProps) => Element",
+          "signature": "({ fetchPage, initialPage, onBack, actions, searchDebounceMs, className, }: StudioHistoryScreenProps) => Element",
           "doc": null
         },
         {
@@ -28082,7 +28092,7 @@
           "name": "MCP_PROTOCOL_VERSIONS",
           "kind": "const",
           "signature": "readonly [\"2025-06-18\", \"2025-03-26\", \"2024-11-05\"]",
-          "doc": "Generic streamable-HTTP JSON-RPC 2.0 envelope for a tools-only MCP server."
+          "doc": null
         },
         {
           "name": "McpProtocolVersion",
@@ -29884,7 +29894,7 @@
           "name": "VAULT_BOX_STATE_KEY",
           "kind": "const",
           "signature": "\"vaultBoxState\"",
-          "doc": "What the workspace Vault coordinator knows about its box's copy of the Vault."
+          "doc": null
         },
         {
           "name": "VAULT_BOX_STATE_SCHEMA",
@@ -31153,7 +31163,7 @@
         {
           "name": "AgentProfileEditor",
           "kind": "function",
-          "signature": "(props: AgentProfileEditorProps) => Element",
+          "signature": "({ value, onChange, disabled, className, config, allowedResourceKinds, filePathPrefix, allowExecutableFiles, requireGit…",
           "doc": null
         },
         {
@@ -34135,7 +34145,7 @@
         {
           "name": "SessionHistoryPanel",
           "kind": "function",
-          "signature": "(props: SessionHistoryPanelProps) => Element",
+          "signature": "({ history, hasAnySessions, query, onQueryChange, sort, onSortChange, hrefForSession, linkComponent: Link, respondingSe…",
           "doc": null
         },
         {
@@ -35101,7 +35111,7 @@
         {
           "name": "AgentProfileEditor",
           "kind": "function",
-          "signature": "(props: AgentProfileEditorProps) => Element",
+          "signature": "({ value, onChange, disabled, className, config, allowedResourceKinds, filePathPrefix, allowExecutableFiles, requireGit…",
           "doc": null
         },
         {

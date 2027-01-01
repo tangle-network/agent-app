@@ -155,7 +155,7 @@ interface AgentConnection
 
 ## `./agent-enrollment`
 
-Source: `src/agent-enrollment/index.ts` · depends on `hosted-agent`
+Source: `src/agent-enrollment/index.ts` · depends on `crypto`, `hosted-agent`
 
 ### `AgentEnrollmentClaim`
 
@@ -280,7 +280,7 @@ interface SignedSharedLineApplicationRequest
 
 ## `./agent-enrollment/drizzle`
 
-Source: `src/agent-enrollment/drizzle.ts` · depends on `hosted-agent`
+Source: `src/agent-enrollment/drizzle.ts` · depends on `crypto`, `hosted-agent`
 
 ### `AgentEnrollmentClaimTable`
 
@@ -3546,7 +3546,7 @@ interface EntryComposerProps
 
 ## `./chat-routes`
 
-Source: `src/chat-routes/index.ts` · depends on `chat-store`, `harness`, `interactions`, `launch-invariants`, `model-resolution`, `object-store`, `plans`, `policy-filters`, `redact`, `runtime`, `sandbox`, `stream`, `tools`, `turn-stream`, `turn-trace`, `web`, `workspace-export`
+Source: `src/chat-routes/index.ts` · depends on `chat-store`, `crypto`, `harness`, `interactions`, `launch-invariants`, `model-resolution`, `object-store`, `plans`, `policy-filters`, `redact`, `runtime`, `sandbox`, `stream`, `tools`, `turn-stream`, `turn-trace`, `web`, `workspace-export`
 
 ### `AbortAttachmentWriteFn`
 
@@ -8342,7 +8342,7 @@ interface VideoElement
 
 ## `./design-canvas-react`
 
-Source: `src/design-canvas-react/index.ts` · depends on `brand`, `design-canvas`, `theme`, `web-react`
+Source: `src/design-canvas-react/index.ts` · depends on `design-canvas`, `theme`, `web-react`
 
 ### `addElementCommand`
 
@@ -8613,7 +8613,7 @@ interface DeletePageInput
 `function`
 
 ```ts
-(props: DesignCanvasFullProps) => Element
+({ document: initialDocument, rev: initialRev, canWrite, mode, onApplyOperations, onSelectionChange, renderAgentPanel,…
 ```
 
 ### `DesignCanvasChromeLazy`
@@ -8621,7 +8621,7 @@ interface DeletePageInput
 `function` — Raw chrome only — use when supplying a custom renderWorkspace/renderThumbnail.
 
 ```ts
-LazyExoticComponent<(props: DesignCanvasFullProps) => Element>
+LazyExoticComponent<({ document: initialDocument, rev: initialRev, canWrite, mode, onApplyOperations, onSelectionChange…
 ```
 
 ### `DesignCanvasEditor`
@@ -9341,7 +9341,7 @@ interface UngroupElementInput
 `function`
 
 ```ts
-(props: WorkspaceViewProps) => Element
+({ canWrite, onApplyOperations, onSelectionChange, className, stack, activePage, onFitRef, onExport, onExportRef, fitOn…
 ```
 
 ### `WorkspaceViewProps`
@@ -9387,7 +9387,7 @@ interface ZoomPanMath
 
 ## `./design-canvas-react/engine`
 
-Source: `src/design-canvas-react/engine.ts` · depends on `brand`, `design-canvas`, `theme`, `web-react`
+Source: `src/design-canvas-react/engine.ts` · depends on `design-canvas`, `theme`, `web-react`
 
 ### `addElementCommand`
 
@@ -10008,14 +10008,14 @@ interface ZoomPanMath
 
 ## `./design-canvas-react/lazy`
 
-Source: `src/design-canvas-react/lazy.tsx` · depends on `brand`, `design-canvas`, `theme`, `web-react`
+Source: `src/design-canvas-react/lazy.tsx` · depends on `design-canvas`, `theme`, `web-react`
 
 ### `DesignCanvasChromeLazy`
 
 `function` — Raw chrome only — use when supplying a custom renderWorkspace/renderThumbnail.
 
 ```ts
-LazyExoticComponent<(props: DesignCanvasFullProps) => Element>
+LazyExoticComponent<({ document: initialDocument, rev: initialRev, canWrite, mode, onApplyOperations, onSelectionChange…
 ```
 
 ### `DesignCanvasFullProps`
@@ -12228,7 +12228,7 @@ _No public exports._
 
 ## `./hub-approvals`
 
-Source: `src/hub-approvals/index.ts`
+Source: `src/hub-approvals/index.ts` · depends on `crypto`
 
 ### `assertHubApprovalFresh`
 
@@ -13362,7 +13362,7 @@ interface UseHubIntegrationsOptions
 
 ## `./interactions`
 
-Source: `src/interactions/index.ts` · depends on `web`
+Source: `src/interactions/index.ts` · depends on `redact`, `web`
 
 ### `abortSession`
 
@@ -15320,7 +15320,7 @@ interface PrelaunchKnowledgeAuditConfig
 
 ## `./launch-invariants`
 
-Source: `src/launch-invariants/index.ts` · depends on `signoff`, `turn-health`, `web`
+Source: `src/launch-invariants/index.ts` · depends on `crypto`, `signoff`, `turn-health`, `web`
 
 ### `AUTH_LOOKUP_DEADLINE_MS`
 
@@ -15845,7 +15845,7 @@ interface WranglerCrons
 
 ## `./launch-invariants/cli`
 
-Source: `src/launch-invariants/cli.ts` · depends on `signoff`, `turn-health`, `web`
+Source: `src/launch-invariants/cli.ts` · depends on `crypto`, `signoff`, `turn-health`, `web`
 
 ### `runConformance`
 
@@ -15858,7 +15858,7 @@ Source: `src/launch-invariants/cli.ts` · depends on `signoff`, `turn-health`, `
 
 ## `./launch-invariants/testing`
 
-Source: `src/launch-invariants/testing.ts` · depends on `signoff`, `turn-health`, `web`
+Source: `src/launch-invariants/testing.ts` · depends on `crypto`, `signoff`, `turn-health`, `web`
 
 ### `AuthorizeBeforeStreamOptions`
 
@@ -19037,7 +19037,7 @@ type ParsePlanSubmittedResult
 
 ### `PLAN_SUBMITTED_EVENT`
 
-`const` — Durable-plan application-shell contract.
+`const`
 
 ```ts
 "plan.submitted"
@@ -19839,7 +19839,7 @@ interface HubSettingsRoutes
 
 ### `PLATFORM_KEY_PREFIX`
 
-`const` — Platform agent keys at an agent app's own API.
+`const`
 
 ```ts
 "sk-tan-"
@@ -20522,7 +20522,7 @@ type PolicyFilterContext
 
 ## `./preflight`
 
-Source: `src/preflight/index.ts` · depends on `signoff`
+Source: `src/preflight/index.ts` · depends on `redact`, `signoff`
 
 ### `formatPreflightReport`
 
@@ -20639,7 +20639,7 @@ interface SandboxAuthProbeConfig
 
 ## `./preflight/cli`
 
-Source: `src/preflight/cli.ts` · depends on `signoff`
+Source: `src/preflight/cli.ts` · depends on `redact`, `signoff`
 
 ### `loadProbes`
 
@@ -22293,7 +22293,7 @@ interface AssembleSystemPromptInput
 
 ## `./public-consultation`
 
-Source: `src/public-consultation/index.ts` · depends on `chat-routes`, `runtime`, `stream`, `tools`
+Source: `src/public-consultation/index.ts` · depends on `chat-routes`, `crypto`, `runtime`, `stream`, `tools`
 
 ### `ConsultationAgent`
 
@@ -24897,7 +24897,7 @@ interface RuntimeTelemetryTruncation
 
 ## `./sandbox`
 
-Source: `src/sandbox/index.ts` · depends on `chat-routes`, `harness`, `model-resolution`, `profile`, `redact`, `runtime`, `tools`, `turn-stream`, `turn-trace`, `web`
+Source: `src/sandbox/index.ts` · depends on `chat-routes`, `crypto`, `harness`, `model-resolution`, `profile`, `redact`, `runtime`, `tools`, `turn-stream`, `turn-trace`, `web`
 
 ### `adaptSandboxStream`
 
@@ -26189,7 +26189,7 @@ interface ReuseCacheLike
 
 ### `ReuseChecks`
 
-`interface` — What isolates share about a running box: its id and the checks a reuse may trust (see `ReuseChecks` in `./index`).
+`interface`
 
 ```ts
 interface ReuseChecks
@@ -27149,7 +27149,7 @@ interface WarmReceiptD1Like
 
 ### `WarmReceiptReport`
 
-`type` — Warm receipts: the record that a warm step already ran for exactly the inputs it depends on, so a second warm with the same inputs does no work.
+`type`
 
 ```ts
 type WarmReceiptReport
@@ -28186,7 +28186,7 @@ interface SequencePlan
 
 ### `SEQUENCES_MCP_PROTOCOL_VERSIONS`
 
-`const` — Generic streamable-HTTP JSON-RPC 2.0 envelope for a tools-only MCP server.
+`const`
 
 ```ts
 readonly ["2025-06-18", "2025-03-26", "2024-11-05"]
@@ -30435,7 +30435,7 @@ interface CdpResponseSource
 
 ### `checkShellAlignment`
 
-`function` — Drive Chromium over every route × width × theme and judge each page.
+`function` — Judge every route × width × theme.
 
 ```ts
 (options: ShellAlignmentOptions) => Promise<ShellAlignmentReport>
@@ -30443,7 +30443,7 @@ interface CdpResponseSource
 
 ### `checkSurfaceLadder`
 
-`function` — Drive Chromium over every route × width × theme and judge each page.
+`function` — Judge every route × width × theme.
 
 ```ts
 (options: SurfaceLadderOptions) => Promise<SurfaceLadderReport>
@@ -30459,10 +30459,10 @@ interface CdpResponseSource
 
 ### `checkWorkspaceSurface`
 
-`function` — Drive Chromium over every route × width × theme.
+`function` — Judge every route × width × theme.
 
 ```ts
-(options: WorkspaceSurfaceOptions) => Promise<WorkspaceSurfaceReport>
+(options: PageCheckOptions) => Promise<WorkspaceSurfaceReport>
 ```
 
 ### `collectShellDividers`
@@ -30470,7 +30470,7 @@ interface CdpResponseSource
 `function` — Runs in the page (Playwright serializes it).
 
 ```ts
-() => Omit<ShellDividerSample, "width" | "route" | "theme">
+() => Omit<ShellDividerSample, keyof PageSite>
 ```
 
 ### `collectSurfaceLadder`
@@ -30486,7 +30486,7 @@ interface CdpResponseSource
 `function` — Runs in the page.
 
 ```ts
-() => Omit<WorkspaceSurfaceSample, "width" | "route" | "theme">
+() => Omit<WorkspaceSurfaceSample, keyof PageSite>
 ```
 
 ### `composite`
@@ -31099,10 +31099,10 @@ interface WorkspaceSurfaceFinding
 
 ### `WorkspaceSurfaceOptions`
 
-`interface`
+`type`
 
 ```ts
-interface WorkspaceSurfaceOptions
+type WorkspaceSurfaceOptions
 ```
 
 ### `WorkspaceSurfaceReport`
@@ -32476,10 +32476,10 @@ Source: `src/stream/index.ts` · depends on `interactions`, `plans`
 
 ### `asRecord`
 
-`function` — Resolve an unknown value to a JsonRecord if it is a non-array object or return undefined
+`function` — The value as a record, or undefined when it is anything else.
 
 ```ts
-(value: unknown) => JsonRecord | undefined
+(value: unknown) => Record<string, unknown> | undefined
 ```
 
 ### `asString`
@@ -33769,7 +33769,7 @@ interface StudioAudioElementLike
 `function`
 
 ```ts
-(props: StudioComposerProps) => Element
+({ workspaceId, onGenerated, variant, pickReferenceImage, sendTone, className, }: StudioComposerProps) => Element
 ```
 
 ### `StudioComposerProps`
@@ -33825,7 +33825,7 @@ interface StudioGenerationScreenProps
 `function`
 
 ```ts
-(props: StudioHistoryScreenProps) => Element
+({ fetchPage, initialPage, onBack, actions, searchDebounceMs, className, }: StudioHistoryScreenProps) => Element
 ```
 
 ### `StudioHistoryScreenProps`
@@ -36226,7 +36226,7 @@ interface HandleToolRequestOptions
 
 ### `MCP_PROTOCOL_VERSIONS`
 
-`const` — Generic streamable-HTTP JSON-RPC 2.0 envelope for a tools-only MCP server.
+`const`
 
 ```ts
 readonly ["2025-06-18", "2025-03-26", "2024-11-05"]
@@ -38519,7 +38519,7 @@ number
 
 ### `VAULT_BOX_STATE_KEY`
 
-`const` — What the workspace Vault coordinator knows about its box's copy of the Vault.
+`const`
 
 ```ts
 "vaultBoxState"
@@ -40158,7 +40158,7 @@ interface AgentProfileChoicesProps
 `function`
 
 ```ts
-(props: AgentProfileEditorProps) => Element
+({ value, onChange, disabled, className, config, allowedResourceKinds, filePathPrefix, allowExecutableFiles, requireGit…
 ```
 
 ### `AgentProfileEditorConfig`
@@ -44134,7 +44134,7 @@ type SessionBulkAction
 `function`
 
 ```ts
-(props: SessionHistoryPanelProps) => Element
+({ history, hasAnySessions, query, onQueryChange, sort, onSortChange, hrefForSession, linkComponent: Link, respondingSe…
 ```
 
 ### `SessionHistoryPanelProps`
@@ -45387,7 +45387,7 @@ readonly AgentProfileEditorSection[]
 `function`
 
 ```ts
-(props: AgentProfileEditorProps) => Element
+({ value, onChange, disabled, className, config, allowedResourceKinds, filePathPrefix, allowExecutableFiles, requireGit…
 ```
 
 ### `AgentProfileEditorConfig`

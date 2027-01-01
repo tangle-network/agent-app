@@ -7,8 +7,8 @@ _168 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | Entry | Exports | Depends on |
 |---|---|---|
 | [`./agent-access`](api/agent-access.md) | 18 | — |
-| [`./agent-enrollment`](api/agent-enrollment.md) | 15 | `hosted-agent` |
-| [`./agent-enrollment/drizzle`](api/agent-enrollment-drizzle.md) | 5 | `hosted-agent` |
+| [`./agent-enrollment`](api/agent-enrollment.md) | 15 | `crypto`, `hosted-agent` |
+| [`./agent-enrollment/drizzle`](api/agent-enrollment-drizzle.md) | 5 | `crypto`, `hosted-agent` |
 | [`./agent-profiles`](api/agent-profiles.md) | 54 | `runtime`, `tools` |
 | [`./agent-profiles/d1`](api/agent-profiles-d1.md) | 8 | `runtime`, `tools` |
 | [`./agent-profiles/drizzle`](api/agent-profiles-drizzle.md) | 1 | `runtime`, `tools` |
@@ -29,7 +29,7 @@ _168 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./catalog`](api/catalog.md) | 11 | `runtime` |
 | [`./channels`](api/channels.md) | 48 | `web-react` |
 | [`./chat-react`](api/chat-react.md) | 5 | `web-react` |
-| [`./chat-routes`](api/chat-routes.md) | 364 | `chat-store`, `harness`, `interactions`, `launch-invariants`, `model-resolution`, `object-store`, `plans`, `policy-filters`, `redact`, `runtime`, `sandbox`, `stream`, `tools`, `turn-stream`, `turn-trace`, `web`, `workspace-export` |
+| [`./chat-routes`](api/chat-routes.md) | 364 | `chat-store`, `crypto`, `harness`, `interactions`, `launch-invariants`, `model-resolution`, `object-store`, `plans`, `policy-filters`, `redact`, `runtime`, `sandbox`, `stream`, `tools`, `turn-stream`, `turn-trace`, `web`, `workspace-export` |
 | [`./chat-store`](api/chat-store.md) | 66 | `chat-routes`, `interactions`, `plans`, `store`, `stream`, `web-react`, `work-product` |
 | [`./chatgpt-react`](api/chatgpt-react.md) | 5 | `agent-enrollment`, `web-react` |
 | [`./chatgpt-react/styles`](api/chatgpt-react-styles.md) | 0 | `agent-enrollment`, `web-react` |
@@ -39,9 +39,9 @@ _168 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./copy-quality`](api/copy-quality.md) | 15 | `work-product` |
 | [`./crypto`](api/crypto.md) | 13 | `billing` |
 | [`./design-canvas`](api/design-canvas.md) | 99 | `tools`, `web` |
-| [`./design-canvas-react`](api/design-canvas-react.md) | 130 | `brand`, `design-canvas`, `theme`, `web-react` |
-| [`./design-canvas-react/engine`](api/design-canvas-react-engine.md) | 77 | `brand`, `design-canvas`, `theme`, `web-react` |
-| [`./design-canvas-react/lazy`](api/design-canvas-react-lazy.md) | 4 | `brand`, `design-canvas`, `theme`, `web-react` |
+| [`./design-canvas-react`](api/design-canvas-react.md) | 130 | `design-canvas`, `theme`, `web-react` |
+| [`./design-canvas-react/engine`](api/design-canvas-react-engine.md) | 77 | `design-canvas`, `theme`, `web-react` |
+| [`./design-canvas-react/lazy`](api/design-canvas-react-lazy.md) | 4 | `design-canvas`, `theme`, `web-react` |
 | [`./design-canvas/drizzle`](api/design-canvas-drizzle.md) | 10 | `tools`, `web` |
 | [`./documents`](api/documents.md) | 37 | — |
 | [`./documents/pdf-inspector`](api/documents-pdf-inspector.md) | 4 | — |
@@ -56,21 +56,21 @@ _168 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./hosted-agent/application`](api/hosted-agent-application.md) | 9 | `profile`, `web` |
 | [`./hosted-agent/react`](api/hosted-agent-react.md) | 29 | — |
 | [`./hosted-agent/react/styles`](api/hosted-agent-react-styles.md) | 0 | — |
-| [`./hub-approvals`](api/hub-approvals.md) | 31 | — |
+| [`./hub-approvals`](api/hub-approvals.md) | 31 | `crypto` |
 | [`./hub-approvals-react`](api/hub-approvals-react.md) | 24 | `hub-approvals`, `web-react` |
 | [`./intakes`](api/intakes.md) | 29 | — |
 | [`./intakes/drizzle`](api/intakes-drizzle.md) | 18 | — |
 | [`./integrations`](api/integrations.md) | 10 | — |
 | [`./integrations-react`](api/integrations-react.md) | 26 | `platform`, `web-react` |
-| [`./interactions`](api/interactions.md) | 64 | `web` |
+| [`./interactions`](api/interactions.md) | 64 | `redact`, `web` |
 | [`./journeys`](api/journeys.md) | 157 | `conformance`, `signoff`, `workspace-export` |
 | [`./journeys/cli`](api/journeys-cli.md) | 1 | `conformance`, `signoff`, `workspace-export` |
 | [`./knowledge`](api/knowledge.md) | 6 | — |
 | [`./knowledge-loop`](api/knowledge-loop.md) | 11 | `config` |
 | [`./knowledge/prelaunch-audit`](api/knowledge-prelaunch-audit.md) | 2 | — |
-| [`./launch-invariants`](api/launch-invariants.md) | 65 | `signoff`, `turn-health`, `web` |
-| [`./launch-invariants/cli`](api/launch-invariants-cli.md) | 1 | `signoff`, `turn-health`, `web` |
-| [`./launch-invariants/testing`](api/launch-invariants-testing.md) | 38 | `signoff`, `turn-health`, `web` |
+| [`./launch-invariants`](api/launch-invariants.md) | 65 | `crypto`, `signoff`, `turn-health`, `web` |
+| [`./launch-invariants/cli`](api/launch-invariants-cli.md) | 1 | `crypto`, `signoff`, `turn-health`, `web` |
+| [`./launch-invariants/testing`](api/launch-invariants-testing.md) | 38 | `crypto`, `signoff`, `turn-health`, `web` |
 | [`./legibility`](api/legibility.md) | 33 | `signoff` |
 | [`./legibility/cli`](api/legibility-cli.md) | 0 | `signoff` |
 | [`./media`](api/media.md) | 45 | `studio`, `web` |
@@ -89,14 +89,14 @@ _168 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./platform`](api/platform.md) | 149 | `billing`, `crypto`, `runtime`, `sandbox`, `web` |
 | [`./platform/billing-config`](api/platform-billing-config.md) | 2 | `billing`, `crypto`, `runtime`, `sandbox`, `web` |
 | [`./policy-filters`](api/policy-filters.md) | 17 | — |
-| [`./preflight`](api/preflight.md) | 14 | `signoff` |
-| [`./preflight/cli`](api/preflight-cli.md) | 2 | `signoff` |
+| [`./preflight`](api/preflight.md) | 14 | `redact`, `signoff` |
+| [`./preflight/cli`](api/preflight-cli.md) | 2 | `redact`, `signoff` |
 | [`./preset-cloudflare`](api/preset-cloudflare.md) | 51 | `billing`, `chat-routes`, `crypto`, `knowledge`, `sandbox`, `stream`, `tools`, `turn-stream`, `turn-trace`, `web` |
 | [`./profile`](api/profile.md) | 86 | `copy-quality`, `crypto`, `skills` |
 | [`./profile-editor`](api/profile-editor.md) | 23 | `skills`, `web` |
 | [`./profile-editor/server`](api/profile-editor-server.md) | 38 | `skills`, `web` |
 | [`./prompt`](api/prompt.md) | 3 | — |
-| [`./public-consultation`](api/public-consultation.md) | 11 | `chat-routes`, `runtime`, `stream`, `tools` |
+| [`./public-consultation`](api/public-consultation.md) | 11 | `chat-routes`, `crypto`, `runtime`, `stream`, `tools` |
 | [`./reach`](api/reach.md) | 56 | `chat-routes`, `crypto`, `email`, `object-store`, `tasks`, `theme`, `tools`, `web` |
 | [`./reach-react`](api/reach-react.md) | 6 | `reach`, `web-react` |
 | [`./record`](api/record.md) | 33 | — |
@@ -108,7 +108,7 @@ _168 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./runtime`](api/runtime.md) | 113 | `crypto`, `tools`, `turn-trace` |
 | [`./runtime/router-turn`](api/runtime-router-turn.md) | 31 | `crypto`, `tools`, `turn-trace` |
 | [`./runtime/telemetry-cap`](api/runtime-telemetry-cap.md) | 4 | `crypto`, `tools`, `turn-trace` |
-| [`./sandbox`](api/sandbox.md) | 327 | `chat-routes`, `harness`, `model-resolution`, `profile`, `redact`, `runtime`, `tools`, `turn-stream`, `turn-trace`, `web` |
+| [`./sandbox`](api/sandbox.md) | 327 | `chat-routes`, `crypto`, `harness`, `model-resolution`, `profile`, `redact`, `runtime`, `tools`, `turn-stream`, `turn-trace`, `web` |
 | [`./sequences`](api/sequences.md) | 113 | `tools`, `web` |
 | [`./sequences-react`](api/sequences-react.md) | 106 | `sequences`, `web-react` |
 | [`./sequences/drizzle`](api/sequences-drizzle.md) | 13 | `tools`, `web` |
@@ -189,7 +189,7 @@ Source: `src/agent-access/index.ts` · 18 exports
 
 Source: `src/agent-enrollment/index.ts` · 15 exports
 
-Depends on: `hosted-agent`
+Depends on: `crypto`, `hosted-agent`
 
 `AgentEnrollmentClaim`, `AgentEnrollmentIdentity`, `AgentEnrollmentOptions`, `AgentEnrollmentRequest`, `AgentEnrollmentStore`, `AgentEnrollmentTarget`, `AuthenticatedSharedLinePrincipal`, `createAgentEnrollment`, `createEnrolledApplicationLineHandler`, `EnrolledApplicationLineOptions`, `EnrollmentTargetError`, `LiveSharedEnrollmentMember`, `ObservedSharedLineApplicationRequest`, `ResolvedAgentEnrollment`, `SignedSharedLineApplicationRequest`
 
@@ -199,7 +199,7 @@ Depends on: `hosted-agent`
 
 Source: `src/agent-enrollment/drizzle.ts` · 5 exports
 
-Depends on: `hosted-agent`
+Depends on: `crypto`, `hosted-agent`
 
 `AgentEnrollmentClaimTable`, `AgentEnrollmentDatabase`, `AgentInstanceClaimTable`, `createDrizzleAgentEnrollmentStore`, `CreateDrizzleAgentEnrollmentStoreOptions`
 
@@ -387,7 +387,7 @@ Depends on: `web-react`
 
 Source: `src/chat-routes/index.ts` · 364 exports
 
-Depends on: `chat-store`, `harness`, `interactions`, `launch-invariants`, `model-resolution`, `object-store`, `plans`, `policy-filters`, `redact`, `runtime`, `sandbox`, `stream`, `tools`, `turn-stream`, `turn-trace`, `web`, `workspace-export`
+Depends on: `chat-store`, `crypto`, `harness`, `interactions`, `launch-invariants`, `model-resolution`, `object-store`, `plans`, `policy-filters`, `redact`, `runtime`, `sandbox`, `stream`, `tools`, `turn-stream`, `turn-trace`, `web`, `workspace-export`
 
 `AbortAttachmentWriteFn`, `AGENT_HANDLE_PATTERN`, `agentHandle`, `AgentMention`, `agentMentionsOf`, `aggregateNativeCompletionReceipts`, `ALLOWED_ATTACHMENT_SNIFFED_MIMES`, `assertPromptPartsWithinCap`, `AssistantDraftSnapshot`, `AssistantDraftStore`, `AssistantDraftWriter`, `AssistantDraftWriterOptions`, `assistantRowIdForTurn`, `AssistantRowValues`, `AtomicAttachmentUploadAuthorization`, `AtomicAttachmentWriteOptions`, `AtomicAttachmentWriter`, `AtomicAttachmentWriteResult`, `AtomicPromoteAgentFilePartOptions`, `AtomicWriteAttachmentFn`, `ATTACHMENT_ACCEPT`, `ATTACHMENT_MAX_COUNT`, `ATTACHMENT_ROLLBACK_FAILURE_CODE`, `ATTACHMENT_ROLLBACK_FAILURE_MESSAGE`, `ATTACHMENT_STORAGE_FAILURE_MESSAGE`, `AttachmentMaterialization`, `AttachmentPathArgs`, `AttachmentPathCheck`, `AttachmentReadResult`, `attachmentSizeErrorMessage`, `AttachmentStreamWriteOptions`, `attachmentTotalSizeErrorMessage`, `AttachmentTypeCheckResult`, `AttachmentUploadAuthorization`, `AttachmentUploadLogger`, `AttachmentWriteOptions`, `AttachmentWriteOwnership`, `AttachmentWriteReceipt`, `AttachmentWriteResult`, `base64WireLen`, `boundNativeCompletionReceipt`, `buildDispatchParts`, `BuildDispatchPartsInput`, `buildMentionPromptBlock`, `buildTurnPhaseEvent`, `bytesToBase64`, `cancelChatTurn`, `CHAT_STEER_MAX_CHARS`, `ChatAttachmentInput`, `ChatAttachmentKind`, `ChatMention`, `ChatMentionKind`, `ChatReasoningEffort`, `ChatRouteDurableProjection`, `ChatRouteDurableProjectionLogger`, `ChatRouteEvent`, `ChatSteerMarker`, `ChatSteerRow`, `ChatSteerSandboxSession`, `ChatTurnAfterAuthorizeArgs`, `ChatTurnAfterAuthorizeRelease`, `ChatTurnAgentsOptions`, `ChatTurnAgentTarget`, `ChatTurnAuthorization`, `ChatTurnAuthorizeArgs`, `ChatTurnCancelArgs`, `ChatTurnCancelControlResult`, `ChatTurnCancellation`, `ChatTurnCancelOptions`, `ChatTurnCancelRequest`, `ChatTurnCancelSource`, `ChatTurnCancelTarget`, `ChatTurnCompleteInput`, `ChatTurnCompletionRegistration`, `ChatTurnDefaultBackend`, `ChatTurnEnvironment`, `ChatTurnExecutionLimits`, `ChatTurnFilePartInput`, `ChatTurnGateResult`, `ChatTurnHeartbeat`, `ChatTurnHybridConfiguration`, `ChatTurnInputError`, `ChatTurnInputPatch`, `ChatTurnIntelligenceOptions`, `ChatTurnIntentLine`, `ChatTurnIntentLineArgs`, `ChatTurnLifecycle`, `ChatTurnLifecycleComplete`, `ChatTurnLifecycleError`, `ChatTurnLifecycleStart`, `ChatTurnLock`, `ChatTurnLockResult`, `ChatTurnMessageStore`, `ChatTurnModelAttribution`, `ChatTurnModelFailover`, `ChatTurnPartInput`, `ChatTurnPrefetch`, `ChatTurnPrefetchArgs`, `ChatTurnPrefetchIdentity`, `ChatTurnPrepareArgs`, `ChatTurnPrepareResult`, `ChatTurnProduceArgs`, `ChatTurnRequestContext`, `chatTurnRequestInit`, `ChatTurnRequestPayload`, `ChatTurnRouteProducer`, `ChatTurnRouterBackend`, `ChatTurnRouterConfiguration`, `ChatTurnRoutes`, `ChatTurnSandboxBackend`, `ChatTurnSandboxBinding`, `ChatTurnSteerArgs`, `ChatTurnSteerOptions`, `ChatTurnSteerRequest`, `ChatTurnSteerStatus`, `ChatTurnSteerTarget`, `ChatTurnStoreBindings`, `ChatTurnTextPartInput`, `ChatTurnTraceOptions`, `ChatTurnUsage`, `checkAttachmentType`, `classifyTerminalFailure`, `CompletedReply`, `CompletedSandboxTurnSource`, `composeAgentProducers`, `createAssistantDraftWriter`, `CreateAtomicAttachmentUploadRouteOptions`, `createAtomicAttachmentWriter`, `createAttachmentUploadRoute`, `CreateAttachmentUploadRouteOptions`, `createChatTurnRoutes`, `CreateChatTurnRoutesOptions`, `createD1PlanFollowUpGate`, `createHybridTurnProducer`, `CreateLegacyAttachmentUploadRouteOptions`, `createProtectedRuntimeChatProducer`, `createRouterTurnProducer`, `createSandboxChatProducer`, `createSandboxFileIndexRoute`, `CreateSandboxFileIndexRouteOptions`, `createStoredChatAttachments`, `createStreamingSniffer`, `createUploadRoute`, `CreateUploadRouteOptions`, `D1BoundForPlanFollowUps`, `D1LikeForPlanFollowUps`, `DEFAULT_MODEL_FIRST_RESPONSE_TIMEOUT_MS`, `DEFAULT_MODEL_STREAM_OPEN_TIMEOUT_MS`, `DEFAULT_STALE_TURN_LOCK_GRACE_MS`, `DEFAULT_TERMINAL_TURN_LOCK_GRACE_MS`, `defaultSteerFrame`, `defaultValidateAttachmentPath`, `DetachedTurnFinal`, `DetachedTurnOptions`, `DetachedTurnParts`, `DetachedTurnResult`, `DISPATCH_MAX_MEDIA_PARTS`, `DISPATCH_MAX_PARTS`, `DISPATCH_REQUEST_MAX_BYTES`, `DISPATCH_STRUCTURAL_RESERVE_BYTES`, `DispatchHistoryMessage`, `DispatchHistoryPov`, `DispatchPartsOutcome`, `DraftPersistenceTuning`, `DraftStoredMessage`, `EmptyTurnRetryInfo`, `FailureSentences`, `FileIndexAuthorization`, `FileIndexCache`, `FileIndexReadyResponse`, `FileIndexResponse`, `FileIndexWarmingResponse`, `FileMention`, `fileMentionsOf`, `fileMentionsToParts`, `FileMentionsToPartsOptions`, `FilePartPromotionOutcome`, `formatBytes`, `HYBRID_TURN_GUIDANCE`, `HybridTurnBox`, `HybridTurnProducerOptions`, `immutableAttachmentPath`, `INLINE_PARTS_MAX_BYTES`, `INTENT_LINE_HISTORY_MESSAGES`, `INTENT_LINE_MAX_CHARS`, `INTENT_LINE_TIMEOUT_MS`, `isAgentMention`, `isCommittingSandboxEvent`, `isDraftContentEvent`, `isLiveLifecycleEvent`, `isTurnHostControlEvent`, `isTurnIntentEvent`, `isTurnPhaseEvent`, `isTurnStepEvent`, `MACRO_ENABLED_OOXML_SNIFFED_MIMES`, `MAX_ATTACHMENT_TOTAL_BYTES`, `MAX_BINARY_ATTACHMENT_BYTES`, `MAX_EMPTY_TURN_RETRIES`, `MAX_TEXT_ATTACHMENT_BYTES`, `mediaTypeForMentionPath`, `MENTION_MAX_COUNT`, `mentionKindForPath`, `MODEL_KEY_REFUSED_CODE`, `ModelAttemptTimeoutCode`, `ModelFailoverStreamHandle`, `ModelFailoverStreamOptions`, `ModelFailoverTimeoutError`, `ModelFallbackInfo`, `modelKeyRefusedSentence`, `NATIVE_COMPLETION_RECEIPT_MAX_BYTES`, `NATIVE_DISPATCH_REFUSED_ERROR`, `NativeCompletionAdmission`, `NativeCompletionAdmissionStore`, `NativeCompletionHandoffOptions`, `NativeCompletionObservation`, `NativeCompletionObservationOptions`, `NativeCompletionProjection`, `NativeCompletionReceipt`, `NativeCompletionSessionSource`, `nativeCompletionTranscriptParts`, `NativeCompletionTurnReceipt`, `nativeFailureView`, `NativeFailureView`, `NativeTurnTimingFacts`, `normalizeChatPromptForSandbox`, `observeChatTurnStream`, `observeNativeCompletion`, `observeTurnCancellation`, `OOXML_PRESENTATION_MACRO_ENABLED_MIME`, `OOXML_PRESENTATION_MIME`, `OOXML_SNIFFED_MIMES`, `OOXML_SPREADSHEET_MACRO_ENABLED_MIME`, `OOXML_SPREADSHEET_MIME`, `OOXML_WORD_MACRO_ENABLED_MIME`, `OOXML_WORD_MIME`, `OpenModelStream`, `parseChatAttachmentInputs`, `ParseChatAttachmentInputsOptions`, `parseChatTurnParts`, `parseFileMentions`, `parseMentions`, `parsePlanFollowUpAttach`, `PlanFollowUpAdmission`, `PlanFollowUpAttach`, `planFollowUpExecutionId`, `PlanFollowUpGate`, `PlanFollowUpGateOptions`, `PlanFollowUpOutcome`, `PlanFollowUpResolution`, `PlanFollowUpSettlement`, `prepareDispatchAttachments`, `PrepareDispatchAttachmentsInput`, `produceChatTurnWithIntelligence`, `ProducerErrorEvent`, `ProducerNoticeEvent`, `ProducerPassthroughEvent`, `ProducerPassthroughEventType`, `ProducerReasoningEvent`, `ProducerTextEvent`, `ProducerToolCallEvent`, `ProducerToolResultEvent`, `ProducerUsageEvent`, `ProducerWireEvent`, `projectDispatchHistory`, `PROMOTE_MAX_FILE_BYTES`, `promoteAgentFilePart`, `PromoteAgentFilePartOptions`, `PromoteFilePartResult`, `PromptInputPart`, `promptPartsByteSize`, `ProtectedRuntimeChatOptions`, `providerResetSentence`, `providerRetryNotice`, `RawAgentFilePart`, `ReadAttachmentFn`, `readCompletedSandboxTurn`, `ReadCompletedSandboxTurnOptions`, `ReadSandboxMentionFn`, `reconcileStaleTurnLock`, `ReconcileStaleTurnLockOptions`, `ReconcileStaleTurnLockResult`, `recoverSandboxAssistantMessage`, `redactEvents`, `resolveChatAttachments`, `ResolveChatAttachmentsOptions`, `ResolveChatAttachmentsResult`, `resolveEmptyTurnRetries`, `resolvePlanFollowUpRequest`, `routerTurnHistory`, `RouterTurnKey`, `RouterTurnProducerOptions`, `rowIdOf`, `runDetachedTurn`, `RUNTIME_RESTARTED_ERROR`, `SandboxChatProducerOptions`, `SandboxFileTreeSource`, `SandboxMentionPathCheck`, `SandboxTreeFile`, `SandboxTreeResult`, `SandboxUploadSink`, `sanitizeAttachmentFileName`, `sanitizeUploadFilename`, `settleTurnResponse`, `sniffBinary`, `sniffedMimeImpliedByName`, `sniffMimeFromName`, `SniffResult`, `SPEAKER_EVENT`, `speakerPart`, `StaleTurnLockOwnerProbeResult`, `StaleTurnLockSandboxProbeResult`, `StaleTurnLockSessionProbeResult`, `startHybridBox`, `steerChatTurn`, `steerSandboxExecution`, `stopNativeExecution`, `StoredChatAttachments`, `StoredChatAttachmentsOptions`, `storeSupportsDraftPersistence`, `STREAM_SNIFF_HEAD_BYTES`, `STREAM_SNIFF_TAIL_BYTES`, `streamChatRouteAsSandboxEvents`, `StreamChatRouteAsSandboxOptions`, `StreamingSniffer`, `streamPlanFollowUpEvents`, `streamWithModelFailover`, `summarizeFailoverReason`, `TOOL_ABORTED_ERROR`, `TURN_HOST_CONTROL_EVENT`, `TURN_HOST_CONTROL_FIRST`, `TURN_HOST_CONTROL_HEADER`, `TURN_INTENT_EVENT`, `TURN_PHASE_EVENT`, `TURN_PROGRESS_FIRST`, `TURN_PROGRESS_HEADER`, `TURN_RESPONSE_EVENT`, `TURN_ROUTE_PHASE_MESSAGES`, `TURN_STEP_EVENT`, `TURN_STREAM_LOST_CODE`, `turnCarriesFiles`, `TurnHostControlEvent`, `TurnHostControlTarget`, `TurnIntentData`, `TurnIntentEvent`, `TurnPhaseData`, `TurnPhaseEvent`, `turnPromptText`, `TurnResponseData`, `turnResponseEventFor`, `TurnRoutePhase`, `TurnStepData`, `TurnStepEvent`, `unwrapSessionEventPayload`, `UPLOAD_INLINE_MAX_BYTES`, `UPLOAD_MAX_FILE_BYTES`, `UploadAuthorization`, `UploadedChatFile`, `USER_STOPPED_ERROR`, `validateSandboxMentionPath`, `valueRedactor`, `ValueRedactor`, `withDurableChatProjection`, `WriteAttachmentFn`, `WriteAttachmentStreamFn`
 
@@ -483,7 +483,7 @@ Depends on: `tools`, `web`
 
 Source: `src/design-canvas-react/index.ts` · 130 exports
 
-Depends on: `brand`, `design-canvas`, `theme`, `web-react`
+Depends on: `design-canvas`, `theme`, `web-react`
 
 `addElementCommand`, `AddElementInput`, `addPageCommand`, `AddPageInput`, `ApplySceneResult`, `BakedNodeAttrs`, `bakeLineTransform`, `bakeRectTransform`, `bakeTextTransform`, `bindSlotCommand`, `BindSlotInput`, `bleedAwareExportBounds`, `BTN`, `BTN_ACTIVE`, `BTN_SM`, `BTN_SM_ACTIVE`, `buildInsertImageOp`, `buildRulerTicks`, `CanvasEmptyState`, `CanvasEmptyStateProps`, `CanvasInsertPanel`, `CanvasInsertPanelProps`, `CanvasSnapResult`, `centeredPosition`, `collectGridTargets`, `createSceneCommandStack`, `createSnapEngine`, `createZoomPanMath`, `DEFAULT_INSERT_TEMPLATES`, `deleteElementCommand`, `DeleteElementInput`, `deletePageCommand`, `DeletePageInput`, `DesignCanvas`, `DesignCanvasChromeLazy`, `DesignCanvasEditor`, `DesignCanvasFullProps`, `DesignCanvasLazy`, `DesignCanvasMode`, `DesignCanvasProps`, `documentCropToStageCoords`, `DUPLICATE_OFFSET`, `duplicatePageCommand`, `DuplicatePageInput`, `EditorSceneState`, `ElementNode`, `ElementNodeProps`, `ExportControl`, `ExportControlProps`, `ExportCropRect`, `exportDocumentJson`, `exportPageDataUrl`, `ExportPageDataUrlOptions`, `ExportPreset`, `ExportTriggerOptions`, `ExportViewSnapshot`, `fittedSize`, `flattenLayerTree`, `formatRulerLabel`, `GridLayer`, `GridLayerProps`, `groupElementsCommand`, `GroupElementsInput`, `hitTestPoint`, `IconButton`, `IconButtonProps`, `identifyTaintedSrc`, `InsertGeneration`, `InsertPageGeometry`, `InsertTemplate`, `isCrossOriginSrc`, `isExportHiddenNodeName`, `LayerRow`, `LAYERS_PANEL_ROW_LIMIT`, `LayersPanel`, `LayersPanelProps`, `marqueeSelect`, `MarqueeSelectOptions`, `MAX_INSERT_DIMENSION`, `mintElementId`, `multiSetAttrsCommand`, `MultiSetAttrsEntry`, `NODE_CACHE_PIXEL_RATIO_MAX`, `nudgeDelta`, `NudgeDelta`, `PagesStrip`, `PagesStripProps`, `reorderElementCommand`, `ReorderElementInput`, `reorderPageCommand`, `ReorderPageInput`, `ResolvedExportParams`, `resolveExportParams`, `resolveNodeCachePixelRatio`, `Rulers`, `RulersProps`, `RulerTick`, `scaleForPreset`, `SCENE_COMMAND_HISTORY_LIMIT`, `SceneCommand`, `SceneCommandStack`, `SceneCommandStackWithReapply`, `SelectionLayer`, `SelectionLayerProps`, `selectTickStep`, `setAttrsCommand`, `SetAttrsInput`, `setDocumentTitleCommand`, `SetDocumentTitleInput`, `setPageGuidesCommand`, `SetPageGuidesInput`, `setPagePropsCommand`, `SetPagePropsInput`, `SnapEngine`, `SnapTarget`, `SnapTargetKind`, `SnapTargets`, `TickStep`, `Toolbar`, `ToolbarProps`, `TransformerNode`, `ungroupElementCommand`, `UngroupElementInput`, `Workspace`, `WorkspaceView`, `WorkspaceViewProps`, `ZoomControls`, `ZoomControlsProps`, `ZoomPanConfig`, `ZoomPanMath`
 
@@ -493,7 +493,7 @@ Depends on: `brand`, `design-canvas`, `theme`, `web-react`
 
 Source: `src/design-canvas-react/engine.ts` · 77 exports
 
-Depends on: `brand`, `design-canvas`, `theme`, `web-react`
+Depends on: `design-canvas`, `theme`, `web-react`
 
 `addElementCommand`, `AddElementInput`, `addPageCommand`, `AddPageInput`, `ApplySceneResult`, `bindSlotCommand`, `BindSlotInput`, `bleedAwareExportBounds`, `buildInsertImageOp`, `CanvasSnapResult`, `centeredPosition`, `collectGridTargets`, `createSceneCommandStack`, `createSnapEngine`, `createZoomPanMath`, `DEFAULT_INSERT_TEMPLATES`, `deleteElementCommand`, `DeleteElementInput`, `deletePageCommand`, `DeletePageInput`, `DesignCanvasMode`, `DesignCanvasProps`, `documentCropToStageCoords`, `DUPLICATE_OFFSET`, `duplicatePageCommand`, `DuplicatePageInput`, `EditorSceneState`, `ExportCropRect`, `ExportPreset`, `ExportTriggerOptions`, `ExportViewSnapshot`, `fittedSize`, `groupElementsCommand`, `GroupElementsInput`, `hitTestPoint`, `identifyTaintedSrc`, `InsertPageGeometry`, `InsertTemplate`, `isCrossOriginSrc`, `isExportHiddenNodeName`, `marqueeSelect`, `MarqueeSelectOptions`, `MAX_INSERT_DIMENSION`, `mintElementId`, `multiSetAttrsCommand`, `MultiSetAttrsEntry`, `NODE_CACHE_PIXEL_RATIO_MAX`, `nudgeDelta`, `NudgeDelta`, `reorderElementCommand`, `ReorderElementInput`, `reorderPageCommand`, `ReorderPageInput`, `ResolvedExportParams`, `resolveExportParams`, `resolveNodeCachePixelRatio`, `scaleForPreset`, `SCENE_COMMAND_HISTORY_LIMIT`, `SceneCommand`, `SceneCommandStack`, `SceneCommandStackWithReapply`, `setAttrsCommand`, `SetAttrsInput`, `setDocumentTitleCommand`, `SetDocumentTitleInput`, `setPageGuidesCommand`, `SetPageGuidesInput`, `setPagePropsCommand`, `SetPagePropsInput`, `SnapEngine`, `SnapTarget`, `SnapTargetKind`, `SnapTargets`, `ungroupElementCommand`, `UngroupElementInput`, `ZoomPanConfig`, `ZoomPanMath`
 
@@ -503,7 +503,7 @@ Depends on: `brand`, `design-canvas`, `theme`, `web-react`
 
 Source: `src/design-canvas-react/lazy.tsx` · 4 exports
 
-Depends on: `brand`, `design-canvas`, `theme`, `web-react`
+Depends on: `design-canvas`, `theme`, `web-react`
 
 `DesignCanvasChromeLazy`, `DesignCanvasFullProps`, `DesignCanvasLazy`, `DesignCanvasProps`
 
@@ -635,6 +635,8 @@ _No public exports._
 
 Source: `src/hub-approvals/index.ts` · 31 exports
 
+Depends on: `crypto`
+
 `assertHubApprovalFresh`, `formatMinorAmount`, `formatWhen`, `HUB_APPROVAL_ACTIVE_PHASES`, `HUB_APPROVAL_OPEN_PHASES`, `HUB_APPROVAL_PHASE_LABELS`, `HUB_APPROVAL_RESUME_PART`, `HubActionBundle`, `HubActionField`, `HubActionFile`, `hubActionFiles`, `HubActionPresentation`, `HubActionPreview`, `hubActionReceipt`, `HubActionReceipt`, `HubApprovalBindingParts`, `hubApprovalDigest`, `HubApprovalFeedback`, `HubApprovalItem`, `HubApprovalPhase`, `hubApprovalResumePart`, `HubApprovalResumePart`, `HubApprovalWait`, `HubPreviewMedia`, `hubProviderName`, `pastTense`, `presentHubAction`, `splitHubActionPath`, `StaleApprovalError`, `summarizeHubResult`, `unwrapHubResult`
 
 [Full API →](api/hub-approvals.md)
@@ -687,7 +689,7 @@ Depends on: `platform`, `web-react`
 
 Source: `src/interactions/index.ts` · 64 exports
 
-Depends on: `web`
+Depends on: `redact`, `web`
 
 `abortSession`, `BeforeInteractionAnswerArgs`, `cancelStatusFor`, `canTransitionInteractionStatus`, `ChatFreeTextField`, `ChatInteraction`, `ChatInteractionField`, `ChatInteractionStatus`, `ChatSelectField`, `composerAnswerData`, `composerAnswerDeliveries`, `ComposerAnswerDelivery`, `createInteractionAnswerRoute`, `dedupeQuestionInteractionsByContent`, `DurableInteractionRouteArgs`, `DurableInteractionRoutePersistence`, `fieldAcceptsFreeText`, `getSessionState`, `INTERACTION_CANCEL_EVENT`, `INTERACTION_EVENT`, `INTERACTION_RESOLVED_EVENT`, `InteractionAnswerBodyValidation`, `InteractionAnswerRoute`, `InteractionAnswerRouteOptions`, `InteractionAnswers`, `InteractionAnswerValue`, `InteractionCancelData`, `InteractionClientOutcome`, `InteractionConnectionResolution`, `InteractionData`, `interactionFromWireRequest`, `InteractionOutcome`, `interactionPartKey`, `InteractionPersistedPart`, `InteractionRequest`, `InteractionRequestWire`, `InteractionRouteLogger`, `interactionToPersistedPart`, `isRenderableInteractionKind`, `isSafeInteractionFieldKey`, `isTerminalInteractionStatus`, `isTerminalSidecarState`, `listSessionInteractions`, `mapInteractionRespondFailure`, `NoticeKind`, `noticePart`, `noticePartKey`, `NoticePersistedPart`, `parseInteractionAnswers`, `ParseInteractionAnswersResult`, `parseInteractionCancel`, `parseInteractionRequest`, `ParseInteractionResult`, `persistedPartToInteraction`, `questionInteractionContentSignature`, `ResolveInteractionConnectionArgs`, `respondToSessionInteraction`, `SidecarAbortResult`, `SidecarInteractionsConnection`, `SidecarInteractionsError`, `SidecarInteractionsResult`, `SidecarSessionState`, `stampInteractionAnswers`, `validateInteractionAnswerBody`
 
@@ -743,7 +745,7 @@ Source: `src/knowledge/prelaunch-audit.ts` · 2 exports
 
 Source: `src/launch-invariants/index.ts` · 65 exports
 
-Depends on: `signoff`, `turn-health`, `web`
+Depends on: `crypto`, `signoff`, `turn-health`, `web`
 
 `AUTH_LOOKUP_DEADLINE_MS`, `AUTH_LOOKUP_TTL_MS`, `AuthLookupCache`, `AuthLookupCacheOptions`, `AuthLookupOptions`, `AuthLookupRefused`, `checkIsolatedJobs`, `checkSettlementScenarios`, `checkTurnSettlement`, `createAuthLookupCache`, `createLimitAlarms`, `createProductLimitAlarms`, `createScheduledDispatch`, `credentialCacheKey`, `cronDailyFirings`, `currentD1QueryCounter`, `D1_MAX_BOUND_PARAMETERS`, `D1QueryCounter`, `DEFAULT_LIMIT_BUDGETS`, `describeVerdict`, `estimatedBytes`, `InvariantVerdict`, `isEdgeBlock`, `IsolatedJobsInput`, `LAUNCH_BUDGETS`, `LAUNCH_INVARIANT_IDS`, `LAUNCH_INVARIANTS`, `LaunchInvariant`, `LaunchInvariantId`, `LIMIT_RESOURCES`, `LimitAlarmOptions`, `LimitAlarms`, `LimitBudgets`, `LimitLevel`, `LimitObservation`, `LimitResource`, `longestGapMinutes`, `ObservedSlot`, `parseWranglerCrons`, `PASTED_CODE_SAMPLES`, `ProductLimitAlarmOptions`, `readInSizedBatches`, `ScheduledDispatch`, `ScheduledDispatchOptions`, `ScheduledDispatchResult`, `ScheduledJob`, `ScheduledJobInput`, `ScheduledJobOutcome`, `ScheduleEntry`, `ScheduleSlot`, `SettledTurnRecord`, `SETTLEMENT_SCENARIOS`, `SettlementScenario`, `SIZED_READ_BYTES`, `SIZED_READ_COMPOSITE_ROWS`, `SIZED_READ_ROWS`, `sizedBatches`, `SizedBatchOptions`, `SizedRow`, `slotsOf`, `TurnSettlementCounts`, `TurnTerminalState`, `withD1LimitAlarms`, `withD1QueryCount`, `WranglerCrons`
 
@@ -753,7 +755,7 @@ Depends on: `signoff`, `turn-health`, `web`
 
 Source: `src/launch-invariants/cli.ts` · 1 exports
 
-Depends on: `signoff`, `turn-health`, `web`
+Depends on: `crypto`, `signoff`, `turn-health`, `web`
 
 `runConformance`
 
@@ -763,7 +765,7 @@ Depends on: `signoff`, `turn-health`, `web`
 
 Source: `src/launch-invariants/testing.ts` · 38 exports
 
-Depends on: `signoff`, `turn-health`, `web`
+Depends on: `crypto`, `signoff`, `turn-health`, `web`
 
 `AuthorizeBeforeStreamOptions`, `AuthStallOptions`, `BudgetedJob`, `buildConformanceReport`, `ChatAcceptsCodeOptions`, `checkAuthorizeBeforeStream`, `checkAuthSurvivesStall`, `checkChatAcceptsCode`, `checkCoalescedTurn`, `checkLimitAlarms`, `checkScheduledJobBudgets`, `CoalescedTurnOptions`, `ConformanceReport`, `D1Reads`, `DeploymentFacts`, `describeVerdict`, `forceGc`, `formatConformanceReport`, `INVARIANT_RESULTS_ENV`, `InvariantReport`, `InvariantStatus`, `JobMeasurement`, `LaunchInvariantsConfig`, `LimitAlarmCheckOptions`, `measureD1`, `MeasureD1Options`, `measureJob`, `PLATFORM_LIMITS`, `readDeploymentFacts`, `readVerdicts`, `recordedLongTurn`, `recordInvariant`, `RecordInvariantOptions`, `recordInvariants`, `ScheduledJobBudgetOptions`, `stallingD1`, `StallMode`, `TimedTurnEvent`
 
@@ -943,7 +945,7 @@ Source: `src/policy-filters/index.ts` · 17 exports
 
 Source: `src/preflight/index.ts` · 14 exports
 
-Depends on: `signoff`
+Depends on: `redact`, `signoff`
 
 `formatPreflightReport`, `httpHeadProbe`, `HttpHeadProbeConfig`, `PreflightProbe`, `PreflightProbeResult`, `PreflightProbeVerdict`, `PreflightReport`, `requiredValueProbe`, `RequiredValueProbeConfig`, `routerChatProbe`, `RouterChatProbeConfig`, `runPreflight`, `sandboxAuthProbe`, `SandboxAuthProbeConfig`
 
@@ -953,7 +955,7 @@ Depends on: `signoff`
 
 Source: `src/preflight/cli.ts` · 2 exports
 
-Depends on: `signoff`
+Depends on: `redact`, `signoff`
 
 `loadProbes`, `runPreflightCli`
 
@@ -1011,7 +1013,7 @@ Source: `src/prompt/index.ts` · 3 exports
 
 Source: `src/public-consultation/index.ts` · 11 exports
 
-Depends on: `chat-routes`, `runtime`, `stream`, `tools`
+Depends on: `chat-routes`, `crypto`, `runtime`, `stream`, `tools`
 
 `ConsultationAgent`, `ConsultationConsumer`, `ConsultationExecution`, `ConsultationExecutionControl`, `ConsultationIdentity`, `createKnowledgePublication`, `createPublicConsultation`, `KnowledgePublication`, `PreparedConsultationExecution`, `PublicConsultationOptions`, `PublishedKnowledgePage`
 
@@ -1127,7 +1129,7 @@ Depends on: `crypto`, `tools`, `turn-trace`
 
 Source: `src/sandbox/index.ts` · 327 exports
 
-Depends on: `chat-routes`, `harness`, `model-resolution`, `profile`, `redact`, `runtime`, `tools`, `turn-stream`, `turn-trace`, `web`
+Depends on: `chat-routes`, `crypto`, `harness`, `model-resolution`, `profile`, `redact`, `runtime`, `tools`, `turn-stream`, `turn-trace`, `web`
 
 `adaptSandboxStream`, `addColdArrival`, `APP_CLOCK_SKEW_MS`, `applyPromptTokenLimits`, `AppToolDescriptor`, `assertEnvWithinLimits`, `assertProvisionPayloadWithinCap`, `assessWorkspaceSandboxSnapshot`, `attachReasoningEffort`, `backendModelFields`, `buildAppToolMcpServers`, `BuildAppToolMcpServersOptions`, `buildProductEgressPolicy`, `buildSandboxToolBinDirScript`, `buildSandboxToolBinDirsEnv`, `buildSandboxToolFileMounts`, `BuildSandboxToolFileMountsOptions`, `buildSandboxToolPathSetupScript`, `classifySandboxTransientFailure`, `classifySeveredStream`, `collectSandboxPromptText`, `COMPUTER_FILES_GUIDANCE`, `computerFileContract`, `ComputerFileListing`, `ComputerFileReceipt`, `ComputerFilesUncheckedReason`, `ComputerOutput`, `ComputerStep`, `ComputerStepOptions`, `ComputerStepRun`, `ComputerStepSession`, `ComputerStepStart`, `ComputerVault`, `ComputerVaultFile`, `createCacheReuseStore`, `createComputerOutput`, `createComputerStep`, `createD1PrewarmClaimStore`, `createD1ReuseStore`, `createD1WarmLeaseStore`, `createD1WarmReceiptStore`, `createEscalationSpeculator`, `createMemoryWarmReceiptStore`, `createSandboxExecTool`, `createSandboxPrewarmer`, `createSandboxRunTool`, `createSandboxTerminalConnectionRoute`, `createWarmCache`, `createWarmLeases`, `createWorkspacePrewarmRoute`, `CreateWorkspacePrewarmRouteOptions`, `createWorkspaceSandboxManager`, `createWorkspaceSandboxRecoveryManager`, `D1PrewarmClaimStoreOptions`, `decaySlots`, `DEFAULT_ESCALATION_TOOLS`, `DEFAULT_FOREGROUND_PROVISION_CLAIM_TTL_SECONDS`, `DEFAULT_FOREGROUND_PROVISION_POLL_INTERVAL_MS`, `DEFAULT_PREWARM_CLAIM_TABLE`, `DEFAULT_PROVISION_TIMEOUT_MS`, `DEFAULT_REUSE_STATE_TABLE`, `DEFAULT_SANDBOX_RESOURCES`, `DEFAULT_WARM_LEASE_TABLE`, `DEFAULT_WARM_RECEIPT_TABLE`, `deferredCorpusHash`, `deleteSecret`, `detectInteractiveQuestion`, `driveSandboxTurn`, `DriveSandboxTurnOptions`, `dropTrustedBox`, `EGRESS_PROXY_RECOVERY_PHASE`, `EGRESS_PROXY_RECOVERY_REQUIRED`, `ensureSandboxToolBinDir`, `ensureWorkspaceSandbox`, `EnsureWorkspaceSandboxOptions`, `ENV_TOTAL_MAX_BYTES`, `ENV_VALUE_MAX_BYTES`, `EscalationHint`, `escalationHints`, `EscalationInput`, `EscalationSpeculator`, `EscalationSpeculatorOptions`, `FencedPrewarmClaimStore`, `flattenHistory`, `ForegroundSandboxSingleFlightEvent`, `ForegroundSandboxSingleFlightOptions`, `forgetBootstrap`, `formatSandboxProvisioningSupportDetails`, `formatSandboxProvisioningUserMessage`, `getClient`, `HOLDER_BOX_READ_TIMEOUT_MS`, `InspectablePrewarmClaimStore`, `isAutomatedPrewarmRequest`, `isEgressProxyRecoveryRequiredError`, `isSandboxApiBearerAuthFailure`, `isSandboxApiSandboxMissingFailure`, `isSandboxApiTransientFailure`, `isSandboxAuthFailure`, `isSandboxHostCapacityFailure`, `isSandboxRunDispatchRefusal`, `isTerminalPromptEvent`, `isWorkspaceSandboxRecoveryAction`, `isWorkspaceSandboxRecoveryCode`, `isWorkspaceSandboxRecoveryState`, `isWorkspaceSandboxSnapshotRestoreError`, `listComputerFiles`, `LivenessProbeConfig`, `MemberSyncSeam`, `mergeExtraMcp`, `mergeHistoryIntoParts`, `mintSandboxScopedToken`, `MissingSandboxFailure`, `modelPolicyRefusal`, `ModelSelection`, `ModelSelectionError`, `ModelSelectionFailure`, `ModelSelectionSource`, `modelWithinAllowList`, `Outcome`, `peekWorkspaceSandbox`, `PeekWorkspaceSandboxOutcome`, `plannedHostRestart`, `predictColdArrival`, `preferredWorkspaceSandboxRecoveryBoxKey`, `PreparedSandboxEnvironment`, `prepareSecretTurn`, `previewWorkspaceSandbox`, `PREWARM_CLAIM_TABLE_DDL`, `PrewarmClaimD1Like`, `PrewarmClaimLease`, `PrewarmClaimState`, `PrewarmClaimStore`, `PrewarmDecision`, `PrewarmEvent`, `PrewarmOutcome`, `PrewarmResult`, `ProfileComposeOptions`, `PromptInputPart`, `ProviderResolutionConfig`, `PROVISION_PAYLOAD_MAX_BYTES`, `ProvisionPayloadSections`, `ProvisionProfileSection`, `PYPI_EGRESS_DOMAINS`, `readDuringPlannedHostRestart`, `readHolderBoxSessions`, `readSandboxBinaryBytes`, `readSandboxModelPolicy`, `readSandboxRouterModels`, `ReadSandboxRouterModelsOptions`, `ReadyRunningSandboxOutcome`, `requireTransportableModel`, `resetClientCache`, `ResolvedModel`, `resolveModel`, `resolveModelSelection`, `resolveSandboxClientCredentials`, `ResolveSandboxClientCredentialsOptions`, `resolveSandboxPromptBackend`, `retrySandboxTransient`, `REUSE_STATE_TABLE_DDL`, `ReuseCacheLike`, `ReuseChecks`, `ReuseStateD1Like`, `ReuseStateStore`, `reuseWorkspaceSandbox`, `runForegroundSandboxSingleFlight`, `runSandboxPrompt`, `runSandboxToolPathSetup`, `SafeSandboxErrorCause`, `SafeSandboxErrorDiagnostics`, `SANDBOX_BACKING_CONTAINER_MISSING_CODE`, `SANDBOX_DISPATCH_TRANSIENT_DEADLINE_MS`, `SANDBOX_EXEC_DESCRIPTION`, `SANDBOX_PLATFORM_CALL_RETRY`, `SANDBOX_RUN_DESCRIPTION`, `SANDBOX_TRANSIENT_DEADLINE_MS`, `SandboxBoxBusyError`, `SandboxBuildContext`, `SandboxClientCredentials`, `SandboxCredentialEnvironment`, `SandboxEgressPolicyMismatchError`, `SandboxEgressPolicySource`, `SandboxExecChannel`, `SandboxExecOptions`, `SandboxExecResult`, `SandboxExecTool`, `SandboxExecToolOptions`, `SandboxExistingBoxStage`, `SandboxFileBytesOutcome`, `SandboxFileSizeOutcome`, `SandboxFilesystemNotReadyError`, `SandboxModelPolicy`, `SandboxModelResolutionError`, `sandboxModelWithinPolicy`, `SandboxPermissionLevel`, `sandboxPrewarmClaimKey`, `SandboxPrewarmer`, `SandboxPrewarmerOptions`, `SandboxPrewarmScope`, `SandboxPromptConfig`, `SandboxPromptExecutionLimits`, `sandboxPromptExecutionOptions`, `sandboxPromptRunner`, `SandboxPromptTokenLimits`, `SandboxProvisionedObservation`, `SandboxProvisioningFailedElsewhereError`, `SandboxReadiness`, `SandboxRecoveryFailedError`, `SandboxRecoveryPhase`, `SandboxResourceConfig`, `SandboxRestoreSpec`, `SandboxRunError`, `SandboxRunFailureCode`, `sandboxRunFailureDetail`, `SandboxRuntimeAuthRefreshError`, `SandboxRuntimeConfig`, `SandboxRunTool`, `SandboxRunToolOptions`, `SandboxScope`, `SandboxSpendHooks`, `SandboxStepTransition`, `SandboxStreamEvent`, `SandboxTaskOptions`, `SandboxTerminalConnectionRouteOptions`, `sandboxToolBinDir`, `SandboxToolContext`, `sandboxToolPath`, `SandboxToolPathOptions`, `sandboxToolRootDir`, `SandboxToolSpec`, `sandboxTransientBackoffMs`, `SandboxTransientClassifyOptions`, `SandboxTransientDeadlineError`, `SandboxTransientFailure`, `SandboxTransientFailureCode`, `SandboxTransientRetryOptions`, `saveComputerFiles`, `ScopedTokenResult`, `secretSessionId`, `SecretStore`, `secretStoreFromClient`, `serializeSandboxProvisioningError`, `SharedReuseState`, `shellQuote`, `shouldRestoreWorkspaceSandboxRecovery`, `splitDeferredProfileFiles`, `statSandboxFileSize`, `StoppedSandboxResumeFailure`, `StoppedSandboxResumeRecovery`, `StorageConfig`, `storeSecret`, `streamSandboxPrompt`, `StreamSandboxPromptOptions`, `syncSandboxMemberAdd`, `syncSandboxMemberRemove`, `syncSandboxMemberRole`, `TerminalConnectionBoxLike`, `traceSandboxPromptEvents`, `TraceSandboxPromptOptions`, `utcDay`, `WARM_LEASE_DECLINED_UNTIL_DDL`, `WARM_LEASE_PENDING_DDL`, `WARM_LEASE_TABLE_DDL`, `WARM_RECEIPT_TABLE_DDL`, `WARM_SLOTS`, `warmBinOf`, `WarmBoxOutcome`, `WarmCache`, `WarmCacheOptions`, `WarmCacheSource`, `warmKey`, `WarmLeaseD1Like`, `WarmLeaseEvent`, `WarmLeaseRow`, `WarmLeases`, `WarmLeasesOptions`, `WarmLeaseStore`, `WarmReason`, `WarmReceipt`, `WarmReceiptD1Like`, `warmReceiptId`, `WarmReceiptReport`, `WarmReceiptStore`, `WarmSignalOutcome`, `WarmSignalResult`, `WarmSweepReport`, `WarmTurnResult`, `warmWeekdayOf`, `WORKSPACE_SANDBOX_HOST_EXHAUSTED`, `WORKSPACE_SANDBOX_MISSING`, `WORKSPACE_SANDBOX_RECOVERY_ACTIONS`, `WORKSPACE_SANDBOX_RECOVERY_CODES`, `WORKSPACE_SANDBOX_SNAPSHOT_MAX_AGE_MS`, `WORKSPACE_SANDBOX_UNRECOVERABLE`, `WorkspacePrewarmAuthorization`, `WorkspacePrewarmEvent`, `WorkspacePrewarmOutcome`, `WorkspacePrewarmReason`, `WorkspacePrewarmReport`, `WorkspacePrewarmResponse`, `WorkspaceSandboxEnsureContext`, `WorkspaceSandboxInstanceLike`, `WorkspaceSandboxManager`, `WorkspaceSandboxManagerOptions`, `WorkspaceSandboxOriginalRecoveryOptions`, `WorkspaceSandboxOriginalRecoveryResult`, `WorkspaceSandboxPreview`, `WorkspaceSandboxRecoveryAction`, `WorkspaceSandboxRecoveryCode`, `WorkspaceSandboxRecoveryDecision`, `workspaceSandboxRecoveryDiagnostic`, `workspaceSandboxRecoveryFromError`, `WorkspaceSandboxRecoveryManager`, `workspaceSandboxRecoveryMessage`, `workspaceSandboxRecoveryRecommendedActions`, `WorkspaceSandboxRecoveryRequiredError`, `WorkspaceSandboxRecoveryState`, `WorkspaceSandboxRecoveryStore`, `WorkspaceSandboxSnapshot`, `WorkspaceSandboxSnapshotAssessment`, `WorkspaceSandboxSnapshotAvailability`, `WorkspaceSandboxSnapshotFreshness`, `WorkspaceWarmStep`, `WorkspaceWarmStepOutcome`, `WorkspaceWarmStepResult`, `WriteProfileFilesOptions`, `writeProfileFilesToBox`
 

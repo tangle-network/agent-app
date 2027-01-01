@@ -120,7 +120,7 @@ type ParsePlanSubmittedResult
 
 ### `PLAN_SUBMITTED_EVENT`
 
-`const` — Durable-plan application-shell contract.
+`const`
 
 ```ts
 "plan.submitted"

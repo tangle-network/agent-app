@@ -275,7 +275,7 @@ interface DeletePageInput
 `function`
 
 ```ts
-(props: DesignCanvasFullProps) => Element
+({ document: initialDocument, rev: initialRev, canWrite, mode, onApplyOperations, onSelectionChange, renderAgentPanel,…
 ```
 
 ### `DesignCanvasChromeLazy`
@@ -283,7 +283,7 @@ interface DeletePageInput
 `function` — Raw chrome only — use when supplying a custom renderWorkspace/renderThumbnail.
 
 ```ts
-LazyExoticComponent<(props: DesignCanvasFullProps) => Element>
+LazyExoticComponent<({ document: initialDocument, rev: initialRev, canWrite, mode, onApplyOperations, onSelectionChange…
 ```
 
 ### `DesignCanvasEditor`
@@ -1003,7 +1003,7 @@ interface UngroupElementInput
 `function`
 
 ```ts
-(props: WorkspaceViewProps) => Element
+({ canWrite, onApplyOperations, onSelectionChange, className, stack, activePage, onFitRef, onExport, onExportRef, fitOn…
 ```
 
 ### `WorkspaceViewProps`

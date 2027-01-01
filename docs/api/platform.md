@@ -680,7 +680,7 @@ interface HubSettingsRoutes
 
 ### `PLATFORM_KEY_PREFIX`
 
-`const` — Platform agent keys at an agent app's own API.
+`const`
 
 ```ts
 "sk-tan-"
