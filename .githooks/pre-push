@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+# Pre-push typechecks this package when the pushed commits change typed source.
+set -eu
+
+if [ ! -x ./node_modules/.bin/tsc ]; then
+  printf 'pre-push: install dependencies first (pnpm install --frozen-lockfile)\n' >&2
+  exit 1
+fi
+
+remote_sha=""
+while read -r local_ref local_sha remote_ref remote_sha_in; do
+  remote_sha=$remote_sha_in
+done
+
+if [ -z "${remote_sha:-}" ] || [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+  base=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)
+else
+  base=$remote_sha
+fi
+
+if git diff --name-only "$base" HEAD | grep -Eq '\.(ts|tsx|json)$|^tsconfig'; then
+  pnpm typecheck
+fi
