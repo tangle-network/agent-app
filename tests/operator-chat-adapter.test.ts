@@ -11,6 +11,7 @@ import {
   type ChatOperatorThread,
 } from '../src/operator'
 import type { RequestApiKey } from '../src/platform/api-key-auth'
+import { createMemoryTurnStreamHarness, MEMORY_TURN_STREAM_AUTH_SECRET, TurnStreamDO, type TurnHost } from '../src/turn-stream'
 import type { ChatMessageRow } from '../src/chat-store'
 
 // Chat-store rows are accepted as they are, typed parts included.
@@ -409,5 +410,112 @@ describe('authoritative turn completion', () => {
     expect(await read()).toMatchObject({ succeeded: true, value: { state: 'failed', reply: null, failure: { code: 'turn.error' } } })
     status = 'complete'
     expect(await read()).toMatchObject({ succeeded: true, value: { state: 'succeeded', reply: { content: 'Done: Partial report' } } })
+  })
+})
+
+
+/** One app as it is deployed: a Worker and its turn-stream class run the same operator API over the same storage. */
+function deployed(options: { host?: 'reachable' | 'unreachable' | 'failing'; runningTurns?: boolean } = {}) {
+  const rows: ChatOperatorMessage[] = []
+  const threads = new Map<string, ChatOperatorThread>()
+  const running = new Set<string>()
+  const ran: string[] = []
+  const workerWork: Promise<unknown>[] = []
+  const errors: unknown[] = []
+  let answer!: () => void
+  const model = new Promise<void>((resolve) => { answer = resolve })
+  const claimRequest = vi.fn(async () => ({ allowed: true }))
+  const api = (where: 'worker' | 'object') => createOperatorApi<RequestApiKey, Identity>({
+    app: { id: 'hosted', name: 'Hosted' },
+    keys: {
+      verify: async (authorization) => authorization === 'Bearer lak_ok'
+        ? { keyId: 'key-1', ownerId: 'owner', scopes: ['operator:read', 'operator:run'], expiresAt: Date.now() + 60_000 } : null,
+      resolveIdentity: async (key) => ({ userId: key.ownerId }),
+      claimRequest,
+    },
+    pollIntervalMs: 250,
+    ...(host ? { turnHost: { namespace: host, auth: { secret: MEMORY_TURN_STREAM_AUTH_SECRET } } } : {}),
+    onError: (error) => { errors.push(error) },
+    adapter: createChatOperatorAdapter<Identity>({
+      origin: ORIGIN,
+      workspaces: { authorize: async () => ({ id: 'ws-a', name: 'Firm' }), list: async () => [{ id: 'ws-a', name: 'Firm' }] },
+      threads: {
+        get: async (id) => threads.get(id) ?? null,
+        create: async (_ctx, input) => { threads.set(input.id, { ...input }); return input },
+        listMessages: async () => rows,
+      },
+      ...(options.runningTurns === false ? {} : { runningTurns: async () => [...running] }),
+      runTurn: async (_ctx, input) => {
+        if (input.content === 'Unpaid') return Response.json({ error: 'Seat required', code: 'billing.seat_required' }, { status: 402 })
+        ran.push(where)
+        running.add(input.turnId)
+        rows.push({ id: `u-${input.turnId}`, role: 'user', content: input.content, parts: [{ type: 'text', text: input.content, turnId: input.turnId }] })
+        return new Response(new ReadableStream({
+          async start(controller) {
+            await model
+            rows.push({ id: `a-${input.turnId}`, role: 'assistant', content: `Done: ${input.content}`, parts: [] })
+            running.delete(input.turnId)
+            controller.close()
+          },
+        }))
+      },
+    }),
+  })
+  const reachable = createMemoryTurnStreamHarness((state, secret) => new TurnStreamDO(state, undefined, {
+    authSecret: secret, turnRoutes: () => ({ turn: (request, ctx) => api('object').handle(request, ctx) }),
+  })).namespace
+  const host: TurnHost['namespace'] | undefined = options.host === 'unreachable' || options.host === 'failing'
+    // The platform marks an error thrown by the object's own code with `remote`.
+    ? { ...reachable, get: () => ({ fetch: async () => { throw Object.assign(new Error('Network connection lost.'), { remote: options.host === 'failing' }) } }) }
+    : options.host && reachable
+  const client = createOperatorClient({ origin: ORIGIN, getApiKey: () => 'lak_ok',
+    fetchImpl: (input, init) => api('worker').handle(new Request(input, init), { waitUntil: (work) => { workerWork.push(work) } }) })
+  return { client, answer, ran, errors, workerWork, claimRequest }
+}
+
+/** Whether a start answers while its model is still held. */
+const answersWhileRunning = (start: Promise<unknown>) =>
+  Promise.race([start.then(() => true), new Promise<false>((resolve) => setTimeout(() => resolve(false), 300))])
+
+describe('a start that does not wait for its turn (#1729)', () => {
+  it('answers from the turn host while the model works, and the turn settles without the request', async () => {
+    const app = deployed({ host: 'reachable' })
+    const turnId = crypto.randomUUID()
+    const started = await app.client.startTurn('ws-a', { content: 'Long report', turnId })
+    expect(started).toMatchObject({ succeeded: true, value: { state: 'working', turnId, reply: null, url: expect.stringContaining('/chat/') } })
+    if (!started.succeeded) return
+    // The object holds the work: nothing of the turn is left on the Worker's 30-second waitUntil.
+    expect(app.ran).toEqual(['object'])
+    expect(app.workerWork).toHaveLength(0)
+    expect(app.claimRequest).toHaveBeenCalledTimes(1)
+    // A retry reads the running turn; it never starts a second one.
+    expect(await app.client.startTurn('ws-a', { content: 'Long report', turnId })).toMatchObject({ succeeded: true, value: { state: 'working' } })
+    app.answer()
+    const settled = await app.client.waitForTurn('ws-a', started.value.threadId, turnId, { timeoutMs: 5_000, waitSeconds: 2 })
+    expect(settled).toMatchObject({ succeeded: true, value: { state: 'succeeded', reply: { content: 'Done: Long report' } } })
+    expect(app.ran).toEqual(['object'])
+    expect(await app.client.startTurn('ws-a', { content: 'Unpaid' })).toMatchObject({ succeeded: false, status: 402, code: 'billing.seat_required' })
+  })
+
+  it('answers a failure of the host object itself in the API’s own form, and runs nothing twice', async () => {
+    const app = deployed({ host: 'failing' })
+    expect(await app.client.startTurn('ws-a', { content: 'Lost report' }))
+      .toMatchObject({ succeeded: false, status: 500, code: 'operator.internal' })
+    expect(app.errors.map((error) => (error as Error).message)).toEqual(['Network connection lost.'])
+    expect(app.ran).toEqual([])
+  })
+
+  it.each<[string, Parameters<typeof deployed>[0], string[]]>([
+    ['has no host', {}, []],
+    ['cannot reach its host', { host: 'unreachable' }, ['Network connection lost.']],
+    ['cannot tell a running turn from a finished one', { host: 'reachable', runningTurns: false }, []],
+  ])('holds a start to its end when the app %s', async (_case, options, reported) => {
+    const app = deployed(options)
+    const start = app.client.startTurn('ws-a', { content: 'Held report' })
+    expect(await answersWhileRunning(start)).toBe(false)
+    app.answer()
+    expect(await start).toMatchObject({ succeeded: true, value: { state: 'succeeded', reply: { content: 'Done: Held report' } } })
+    expect(app.ran).toEqual([options.host === 'reachable' ? 'object' : 'worker'])
+    expect(app.errors.map((error) => (error as Error).message)).toEqual(reported)
   })
 })

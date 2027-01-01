@@ -185,7 +185,8 @@ and apply remote migrations only after the product is configured and verified.
 - [ ] Grant run access deliberately; verify read-only, cross-owner and capped
       requests fail before execution. Operator work uses deployment credentials.
 - [ ] Submit one client-generated UUID, repeat it after an ambiguous response,
-      and verify one persisted turn. Read its settled state and actual output.
+      and verify one persisted turn. The start answers while the turn runs; follow
+      it with `?wait=25`, then read its settled state and actual output.
 - [ ] Configure product-owned safe artifact adapters when needed. Verify bytes
       and hashes rather than filenames; unsupported capabilities must stay absent.
 - [ ] Exercise a pending owner decision; an external key cannot decide it.

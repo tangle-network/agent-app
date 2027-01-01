@@ -142,7 +142,11 @@ async function createHarness(
   operatorStorage: Pick<GatewayAppOptions, 'files' | 'assets'> = {},
   sidecarConnection?: ChatAppOverrides['sidecarConnection'],
 ): Promise<Harness> {
-  const localEnv: AppEnv = { ...env, CF_VERSION_METADATA: { id: 'abc123456789' }, BETTER_AUTH_URL: origin, TURN_STREAM: createMemoryTurnStreamHarness((state, secret) => new TurnStreamDO(state, { TURN_STREAM_AUTH_SECRET: secret })).namespace, TURN_STREAM_AUTH_SECRET: MEMORY_TURN_STREAM_AUTH_SECRET }
+  const localEnv: AppEnv = { ...env, CF_VERSION_METADATA: { id: 'abc123456789' }, BETTER_AUTH_URL: origin, TURN_STREAM: createMemoryTurnStreamHarness((state, secret) => new TurnStreamDO(state, { TURN_STREAM_AUTH_SECRET: secret }, {
+    // As src/worker.ts hosts an operator turn, over this harness's database.
+    turnRoutes: () => ({ turn: async (request, ctx) => gateway(app, { hosted: ctx.hosted,
+      waitUntil: work => { pending.push(work); ctx.waitUntil?.(work) } }).fetch(request) }),
+  })).namespace, TURN_STREAM_AUTH_SECRET: MEMORY_TURN_STREAM_AUTH_SECRET }
   const database = openMigratedDb()
   const pending: Promise<unknown>[] = []
   let gatewayBuildCount = 0
@@ -172,6 +176,15 @@ async function createHarness(
     .map((c) => c.split(';')[0]!)
     .join('; ')
 
+  const gateway = (chatApp: ChatApp, options?: GatewayAppOptions) => buildGatewayApp(localEnv, chatApp, {
+    ...options,
+    ...operatorStorage,
+    sql: database.sql,
+    createTrustedChatApp: (ownerId) => buildChatApp(localEnv, {
+      ...chatOverrides,
+      trustedUserId: ownerId,
+    }),
+  })
   const originalTurn = app.routes.turn
   app.routes.turn = (request) =>
     originalTurn(request, { waitUntil: (p) => void pending.push(p) })
@@ -181,15 +194,7 @@ async function createHarness(
     buildChatApp: () => app,
     buildGatewayApp: (_env, chatApp, options) => {
       gatewayBuildCount += 1
-      return buildGatewayApp(localEnv, chatApp, {
-        ...options,
-        ...operatorStorage,
-        sql: database.sql,
-        createTrustedChatApp: (ownerId) => buildChatApp(localEnv, {
-          ...chatOverrides,
-          trustedUserId: ownerId,
-        }),
-      })
+      return gateway(chatApp, options)
     },
   })
   const executionContext = {
@@ -1025,7 +1030,19 @@ describe('external-agent HTTP customer journey', () => {
       expect(raced.status).toBe(202)
       expect(start.status).toBe(202)
       const outcomes = await Promise.all([start.json(), raced.json()]) as Array<{ turn: OperatorTurn }>
-      const turn = outcomes.find(result => result.turn.state === 'succeeded')!.turn
+      // A start answers while the turn runs; the agent follows it with held reads.
+      const follow = async (threadId: string, turnId: string): Promise<OperatorTurn> => {
+        for (;;) {
+          const response = await authorized(read.key, `/workspaces/${workspace}/threads/${threadId}/turns/${turnId}?wait=3`)
+          expect(response.status).toBe(200)
+          const { turn } = await response.json() as { turn: OperatorTurn }
+          if (turn.state === 'succeeded' || turn.state === 'failed') return turn
+          // An open decision ends a held read at once, and a key has a request limit per minute.
+          await new Promise(resolve => setTimeout(resolve, 500))
+        }
+      }
+      expect(outcomes[1]!.turn.threadId).toBe(outcomes[0]!.turn.threadId)
+      const turn = await follow(outcomes[0]!.turn.threadId, input.turnId)
       expect(turn.state).toBe('succeeded')
       expect(turn.reply!.content).toContain('Filed')
       const retry = await authorized(run.key, `/workspaces/${workspace}/turns`, input)
@@ -1041,7 +1058,11 @@ describe('external-agent HTTP customer journey', () => {
       const interrupted = await authorized(run.key, `/workspaces/${workspace}/turns`, { turnId: interruptedId, threadId: turn.threadId, content: 'Do not repeat uncertain effects' })
       expect(((await interrupted.json()) as { turn: OperatorTurn }).turn.state).toBe('unknown')
       expect(executions).toBe(1)
-      const slow = authorized(run.key, `/workspaces/${workspace}/turns`, { turnId: crypto.randomUUID(), threadId: turn.threadId, content: 'Hold the workspace lock' })
+      // The model is held until finishSlow(), so this answer can only come from a start that does not wait for the turn.
+      const slowId = crypto.randomUUID()
+      const slow = await authorized(run.key, `/workspaces/${workspace}/turns`, { turnId: slowId, threadId: turn.threadId, content: 'Hold the workspace lock' })
+      expect(slow.status).toBe(202)
+      expect(await slow.json()).toMatchObject({ turn: { state: 'working', threadId: turn.threadId, turnId: slowId, reply: null } })
       await slowStarted
       const browserContender = await call('/api/chat', { method: 'POST', headers: { cookie: ownerCookie, 'content-type': 'application/json' }, body: JSON.stringify({ threadId: turn.threadId, turnId: crypto.randomUUID(), content: 'Browser contender' }) })
       expect(browserContender.status).toBe(409)
@@ -1051,7 +1072,7 @@ describe('external-agent HTTP customer journey', () => {
       const during = await h.app.store.listMessages(turn.threadId)
       expect(during.filter(row => row.role === 'user').map(row => row.content)).toEqual([input.content, 'Hold the workspace lock'])
       finishSlow()
-      expect(await (await slow).json()).toMatchObject({ turn: { state: 'succeeded', reply: { content: expect.stringContaining('Filed') } } })
+      expect(await follow(turn.threadId, slowId)).toMatchObject({ state: 'succeeded', reply: { content: expect.stringContaining('Filed') } })
       const approvals = await authorized(read.key, `/workspaces/${workspace}/approvals`)
       expect(approvals.status).toBe(200)
       const held = await approvals.json() as { approvals: Array<{ decidedBy: string; url: string }> }

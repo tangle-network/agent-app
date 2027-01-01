@@ -14,7 +14,6 @@ export interface OperatorAppOptions {
   /** Product-owned safe storage adapters. Never substitute unconfined sandbox reads. */
   files?: ChatOperatorAdapterOptions<Identity>['files']
   assets?: ChatOperatorAdapterOptions<Identity>['assets']
-  waitUntil?: (promise: Promise<unknown>) => void
 }
 
 export interface Identity { userId: string; spendingLimitCents: number | null }
@@ -120,13 +119,13 @@ export function buildOperatorApi(env: AppEnv, chat: ChatApp, options: OperatorAp
       }
       return approvals
     },
-    runTurn: async (ctx, input) => {
+    runTurn: async (ctx, input, turn) => {
       const refusal = runRefusal(ctx.identity)
       if (refusal) throw refusal
       return trusted(ctx.identity.userId).routes.turn(new Request(origin + '/api/chat', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ threadId: input.threadId, turnId: input.turnId, content: input.content, ...(input.model ? { model: input.model } : {}) }),
-      }), { waitUntil: options.waitUntil ?? (() => undefined) })
+      }), turn)
     },
   })
   return createOperatorApi({
@@ -136,6 +135,10 @@ export function buildOperatorApi(env: AppEnv, chat: ChatApp, options: OperatorAp
       const refusal = action.scopes.includes('operator:run') ? runRefusal(identity) : null
       return refusal && { message: refusal.message }
     },
+    // A started turn runs in its own object, so the agent gets its answer at once and may disconnect.
+    turnHost: env.TURN_STREAM && env.TURN_STREAM_AUTH_SECRET
+      ? { namespace: env.TURN_STREAM, auth: { secret: env.TURN_STREAM_AUTH_SECRET }, locationHint: env.D1_REGION } : undefined,
+    onError: (error, route) => console.error('[operator]', route, error instanceof Error ? error.message : String(error)),
     keys: {
       verify: async authorization => {
         const found = await verifyApiKeyFromStore(authorization, keys, 'ak_')

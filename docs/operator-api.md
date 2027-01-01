@@ -27,7 +27,7 @@ export const action = ({ request }) => api.handle(request)
 An app built on agent-app's chat stack does not write an adapter: `createChatOperatorAdapter` reads threads and messages from its chat store and runs turns through its own chat route.
 The app supplies its workspace roles, a `runTurn` that calls its chat route as the caller, and, optionally, running-turn discovery, files, journal, approvals, assets, and a scorecard.
 Thread reads receive the caller too, so an app whose conversations belong to one user rather than the whole workspace returns null for anyone else's.
-Its turns are driven exactly as a browser drives them, so the start request returns once the turn settles; apps whose turns are owned by a durable worker, such as GTM's completion Workflow, return as soon as the turn is admitted.
+Its turns are driven exactly as a browser drives them; [Answer a start at once](#answer-a-start-at-once) says how a start returns while its turn runs.
 A failed turn must be recorded as a failure, not as prose: run the sandbox producer with `errorNotice: true`, whose `error` notice carries the sandbox or upstream error code, or persist a `turn-failure` notice. The adapter then reports `failed` with `failure: { code, message }`; a failure written only into the reply text reads as `succeeded`.
 When an authoritative `turnStatus` has a terminal failure but no assistant row, it may return `{ status: 'error', failureCode }`. The adapter exposes only its fixed allowlist of safe budget, authentication and upstream categories; an unknown or unbounded value remains the generic `turn.error`. It never projects terminal messages or provider error bodies from this status.
 
@@ -133,7 +133,7 @@ The app supplies three optional values to `createOperatorApi`:
 
 1. The caller generates a UUID `turnId` and posts the turn.
    Omitting `threadId` starts a new conversation; the response names it.
-   The response arrives once the app has admitted the turn, or, for an app whose turns are owned by the request, once the turn settles.
+   The response arrives once the app has admitted the turn. An app whose turn still needs the request answers once the turn settles, so give that request a long timeout or expect to recover it by `turnId`.
    A retry with the same `turnId` returns the same turn and never starts a second one.
 2. The caller reads the turn with `?wait=25`.
    The server holds the read until the turn settles, waits on a decision, or the hold ends.
@@ -153,6 +153,39 @@ The app supplies three optional values to `createOperatorApi`:
 4. To stop the turn early, the caller posts its cancel route; see [Cancel a turn](#cancel-a-turn).
 
 An accepted turn or an open connection does not establish completion; read the settled turn.
+
+### Answer a start at once
+
+A turn can run for many minutes, and the tools of most agents give up on a request after about two.
+Cloudflare also ends a Worker's `waitUntil` work about 30 seconds after its response or its client is gone, so a turn that runs in the start request can neither be answered early nor survive a caller that leaves.
+Give the API a turn host and each start runs in its own Durable Object instead:
+
+```ts
+const operatorApi = (env) => createOperatorApi({
+  ...,
+  adapter: createChatOperatorAdapter({
+    ...,
+    runTurn: (ctx, input, turn) => chatRoutes(env, ctx.identity).turn(chatRequest(input), turn), // pass `turn` through
+  }),
+  turnHost: { namespace: env.TURN_STREAM_DO, auth: { secret: env.TURN_STREAM_AUTH_SECRET } },
+})
+
+// The Worker route
+operatorApi(env).handle(request, { waitUntil: (work) => ctx.waitUntil(work) })
+
+// The TurnStreamDO subclass runs the same route
+turnRoutes: () => ({
+  turn: (request, ctx) => operatorApi(env).matches(request) ? operatorApi(env).handle(request, ctx) : browserRoutes(env).turn(request, ctx),
+})
+```
+
+- The start goes to a new object unread. The key is verified, and counted, once, there. The response is the 202 of a turn that reads `working`, as soon as the chat route has admitted it. A refusal keeps its status and code.
+- The object finishes the turn whether or not anyone is connected. The class needs the compatibility flag and the code update strategy that `createChatTurnRoutes`' `turnHost` names.
+- An object that cannot be reached leaves the start to the request, and `onError` is told. An object that fails on the start answers 500 `operator.internal`; a retry with the same `turnId` is safe.
+- An app whose chat route hands turns to a durable owner (`completionOwner`) needs the host too. The owner settles a turn whose run was sent, but the request still has to send that run, and a computer that is waking can take minutes to accept it.
+- The app must be able to tell a running turn from a finished one, through `turnStatus` or `runningTurns`. Without either, or without a host, a start returns once the turn settles, as before.
+
+New chat apps from `create-agent-app` are set up this way.
 
 ### Cancel a turn
 

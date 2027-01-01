@@ -17,7 +17,7 @@
  */
 
 import { TurnStreamDO, type TurnStreamDOOptions, type TurnStreamDOState, type TurnStreamSocket, type TurnStreamStorage } from './do'
-import type { TurnStreamNamespaceLike, TurnStreamStubLike } from './adapters'
+import type { TurnHost, TurnStreamStubLike } from './adapters'
 
 function createMemoryStorage(): TurnStreamStorage {
   const map = new Map<string, unknown>()
@@ -57,7 +57,8 @@ export interface MemoryTurnStreamChannel {
 
 /** Provide an interface to manage channels and namespaces for memory-based turn stream testing */
 export interface MemoryTurnStreamHarness {
-  namespace: TurnStreamNamespaceLike
+  /** Also a turn host (`newUniqueId`): a subclass that passes `turnRoutes` runs turns in unnamed objects here. */
+  namespace: TurnHost['namespace']
   /** The channel (creating its DO instance if needed) for a channel key —
    *  e.g. `threadChannelKey(ws, thread)` — to connect test viewers. */
   channel(name: string): MemoryTurnStreamChannel
@@ -86,7 +87,7 @@ export function createMemoryTurnStreamHarness(
   const createInst = (state: TurnStreamDOState) => createInstance(state, authSecret)
   const instances = new Map<string, MemoryInstance>()
 
-  function ensure(name: string): MemoryInstance {
+  function ensure(name: string, id: TurnStreamDOState['id'] = { name }): MemoryInstance {
     let entry = instances.get(name)
     if (!entry) {
       const sockets: MemoryTurnStreamSocket[] = []
@@ -94,7 +95,7 @@ export function createMemoryTurnStreamHarness(
         storage: createMemoryStorage(),
         acceptWebSocket: (ws) => sockets.push(ws as MemoryTurnStreamSocket),
         getWebSockets: () => sockets.filter((ws) => !ws.closed),
-        id: { name },
+        id,
       }
       entry = { instance: createInst(state), sockets }
       instances.set(name, entry)
@@ -103,10 +104,14 @@ export function createMemoryTurnStreamHarness(
   }
 
 
-  const namespace: TurnStreamNamespaceLike = {
+  const namespace: TurnHost['namespace'] = {
     idFromName: (name) => name,
+    newUniqueId: () => {
+      const unique = `unique:${crypto.randomUUID()}`
+      return { toString: () => unique }
+    },
     get(id): TurnStreamStubLike {
-      const entry = ensure(String(id))
+      const entry = ensure(String(id), typeof id === 'object' ? id as TurnStreamDOState['id'] : undefined)
       return {
         fetch: (input, init) =>
           entry.instance.fetch(typeof input === 'string' ? new Request(input, init) : input),
