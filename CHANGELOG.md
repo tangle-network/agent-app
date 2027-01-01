@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.277
+
+- Start the signoff without building the package first (#1937)
+- Answer an operator start while its turn runs (#1936)
+
 ## 4.0.276
 
 - Tell an operator key everything it may do, and how to get the rest (#1935)
