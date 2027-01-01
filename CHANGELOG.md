@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.274
+
+- Read workspace patterns with braces when an app is upgraded (#1932)
+
 ## 4.0.273
 
 - Choose a subscription first or paste a key and find its company (#1927)
