@@ -10,10 +10,11 @@
  * copilot would re-write (and get wrong — OpenAI streams tool-call arguments in
  * pieces across chunks).
  *
- * This does NOT implement an HTTP client beyond a minimal `fetch` + SSE reader
- * (browser/edge/Node-safe, zero deps). For richer transport use the tcloud SDK
+ * This does NOT implement an HTTP client beyond a minimal `fetch`; SSE framing
+ * is agent-core's (browser/edge/Node-safe). For richer transport use the tcloud SDK
  * or the Vercel AI SDK and pipe their stream through {@link toLoopEvents}.
  */
+import { SSEFrameParser } from '@tangle-network/agent-core/sse'
 import type { LoopEvent, LoopMessage, LoopToolCall } from './loop'
 import { normalizeModelId } from './model-catalog'
 
@@ -695,26 +696,23 @@ async function* streamResponses(
 }
 
 
-/** The common framing used by both OpenAI SSE protocols; payload parsing stays with each protocol. */
+/** The JSON payloads of either OpenAI SSE protocol, up to `[DONE]`; payload parsing stays with each protocol. */
 async function* readOpenAISseFrames(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
-  let buffer = ''
-  // A consumer that stops reading early unlocks the body, so its caller can cancel it and close the connection.
+  const frames = new SSEFrameParser()
+  // `streamSSEFrames` cancels the body when its consumer stops early, which would record every call that ends at
+  // `[DONE]` as cancelled. This only unlocks the body, so its caller can cancel it and close the connection.
   try {
     for (;;) {
       const { done, value } = await reader.read()
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() ?? ''
-      for (const line of lines) {
-        const trimmed = line.trim()
-        if (!trimmed.startsWith('data:')) continue
-        const data = trimmed.slice(5).trim()
-        if (data === '[DONE]') return
-        yield data
+      const ready = done ? [...frames.push(decoder.decode()), ...frames.flush()] : frames.push(decoder.decode(value, { stream: true }))
+      // A payload is one `data:` line, also in a frame that carries several.
+      for (const data of ready.flatMap(frame => frame.data.split('\n'))) {
+        if (data.trim() === '[DONE]') return
+        if (data.trim()) yield data
       }
+      if (done) return
     }
   } finally { reader.releaseLock() }
 }

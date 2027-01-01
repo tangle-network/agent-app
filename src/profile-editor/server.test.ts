@@ -184,6 +184,29 @@ describe('checkMcpServer', () => {
     expect(new Headers((fetch.mock.calls[0]![1] as RequestInit).headers).get('X-Team')).toBe('growth')
   })
 
+  it('reads an event stream however its bytes are cut, and refuses one larger than a tool listing', async () => {
+    const check = (stream: (id: number) => ReadableStream<Uint8Array>) => checkMcpServer({ transport: 'http', url: 'https://docs.example.com/mcp' }, {
+      fetch: async (_input, init) => {
+        const { id } = JSON.parse(String(init?.body)) as { id?: number }
+        return id === undefined ? new Response(null, { status: 202 }) : new Response(stream(id), { headers: { 'content-type': 'text/event-stream' } })
+      },
+    })
+    // One byte at a time, CRLF line ends, no event name and no blank line after the last event.
+    expect(await check(id => {
+      const bytes = encoder.encode(': hello\r\n\r\ndata: {"jsonrpc":"2.0","method":"notifications/progress"}\r\n\r\n'
+        + `data: ${JSON.stringify({ jsonrpc: '2.0', id, result: { serverInfo: { name: 'café' }, tools: [{ name: 'search' }] } })}`)
+      let at = 0
+      return new ReadableStream({ pull(controller) { if (at < bytes.length) controller.enqueue(bytes.slice(at, ++at)); else controller.close() } })
+    })).toMatchObject({ ok: true, serverName: 'café', tools: [{ name: 'search' }] })
+
+    let cancelled = false
+    expect(await check(() => new ReadableStream({
+      pull(controller) { controller.enqueue(encoder.encode(`: ${'x'.repeat(512 * 1024)}\n\n`)) },
+      cancel() { cancelled = true },
+    }))).toMatchObject({ ok: false, problem: 'protocol-error', message: 'The server sent more data than a tool listing needs.' })
+    expect(cancelled).toBe(true)
+  })
+
   it('speaks the HTTP+SSE transport through the announced endpoint', async () => {
     let stream: ReadableStreamDefaultController<Uint8Array> | undefined
     const push = (event: string, data: string) => stream!.enqueue(encoder.encode(`event: ${event}\ndata: ${data}\n\n`))
