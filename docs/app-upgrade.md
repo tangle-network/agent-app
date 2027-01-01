@@ -5,6 +5,8 @@ pnpm dlx --package @tangle-network/agent-app agent-app-upgrade .          # prin
 pnpm dlx --package @tangle-network/agent-app agent-app-upgrade . --write  # change every pin
 ```
 
+A folder below the app with its own npm, yarn or pnpm lockfile is not part of the app, and neither is one that the app's workspace list leaves out. The command leaves both alone, and the plan names each that uses a shared package. Run the command in that folder to move it too.
+
 It works on an app with nothing installed, and it runs none of the code it downloads. In a Git checkout, add new manifests to Git before running the command so it can include them in the upgrade.
 
 1. It takes the newest agent-app, or `--to <version>`, and finds published versions of the app's other `@tangle-network` packages that accept one another. A package that still fits stays. One that must move goes to the newest release of the major agent-app was tested with, or of the app's own major when a package that stays needs it.

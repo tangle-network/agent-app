@@ -5,7 +5,7 @@
  * found but not changed is always named. Each entry keeps the offset of its text, so an edit leaves the rest alone.
  */
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 import { trackedFiles } from '../signoff/worker-defaults'
 import { satisfiesRange } from './range'
 import { sourceDirectoryEntries } from './source-entries'
@@ -13,8 +13,8 @@ import { sourceDirectoryEntries } from './source-entries'
 export const SCOPE = '@tangle-network/'
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.wrangler', '.react-router', '.next', '.turbo', '.cache', '.worktrees', '.claude', 'fixtures', '__fixtures__'])
 
-/** Regular app files, relative to the app root. In a Git checkout, only tracked files are eligible. */
-export function appFiles(appDir: string, wanted: (path: string) => boolean): string[] {
+/** Regular files below the app root, relative to it. In a Git checkout, only tracked files are eligible. */
+function filesBelow(appDir: string, wanted: (path: string) => boolean): string[] {
   const root = realpathSync(appDir)
   for (let dir = root; ; dir = dirname(dir)) {
     if (existsSync(join(dir, '.git'))) {
@@ -30,6 +30,60 @@ export function appFiles(appDir: string, wanted: (path: string) => boolean): str
   const walk = (dir: string): string[] => sourceDirectoryEntries(dir, appDir, []).flatMap(({ entry, full, rel }) =>
     entry.isDirectory() ? (SKIP.has(entry.name) || existsSync(join(full, '.git')) ? [] : walk(full)) : entry.isFile() && wanted(rel) ? [rel] : [])
   return walk(appDir)
+}
+
+const LOCKFILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)$/
+const isBelow = (path: string, folder: string) => path.startsWith(`${folder}/`)
+
+/** Whether the app's workspace takes a folder. An app that lists no workspace packages says nothing about its folders. */
+function workspaceTakes(appDir: string): (folder: string) => boolean {
+  const text = (file: string) => existsSync(join(appDir, file)) ? readFileSync(join(appDir, file), 'utf8') : ''
+  const yaml = text('pnpm-workspace.yaml')
+  const inBrackets = /^packages:\s*\[([^\]]*)\]/m.exec(yaml)?.[1]!.split(',').map(item => item.trim().replace(/^(['"])(.*)\1$/, '$2')).filter(Boolean)
+  const inYaml = inBrackets ?? yamlEntries(yaml).entries.filter(({ path }) => path.length === 2 && path[0] === 'packages').map(({ value }) => value)
+  const listed = inYaml.length ? inYaml : jsonEntries(text('package.json') || '{}', 'package.json')
+    .filter(({ path }) => path[0] === 'workspaces' && (path.length === 2 || (path.length === 3 && path[1] === 'packages'))).map(({ value }) => value)
+  // Like pnpm, match the manifest, so `packages/**` takes `packages` too.
+  const globs = listed.map(glob => ({
+    takes: !glob.startsWith('!'),
+    manifest: new RegExp(`^${`${glob.replace(/^!/, '').replace(/^\.\//, '').replace(/\/$/, '')}/package.json`
+      .replace(/[.+^$()|[\]\\]/g, '\\$&').replace(/\{([^}]*)\}/g, (_, either: string) => `(?:${either.replace(/,/g, '|')})`)
+      .replace(/\?/g, '[^/]').replace(/\*\*\/|\*/g, star => star === '*' ? '[^/]*' : '(?:.*/)?')}$`),
+  }))
+  const matches = (folder: string, takes: boolean) => globs.some(glob => glob.takes === takes && glob.manifest.test(`${folder}/package.json`))
+  return folder => !listed.length || (matches(folder, true) && !matches(folder, false))
+}
+
+/** Folders below the app root that are not part of the app: what they install is decided elsewhere. */
+function otherProjects(appDir: string): { locked: string[]; outside: string[]; packages: string[] } {
+  const files = filesBelow(appDir, path => LOCKFILE.test(path) || /(^|\/)package\.json$/.test(path)).filter(path => path.includes('/'))
+  const folders = (wanted: (path: string) => boolean) => [...new Set(files.filter(wanted).map(path => posix.dirname(path)))]
+  const all = folders(path => LOCKFILE.test(path))
+  const locked = all.filter(folder => !all.some(other => isBelow(folder, other)))
+  const packages = folders(path => !LOCKFILE.test(path))
+  const takes = workspaceTakes(appDir)
+  return { locked, packages, outside: packages.filter(folder => !takes(folder) && !locked.some(other => folder === other || isBelow(folder, other))) }
+}
+
+/** The app's own files, relative to its root. */
+export function appFiles(appDir: string, wanted: (path: string) => boolean): string[] {
+  const { locked, outside, packages } = otherProjects(appDir)
+  return filesBelow(appDir, wanted).filter(path => {
+    if (locked.some(folder => isBelow(path, folder))) return false
+    // The innermost package decides: a workspace package can sit below a folder that is none.
+    const [home] = packages.filter(folder => isBelow(path, folder)).sort((a, b) => b.length - a.length)
+    return !home || !outside.includes(home)
+  })
+}
+
+/** Each folder that is left alone although it names a shared package, with the reason. */
+export function leftAlone(appDir: string): string[] {
+  const { locked, outside, packages } = otherProjects(appDir)
+  const shared = packages.filter(folder => readFileSync(join(appDir, folder, 'package.json'), 'utf8').includes(SCOPE))
+  return [
+    ...locked.filter(folder => shared.some(other => other === folder || isBelow(other, folder))).map(folder => `${folder} has its own lockfile`),
+    ...outside.filter(folder => shared.includes(folder)).map(folder => `${folder} is not in the app's workspace`),
+  ]
 }
 
 interface Entry { path: string[]; value: string; at: number }
