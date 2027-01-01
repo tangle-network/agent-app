@@ -539,7 +539,6 @@ export class PlanSignInFlow {
       const problem = { said: refusal(error), next: 'again' as const }
       // Without an answer the window tries by itself, and says so when it gets none either.
       if (error instanceof PlanSignInError || !this.options.ask) planWindowOf(run.window)?.tell({ id: '', provider: run.provider.id, state: 'failed', problem })
-      this.tellWindow(run, { over: true })
       this.stop(run, problem)
     }
   }
@@ -594,6 +593,7 @@ export class PlanSignInFlow {
         if (gone(error)) {
           run.signIn = { ...run.signIn, state: 'expired', problem: { said: OVER, next: 'again' } }
           planWindowOf(run.window)?.tell(run.signIn)
+          this.tellWindow(run, { over: true })
           this.show(run, { at: 'stopped', said: OVER, fix: 'again' })
         } else if (++misses >= LOST_AFTER) {
           this.show(run, { at: 'stopped', said: LOST, fix: 'check' })
@@ -632,6 +632,7 @@ export class PlanSignInFlow {
     const page = planPage(open.url)
     if (!page) {
       closeWindow(run)
+      this.tellWindow(run, { over: true })
       return this.show(run, { at: 'stopped', said: 'The sign-in page didn’t open.', fix: 'again' })
     }
     if (run.sentTo !== page) return this.send(run, page, open)
@@ -640,10 +641,11 @@ export class PlanSignInFlow {
     if (step.at !== 'waiting' || before?.open?.code !== open.code) this.show(run, this.waiting(run, false))
   }
 
-  /** It ended. The row says why, and so does the window while it is ours: on a phone it covers the row. */
+  /** It ended. The row says why, and so does the window while it is ours: on a phone it covers the row. Behind the app's consent it closes. */
   private stop(run: Run, problem: NonNullable<PlanSignIn['problem']>) {
     const { creditHref } = this.options
     if (!planWindowOf(run.window)) closeWindow(run)
+    this.tellWindow(run, { over: true })
     this.show(run, creditHref && needsCredit(problem) ? { at: 'stopped', said: askCredit(run.provider), fix: 'credit', url: creditHref }
       : { at: 'stopped', said: problem.said, fix: problem.next ?? 'again', url: planPage(problem.url) ?? undefined })
   }

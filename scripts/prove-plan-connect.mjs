@@ -1020,6 +1020,21 @@ const cases = [
     await opened.waitForURL(vendorOrigin + '/**provider=codex', { timeout: 15_000 })
     assert.deepEqual([asked(backend), followed(backend).length], [['POST /sign-ins', 'POST /sign-ins'], 1])
   }],
+  // Only the channel reaches that window. When the server ends the sign-in, it closes, so the row with the reason is not covered.
+  ['consent first, never opens', { width: 390, backend: { consent: true, cases: { codex: 'stuck' }, givesUpMs: 24_000 }, setup: consent }, async ({ row, press, popup, backend }) => {
+    const opened = await popup(() => press(row('codex').getByRole('button', { name: 'Connect ChatGPT' })))
+    await press(opened.getByRole('link', { name: 'Allow' }))
+    await expect(opened.getByText('ChatGPT is taking longer than usual.')).toBeVisible({ timeout: 25_000 })
+    const closed = opened.waitForEvent('close', { timeout: 15_000 })
+    await press(opened.getByRole('button', { name: 'Try again' }))
+    await closed
+    await expect(row('codex').getByRole('alert')).toHaveText('The sign-in could not be opened.')
+    assert.equal(followed(backend).length, 1, 'the press started a second sign-in')
+    const next = await popup(() => press(row('codex').getByRole('button', { name: 'Try again' })))
+    await go(next)
+    await approve(next)
+    await connected(row('codex'), 'ChatGPT')
+  }],
   ['consent once', { backend: { consent: true }, setup: consent }, async ({ page, row, press, popup }) => {
     const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
     await press(opened.getByRole('link', { name: 'Allow' }))
