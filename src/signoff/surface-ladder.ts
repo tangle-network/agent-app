@@ -25,7 +25,8 @@
  * they are unit-tested without a browser.
  */
 
-import { createRequestMeter, createMeteredBrowserPage, QUIET_CHROMIUM_ARGS, type NetworkCount, gotoRoute } from './browser-budget'
+import type { NetworkCount } from './browser-budget'
+import { measurePages, type PageCheckOptions, type PageSite } from './page-check'
 
 /** sRGB channels 0–255. */
 export type Rgb = readonly [number, number, number]
@@ -58,20 +59,14 @@ export interface CopyBlock {
   readonly text: string
 }
 
-export interface SurfaceSample {
-  readonly route: string
-  readonly width: number
-  readonly theme: string
+export interface SurfaceSample extends PageSite {
   readonly boxes: readonly SurfaceBox[]
   readonly copy: readonly CopyBlock[]
 }
 
 export type SurfaceRule = 'card-step' | 'field-step' | 'field-border' | 'card-copy'
 
-export interface SurfaceFinding {
-  readonly route: string
-  readonly width: number
-  readonly theme: string
+export interface SurfaceFinding extends PageSite {
   readonly rule: SurfaceRule
   readonly target: string
   /** |ΔL|, contrast ratio, or word count, depending on the rule. */
@@ -298,27 +293,12 @@ export function collectSurfaceLadder(): Pick<SurfaceSample, 'boxes' | 'copy'> {
   return { boxes, copy }
 }
 
-export interface SurfaceLadderOptions extends SurfaceLadderLimits {
-  readonly baseUrl: string
-  readonly routes: readonly string[]
-  readonly widths?: readonly number[]
-  readonly themes?: readonly ('light' | 'dark')[]
-  /** Playwright storage state (cookies, localStorage) for an authenticated app. */
-  readonly storageState?: string
-  /** Run in each page before the app loads, with `theme` in scope, to apply the app's own theme switch. */
-  readonly themeScript?: string
-  /** Write a screenshot per failing route, width and theme here. */
-  readonly screenshotDir?: string
-  /** Wait for this selector after navigation (default `[data-shell-header]`). */
-  readonly readySelector?: string
+export interface SurfaceLadderOptions extends PageCheckOptions, SurfaceLadderLimits {
   /** Calibration only: CSS file contents added to each page before measuring, to test a proposed override. */
   readonly injectCss?: string
 }
 
-export interface SurfacePageSummary {
-  readonly route: string
-  readonly width: number
-  readonly theme: string
+export interface SurfacePageSummary extends PageSite {
   readonly cards: number
   readonly flatCards: number
   readonly minCardDeltaL: number | null
@@ -359,56 +339,21 @@ export function summarizeSurfacePage(sample: SurfaceSample, findings: readonly S
   }
 }
 
-const PHONE_HEIGHT = 844
-const DESKTOP_HEIGHT = 900
-
-/** Drive Chromium over every route × width × theme and judge each page. Needs the optional `playwright` peer. */
+/** Judge every route × width × theme. Needs the optional `playwright` peer. */
 export async function checkSurfaceLadder(options: SurfaceLadderOptions): Promise<SurfaceLadderReport> {
-  const { chromium } = await import('playwright')
-  const widths = options.widths ?? [1440, 390]
-  const themes = options.themes ?? ['light', 'dark']
-  const browser = await chromium.launch({ args: [...QUIET_CHROMIUM_ARGS] })
-  const meter = createRequestMeter()
-  const samples: SurfaceSample[] = []
-  const findings: SurfaceFinding[] = []
-  try {
-    for (const width of widths) {
-      for (const theme of themes) {
-        const { context, page } = await createMeteredBrowserPage(browser, {
-          viewport: { width, height: width < 768 ? PHONE_HEIGHT : DESKTOP_HEIGHT },
-          colorScheme: theme,
-          reducedMotion: 'reduce',
-          ...(options.storageState ? { storageState: options.storageState } : {}),
-        }, meter, options.themeScript)
-        for (const route of options.routes) {
-          await meter.pace()
-          await gotoRoute(page, new URL(route, options.baseUrl).toString())
-          await page.waitForSelector(options.readySelector ?? '[data-shell-header]', { state: 'visible', timeout: 15_000 }).catch(() => undefined)
-          await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => undefined)
-          if (options.injectCss) await page.addStyleTag({ content: options.injectCss })
-          await page.evaluate(() => document.fonts?.ready)
-          // Let color transitions finish (reduced motion does not stop every one).
-          await page.waitForTimeout(600)
-          const collected = await page.evaluate(collectSurfaceLadder)
-          const sample: SurfaceSample = { route, width, theme, ...collected }
-          samples.push(sample)
-          const found = judgeSurfaceLadder(sample, options)
-          findings.push(...found)
-          if (found.length && options.screenshotDir) {
-            const name = `${route.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'root'}-${width}-${theme}.png`
-            // Evidence only: a screenshot that stalls must not lose the measurement.
-            await page.screenshot({ path: `${options.screenshotDir}/${name}`, timeout: 10_000, animations: 'disabled' }).catch(() => undefined)
-          }
-        }
-        await context.close()
-      }
-    }
-  } finally {
-    await browser.close()
-  }
+  const { samples, findings, network } = await measurePages(options, {
+    collect: collectSurfaceLadder,
+    judge: (sample) => judgeSurfaceLadder(sample, options),
+    context: { reducedMotion: 'reduce' },
+    settle: async (page) => {
+      if (options.injectCss) await page.addStyleTag({ content: options.injectCss })
+      // Let color transitions finish (reduced motion does not stop every one).
+      await page.waitForTimeout(600)
+    },
+  })
   const countsByRule: Record<SurfaceRule, number> = { 'card-step': 0, 'field-step': 0, 'field-border': 0, 'card-copy': 0 }
   for (const f of findings) countsByRule[f.rule] += 1
-  return { samples, pages: samples.map((s) => summarizeSurfacePage(s, findings)), findings, countsByRule, network: meter.count() }
+  return { samples, pages: samples.map((s) => summarizeSurfacePage(s, findings)), findings, countsByRule, network }
 }
 
 export function formatSurfaceLadderReport(report: SurfaceLadderReport): string {

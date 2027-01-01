@@ -11,12 +11,10 @@
  * pass it.
  */
 
-import { createRequestMeter, createMeteredBrowserPage, QUIET_CHROMIUM_ARGS, type NetworkCount, gotoRoute } from './browser-budget'
+import type { NetworkCount } from './browser-budget'
+import { measurePages, type PageCheckOptions, type PageSite } from './page-check'
 
-export interface WorkspaceSurfaceSample {
-  readonly route: string
-  readonly width: number
-  readonly theme: string
+export interface WorkspaceSurfaceSample extends PageSite {
   /** Visible `[data-workspace-surface]` elements on the page. */
   readonly surfaces: number
   /** The first surface's first header row: `inset`, `flat`, or null when it has none. */
@@ -25,10 +23,7 @@ export interface WorkspaceSurfaceSample {
   readonly headerOffsetPx: number | null
 }
 
-export interface WorkspaceSurfaceFinding {
-  readonly route: string
-  readonly width: number
-  readonly theme: string
+export interface WorkspaceSurfaceFinding extends PageSite {
   readonly reason: string
 }
 
@@ -53,7 +48,7 @@ export function judgeWorkspaceSurface(sample: WorkspaceSurfaceSample): Workspace
 }
 
 /** Runs in the page. Reads geometry only; `judgeWorkspaceSurface` decides. */
-export function collectWorkspaceSurface(): Omit<WorkspaceSurfaceSample, 'route' | 'width' | 'theme'> {
+export function collectWorkspaceSurface(): Omit<WorkspaceSurfaceSample, keyof PageSite> {
   const visible = (el: Element) => {
     const r = el.getBoundingClientRect()
     const cs = getComputedStyle(el)
@@ -72,16 +67,7 @@ export function collectWorkspaceSurface(): Omit<WorkspaceSurfaceSample, 'route' 
   }
 }
 
-export interface WorkspaceSurfaceOptions {
-  readonly baseUrl: string
-  readonly routes: readonly string[]
-  readonly widths?: readonly number[]
-  readonly themes?: readonly ('light' | 'dark')[]
-  readonly storageState?: string
-  readonly themeScript?: string
-  readonly screenshotDir?: string
-  readonly readySelector?: string
-}
+export type WorkspaceSurfaceOptions = PageCheckOptions
 
 export interface WorkspaceSurfaceReport {
   /** Requests the run sent and its busiest 10 s (see browser-budget.ts). */
@@ -90,42 +76,9 @@ export interface WorkspaceSurfaceReport {
   readonly findings: readonly WorkspaceSurfaceFinding[]
 }
 
-/** Drive Chromium over every route × width × theme. Needs the optional `playwright` peer. */
+/** Judge every route × width × theme. Needs the optional `playwright` peer. */
 export async function checkWorkspaceSurface(options: WorkspaceSurfaceOptions): Promise<WorkspaceSurfaceReport> {
-  const { chromium } = await import('playwright')
-  const browser = await chromium.launch({ args: [...QUIET_CHROMIUM_ARGS] })
-  const meter = createRequestMeter()
-  const samples: WorkspaceSurfaceSample[] = []
-  const findings: WorkspaceSurfaceFinding[] = []
-  try {
-    for (const width of options.widths ?? [1440, 390]) {
-      for (const theme of options.themes ?? ['light', 'dark']) {
-        const { context, page } = await createMeteredBrowserPage(browser, {
-          viewport: { width, height: width < 768 ? 844 : 900 },
-          colorScheme: theme,
-          ...(options.storageState ? { storageState: options.storageState } : {}),
-        }, meter, options.themeScript)
-        for (const route of options.routes) {
-          await meter.pace()
-          await gotoRoute(page, new URL(route, options.baseUrl).toString())
-          await page.waitForSelector(options.readySelector ?? '[data-shell-header]', { state: 'visible', timeout: 15_000 }).catch(() => undefined)
-          await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => undefined)
-          const sample: WorkspaceSurfaceSample = { route, width, theme, ...(await page.evaluate(collectWorkspaceSurface)) }
-          samples.push(sample)
-          const found = judgeWorkspaceSurface(sample)
-          findings.push(...found)
-          if (found.length && options.screenshotDir) {
-            const name = `${route.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'root'}-${width}-${theme}.png`
-            await page.screenshot({ path: `${options.screenshotDir}/${name}`, timeout: 10_000 }).catch(() => undefined)
-          }
-        }
-        await context.close()
-      }
-    }
-  } finally {
-    await browser.close()
-  }
-  return { samples, findings, network: meter.count() }
+  return measurePages(options, { collect: collectWorkspaceSurface, judge: judgeWorkspaceSurface })
 }
 
 export function formatWorkspaceSurfaceReport(report: WorkspaceSurfaceReport): string {

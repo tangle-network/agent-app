@@ -67,7 +67,6 @@ export {
   type ShellDivider,
   type ShellDividerSample,
 } from './shell-alignment'
-export { parseShellAlignmentArgs, runShellAlignmentCli } from './shell-alignment-cli'
 export {
   checkSurfaceLadder,
   collectSurfaceLadder,
@@ -93,7 +92,6 @@ export {
   type SurfaceRule,
   type SurfaceSample,
 } from './surface-ladder'
-export { parseSurfaceLadderArgs, runSurfaceLadderCli } from './surface-ladder-cli'
 export {
   checkWorkspaceSurface,
   collectWorkspaceSurface,
@@ -105,7 +103,13 @@ export {
   type WorkspaceSurfaceReport,
   type WorkspaceSurfaceSample,
 } from './workspace-surface'
-export { runWorkspaceSurfaceCli } from './workspace-surface-cli'
+export {
+  parseShellAlignmentArgs,
+  parseSurfaceLadderArgs,
+  runShellAlignmentCli,
+  runSurfaceLadderCli,
+  runWorkspaceSurfaceCli,
+} from './page-check-cli'
 export {
   createRequestMeter,
   formatNetworkCount,
