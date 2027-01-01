@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.281
+
+- refactor: keep one page check, one copy of small helpers and whole components (#1941)
+
 ## 4.0.280
 
 - Give new projects exact versions, and agent-runtime 17 (#1940)
