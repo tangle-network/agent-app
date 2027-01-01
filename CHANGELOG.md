@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.269
+
+- Move an app to the matching set of shared packages with one command (#1907)
+- Make link previews only for public website addresses (#1921)
+- Keep long text fast in Safari and exported files whole (#1928)
+
 ## 4.0.268
 
 - Tell only what is still stopped when a stop notice is tried again (#1926)
