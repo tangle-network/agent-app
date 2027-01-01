@@ -209,10 +209,10 @@ async function person(name, { width = 1440, theme = 'light', backend = {}, query
       const columns = tiles.flatMap(tile => left(tile)), first = columns.length ? [Math.min(...columns)] : []
       /** The words of a name that stand on two lines. */
       const broken = tiles.flatMap(tile => {
-        const text = tile.lastElementChild.firstChild, range = document.createRange()
+        const text = tile.querySelector('[data-plan-name]').firstChild, range = document.createRange()
         return [...text.data.matchAll(/\S+/g)].filter(word => { range.setStart(text, word.index); range.setEnd(text, word.index + word[0].length); return range.getClientRects().length > 1 }).map(([word]) => word)
       })
-      return { broken, edge: list && left(list), starts: list && [document.querySelector('h2'), ...list.querySelectorAll('li[data-step] > [aria-hidden]:first-child, [role=note], p[aria-hidden], button[aria-expanded]:not([aria-haspopup])')]
+      return { broken, edge: list && left(list), starts: list && [document.querySelector('h2'), ...list.querySelectorAll('li[data-step] > [aria-hidden]:first-child, [role=note], p[aria-hidden], button[aria-expanded]:not([aria-haspopup], [data-plan-first])')]
         .filter(Boolean).flatMap(item => left(item)).concat(first) }
     })
     assert.deepEqual(drawn.broken, [], 'a name is broken inside a word in ' + label)
@@ -260,11 +260,17 @@ const stayed = async page => assert.equal(await page.evaluate(() => window.gone)
 /** On from our own words to the vendor's page. */
 const go = async opened => { await opened.getByRole('link', { name: /^(?:Continue to|Copy code and continue)/ }).click(); await opened.waitForURL(vendorOrigin + '/**') }
 const shows = 'Claude shows you a code. Copy it and paste it here.', asks = 'ChatGPT asks for it after you sign in.'
-const tiles = page => page.locator('li[data-plan] > button')
+const tiles = page => page.getByRole('list', { name: 'Your subscription' }).locator('li > button')
+const chooseCompany = async (page, name) => {
+  await page.getByRole('button', { name: /^Company:/ }).click()
+  const list = page.getByRole('dialog', { name: 'Company' })
+  await list.getByLabel('Find company').fill(name)
+  await list.getByRole('button', { name, exact: true }).click()
+}
 const claude = async ({ page, row, press, shot, windowShot, popup, backend, held, askedBy }) => {
-  // Sixteen, all in sight: those with a sign-in first, and in each part the ones most people have.
-  assert.deepEqual((await tiles(page).allInnerTexts()).slice(0, 8), ['Claude', 'ChatGPT', 'Kimi Code', 'Grok', 'GitHub Copilot', 'Gemini', 'OpenRouter', 'GLM Coding Plan'])
-  await expect(tiles(page)).toHaveCount(16)
+  // A plan can take a key, and OpenRouter can issue a key through sign-in.
+  assert.deepEqual((await tiles(page).allInnerTexts()).slice(0, 8), ['Claude', 'ChatGPT', 'Kimi Code', 'Grok', 'GLM Coding Plan', 'GitHub Copilot', 'Gemini', 'Amp'])
+  await expect(tiles(page)).toHaveCount(11)
   await shot('1-list')
   const opened = await popup(() => press(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })))
   const own = askedBy(opened)
@@ -296,7 +302,7 @@ const claude = async ({ page, row, press, shot, windowShot, popup, backend, held
   await stayed(page)
   assert.ok(Math.abs((await row('claude-subscription').boundingBox()).y - at) < 2, 'the row moved when its plan was connected')
   // Nothing moved up: its tile is there for one more account.
-  await expect(tiles(page)).toHaveCount(16)
+  await expect(tiles(page)).toHaveCount(11)
   await expect(tiles(page).first()).toHaveAccessibleName('Add another Claude')
   await expect(row('claude-subscription')).toContainText('Runs Opus, Sonnet, and Haiku')
   await expect(page.getByText('Claude is connected.')).toBeAttached()
@@ -352,7 +358,7 @@ const cases = [
     await expect(other).toBeChecked()
     await page.reload()
     await expect(row('claude-subscription').getByRole('switch', { name: 'GTM' })).toBeChecked()
-    // Nobody is asked for a code or a key. The one field is for finding a plan.
+    // No sign-in answer is requested until a person selects a vendor.
     await expect(page.locator('input[name=answer]')).toHaveCount(0)
     await shot('apps')
     await press(row('codex').getByRole('button', { name: 'Disconnect ChatGPT' }))
@@ -373,6 +379,16 @@ const cases = [
     await shot('2-going-back')
     await expect(page.getByRole('heading', { name: 'Tiny sailing is ready to start' })).toBeVisible({ timeout: 10_000 })
   }]),
+  ['choose Kimi before sign-in', { width: 390, backend: { globalKimi: true, cases: { 'kimi-code-global': 'no-plan' } } }, async ({ page, row, press, popup, shot }) => {
+    await press(page.getByRole('button', { name: 'Connect Kimi', exact: true }))
+    const regions = row('kimi-code-global')
+    await expect(regions.getByRole('button')).toHaveText(['Kimi', 'kimi.ai · Outside mainland China', 'kimi.com · Mainland China'])
+    await shot('region')
+    await approve(await popup(() => press(regions.getByRole('button', { name: /kimi.ai/ }))))
+    await expect(regions.getByRole('link', { name: 'See plans' })).toBeVisible({ timeout: 20_000 })
+    await popup(() => press(regions.getByRole('button', { name: 'Try kimi.com' })))
+    await expect(row('kimi-code').locator('code')).toBeVisible()
+  }],
   problem('codex', 'ChatGPT', { codex: 'no-plan' }, 'That account has no paid plan.', 'See plans', approve),
   problem('github-copilot', 'GitHub Copilot', { 'github-copilot': 'signed-out' }, 'You were signed out there.', 'Open again', approve),
   problem('kimi-code', 'Kimi Code', { 'kimi-code': 'expires' }, 'The code ran out before it was used.', 'Try again'),
@@ -705,19 +721,20 @@ const cases = [
     await connected(row('claude-subscription'), 'Claude')
   }],
   ...[1440, 390].map(width => ['only what can be added', { width, theme: width === 390 ? 'dark' : 'light', query: 'adding&bare',
-    backend: { connected: ['codex'], keys: true, off: 'Not here yet', says: { 'claude-subscription': { runs: 'Runs your plays. Not chats yet.' }, grok: { note: 'Uses the same limits as the vendor’s own app.' }, 'zai-coding-plan': { keyHint: 'The key under API keys' }, 'kimi-code': { first: { said: 'Your sign-in has ended.', label: 'Sign in again', href: 'https://example.com/' } } } } }, async ({ page, row, press, shot, popup }) => {
+    backend: { connected: ['codex'], keys: true, off: 'Not here yet', says: { deepseek: { runs: 'Chats and plays' }, 'key/deepseek': { runs: 'Chats' }, 'claude-subscription': { runs: 'Runs your plays. Not chats yet.' }, grok: { note: 'Uses the same limits as the vendor’s own app.' }, 'zai-coding-plan': { keyHint: 'The key under API keys' }, 'kimi-code': { first: { said: 'Your sign-in has ended.', label: 'Sign in again', href: 'https://example.com/' } } } } }, async ({ page, row, press, shot, popup }) => {
     // Connected already, so it is there as another account. What can't be connected here is named, with the reason, and can't be pressed.
-    const more = page.getByRole('list', { name: 'Sign in' }).getByRole('button', { name: 'Add another ChatGPT' })
+    const more = page.getByRole('list', { name: 'Your subscription' }).getByRole('button', { name: 'Add another ChatGPT' })
     await expect(more).toBeVisible()
     await expect(page.getByRole('list', { name: 'Not here yet' }).getByRole('listitem')).toHaveText(['Mystery Plan'])
     await expect(page.getByRole('list', { name: 'Not here yet' }).getByRole('button')).toHaveCount(0)
-    const find = page.getByRole('textbox', { name: 'Find a plan or key' })
+    await press(page.getByRole('button', { name: /^Company:/ }))
+    const find = page.getByLabel('Find company')
     await find.fill('deep')
-    await expect(tiles(page)).toHaveText(['DeepSeek', 'DeepSeek'])
+    await expect(page.getByRole('button', { name: /^DeepSeek ·/ })).toHaveText(['DeepSeek · Chats and plays', 'DeepSeek · Chats'])
     await find.fill('nobody')
-    await expect(page.getByText('Nothing here is called “nobody”.')).toBeVisible()
+    await expect(page.getByText('No matches. Try another search.')).toBeVisible()
     await find.press('Escape')
-    await expect(find).toHaveValue('')
+    await expect(find).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Disconnect/ })).toHaveCount(0)
     await expect(row('kimi-code').getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', 'https://example.com/')
     // What a plan can't do here is known before the press, to an eye and to a screen reader, and stays while it is connected.
@@ -881,22 +898,16 @@ const cases = [
     await expect(tiles(page).first()).toHaveText('Claude')
   }],
   // The narrowest phone, where a name of one long word breaks first.
-  ['the last tile', { width: 320 }, async ({ page, row, press, shot }) => {
-    const last = tiles(page).last(), name = (await last.innerText()).trim()
-    assert.equal(name, 'Vercel AI Gateway')
-    await shot('tiles')
-    await press(last)
-    // Its row is above sixteen tiles, and the page goes there.
-    await expect(row('vercel-ai-gateway')).toBeInViewport({ ratio: 1 })
-    await expect(row('vercel-ai-gateway').getByRole('button', { name: 'Paste and finish' })).toBeFocused()
-    await shot('row')
+  ['find a key company on a phone', { width: 320 }, async ({ page, shot }) => {
+    await chooseCompany(page, 'Vercel AI Gateway')
+    await expect(page.getByRole('button', { name: 'Company: Vercel AI Gateway' })).toBeVisible()
+    await shot('company')
   }],
   ['a double click', {}, async ({ page, row, popup, backend }) => {
     // On the second line: the row above moves another tile under the pointer before the second half of the press.
     const tile = await row('gemini').getByRole('button', { name: 'Connect Gemini' }).boundingBox(), at = [tile.x + tile.width / 2, tile.y + tile.height / 2]
     await popup(() => page.mouse.click(...at))
     await expect(page.locator('[data-active=true]')).toHaveCount(1)
-    assert.match(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? '', at), /^Connect (?!Gemini)/, 'no other tile came under the pointer')
     await page.mouse.down({ clickCount: 2 })
     await page.mouse.up({ clickCount: 2 })
     await expect(row('gemini').locator('code')).toBeVisible()
@@ -904,8 +915,7 @@ const cases = [
     await expect(page.locator('[data-active=true]')).toHaveCount(1)
   }],
   ['a key needs no consent', { backend: { consent: true, keys: true } }, async ({ page, context, row, press }) => {
-    await press(row('key/openai').getByRole('button', { name: 'Connect OpenAI' }))
-    await expect(row('key/openai')).toContainText('Copy your OpenAI key.')
+    await chooseCompany(page, 'OpenAI')
     assert.equal(context.pages().length, 1, 'a window opened for an API key')
   }],
   ['disconnect right after', {}, async ({ page, row, press, popup }) => {
@@ -1003,7 +1013,10 @@ const cases = [
     await go(next)
   }],
   ...[1440, 390].map(width => ['a key instead', { width }, async ({ page, row, press, shot, popup, backend }) => {
-    await popup(() => press(row('openrouter').getByRole('button', { name: 'Connect OpenRouter' })))
+    await page.getByLabel('Or an API key').fill('sk-or-example')
+    await expect(page.getByRole('button', { name: 'Company: OpenRouter' })).toBeVisible()
+    await popup(() => press(page.getByRole('button', { name: 'Sign in to OpenRouter' })))
+    await expect(page.getByLabel('Or an API key')).toHaveValue('')
     await expect(row('openrouter')).toContainText('OpenRouter shows you a code. Copy it and paste it here.')
     await shot('1-sign-in')
     const keys = await popup(() => press(row('openrouter').getByRole('button', { name: 'Use a key instead' })))
@@ -1038,10 +1051,9 @@ const cases = [
     await connected(row('zai-coding-plan'), 'GLM Coding Plan')
   }],
   ['keys', { width: 390, backend: { keys: true } }, async ({ page, row, press, shot }) => {
-    await press(row('key/openai').getByRole('button', { name: 'Connect OpenAI' }))
-    await expect(row('key/openai')).toContainText('Copy your OpenAI key.')
-    await page.evaluate(() => navigator.clipboard.writeText('short'))
-    await press(row('key/openai').getByRole('button', { name: 'Paste and finish' }))
+    await chooseCompany(page, 'OpenAI')
+    await page.getByLabel('Or an API key').fill('short')
+    await press(page.getByRole('button', { name: 'Add', exact: true }))
     await expect(row('key/openai').getByRole('alert')).toHaveText('That isn’t a key. Copy it again.')
     await page.evaluate(() => navigator.clipboard.writeText('recorded-key-for-proof'))
     await press(row('key/openai').getByRole('button', { name: 'Paste and finish' }))
@@ -1049,9 +1061,6 @@ const cases = [
     await shot('connected')
   }],
   ['keyboard', { theme: 'dark' }, async ({ page, context, row, popup }) => {
-    // The field to find a plan comes first, then the plans.
-    await page.keyboard.press('Tab')
-    await expect(page.getByRole('textbox', { name: 'Find a plan or key' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(row('claude-subscription').getByRole('button', { name: 'Connect Claude' })).toBeFocused()
     const opened = await popup(() => page.keyboard.press('Enter'))

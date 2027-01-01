@@ -1,21 +1,10 @@
-/**
- * The plans a person may use. A connected one is a row. Each of the others is a
- * tile with the vendor's logo and name, and the whole tile connects it: there
- * can be a score of vendors, and a list of buttons that long is a wall. All of
- * them are in sight, those with a sign-in first. One behind a fold is one that
- * people think isn't there.
- *
- * The pressed tile becomes the last row of the connected list, where the plan
- * stays once it is connected, so nothing moves at the end. The row itself says
- * what to do while the vendor's page is open. There is no second screen, form
- * or dialog. `plan-sign-in.ts` runs the steps.
- */
-
+/** Saved connections, subscription choices and one API key field share a single sign-in flow. */
 import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentPropsWithoutRef, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 import {
-  Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Input, Progress, Skeleton, Switch, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
+  Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Input, Popover, PopoverContent, PopoverTrigger, Progress, Skeleton, Switch, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '@tangle-network/ui/primitives'
-import { ArrowUpRight, Check, Copy, Plus, Search, Unplug, X } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronDown, Copy, Plus, Unplug, X } from 'lucide-react'
+import { planPage } from './plan-window'
 import { ProviderLogo } from '../web-react/provider-logo'
 import { useAsyncResource } from '../web-react/async/use-async-resource'
 import type { MutationOutcome } from '../web-react/async'
@@ -248,7 +237,7 @@ function Apps({ plan, apps }: { plan: ModelPlan; apps: PlanApps }) {
 }
 
 const LIST = 'grid min-w-0 gap-1'
-/** No fill, at any step: logos, words and tiles then start at one edge, the list's own, and nothing shifts as a plan connects. */
+/** No fill, at any step: logos, words and choices then start at one edge, the list's own, and nothing shifts as a plan connects. */
 const ROW = 'grid min-w-0 scroll-my-20 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-[14px] gap-y-3 py-3 outline-none'
 /** Below the words on a phone, from the logo's edge: beside them, the name and the buttons would both be cut. */
 const BELOW = ' flex-wrap @max-[34rem]/plans:col-span-full @max-[34rem]/plans:justify-start'
@@ -256,56 +245,145 @@ const INSET = ' @min-[34rem]/plans:pl-[54px]'
 /** There, the code or its field comes before the buttons that open the page again and give up. */
 const below = (step: PlanStep) => BELOW + (step.at === 'waiting' && (step.code || step.wantsAnswer) ? ' @max-[34rem]/plans:order-last' : '')
 
-/** A plan that is not connected. The whole tile is the button. On a phone the name is below the logo: beside it, a name of one
- *  long word would break in two. */
-function PlanTile({ provider, flow, again }: { provider: ModelPlanProvider; flow: PlanSignInFlow; again?: boolean }) {
-  const more = [provider.account, provider.note].filter(Boolean), words = again ? 'Add another' : provider.runs
-  const inside = <>
-    <span aria-hidden className={'grid size-[32px] shrink-0 place-items-center' + (provider.off ? ' opacity-60' : '')}><ProviderLogo provider={providerMark(provider.id)} size={32}/></span>
-    <span className={'min-w-0 text-sm font-medium leading-5 [overflow-wrap:anywhere] ' + (provider.off ? 'text-muted-foreground' : 'text-foreground')}>{provider.label}
-      {words && <span className="block text-balance font-normal text-muted-foreground">{words}</span>}</span>
-  </>
-  if (provider.off) return <li data-plan={provider.id} className={TILE}>{inside}</li>
-  const tile = <Button type="button" variant="bare" data-plan-first aria-label={(again ? 'Add another ' : 'Connect ') + provider.label + (provider.runs ? '. ' + provider.runs : '')}
-    className={TILE + ' bg-[var(--state-hover)] text-left hover:bg-[var(--state-selected)] active:bg-[var(--state-pressed)]'}
-    // A double click is one press. Its second half would land on whichever tile moved under the pointer.
-    onClick={event => { if (event.detail < 2) flow.connect(provider) }}>{inside}</Button>
-  return <li data-plan={provider.id} className="flex min-w-0">{more.length
-    ? <Tooltip><TooltipTrigger asChild {...hint}>{tile}</TooltipTrigger><TooltipContent>{more.map(line => <p key={line}>{line}</p>)}</TooltipContent></Tooltip> : tile}</li>
+const CHOICES = 'grid min-w-0 gap-x-5 @min-[38rem]/plans:grid-cols-2'
+const CHOICE = 'flex h-auto min-h-12 w-full min-w-0 items-center gap-2 rounded-lg py-1 text-left whitespace-normal'
+const kimi = (id: string) => id === 'kimi-code-global' || id === 'kimi-code'
+const site = (id: string) => id === 'kimi-code-global' ? 'kimi.ai' : 'kimi.com'
+
+/** A coding plan may take a key. OpenRouter signs in to issue an API key. */
+const subscription = ({ id, how }: ModelPlanProvider) => id !== 'openrouter' &&
+  (how === 'sign-in' || /(?:-coding-plan|-subscription|^kimi-code(?:-global)?|^opencode-go|^factory|^minimax|^amp|^codex|^grok|^github-copilot)$/.test(id))
+
+function PlanChoice({ provider, flow, again, regions }: {
+  provider: ModelPlanProvider; flow: PlanSignInFlow; again: boolean; regions?: ModelPlanProvider[]
+}) {
+  const [choosing, choose] = useState(false)
+  const label = regions ? 'Kimi' : provider.label, more = [provider.account, provider.note].filter(Boolean)
+  const button = <Button type="button" variant="bare" data-plan-first
+    aria-expanded={regions ? choosing : undefined}
+    aria-label={(again ? 'Add another ' : 'Connect ') + label + (provider.runs ? '. ' + provider.runs : '')}
+    className={CHOICE + ' hover:bg-[var(--state-hover)] active:bg-[var(--state-pressed)]'}
+    onClick={event => { if (event.detail < 2) regions ? choose(!choosing) : flow.connect(provider) }}>
+    <ProviderLogo provider={providerMark(provider.id)} size={28}/>
+    <span data-plan-name className="min-w-0 flex-1 text-sm font-medium">{label}
+      {again && <span className="block text-muted-foreground">Connected</span>}</span>
+    {(again || provider.runs) && <span className="max-w-[46%] text-right text-sm font-normal text-muted-foreground">{again ? 'Add another' : provider.runs}</span>}
+  </Button>
+  return <li data-plan={provider.id} className="min-w-0">
+    {more.length && !regions ? <Tooltip><TooltipTrigger asChild {...hint}>{button}</TooltipTrigger>
+      <TooltipContent>{more.map(line => <p key={line}>{line}</p>)}</TooltipContent></Tooltip> : button}
+    {regions && choosing && <div className="grid gap-1 pb-2 text-sm">
+      <p>Where is your account?</p>
+      {regions.map(row => <Button key={row.id} type="button" variant="outline" className={TOUCH + ' h-auto whitespace-normal'}
+        onClick={() => flow.connect(row)}>{site(row.id)} · {row.id === 'kimi-code-global' ? 'Outside mainland China' : 'Mainland China'}</Button>)}
+      <p className="text-muted-foreground">Kimi allows personal, interactive use only.</p>
+    </div>}
+  </li>
 }
 
-/** Everything that can be connected, by how that is done: with a sign-in, or with a key. One that needs something else first says so in
- *  a row above the tiles, and what can't be connected here comes last, under the reason. */
-function PlanTiles({ providers, flow, has }: { providers: ModelPlanProvider[]; flow: PlanSignInFlow; has: (id: string) => boolean }) {
-  const [asked, ask] = useState(''), words = asked.trim().toLowerCase()
+/** Only the company leaves the field before submit. A shared prefix such as sk- is never enough. */
+function suggestedCompany(value: string, choices: ModelPlanProvider[]) {
+  const mark = value.startsWith('sk-ant-') ? 'anthropic' : value.startsWith('sk-or-') ? 'openrouter'
+    : value.startsWith('xai-') ? 'xai' : value.startsWith('gsk_') ? 'groq' : value.startsWith('AIza') ? 'google' : null
+  if (!mark) return
+  const matches = choices.filter(({ id }) => providerMark(id) === mark || (mark === 'google' && id === 'gemini'))
+  return matches.length === 1 ? matches[0]?.id : undefined
+}
+
+function ApiKey({ choices, flow }: { choices: ModelPlanProvider[]; flow: PlanSignInFlow }) {
+  const field = useRef<HTMLInputElement>(null), keyId = useId()
+  const [company, select] = useState<string>(), manual = useRef(false)
+  // A product may accept keys for the same vendor through two different services.
+  const companies = choices.map(row => choices.some(other => row !== other && other.label === row.label)
+    ? { ...row, label: row.label + ' · ' + (row.runs || row.account || row.id) } : row)
+  const provider = companies.find(({ id }) => id === company)
+  const [open, toggle] = useState(false), [query, search] = useState('')
+  const page = planPage(provider?.keyPage)
+  const visible = companies.filter(row => row.label.toLowerCase().includes(query.trim().toLowerCase()))
+  const needsLink = !!flow.options.account && provider?.kind !== 'api-key'
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    const input = field.current
+    if (needsLink) return
+    if (!provider || !input?.value.trim()) return input?.focus()
+    const value = input.value
+    input.value = ''
+    // The key is already here. Do not open the page that makes another one.
+    flow.connect({ ...provider, kind: 'api-key', how: 'key', keyPage: undefined })
+    void flow.answer(value)
+  }
+  return <form method="post" autoComplete="off" className="grid min-w-0 gap-2" onSubmit={submit}>
+    <label className="text-sm font-medium" htmlFor={keyId}>Or an API key</label>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
+      <Input id={keyId} ref={field} type="password" data-plan-first autoComplete="off" autoCapitalize="none" spellCheck={false}
+        required maxLength={8192} placeholder="Paste key" className="h-10 min-w-0 text-base pointer-coarse:h-11"
+        onPaste={event => {
+          const input = event.currentTarget
+          if (input.value && input.selectionStart === 0 && input.selectionEnd === input.value.length) manual.current = false
+        }}
+        onInput={event => {
+          const text = event.currentTarget.value.trim()
+          if (!text) manual.current = false
+          if (!manual.current) select(suggestedCompany(text, choices))
+        }}/>
+      <Popover open={open} onOpenChange={next => { toggle(next); search('') }}>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="outline" aria-label={'Company: ' + (provider?.label ?? 'Choose company')}
+            className="h-10 min-w-0 justify-between px-2 pointer-coarse:h-11">
+            <span className="truncate">{provider?.label ?? 'Company'}</span><ChevronDown aria-hidden/>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" collisionPadding={12} aria-label="Company" className="grid max-h-[min(22rem,60dvh)] grid-rows-[auto_minmax(0,1fr)] gap-1 p-2">
+          <Input aria-label="Find company" placeholder="Find company" value={query} onChange={event => search(event.target.value)}
+            onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }}/>
+          <div className="overflow-y-auto">
+            {visible.map(({ id, label }) => <Button key={id} type="button" variant="ghost" aria-pressed={company === id}
+              className="h-auto min-h-11 w-full justify-start whitespace-normal text-left" onClick={() => { select(id); manual.current = true; toggle(false); search('') }}>
+              <ProviderLogo provider={providerMark(id)} size={20}/>{label}</Button>)}
+            {!visible.length && <p role="status" className="p-2 text-sm">No matches. Try another search.</p>}
+          </div>
+        </PopoverContent>
+      </Popover>
+      <Button type="submit" className="h-10 pointer-coarse:h-11" disabled={!provider || !!needsLink}>Add</Button>
+    </div>
+    {provider && <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+      {provider.runs && <span>{provider.runs}</span>}
+      {page && <a className="underline" href={page} target="_blank" rel="noreferrer">Get a {provider.label} key</a>}
+      {(needsLink || provider.how === 'sign-in') && <Button type="button" variant="link" className={TOUCH + ' px-0'}
+        onClick={() => flow.connect(provider)}>{needsLink ? 'Connect account' : 'Sign in to ' + provider.label}</Button>}
+      {provider.note && <p className="w-full">{provider.note}</p>}
+    </div>}
+  </form>
+}
+
+function PlanChoices({ providers, flow, has, active }: {
+  providers: ModelPlanProvider[]; flow: PlanSignInFlow; has: (id: string) => boolean; active: string | null
+}) {
   const held = providers.filter(provider => provider.first), free = providers.filter(provider => !provider.first)
-  const found = words ? free.filter(({ label, id }) => (label + ' ' + id).toLowerCase().includes(words)) : free, open = found.filter(({ off }) => !off)
-  const groups = [
-    { label: 'Sign in', tiles: open.filter(({ how }) => how === 'sign-in') },
-    { label: 'Paste a key', tiles: open.filter(({ how }) => how !== 'sign-in') },
-    ...[...new Set(found.flatMap(({ off }) => off ?? []))].map(label => ({ label, tiles: found.filter(({ off }) => off === label) })),
-  ].filter(({ tiles }) => tiles.length)
+  const open = free.filter(({ off }) => !off), keys = open.filter(row => !subscription(row))
+  const regions = open.filter(row => kimi(row.id)).sort((a, b) => site(a.id).localeCompare(site(b.id)))
+  const plans = open.filter(row => subscription(row) && (!kimi(row.id) || (!kimi(active ?? '') && row === regions[0])))
   return <>
     {held.map(provider => <ul key={provider.id} className={LIST}><ConnectRow provider={provider} step={idleStep} flow={flow}/></ul>)}
-    {free.length > 12 && <div className="relative">
-      <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/>
-      <Input type="text" autoComplete="off" className="pl-9" aria-label="Find a plan or key" placeholder="Find a plan or key" value={asked} onChange={event => ask(event.target.value)}
-        onKeyDown={event => {
-          if (event.key === 'Escape' && asked) { event.preventDefault(); event.stopPropagation(); ask('') }
-          if (event.key === 'Enter') { event.preventDefault(); if (words && open.length === 1) flow.connect(open[0]!) }
-        }}/>
+    {!!plans.length && <div className="grid min-w-0 gap-1">
+      <p aria-hidden className={TEXT + ' font-medium'}>Your subscription</p>
+      <ul aria-label="Your subscription" className={CHOICES}>{plans.map(provider =>
+        <PlanChoice key={provider.id} provider={provider} flow={flow}
+          regions={kimi(provider.id) && regions.length > 1 ? regions : undefined}
+          again={kimi(provider.id) ? regions.some(row => has(row.id)) : has(provider.id)}/>)}</ul>
     </div>}
-    {groups.map(({ label, tiles }) => <div key={label} className="grid min-w-0 gap-2">
-      <p aria-hidden className={TEXT + ' text-muted-foreground'}>{label}</p>
-      <ul aria-label={label} className={TILES}>{tiles.map(provider => <PlanTile key={provider.id} provider={provider} flow={flow} again={!provider.off && has(provider.id)}/>)}</ul>
+    {/* Starting any other flow discards the uncontrolled field and its company together. */}
+    {!!keys.length && <ApiKey key={active} choices={keys} flow={flow}/>}
+    {[...new Set(free.flatMap(({ off }) => off ?? []))].map(label => <div key={label} className={TEXT + ' text-muted-foreground'}>
+      <p>{label}</p>
+      <ul aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1">
+        {free.filter(row => row.off === label).map(row => <li key={row.id} data-plan={row.id}>{row.label}</li>)}
+      </ul>
     </div>)}
-    {words && !found.length && <p role="status" className={TEXT + ' text-muted-foreground'}>Nothing here is called “{asked.trim()}”.</p>}
   </>
 }
-const TILE = 'flex min-h-16 w-full min-w-0 flex-col items-start gap-2 rounded-xl p-3 @min-[24rem]/plans:flex-row @min-[24rem]/plans:items-center @min-[24rem]/plans:gap-3'
-const TILES = 'grid min-w-0 grid-cols-2 gap-2 @min-[32rem]/plans:grid-cols-3'
 
-function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; step: PlanStep; flow: PlanSignInFlow }) {
+function ConnectRow({ provider, step, flow, other }: { provider: ModelPlanProvider; other?: ModelPlanProvider; step: PlanStep; flow: PlanSignInFlow }) {
   const active = step.at !== 'idle' && step.at !== 'connected'
   return <li data-plan={provider.id} data-active={active} data-step={step.at} tabIndex={-1} className={ROW}>
     <Mark provider={provider} connected={step.at === 'connected'}/>
@@ -316,6 +394,8 @@ function ConnectRow({ provider, step, flow }: { provider: ModelPlanProvider; ste
     </div>
     <div className={'flex items-center justify-end gap-1.5' + (active ? below(step) : '')}>
       <RowActions step={step} provider={provider} flow={flow}/>
+      {other && step.at === 'stopped' && step.fix === 'plan' && <Button type="button" variant="outline" className={PRESS}
+        onClick={() => flow.connect(other)}>Try {site(other.id)}</Button>}
     </div>
     <StepBody step={step} provider={provider} flow={flow}/>
   </li>
@@ -395,7 +475,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only, keepOrder }:
   adding?: boolean
   /** Shows only this saved plan, with Reconnect even while it works. */
   only?: string
-  /** Leaves the tiles in the order of `data.providers`. */
+  /** Leaves the choices in the order of `data.providers`. */
   keepOrder?: boolean
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -446,7 +526,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only, keepOrder }:
     }, handsOver ? 0 : 900)
     return () => clearTimeout(timer)
   }, [joinedId, done, fits, handsOver, end])
-  // A step can take away the button that had focus. Hand it to the row's next one, or back to the tile once it is over.
+  // A step can take away the button that had focus. Hand it to the row's next one, or back to the choice once it is over.
   const stepKey = [active, providers.find(({ id }) => id === active)?.how, step.at, step.at === 'waiting' && [step.blocked, step.back, step.field], joinedId].join()
   const last = useRef<{ active: string | null; connection?: string }>({ active: null })
   useEffect(() => {
@@ -455,8 +535,8 @@ export function PlanRows({ plans, data, apps, errand, adding, only, keepOrder }:
     if (!now.active) return
     const find = (which: string) => root.current?.querySelector<HTMLElement>(which), plan = `[data-plan="${CSS.escape(now.active)}"]`
     const saved = now.connection ?? (adding ? undefined : joinedId)
-    const row = (saved && find(`[data-connection="${CSS.escape(saved)}"]`)) || find(plan + '[data-active=true]') || find(plan)
-    // The tile may be far below the row it became.
+    const row = (saved && find(`[data-connection="${CSS.escape(saved)}"]`)) || find(plan + '[data-active=true]') || find(plan) || (kimi(now.active) ? find('[data-plan="kimi-code-global"]') : find('[aria-label^="Company: "]')?.parentElement)
+    // The choice may be far below the row it became.
     if (started) row?.scrollIntoView({ block: 'nearest' })
     if (document.activeElement === document.body) (row?.querySelector<HTMLElement>('[data-plan-first]') ?? row ?? root.current)?.focus({ preventScroll: true })
   }, [stepKey, active, connection, joinedId, adding])
@@ -479,14 +559,15 @@ export function PlanRows({ plans, data, apps, errand, adding, only, keepOrder }:
   // One they have already can be added once more. Beside the list of what is connected, only where it is another account.
   const addable = vendors.filter(provider => provider !== going && !asked.includes(provider) &&
     (has(provider.id) ? !provider.first && (adding || (provider.kind !== 'api-key' && provider.how === 'sign-in')) : !isWanted(provider.id)))
-  const tiles = keepOrder ? addable : addable.sort((one, other) => rank(one) - rank(other))
+  const choices = keepOrder ? addable : addable.sort((one, other) => rank(one) - rank(other))
   const rowOf = (plan: ModelPlan) => <ConnectedRow key={plan.id} plan={plan} plans={plans} step={stepOf(plan.provider, plan.id)} flow={flow} apps={apps}
     // A plan whose vendor left the list is still the person's to see and disconnect.
     provider={providers.find(({ id }) => id === plan.provider) ?? { id: plan.provider, label: plan.displayName, kind: plan.kind }}
     // Shown alone, a plan that works can be renewed too, once: that is what its row was opened for.
     renew={plan.unavailableReason || (only && !joinedId) ? plan.reconnect : undefined}
     errand={errand && (!errand.providers || isWanted(plan.provider)) ? errand : undefined} onUse={id => void end(id)}/>
-  const connect = !!tiles.length && <PlanTiles providers={tiles} flow={flow} has={has}/>
+  const other = active && kimi(active) ? vendors.find(row => kimi(row.id) && row.id !== active && row.how === 'sign-in' && !row.first && !row.off) : undefined
+  const connect = !!choices.length && <PlanChoices providers={choices} active={active} flow={flow} has={has}/>
   // The line for a screen reader stands inside this box. Measured against the page, it made a phone scroll the whole screen.
   return <TooltipProvider><div ref={root} tabIndex={-1} className="@container/plans relative grid min-w-0 gap-3 outline-none">
     {(errand?.said || errand?.note) && <div role="note" className="grid gap-0.5">
@@ -497,12 +578,12 @@ export function PlanRows({ plans, data, apps, errand, adding, only, keepOrder }:
       {ending && !ending.failed ? ending.said : joinedPlan ? joinedPlan.displayName + ' is connected.' : ''}</p>
     {ending?.failed && <p role="alert" className="text-sm text-[color:var(--surface-danger-text)]">{ending.said}</p>}
     {(!!shown.length || !!asked.length || going) && <ul aria-label="Your plans" className={LIST}>
-      {asked.map(provider => <ConnectRow key={provider.id} provider={provider} step={stepOf(provider.id)} flow={flow}/>)}
+      {asked.map(provider => <ConnectRow key={provider.id} provider={provider} other={other} step={stepOf(provider.id)} flow={flow}/>)}
       {shown.map(rowOf)}
-      {going && <ConnectRow key={going.id} provider={going} step={step} flow={flow}/>}
+      {going && <ConnectRow key={going.id} provider={going} other={other} step={step} flow={flow}/>}
     </ul>}
     {!narrowed && connect}
-    {narrowed && !!(folded.length + tiles.length) && <Fold label="Other plans">
+    {narrowed && !!(folded.length + choices.length) && <Fold label="Other plans">
       {!!folded.length && <ul aria-label="Other plans" className={LIST}>{folded.map(rowOf)}</ul>}
       {connect}
     </Fold>}
@@ -520,7 +601,7 @@ function Fold({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function PlanRowsLoading() {
-  return <div role="status" aria-label="Loading your plans" className="@container/plans"><div className={TILES}>
-    {[0, 1, 2, 3, 4, 5].map(tile => <Skeleton key={tile} className="h-16 rounded-xl"/>)}
+  return <div role="status" aria-label="Loading your plans" className="@container/plans"><div className={CHOICES}>
+    {[0, 1, 2, 3, 4, 5].map(tile => <Skeleton key={tile} className="h-12 rounded-lg"/>)}
   </div></div>
 }

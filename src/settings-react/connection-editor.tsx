@@ -92,7 +92,7 @@ export const providerMark = (id: string) => {
   return MARKS.find(([known]) => known.test(vendor))?.[1] ?? vendor
 }
 /** Plans that go by another name than the vendor whose logo they carry. */
-const MARKS: [RegExp, string][] = [[/^chatgpt/, 'openai'], [/^copilot/, 'github-copilot'], [/^opencode-/, 'opencode'], [/^vercel-/, 'vercel']]
+const MARKS: [RegExp, string][] = [[/^kimi-code/, 'kimi-code'], [/^chatgpt/, 'openai'], [/^copilot/, 'github-copilot'], [/^opencode-/, 'opencode'], [/^vercel-/, 'vercel']]
 
 export function providerSource(provider: { id: string; label: string; kind?: 'subscription' | 'api-key' }): ConnectionSource {
   const api = provider.kind === 'api-key'

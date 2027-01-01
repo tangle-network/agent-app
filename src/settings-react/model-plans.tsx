@@ -43,7 +43,7 @@ export interface ModelPlanProvider {
   keyHint?: string
   /** One sentence to read before it is connected, such as the vendor's own condition. It never blocks. */
   note?: string
-  /** What it runs here, where that is not everything: "Runs your plays. Not chats yet." It stands on the tile, before the press. */
+  /** What it runs here, where that is not everything: "Runs your plays. Not chats yet." It stands on the row, before the press. */
   runs?: string
   /** Why it can't be connected here at all: "Not in Disco yet". It is listed last and can't be pressed, so nobody looks for it in vain. */
   off?: string
@@ -190,7 +190,7 @@ export function ModelPlanPicker({ plans, manageHref, computeNotice }: { plans: P
 
 /** The plans, without a card around them: for a dialog, or a page that draws its own. `adding` leaves out the ones already
  *  connected, where another list on the page shows those. `only` is the row of one saved plan, for such a list. `keepOrder` leaves
- *  the tiles in the order the app lists them. Unset, the ones most people have come first. */
+ *  the choices in the order the app lists them. Unset, the ones most people have come first. */
 export function ConnectPlans({ plans, apps, errand, adding, only, keepOrder }: { plans: Plans; apps?: PlanApps; errand?: PlanErrand; adding?: boolean; only?: string; keepOrder?: boolean }) {
   const { state, data } = plans
   if (data) return <PlanRows plans={plans} data={data} apps={apps} errand={errand} adding={adding} only={only} keepOrder={keepOrder}/>
