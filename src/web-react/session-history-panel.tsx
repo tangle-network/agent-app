@@ -140,7 +140,45 @@ function MessageIcon({ className }: { className?: string }) {
     </svg>
   )
 }
-function useSessionHistoryPanelViewState({
+
+const noHistoryRequest = () => {}
+
+/** Search a complete, newest-first session list already loaded by the workspace. */
+export function LocalSessionHistoryPanel({ sessions, ...props }: Pick<SessionHistoryPanelProps,
+  'hrefForSession' | 'title' | 'newSessionHref' | 'newSessionLabel' | 'emptyTitle' | 'linkComponent' | 'className'
+  | 'onRename' | 'onDelete' | 'renameLabel' | 'deleteLabel' | 'extraActions' | 'respondingSessionIds'
+> & { sessions: SessionSummary[] }) {
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<SessionSort>('newest')
+  const ordered = useMemo(() => sort === 'newest' ? sessions : [...sessions].sort(
+    (a, b) => (Date.parse(a.updatedAt ?? '') || 0) - (Date.parse(b.updatedAt ?? '') || 0),
+  ), [sessions, sort])
+  const needle = query.trim().toLocaleLowerCase()
+  const items = useMemo(() => needle
+    ? ordered.filter(session => sessionLabel(session).toLocaleLowerCase().includes(needle))
+    : ordered, [ordered, needle])
+  return <SessionHistoryPanel {...props} hasAnySessions={sessions.length > 0}
+    query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort}
+    history={{ items, hasMore: false, isLoadingFirst: false, isLoadingMore: false, isError: false,
+      loadMore: noHistoryRequest, retry: noHistoryRequest, reload: noHistoryRequest }} />
+}
+
+// Keep the order and pagination supplied by the host. A pinned row can
+// legitimately bring an earlier month to the top of the list.
+function historySections(items: SessionSummary[], calendar: boolean) {
+  const sections: { label?: string; rows: SessionSummary[] }[] = []
+  const month = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  for (const session of items) {
+    const time = Date.parse(session.updatedAt ?? '')
+    const label = calendar && Number.isFinite(time) ? month.format(time) : undefined
+    const previous = sections.at(-1)
+    if (previous && previous.label === label) previous.rows.push(session)
+    else sections.push({ label, rows: [session] })
+  }
+  return sections
+}
+
+export function SessionHistoryPanel({
   history,
   hasAnySessions,
   query,
@@ -236,65 +274,7 @@ function useSessionHistoryPanelViewState({
       setBulkBusy(false)
     }
   }, [bulkTarget, deleteLabel, history, onBulkAction])
-  return { className, showHeader, column, title, newSessionHref, newSessionLabel, Link, scrollRef, hasAnySessions,
-    query, onQueryChange, sort, onSortChange, onBulkAction, setSelectedIds, history,
-    allVisibleSelected, selectedCount, openBulkAction, selectedIds, deleteLabel, ageDays, setAgeDays,
-    validAgeDays, parsedAgeDays, emptyTitle, emptyDescription, isSearching, searchTerm, hrefForSession,
-    respondingSessionIds, untitledLabel, formatTimestamp, onRename, onDelete, renameLabel,
-    extraActions, sentinelRef, bulkTarget, bulkBusy, setBulkTarget, setBulkError, bulkError, confirmBulkAction }
-}
 
-const noHistoryRequest = () => {}
-
-/** Search a complete, newest-first session list already loaded by the workspace. */
-export function LocalSessionHistoryPanel({ sessions, ...props }: Pick<SessionHistoryPanelProps,
-  'hrefForSession' | 'title' | 'newSessionHref' | 'newSessionLabel' | 'emptyTitle' | 'linkComponent' | 'className'
-  | 'onRename' | 'onDelete' | 'renameLabel' | 'deleteLabel' | 'extraActions' | 'respondingSessionIds'
-> & { sessions: SessionSummary[] }) {
-  const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<SessionSort>('newest')
-  const ordered = useMemo(() => sort === 'newest' ? sessions : [...sessions].sort(
-    (a, b) => (Date.parse(a.updatedAt ?? '') || 0) - (Date.parse(b.updatedAt ?? '') || 0),
-  ), [sessions, sort])
-  const needle = query.trim().toLocaleLowerCase()
-  const items = useMemo(() => needle
-    ? ordered.filter(session => sessionLabel(session).toLocaleLowerCase().includes(needle))
-    : ordered, [ordered, needle])
-  return <SessionHistoryPanel {...props} hasAnySessions={sessions.length > 0}
-    query={query} onQueryChange={setQuery} sort={sort} onSortChange={setSort}
-    history={{ items, hasMore: false, isLoadingFirst: false, isLoadingMore: false, isError: false,
-      loadMore: noHistoryRequest, retry: noHistoryRequest, reload: noHistoryRequest }} />
-}
-
-// Keep the order and pagination supplied by the host. A pinned row can
-// legitimately bring an earlier month to the top of the list.
-function historySections(items: SessionSummary[], calendar: boolean) {
-  const sections: { label?: string; rows: SessionSummary[] }[] = []
-  const month = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-  for (const session of items) {
-    const time = Date.parse(session.updatedAt ?? '')
-    const label = calendar && Number.isFinite(time) ? month.format(time) : undefined
-    const previous = sections.at(-1)
-    if (previous && previous.label === label) previous.rows.push(session)
-    else sections.push({ label, rows: [session] })
-  }
-  return sections
-}
-
-type SessionHistoryPanelViewState = ReturnType<typeof useSessionHistoryPanelViewState>
-
-export function SessionHistoryPanel(props: SessionHistoryPanelProps) {
-  const view = useSessionHistoryPanelViewState(props)
-  return <SessionHistoryPanelView {...view} />
-}
-
-function SessionHistoryPanelView({ className, showHeader, column, title, newSessionHref, newSessionLabel, Link,
-  scrollRef, hasAnySessions, query, onQueryChange, sort, onSortChange, onBulkAction, setSelectedIds,
-  history, allVisibleSelected, selectedCount, openBulkAction, selectedIds, deleteLabel, ageDays,
-  setAgeDays, validAgeDays, parsedAgeDays, emptyTitle, emptyDescription, isSearching, searchTerm,
-  hrefForSession, respondingSessionIds, untitledLabel, formatTimestamp, onRename, onDelete,
-  renameLabel, extraActions, sentinelRef, bulkTarget, bulkBusy, setBulkTarget, setBulkError,
-  bulkError, confirmBulkAction }: SessionHistoryPanelViewState) {
   const localTime = useLocalTime()
   const details = useMemo(() => formatTimestamp === formatSessionTimestamp
     ? sessionRowDetails(history.items, untitledLabel, localTime)

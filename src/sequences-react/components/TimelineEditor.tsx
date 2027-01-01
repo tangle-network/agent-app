@@ -138,7 +138,8 @@ function parseMediaDragPayload(raw: string): MediaDragPayload {
   }
   return parsed as MediaDragPayload
 }
-function useTimelineEditorViewState(props: TimelineEditorProps) {
+
+export function TimelineEditor(props: TimelineEditorProps) {
   const { canWrite, onApplyOperations } = props
   const fps = props.timeline.sequence.fps
   const durationFrames = props.timeline.sequence.durationFrames
@@ -377,29 +378,7 @@ function useTimelineEditorViewState(props: TimelineEditorProps) {
   // --- render -------------------------------------------------------------------
 
   const timelineWidth = timeline.sequence.durationFrames * zoom
-  return { props, timeline, clock, frameProvider, isPlaying, togglePlayback, playheadFrame, fps,
-    stack, canWrite, undoLast, redoLast, snapEnabled, setSnapEnabled, labels, splittableClip,
-    splitAtPlayhead, addCaptionAtPlayhead, zoomMath, zoom, setZoom, fitZoom, commitError,
-    setCommitError, trackViewportRef, handleTrackAreaDragOver, handleTrackAreaDrop, timelineWidth,
-    sortedTracks, clipsByTrack, selectedClipIds, tabbableClipId, snapMove, snapEdge,
-    setActiveSnapPoint, selectClip, deleteClip, focusStepClip, handleCommitMove, handleCommitTrim,
-    handleCommitText, activeSnapPoint, selectedClips }
-}
 
-type TimelineEditorViewState = ReturnType<typeof useTimelineEditorViewState>
-
-export function TimelineEditor(props: TimelineEditorProps) {
-  const view = useTimelineEditorViewState(props)
-  return <TimelineEditorView {...view} />
-}
-
-function TimelineEditorView({ props, timeline, clock, frameProvider, isPlaying, togglePlayback,
-  playheadFrame, fps, stack, canWrite, undoLast, redoLast, snapEnabled, setSnapEnabled, labels,
-  splittableClip, splitAtPlayhead, addCaptionAtPlayhead, zoomMath, zoom, setZoom, fitZoom,
-  commitError, setCommitError, trackViewportRef, handleTrackAreaDragOver, handleTrackAreaDrop,
-  timelineWidth, sortedTracks, clipsByTrack, selectedClipIds, tabbableClipId, snapMove, snapEdge,
-  setActiveSnapPoint, selectClip, deleteClip, focusStepClip, handleCommitMove, handleCommitTrim,
-  handleCommitText, activeSnapPoint, selectedClips }: TimelineEditorViewState) {
   return ((
     <div className={`flex h-full min-h-0 flex-col bg-[var(--bg-input)] text-[var(--text-primary)] ${props.className ?? ''}`}>
       {/* Phone: the gesture-heavy editor doesn't fit, so show a short on-brand

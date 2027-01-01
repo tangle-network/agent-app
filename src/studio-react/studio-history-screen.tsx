@@ -110,7 +110,8 @@ function skeletonCells(count: number, keyPrefix: string) {
 function hasOpenPopover(): boolean {
   return typeof document !== 'undefined' && document.querySelector(`[${POPOVER_SURFACE_ATTR}]`) !== null
 }
-function useStudioHistoryScreenViewState({
+
+export function StudioHistoryScreen({
   fetchPage,
   initialPage,
   onBack,
@@ -267,23 +268,7 @@ function useStudioHistoryScreenViewState({
         title: 'Your history is empty.',
         body: 'Everything you generate is kept here until you delete it.',
       }
-  return { className, selectMode, exitSelectMode, selected, batchDownload, actions, savePopover,
-    setSaveOpen, saveOpen, selectedRows, batchSave, savePending, setConfirmTargets, onBack, query,
-    setQuery, type, setType, history, rows, emptyCopy, isFiltered, clearFilters, setViewer,
-    toggleSelect, onSaved, sentinelRef, viewerRow, confirmTargets, confirmDelete }
-}
 
-type StudioHistoryScreenViewState = ReturnType<typeof useStudioHistoryScreenViewState>
-
-export function StudioHistoryScreen(props: StudioHistoryScreenProps) {
-  const view = useStudioHistoryScreenViewState(props)
-  return <StudioHistoryScreenView {...view} />
-}
-
-function StudioHistoryScreenView({ className, selectMode, exitSelectMode, selected, batchDownload,
-  actions, savePopover, setSaveOpen, saveOpen, selectedRows, batchSave, savePending,
-  setConfirmTargets, onBack, query, setQuery, type, setType, history, rows, emptyCopy, isFiltered,
-  clearFilters, setViewer, toggleSelect, onSaved, sentinelRef, viewerRow, confirmTargets, confirmDelete }: StudioHistoryScreenViewState) {
   return ((
     <div className={`studio-hist-wrap pb-[72px] ${className ?? ''}`}>
       {selectMode ? (

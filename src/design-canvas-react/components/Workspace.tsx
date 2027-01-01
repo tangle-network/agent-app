@@ -131,7 +131,8 @@ export interface WorkspaceViewProps {
    *  omitted that door is hidden — there is no agent surface to send them to. */
   onAskAgent?(): void
 }
-function useWorkspaceViewViewState({
+
+export function WorkspaceView({
   canWrite,
   onApplyOperations,
   onSelectionChange,
@@ -179,7 +180,6 @@ function useWorkspaceViewViewState({
   const [activeSnap, setActiveSnap] = useState<CanvasSnapResult | null>(null)
   const [editingElementId, setEditingElementId] = useState<string | null>(null)
   const editingPreRef = useRef<string>('')
-
 
   // -------------------------------------------------------------------------
   // Persist helper — optimistic execute then remote apply, rollback on throw
@@ -366,31 +366,7 @@ function useWorkspaceViewViewState({
       (el) => pinned.has(el.id) || boundsIntersect(elementAabb(el), pageRect),
     )
   }, [activePage.elements, activePage.width, activePage.height, selectedElementIds, editingElementId])
-  return { className, containerRef, handleWheel, handlePointerDown, handlePointerMove,
-    handlePointerUp, handleKeyDown, handleKeyUp, spaceHeldRef, stageRef, containerSize, dpr,
-    gridEnabled, activePage, gridSize, zoom, panX, panY, render, visibleElements, selectedElementIds,
-    onElementClick, onElementDragStart, onElementDragMove, onElementDragEnd, onElementDoubleClick,
-    activeVerticalGuide, activeHorizontalGuide, selectedElements, canWrite, handleTransformEnd,
-    activePageId, showBleed, pageScreenX, pageScreenY, pageScreenW, pageScreenH, normalizedMarquee,
-    editingTextElement, handleTextCommit, handleTextCancel, showEmptyState, editingElementId,
-    handleStartTemplate, handleAddElement, onAskAgent }
-}
 
-type WorkspaceViewViewState = ReturnType<typeof useWorkspaceViewViewState>
-
-export function WorkspaceView(props: WorkspaceViewProps) {
-  const view = useWorkspaceViewViewState(props)
-  return <WorkspaceViewView {...view} />
-}
-
-function WorkspaceViewView({ className, containerRef, handleWheel, handlePointerDown,
-  handlePointerMove, handlePointerUp, handleKeyDown, handleKeyUp, spaceHeldRef, stageRef,
-  containerSize, dpr, gridEnabled, activePage, gridSize, zoom, panX, panY, render, visibleElements,
-  selectedElementIds, onElementClick, onElementDragStart, onElementDragMove, onElementDragEnd,
-  onElementDoubleClick, activeVerticalGuide, activeHorizontalGuide, selectedElements, canWrite,
-  handleTransformEnd, activePageId, showBleed, pageScreenX, pageScreenY, pageScreenW, pageScreenH,
-  normalizedMarquee, editingTextElement, handleTextCommit, handleTextCancel, showEmptyState,
-  editingElementId, handleStartTemplate, handleAddElement, onAskAgent }: WorkspaceViewViewState) {
   return ((
     <div
       // h-full w-full: the chrome's workspace slot (DesignCanvas) is a definite-

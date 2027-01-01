@@ -132,7 +132,8 @@ function sourceDurationFrames(clip: SequenceClip, fps: number): number | undefin
   if (clip.media?.durationSeconds !== undefined) return Math.round(clip.media.durationSeconds * fps)
   return undefined
 }
-function useTimelineClipChipViewState(props: TimelineClipChipProps) {
+
+export function TimelineClipChip(props: TimelineClipChipProps) {
   const { clip, track, fps, zoom, selected, canWrite, tabbable, frameProvider } = props
   const rootRef = useRef<HTMLDivElement | null>(null)
   const gestureRef = useRef<GestureState | null>(null)
@@ -297,21 +298,7 @@ function useTimelineClipChipViewState(props: TimelineClipChipProps) {
       props.onFocusStep(clip.id, 1)
     }
   }
-  return { rootRef, clip, selected, tabbable, handleKeyDown, track, dragging, interactive,
-    geometry, shown, beginGesture, updateGesture, finishGesture, endGestureCleanup, isCaption,
-    setEditingText, isAudioMedia, waveformRef, isVisualMedia, posterRef, fps, editingText, commitText }
-}
 
-type TimelineClipChipViewState = ReturnType<typeof useTimelineClipChipViewState>
-
-export function TimelineClipChip(props: TimelineClipChipProps) {
-  const view = useTimelineClipChipViewState(props)
-  return <TimelineClipChipView {...view} />
-}
-
-function TimelineClipChipView({ rootRef, clip, selected, tabbable, handleKeyDown, track, dragging,
-  interactive, geometry, shown, beginGesture, updateGesture, finishGesture, endGestureCleanup,
-  isCaption, setEditingText, isAudioMedia, waveformRef, isVisualMedia, posterRef, fps, editingText, commitText }: TimelineClipChipViewState) {
   return ((
     <div
       ref={rootRef}
