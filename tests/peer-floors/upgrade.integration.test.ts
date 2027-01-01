@@ -190,7 +190,7 @@ it('leaves a folder with its own lockfile or outside the workspace alone, and na
   write(app(), {
     'package.json': manifest,
     'pnpm-lock.yaml': '',
-    'pnpm-workspace.yaml': `packages:\n  - 'apps/*'\n  - '!apps/draft'\n`,
+    'pnpm-workspace.yaml': `packages:\n  - '{apps,libs}/*'\n  - '!apps/draf?'\n`,
     'apps/web/package.json': manifest,
     ...Object.fromEntries(kept.map(file => [file, manifest])),
     ...Object.fromEntries(Object.entries(own).map(([folder, lock]) => [`${folder}/${lock}`, ''])),
