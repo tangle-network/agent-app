@@ -92,7 +92,7 @@ export function heard(request: ReachRequest, message: ReachSent, { state, provid
   const lost = news && (state === 'failed' || state === 'uncertain'), next: ReachRequest = { ...request, messages }
   if (request.openedAt === null) next.sentAt = messages.find((other) => other.state !== 'failed')?.at ?? null
   const type = news || by ? state : undefined, fixed: ReachReason | undefined = lost ? code && /^[a-z_]{1,40}$/.test(code) ? code : state === 'uncertain' ? 'no_reply' : 'other' : undefined
-  const steps: Step[] = type || costMicros !== undefined ? [{ type: type ?? told, by, reason: fixed, costMicros, ...message.reminder && { reminder: true } }] : [], tell: ReachWhy[] = lost ? [state] : []
+  const steps: Step[] = type || costMicros !== undefined ? [{ type: type ?? told, by, reason: fixed, message: message.key, costMicros, ...message.reminder && { reminder: true } }] : [], tell: ReachWhy[] = lost ? [state] : []
   if (hasEnded(request) || request.state === 'stopped') return { next, steps }
   const mine = message.contentHash === request.contentHash, gone = news && mine && next.earlier.length > 0 && current(next).every((other) => other.state === 'failed')
   if (gone || news && state === 'delivered' && next.change?.state === 'failed' && next.change.contentHash === message.contentHash) {

@@ -732,6 +732,20 @@ describe('14. numbers and lists', () => {
     expect(await t.reach.report({ workspaceId: 'ws_a' })).toMatchObject({ drafted: 1, sent: 1 })
   })
 
+  it('a late delivery of the first message is not one of the change that failed', async () => {
+    const t = app()
+    await t.agree()
+    const request = await t.send(question), since = t.time.now += HOUR
+    t.outcome.next = () => ({ state: 'failed', reason: 'unreachable', providerId: 't_2' })
+    await t.change(request, { words: 'Again: {link}' })
+    t.time.now += HOUR
+    await t.reach.settle(request, { state: 'delivered', providerId: 't_1' })
+    const { events } = (await t.reach.get(request))!
+    expect(events.filter((event) => event.type === 'sending' || event.type === 'delivered').map((event) => event.message)).toEqual([`${request.id}-1`, `${request.id}-2`, `${request.id}-1`])
+    expect(await t.reach.report({ workspaceId: 'ws_a', since })).toMatchObject({ sent: 0, times: { deliver: null } })
+    expect(await t.reach.report({ workspaceId: 'ws_a' })).toMatchObject({ sent: 1, times: { deliver: { count: 1, medianMs: 2 * HOUR } } })
+  })
+
   it('a list by state reads its own index', async () => {
     const t = app()
     const [plan] = t.sqlite.prepare(`EXPLAIN QUERY PLAN SELECT * FROM reach_request WHERE workspace_id = ? AND state = ? ORDER BY created_at DESC, id DESC LIMIT ?`).all('ws_a', 'sent', 10) as { detail: string }[]

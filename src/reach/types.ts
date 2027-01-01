@@ -181,6 +181,8 @@ export interface ReachEvent {
   at: number
   by?: string
   reason?: ReachReason
+  /** The `key` of the message that left, or that this is the outcome of. Absent on every other step. */
+  message?: string
   /** The step belongs to a reminder. */
   reminder?: true
   /** Millionths of a dollar. Absent when the sender does not report it. */

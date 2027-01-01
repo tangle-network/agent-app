@@ -236,7 +236,7 @@ export function createReach(options: ReachOptions) {
       if (reminder && asked.channel === 'link') return { next: { remindAt: nextReminder(request, at) }, steps: [{ type: 'nudged', by: request.filer ?? undefined }], tell: ['send_again'] }
       key = `${id}-${request.messages.length + 1}`
       const next = claim(request, { key, at, reminder, link: link.hash, address: addressOf(asked) })
-      return { send: { heard: now.heard, pause: reminder ? 1 : 2 }, next, steps: [asked.channel === 'link' ? { type: 'sent', by: asked.approval.by } : { type: reminder ? 'reminded' : 'sending' }] }
+      return { send: { heard: now.heard, pause: reminder ? 1 : 2 }, next, steps: [asked.channel === 'link' ? { type: 'sent', by: asked.approval.by, message: key } : { type: reminder ? 'reminded' : 'sending', message: key }] }
     })
     // A refusal or a wait is saved without a message.
     if (!claimed || !key) return null
