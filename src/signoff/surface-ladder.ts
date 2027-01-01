@@ -345,11 +345,9 @@ export async function checkSurfaceLadder(options: SurfaceLadderOptions): Promise
     collect: collectSurfaceLadder,
     judge: (sample) => judgeSurfaceLadder(sample, options),
     context: { reducedMotion: 'reduce' },
-    settle: async (page) => {
-      if (options.injectCss) await page.addStyleTag({ content: options.injectCss })
-      // Let color transitions finish (reduced motion does not stop every one).
-      await page.waitForTimeout(600)
-    },
+    prepare: async (page) => options.injectCss && page.addStyleTag({ content: options.injectCss }),
+    // Let color transitions finish (reduced motion does not stop every one).
+    settleMs: 600,
   })
   const countsByRule: Record<SurfaceRule, number> = { 'card-step': 0, 'field-step': 0, 'field-border': 0, 'card-copy': 0 }
   for (const f of findings) countsByRule[f.rule] += 1

@@ -30,8 +30,10 @@ export async function measurePages<Measured extends object, Finding>(options: Pa
   readonly collect: () => Measured
   readonly judge: (sample: PageSite & Measured) => readonly Finding[]
   readonly context?: BrowserContextOptions
-  /** Runs once the page is ready, before its fonts are awaited and it is measured. */
-  readonly settle?: (page: Page) => Promise<void>
+  /** Runs once the page is ready, before its fonts are awaited. */
+  readonly prepare?: (page: Page) => Promise<unknown>
+  /** Wait this long after the fonts, so a page they restyle is measured at rest. */
+  readonly settleMs?: number
 }): Promise<{ samples: (PageSite & Measured)[]; findings: Finding[]; network: NetworkCount }> {
   const { chromium } = await import('playwright')
   const browser = await chromium.launch({ args: [...QUIET_CHROMIUM_ARGS] })
@@ -54,8 +56,9 @@ export async function measurePages<Measured extends object, Finding>(options: Pa
           // render and give in-flight data a short, capped settle.
           await page.waitForSelector(options.readySelector ?? '[data-shell-header]', { state: 'visible', timeout: 15_000 }).catch(() => undefined)
           await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => undefined)
-          await check.settle?.(page)
+          await check.prepare?.(page)
           await page.evaluate(() => document.fonts?.ready)
+          if (check.settleMs) await page.waitForTimeout(check.settleMs)
           const measured: Measured = await page.evaluate(check.collect)
           const sample = { route, width, theme, ...measured }
           samples.push(sample)
