@@ -6,6 +6,7 @@
  * in its response. Every other routeable model stays searchable. A routeable
  * model the router cannot serve right now stays listed with the reason.
  */
+import { sha256Hex } from '../crypto/digest'
 
 export interface RouterModel {
   id: string
@@ -555,16 +556,27 @@ export function buildCatalog(raw: RouterModel[], opts?: { preferredDefault?: str
 const CATALOG_TTL_MS = 5 * 60 * 1000
 /** The oldest catalogue a caller is answered from while a refresh runs behind it. */
 const CATALOG_STALE_MS = 60 * 60 * 1000
+/** A catalogue is a few hundred kilobytes, and a server may ask with a key per person. */
+const MAX_CACHED_CATALOGS = 32
 
-let _cache: { catalog: ModelCatalog; at: number } | null = null
-let _refresh: Promise<ModelCatalog> | null = null
+/** Built catalogues by {@link catalogCacheKey}, least recently used first. */
+const catalogs = new Map<string, { catalog: ModelCatalog; at: number }>()
+const refreshes = new Map<string, Promise<ModelCatalog>>()
+
+/** What a catalogue depends on. The API key is hashed: a credential is never kept in the cache. */
+function catalogCacheKey(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string }): Promise<string> {
+  return sha256Hex(JSON.stringify([cfg.baseUrl, cfg.apiKey, cfg.preferredDefault ?? null]))
+}
 
 /**
  * Fetch the router model list and build the catalogue, with an in-isolate
- * cache (TTL 5 min). A host that passes `waitUntil` answers from the last
- * completed catalogue at once and refreshes it behind the response; without
- * one a Worker may end before the refresh does, so the caller waits for it.
- * On router failure a stale catalogue is served rather than erroring the picker.
+ * cache (TTL 5 min). Each router address, key and preferred default has its own
+ * entry. A host that passes `waitUntil` answers from the last completed
+ * catalogue at once and refreshes it behind the response; without one a Worker
+ * may end before the refresh does, so the caller waits for it. On router
+ * failure the entry's stale catalogue is served rather than erroring the
+ * picker, unless the router refused the key (401 or 403): the entry is dropped
+ * and the call rejects.
  */
 export async function fetchModelCatalog(cfg: {
   baseUrl: string
@@ -573,35 +585,48 @@ export async function fetchModelCatalog(cfg: {
   /** Keeps the background refresh alive after the response, e.g. a Worker's `ctx.waitUntil`. */
   waitUntil?: (task: Promise<unknown>) => void
 }): Promise<ModelCatalog> {
-  const cached = _cache
+  const key = await catalogCacheKey(cfg)
+  const cached = catalogs.get(key)
   const age = cached ? Date.now() - cached.at : Infinity
-  if (cached && age < CATALOG_TTL_MS) return cached.catalog
-  _refresh ??= readModelCatalog(cfg).finally(() => { _refresh = null })
+  if (cached) {
+    catalogs.delete(key)
+    catalogs.set(key, cached)
+    if (age < CATALOG_TTL_MS) return cached.catalog
+  }
+  let refresh = refreshes.get(key)
+  if (!refresh) {
+    refresh = readModelCatalog(cfg, key).finally(() => { refreshes.delete(key) })
+    refreshes.set(key, refresh)
+  }
   if (cached && cfg.waitUntil && age < CATALOG_STALE_MS) {
-    cfg.waitUntil(_refresh.catch(() => undefined))
+    cfg.waitUntil(refresh.catch(() => undefined))
     return cached.catalog
   }
   try {
-    return await _refresh
+    return await refresh
   } catch (err) {
-    if (_cache) return _cache.catalog
+    const stale = catalogs.get(key)
+    if (stale) return stale.catalog
     throw err
   }
 }
 
-async function readModelCatalog(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string }): Promise<ModelCatalog> {
+async function readModelCatalog(cfg: { baseUrl: string; apiKey: string; preferredDefault?: string }, key: string): Promise<ModelCatalog> {
   const res = await fetch(`${cfg.baseUrl}/models`, {
     headers: { Authorization: `Bearer ${cfg.apiKey}` },
   })
+  if (res.status === 401 || res.status === 403) catalogs.delete(key)
   if (!res.ok) throw new Error(`Router /models returned ${res.status}`)
   const data = (await res.json()) as { data?: RouterModel[] }
   const catalog = buildCatalog(data.data ?? [], { preferredDefault: cfg.preferredDefault })
-  _cache = { catalog, at: Date.now() }
+  catalogs.delete(key)
+  catalogs.set(key, { catalog, at: Date.now() })
+  if (catalogs.size > MAX_CACHED_CATALOGS) catalogs.delete(catalogs.keys().next().value!)
   return catalog
 }
 
 /** Test-only: clear the catalogue cache. */
 export function __resetCatalogCache(): void {
-  _cache = null
-  _refresh = null
+  catalogs.clear()
+  refreshes.clear()
 }
