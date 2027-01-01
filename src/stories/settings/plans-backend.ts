@@ -9,8 +9,9 @@ import type { ModelPlan, ModelPlanProvider, ModelPlansDocument } from '../../set
 import type { PlanSignIn } from '../../settings-react/plan-sign-in'
 import { confirmWrite } from '../../web-react/async'
 
-/** How a vendor behaves: it works, or it ends in one of the ways the row must explain. `stuck` never opens until it is started again. */
-type VendorCase = 'works' | 'no-plan' | 'no-credit' | 'no-credit-code' | 'signed-out' | 'expires' | 'refused' | 'lost' | 'stuck'
+/** How a vendor behaves: it works, or it ends in one of the ways the row must explain. `late` opens long after the page says so.
+ *  `stuck` never opens: the server ends it after `givesUpMs`, and the next one works. */
+type VendorCase = 'works' | 'no-plan' | 'no-credit' | 'no-credit-code' | 'signed-out' | 'expires' | 'refused' | 'lost' | 'late' | 'stuck'
 
 export interface PlansBackendOptions {
   /** The vendor's page for a sign-in. Without one, the vendor approves by itself after a while. */
@@ -27,6 +28,8 @@ export interface PlansBackendOptions {
   says?: Record<string, Pick<ModelPlanProvider, 'note' | 'runs' | 'first' | 'keyHint' | 'keyPage'>>
   /** Milliseconds the server takes to start a vendor's command. */
   startMs?: number
+  /** Milliseconds after which the server ends a sign-in that does not open. */
+  givesUpMs?: number
 }
 
 /** `renews` is the saved plan whose login it replaces. */
@@ -66,7 +69,7 @@ const apiKeys: ModelPlanProvider[] = ['OpenAI', 'Anthropic', 'DeepSeek'].map(lab
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 
 export function createPlansBackend(options: PlansBackendOptions = {}) {
-  const { cases = {}, startMs = 900 } = options
+  const { cases = {}, startMs = 900, givesUpMs = 90_000 } = options
   const providers: ModelPlanProvider[] = options.globalKimi
     ? [...standard, { id: 'kimi-code-global', label: 'Kimi outside mainland China', how: 'sign-in' }] : standard
   const open = new Map<string, Open>()
@@ -105,10 +108,12 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
 
   /** Moves a sign-in to where its clock and its vendor have brought it. */
   function settle(item: Open): PlanSignIn {
-    const { signIn } = item, { provider } = signIn, how = cases[provider] ?? 'works', now = Date.now()
+    const { signIn } = item, { provider } = signIn, how = cases[provider] ?? 'works', now = Date.now(), opensMs = how === 'late' ? 24_000 : startMs
     if (signIn.state === 'opening' && (how === 'no-credit' || how === 'no-credit-code') && now - item.at >= startMs)
       Object.assign(signIn, { state: 'failed', problem: { ...(how === 'no-credit' ? { said: 'Connecting Claude needs credit, because it opens a small sandbox.' } : { said: 'Claude can’t be connected yet.', code: 'CREDIT_EXHAUSTED' }), next: 'plan', url: 'https://example.com/billing' } })
-    if (signIn.state === 'opening' && !item.stuck && now - item.at >= startMs) {
+    if (signIn.state === 'opening' && item.stuck && now - item.at >= givesUpMs)
+      Object.assign(signIn, { state: 'failed', problem: { said: 'The sign-in could not be opened.', next: 'again' } })
+    if (signIn.state === 'opening' && !item.stuck && now - item.at >= opensMs) {
       signIn.state = 'waiting'
       const code = NEEDS_CODE.has(provider) ? 'WDJB-' + String(1000 + open.size) : undefined
       signIn.open = { url: options.vendorPage?.(signIn.id, provider) ?? 'https://example.com/', ...(code && { code }), ...(HANDS_CODE.has(provider) && { wantsAnswer: true }) }
