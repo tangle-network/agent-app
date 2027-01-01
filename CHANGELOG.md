@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.279
+
+- Match a delivery with its own message in the reach report (#1939)
+
 ## 4.0.278
 
 - Make the type check pass again and regenerate the operator docs (#1938)
