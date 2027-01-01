@@ -430,6 +430,10 @@ function installAndRunScaffolder({
     expectedRange,
     `${variant} default @tangle-network/agent-app range`,
   )
+  // The project has no lockfile until its first install, so a range here would give two people different versions.
+  const ranges = Object.entries({ ...generatedPackage.dependencies, ...generatedPackage.devDependencies })
+    .filter(([, version]) => !semver.valid(version)).map(([name, version]) => `${name}@${version}`)
+  assertEqual(ranges.join(', '), '', `${variant} dependencies without an exact version`)
   assertEqual(generatedPackage.packageManager, `pnpm@${PNPM_VERSION}`, `${variant} package manager`)
   assertEqual(generatedPackage.engines?.node, NODE_RANGE, `${variant} Node range`)
   assertEqual(generatedPackage.scripts?.['peer-check'], 'agent-app-peer-check', `${variant} peer check`)
