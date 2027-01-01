@@ -26,6 +26,12 @@ export function buildOperatorApi(env: AppEnv, chat: ChatApp, options: OperatorAp
   const origin = new URL(env.BETTER_AUTH_URL).origin
   const workspace = (userId: string) => ({ id: userId, name: config.name, role: 'owner' as const })
   const requestFor = (path: string) => new Request(origin + path)
+  // The browser path bills the deployment's provider credentials. A capped key must never enter it and silently
+  // bypass the gateway's enforcement. Workspace access, the run itself and the list of a key's actions all ask here.
+  const runRefusal = (identity: Identity): OperatorError | null =>
+    env.OPERATOR_RUN_ENABLED !== 'true' ? new OperatorError('operator.execution_disabled', 403, 'The deployment payer has not enabled operator execution')
+      : identity.spendingLimitCents !== null ? new OperatorError('operator.capped_execution_unsupported', 402, 'This lane cannot enforce a finite key spending cap. Use the paid gateway with a backend that enforces it')
+      : null
   const adapter = createChatOperatorAdapter<Identity>({
     origin,
     admissions: {
@@ -52,8 +58,8 @@ export function buildOperatorApi(env: AppEnv, chat: ChatApp, options: OperatorAp
       list: async ctx => [workspace(ctx.identity.userId)],
       authorize: async (ctx, id, access) => {
         if (id !== ctx.identity.userId) return null
-        if (access === 'run' && env.OPERATOR_RUN_ENABLED !== 'true') throw new OperatorError('operator.execution_disabled', 403, 'The deployment payer has not enabled operator execution')
-        if (access === 'run' && ctx.identity.spendingLimitCents !== null) throw new OperatorError('operator.capped_execution_unsupported', 402, 'This lane cannot enforce a finite key spending cap')
+        const refusal = access === 'run' ? runRefusal(ctx.identity) : null
+        if (refusal) throw refusal
         return workspace(id)
       },
     },
@@ -115,10 +121,8 @@ export function buildOperatorApi(env: AppEnv, chat: ChatApp, options: OperatorAp
       return approvals
     },
     runTurn: async (ctx, input) => {
-      // The browser path bills the deployment's provider credentials. A capped
-      // key must never enter it and silently bypass the gateway's enforcement.
-      if (env.OPERATOR_RUN_ENABLED !== 'true') throw new OperatorError('operator.execution_disabled', 403, 'The deployment payer has not enabled operator execution')
-      if (ctx.identity.spendingLimitCents !== null) throw new OperatorError('operator.capped_execution_unsupported', 402, 'Use the paid gateway with a backend that enforces this key spending cap')
+      const refusal = runRefusal(ctx.identity)
+      if (refusal) throw refusal
       return trusted(ctx.identity.userId).routes.turn(new Request(origin + '/api/chat', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ threadId: input.threadId, turnId: input.turnId, content: input.content, ...(input.model ? { model: input.model } : {}) }),
@@ -127,6 +131,11 @@ export function buildOperatorApi(env: AppEnv, chat: ChatApp, options: OperatorAp
   })
   return createOperatorApi({
     app: { id: appSlug, name: config.name },
+    keysUrl: `${origin}/?view=api-access`,
+    actionNeeds: ({ identity }, action) => {
+      const refusal = action.scopes.includes('operator:run') ? runRefusal(identity) : null
+      return refusal && { message: refusal.message }
+    },
     keys: {
       verify: async authorization => {
         const found = await verifyApiKeyFromStore(authorization, keys, 'ak_')

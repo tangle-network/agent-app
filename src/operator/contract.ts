@@ -68,7 +68,7 @@ export interface OperatorAppInfo {
   app: string
   name: string
   apiVersion: typeof OPERATOR_API_VERSION
-  /** Optional operations this app implements; absent ones answer 501. */
+  /** Optional operations this app implements; absent ones answer 501. What a key may do is in `OperatorDescription.actions`. */
   capabilities: OperatorCapability[]
 }
 
@@ -88,6 +88,45 @@ export interface OperatorPrincipalInfo {
   scopes: string[]
   /** Workspaces the key is restricted to, or null for the owner's ordinary access. */
   workspaces: string[] | null
+}
+
+/** One route of the app's own that an operator key may call, beside the standard ones. */
+export interface OperatorActionDefinition {
+  /** Stable name, such as `drafts.submit`. */
+  id: string
+  /** What the action does, in a few words an agent can repeat to its owner. */
+  title: string
+  method: string
+  /** Path from the app's origin, with `:name` for each parameter, such as `/api/drafts/:draftId`. */
+  path: string
+  /** Every scope a key needs to call it. */
+  scopes: readonly string[]
+}
+
+/** What a caller is missing for an action. */
+export interface OperatorActionNeeds {
+  /** One sentence to pass on to the key's owner. */
+  message: string
+  /** The scopes this key lacks. */
+  scopes?: string[]
+  /** The page where the owner can change it. */
+  url?: string
+}
+
+/** One thing a key can or cannot do, as `GET /api/operator/v1` answers it. */
+export interface OperatorAction extends Omit<OperatorActionDefinition, 'scopes'> {
+  /** Whether this key may do it. The caller's role in a workspace is still checked on each request. */
+  granted: boolean
+  /** Present when `granted` is false. */
+  needs?: OperatorActionNeeds
+}
+
+/** The answer of `GET /api/operator/v1`: one call that says what the app is, which key this is, and what it may do. */
+export interface OperatorDescription {
+  app: OperatorAppInfo
+  principal: OperatorPrincipalInfo
+  /** Every action the app has, with the ones this key may not do marked. Absent from an app older than this field. */
+  actions?: OperatorAction[]
 }
 
 export interface OperatorWorkspace {
@@ -262,25 +301,25 @@ export interface StartTurnInput {
   attachments?: ChatAttachmentInput[]
 }
 
-/** Route table: method, path pattern under the base path, and required scopes. */
+/** Route table: what the route does, its method, path pattern under the base path, and required scopes. */
 export const OPERATOR_ROUTES = [
-  { id: 'describe', method: 'GET', path: '', scopes: ['operator:read'] },
-  { id: 'workspaces.list', method: 'GET', path: '/workspaces', scopes: ['operator:read'] },
-  { id: 'workspaces.create', method: 'POST', path: '/workspaces', scopes: ['operator:write'] },
-  { id: 'workspaces.get', method: 'GET', path: '/workspaces/:workspaceId', scopes: ['operator:read'] },
-  { id: 'turns.start', method: 'POST', path: '/workspaces/:workspaceId/turns', scopes: ['operator:read', 'operator:run'] },
-  { id: 'turns.lookup', method: 'GET', path: '/workspaces/:workspaceId/turns/:turnId', scopes: ['operator:read'] },
-  { id: 'threads.list', method: 'GET', path: '/workspaces/:workspaceId/threads', scopes: ['operator:read'] },
-  { id: 'threads.get', method: 'GET', path: '/workspaces/:workspaceId/threads/:threadId', scopes: ['operator:read'] },
-  { id: 'turns.get', method: 'GET', path: '/workspaces/:workspaceId/threads/:threadId/turns/:turnId', scopes: ['operator:read'] },
-  { id: 'turns.cancel', method: 'POST', path: '/workspaces/:workspaceId/threads/:threadId/turns/:turnId/cancel', scopes: ['operator:read', 'operator:run'] },
-  { id: 'approvals.list', method: 'GET', path: '/workspaces/:workspaceId/approvals', scopes: ['operator:read'] },
-  { id: 'journal.list', method: 'GET', path: '/workspaces/:workspaceId/journal', scopes: ['operator:read'] },
-  { id: 'files.list', method: 'GET', path: '/workspaces/:workspaceId/files', scopes: ['operator:read'] },
-  { id: 'files.read', method: 'GET', path: '/workspaces/:workspaceId/file', scopes: ['operator:read'] },
-  { id: 'assets.read', method: 'GET', path: '/workspaces/:workspaceId/assets/:assetId', scopes: ['operator:read'] },
-  { id: 'scorecard.get', method: 'GET', path: '/workspaces/:workspaceId/scorecard', scopes: ['operator:read'] },
-] as const satisfies ReadonlyArray<{ id: string; method: 'GET' | 'POST'; path: string; scopes: readonly OperatorScope[] }>
+  { id: 'describe', title: 'See the app, this key, and what it may do', method: 'GET', path: '', scopes: ['operator:read'] },
+  { id: 'workspaces.list', title: 'List the workspaces this key reaches', method: 'GET', path: '/workspaces', scopes: ['operator:read'] },
+  { id: 'workspaces.create', title: 'Create a workspace', method: 'POST', path: '/workspaces', scopes: ['operator:write'] },
+  { id: 'workspaces.get', title: 'Read one workspace', method: 'GET', path: '/workspaces/:workspaceId', scopes: ['operator:read'] },
+  { id: 'turns.start', title: 'Send a message: start a conversation or continue one', method: 'POST', path: '/workspaces/:workspaceId/turns', scopes: ['operator:read', 'operator:run'] },
+  { id: 'turns.lookup', title: 'Find a sent message by its turn id alone', method: 'GET', path: '/workspaces/:workspaceId/turns/:turnId', scopes: ['operator:read'] },
+  { id: 'threads.list', title: 'List conversations', method: 'GET', path: '/workspaces/:workspaceId/threads', scopes: ['operator:read'] },
+  { id: 'threads.get', title: 'Read a conversation and its latest turn', method: 'GET', path: '/workspaces/:workspaceId/threads/:threadId', scopes: ['operator:read'] },
+  { id: 'turns.get', title: 'Follow a turn until it settles', method: 'GET', path: '/workspaces/:workspaceId/threads/:threadId/turns/:turnId', scopes: ['operator:read'] },
+  { id: 'turns.cancel', title: 'Stop a running turn', method: 'POST', path: '/workspaces/:workspaceId/threads/:threadId/turns/:turnId/cancel', scopes: ['operator:read', 'operator:run'] },
+  { id: 'approvals.list', title: 'List the decisions waiting on a person', method: 'GET', path: '/workspaces/:workspaceId/approvals', scopes: ['operator:read'] },
+  { id: 'journal.list', title: 'List journal entries', method: 'GET', path: '/workspaces/:workspaceId/journal', scopes: ['operator:read'] },
+  { id: 'files.list', title: 'List files', method: 'GET', path: '/workspaces/:workspaceId/files', scopes: ['operator:read'] },
+  { id: 'files.read', title: 'Read one file', method: 'GET', path: '/workspaces/:workspaceId/file', scopes: ['operator:read'] },
+  { id: 'assets.read', title: 'Download an asset', method: 'GET', path: '/workspaces/:workspaceId/assets/:assetId', scopes: ['operator:read'] },
+  { id: 'scorecard.get', title: 'Read the scorecard', method: 'GET', path: '/workspaces/:workspaceId/scorecard', scopes: ['operator:read'] },
+] as const satisfies ReadonlyArray<{ id: string; title: string; method: 'GET' | 'POST'; path: string; scopes: readonly OperatorScope[] }>
 
 export type OperatorRouteId = typeof OPERATOR_ROUTES[number]['id']
 

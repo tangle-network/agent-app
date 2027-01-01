@@ -8,6 +8,7 @@ import {
   operatorWorkspaceScope,
   OperatorError,
   type OperatorAdapter,
+  type OperatorApiOptions,
   type OperatorTurn,
   type OperatorWorkspace,
 } from '../src/operator'
@@ -25,7 +26,8 @@ function turn(overrides: Partial<OperatorTurn> = {}): OperatorTurn {
   }
 }
 
-function setup(options: { scopes?: string[]; adapter?: Partial<OperatorAdapter<Identity>>; keys?: Record<string, string[]> } = {}) {
+function setup(options: { scopes?: string[]; adapter?: Partial<OperatorAdapter<Identity>>; keys?: Record<string, string[]>
+  api?: Pick<OperatorApiOptions<RequestApiKey, Identity>, 'actions' | 'actionNeeds' | 'keysUrl'> } = {}) {
   const keys: Record<string, string[]> = options.keys ?? { 'tak_valid': options.scopes ?? ALL }
   const owned: Record<string, OperatorWorkspace> = {
     'ws-a': { id: 'ws-a', name: 'Product A', role: 'owner' },
@@ -54,6 +56,7 @@ function setup(options: { scopes?: string[]; adapter?: Partial<OperatorAdapter<I
       claimRequest,
     },
     adapter,
+    ...options.api,
     pollIntervalMs: 250,
     maxWaitSeconds: 5,
     onError,
@@ -204,6 +207,54 @@ describe('operator API reads', () => {
       app: { app: 'test', apiVersion: 'v1', capabilities: ['workspaces.create', 'files.read'] },
       principal: { keyId: 'id-tak_valid', workspaces: null },
     })
+  })
+
+  it('tells a key every action, which ones it may do, and how to get the rest', async () => {
+    const api = {
+      keysUrl: `${ORIGIN}/settings/keys`,
+      actions: [
+        { id: 'drafts.submit', title: 'Submit a draft', method: 'POST', path: '/api/drafts', scopes: ['drafts:write'] },
+        { id: 'feed.read', title: 'Read the feed', method: 'GET', path: '/api/feed', scopes: ['operator:read'] },
+      ],
+      actionNeeds: (_ctx: unknown, { id }: { id: string }) => id === 'feed.read' ? { message: 'The owner turned the feed off.', url: `${ORIGIN}/settings/feed` } : null,
+    }
+    const describeWith = async (scopes: string[]) => {
+      const { send } = setup({ scopes, api })
+      const { actions } = await (await send('')).json() as { actions: Array<{ id: string; granted: boolean; needs?: unknown }> }
+      return { send, actions, find: (id: string) => actions.find((action) => action.id === id) }
+    }
+
+    const reader = await describeWith(['operator:read'])
+    expect(reader.find('turns.start')).toEqual({
+      id: 'turns.start', title: expect.any(String), method: 'POST', path: '/api/operator/v1/workspaces/:workspaceId/turns', granted: false,
+      needs: { message: expect.stringContaining('"Run agents" (operator:run)'), scopes: ['operator:run'], url: `${ORIGIN}/settings/keys` },
+    })
+    expect(reader.find('turns.get')).toMatchObject({ granted: true })
+    expect(reader.find('turns.get')).not.toHaveProperty('needs')
+    expect(reader.find('drafts.submit')).toMatchObject({ path: '/api/drafts', granted: false, needs: { scopes: ['drafts:write'] } })
+    expect(reader.find('feed.read')).toMatchObject({ granted: false, needs: { message: 'The owner turned the feed off.', url: `${ORIGIN}/settings/feed` } })
+    // An operation this app does not have is not an action anyone can be granted.
+    expect(reader.find('scorecard.get')).toBeUndefined()
+
+    // The key that two cold agents were told could not start turns (#1730).
+    const runner = await describeWith(['operator:read', 'operator:run', 'drafts:write'])
+    expect(runner.find('turns.start')).toMatchObject({ granted: true })
+    expect(runner.find('drafts.submit')).toMatchObject({ granted: true })
+
+    const confined = await describeWith([...ALL, operatorWorkspaceScope('ws-a')])
+    expect(confined.find('workspaces.create')).toMatchObject({ granted: false, needs: { message: expect.stringContaining('workspace-restricted') } })
+
+    // The list and the routes are judged by the same facts: what it grants runs, what it refuses is refused.
+    for (const { send, actions } of [reader, runner, confined]) {
+      for (const route of OPERATOR_ROUTES) {
+        const action = actions.find(({ id }) => id === route.id)
+        const response = await send(route.path.replace(':workspaceId', 'ws-a').replace(':threadId', 'thread-1').replace(':turnId', crypto.randomUUID()), {
+          method: route.method, ...(route.method === 'POST' ? { body: JSON.stringify(route.id === 'workspaces.create' ? { name: 'New' } : { turnId: crypto.randomUUID(), content: 'Plan' }) } : {}),
+        })
+        expect([route.id, response.status === 403 ? 'refused' : response.status === 501 ? 'absent' : response.ok ? 'granted' : response.status])
+          .toEqual([route.id, !action ? response.status === 403 ? 'refused' : 'absent' : action.granted ? 'granted' : 'refused'])
+      }
+    }
   })
 
   it('rejects paths that leave the workspace', async () => {

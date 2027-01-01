@@ -2,12 +2,11 @@ import { createApiKeyFetch } from '../web/api-key-fetch.js'
 import {
   OPERATOR_API_BASE_PATH,
   type OperatorApproval,
-  type OperatorAppInfo,
+  type OperatorDescription,
   type OperatorErrorBody,
   type OperatorFile,
   type OperatorFileEntry,
   type OperatorJournalEntry,
-  type OperatorPrincipalInfo,
   type OperatorScorecard,
   type OperatorThread,
   type OperatorTurn,
@@ -38,7 +37,8 @@ export interface WaitForTurnOptions {
 }
 
 export interface OperatorClient {
-  describe(): Promise<OperatorResult<{ app: OperatorAppInfo; principal: OperatorPrincipalInfo }>>
+  /** The app, this key, and every action with whether this key may do it. */
+  describe(): Promise<OperatorResult<OperatorDescription>>
   listWorkspaces(): Promise<OperatorResult<OperatorWorkspace[]>>
   createWorkspace(input: { name: string }): Promise<OperatorResult<OperatorWorkspace>>
   getWorkspace(workspaceId: string): Promise<OperatorResult<OperatorWorkspace>>
@@ -136,7 +136,7 @@ export function createOperatorClient(options: OperatorClientOptions): OperatorCl
   }
 
   const client: OperatorClient = {
-    describe: () => call('', (body) => body as unknown as { app: OperatorAppInfo; principal: OperatorPrincipalInfo }),
+    describe: () => call('', (body) => body as unknown as OperatorDescription),
     listWorkspaces: () => call('/workspaces', (body) => body.workspaces as OperatorWorkspace[]),
     createWorkspace: (input) => call('/workspaces', (body) => body.workspace as OperatorWorkspace, {
       method: 'POST', body: JSON.stringify({ name: input.name }),

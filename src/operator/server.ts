@@ -1,13 +1,19 @@
 import { parseChatAttachmentInputs } from '../chat-routes/attachment-validation.js'
 import { createApiKeyRequestAuth, type RequestApiKey } from '../platform/api-key-auth.js'
 import {
+  OPERATOR_ACCESS,
   OPERATOR_API_BASE_PATH,
   OPERATOR_API_VERSION,
+  OPERATOR_ROUTES,
   OPERATOR_SETTLED_STATES,
   matchOperatorRoute,
   operatorKeyWorkspaces,
+  type OperatorAction,
+  type OperatorActionDefinition,
+  type OperatorActionNeeds,
   type OperatorApproval,
   type OperatorCapability,
+  type OperatorDescription,
   type OperatorFile,
   type OperatorFileEntry,
   type OperatorJournalEntry,
@@ -92,6 +98,16 @@ export interface OperatorApiOptions<Key extends RequestApiKey, Identity> {
   keys: OperatorKeyStore<Key, Identity>
   adapter: OperatorAdapter<Identity>
   basePath?: string
+  /** The app's own routes an operator key may call, such as submitting a draft. `GET /api/operator/v1` lists them after the standard ones. */
+  actions?: readonly OperatorActionDefinition[]
+  /**
+   * What this caller is missing for an action its scopes allow, such as a paid seat or a feature the owner turned off;
+   * null when the app would let it run. Return the same verdict the route gives, so a key never learns of a refusal
+   * only after doing the work.
+   */
+  actionNeeds?(ctx: OperatorContext<Identity>, action: OperatorActionDefinition): OperatorActionNeeds | null | Promise<OperatorActionNeeds | null>
+  /** The page where the owner creates and changes keys. An agent that lacks access is given this link. */
+  keysUrl?: string
   /** Longest hold for a turn read with `?wait=`, in seconds. */
   maxWaitSeconds?: number
   /** Interval between state reads during a held turn read. */
@@ -124,6 +140,8 @@ const THREAD_ID = /^[A-Za-z0-9_-]{1,256}$/
 const MAX_BODY_BYTES = 128 * 1024
 const MAX_CONTENT_BYTES = 64 * 1024
 const START_FIELDS = new Set(['turnId', 'content', 'threadId', 'title', 'model', 'attachments'])
+
+const RESTRICTED_CREATE = 'A workspace-restricted key cannot create workspaces'
 
 const NO_STORE = { 'cache-control': 'private, no-store' }
 
@@ -214,19 +232,40 @@ function parseStartTurn(body: Record<string, unknown>, maxAttachments: number | 
   }
 }
 
+/** The routes an app may leave out: the adapter method that serves each one, and the capability it shows as. */
+const OPTIONAL_ROUTES = {
+  'turns.lookup': ['resolveTurnThread', 'turns.lookup'],
+  'turns.cancel': ['cancelTurn', 'turns.cancel'],
+  'workspaces.create': ['createWorkspace', 'workspaces.create'],
+  'threads.list': ['listThreads', 'threads.read'],
+  'threads.get': ['getThread', 'threads.read'],
+  'files.list': ['listFiles', 'files.read'],
+  'files.read': ['readFile', 'files.read'],
+  'journal.list': ['listJournal', 'journal.read'],
+  'assets.read': ['readAsset', 'assets.read'],
+  'scorecard.get': ['getScorecard', 'scorecard.read'],
+} as const satisfies Partial<Record<OperatorRouteId, readonly [keyof OperatorAdapter<unknown>, OperatorCapability]>>
+
+function implemented<Identity>(adapter: OperatorAdapter<Identity>, id: OperatorRouteId): boolean {
+  const optional = (OPTIONAL_ROUTES as Partial<Record<OperatorRouteId, readonly [keyof OperatorAdapter<Identity>, OperatorCapability]>>)[id]
+  return !optional || typeof adapter[optional[0]] === 'function'
+}
+
 function capabilities<Identity>(adapter: OperatorAdapter<Identity>): OperatorCapability[] {
-  const present: Array<[OperatorCapability, unknown]> = [
-    ['turns.lookup', adapter.resolveTurnThread],
-    ['turns.cancel', adapter.cancelTurn],
-    ['workspaces.create', adapter.createWorkspace],
-    ['threads.read', adapter.getThread ?? adapter.listThreads],
-    ['files.read', adapter.readFile ?? adapter.listFiles],
-    ['journal.read', adapter.listJournal],
-    ['assets.read', adapter.readAsset],
-    ['scorecard.read', adapter.getScorecard],
-  ]
-  const implemented = present.filter(([, method]) => typeof method === 'function').map(([name]) => name)
-  return adapter.acceptsAttachments === true ? ['turns.attachments', ...implemented] : implemented
+  const shown = new Set<OperatorCapability>(adapter.acceptsAttachments === true ? ['turns.attachments'] : [])
+  for (const id of Object.keys(OPTIONAL_ROUTES) as Array<keyof typeof OPTIONAL_ROUTES>) {
+    if (implemented(adapter, id)) shown.add(OPTIONAL_ROUTES[id][1])
+  }
+  return [...shown]
+}
+
+/** The scopes a key lacks, named as the app's API access page names them. */
+function scopeNeeds(lacking: string[]): OperatorActionNeeds {
+  const named = lacking.map((scope) => {
+    const label = OPERATOR_ACCESS.find((access) => access.scope === scope)?.label
+    return label ? `"${label}" (${scope})` : scope
+  })
+  return { message: `This key does not have ${named.join(' and ')}. Its owner can issue one that does.`, scopes: lacking }
 }
 
 function unsupported(): never {
@@ -263,6 +302,21 @@ export function createOperatorApi<Key extends RequestApiKey, Identity>(
   function matches(request: Request): boolean {
     const { pathname } = new URL(request.url)
     return pathname === basePath || pathname.startsWith(`${basePath}/`)
+  }
+
+  /** Every action the app has, judged for this key in the order a request is: its scopes, its workspace limit, then the app. */
+  function actionsFor(ctx: OperatorContext<Identity>, restricted: boolean): Promise<OperatorAction[]> {
+    const standard = OPERATOR_ROUTES.filter((route) => implemented(adapter, route.id))
+      .map((route): OperatorActionDefinition => ({ ...route, path: basePath + route.path }))
+    return Promise.all([...standard, ...(options.actions ?? [])].map(async (definition): Promise<OperatorAction> => {
+      const { id, title, method, path, scopes } = definition
+      const lacking = scopes.filter((scope) => !ctx.key.scopes.includes(scope))
+      const needs = lacking.length ? scopeNeeds(lacking)
+        : id === 'workspaces.create' && restricted ? { message: RESTRICTED_CREATE }
+        : await options.actionNeeds?.(ctx, definition) ?? null
+      return { id, title, method, path, granted: !needs,
+        ...(needs ? { needs: { ...(options.keysUrl ? { url: options.keysUrl } : {}), ...needs } } : {}) }
+    }))
   }
 
   async function handle(request: Request): Promise<Response> {
@@ -303,13 +357,15 @@ export function createOperatorApi<Key extends RequestApiKey, Identity>(
 
     try {
       if (route.id === 'describe') {
-        return json({
+        const description: OperatorDescription = {
           app: {
             app: options.app.id, name: options.app.name, apiVersion: OPERATOR_API_VERSION,
             capabilities: capabilities(adapter),
           },
           principal: { keyId: ctx.key.keyId, scopes: [...ctx.key.scopes], workspaces: restriction ? [...restriction] : null },
-        })
+          actions: await actionsFor(ctx, restriction !== null),
+        }
+        return json(description)
       }
       if (route.id === 'workspaces.list') {
         const listed = await adapter.listWorkspaces(ctx)
@@ -317,7 +373,7 @@ export function createOperatorApi<Key extends RequestApiKey, Identity>(
       }
       if (route.id === 'workspaces.create') {
         if (restriction) {
-          throw new OperatorError('operator.workspace_restricted', 403, 'A workspace-restricted key cannot create workspaces')
+          throw new OperatorError('operator.workspace_restricted', 403, RESTRICTED_CREATE)
         }
         if (!adapter.createWorkspace) unsupported()
         const body = await readJsonBody(request)
