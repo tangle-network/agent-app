@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.268
+
+- Tell only what is still stopped when a stop notice is tried again (#1926)
+- A stop always wins over an agreement given before it (#1925)
+
 ## 4.0.267
 
 - Make shared insight examples clear and responsive (#1914)
