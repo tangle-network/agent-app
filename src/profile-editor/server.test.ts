@@ -145,6 +145,10 @@ describe('public HTTPS address policy', () => {
     expect(publicHttpsUrlProblem('https://localhost/mcp')).toContain('public address')
     expect(publicHttpsUrlProblem('https://10.0.0.4/mcp')).toContain('public address')
     expect(publicHttpsUrlProblem('https://svc.internal/mcp')).toContain('public address')
+    for (const host of ['localhost.', 'svc.internal.', 'printer.local.', 'intranet', 'intranet.', '10.0.0.4.', 'mcp.example.com..', '93.184.216.34', '[2606:4700::1111]']) {
+      expect(publicHttpsUrlProblem(`https://${host}/mcp`), host).toContain('public address')
+    }
+    expect(publicHttpsUrlProblem('https://mcp.example.com./mcp')).toBeNull()
     expect(publicHttpsUrlProblem('https://user:pass@mcp.example.com/mcp')).toContain('credentials')
     expect(publicHttpsUrlProblem('https://mcp.example.com/mcp?key=1')).toContain('query')
     expect(publicHttpsUrlProblem('not a url')).toContain('full URL')
