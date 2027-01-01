@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.282
+
+- Add local Git hooks for staged formatting and pre-push type checks. (#1944)
+
 ## 4.0.281
 
 - refactor: keep one page check, one copy of small helpers and whole components (#1941)
