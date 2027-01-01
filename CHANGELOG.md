@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.280
+
+- Give new projects exact versions, and agent-runtime 17 (#1940)
+
 ## 4.0.279
 
 - Match a delivery with its own message in the reach report (#1939)
