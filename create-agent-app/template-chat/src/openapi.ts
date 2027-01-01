@@ -14,7 +14,7 @@ export function operatorOpenApi(origin: string, runEnabled = false) {
     if (route.id === 'turns.get') parameters.push({ name: 'wait', in: 'query', schema: { type: 'integer', minimum: 0, maximum: 25, default: 0 } })
     if (route.id === 'threads.list') parameters.push({ name: 'cursor', in: 'query', schema: { type: 'string' } }, { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } })
     const operation = {
-      operationId: route.id,
+      operationId: route.id, summary: route.title,
       'x-required-scopes': route.scopes,
       ...(parameters.length ? { parameters } : {}),
       ...(route.id === 'turns.start' ? { requestBody: { required: true, content: { 'application/json': { schema: {

@@ -87,7 +87,7 @@ There is no browser-cookie fallback.
 
 | Method | Path | Scopes | Returns |
 | --- | --- | --- | --- |
-| GET | `` | read | `{ app, principal }`: app id, implemented capabilities, the key's scopes and workspace restriction |
+| GET | `` | read | `{ app, principal, actions }`: the app, the key's scopes and workspace restriction, and every action with whether this key may do it; see [What a key may do](#what-a-key-may-do) |
 | GET | `/workspaces` | read | `{ workspaces }` the key can reach |
 | POST | `/workspaces` | write | `{ workspace }`; body `{ name }`; refused for workspace-restricted keys |
 | GET | `/workspaces/:id` | read | `{ workspace }` |
@@ -106,6 +106,28 @@ There is no browser-cookie fallback.
 
 Optional operations an app does not implement answer 501 `operator.unsupported`; `GET /api/operator/v1` lists the implemented ones.
 Errors are `{ error, code, retryable? }`.
+
+### What a key may do
+
+`GET /api/operator/v1` answers with `actions`, so an agent learns in one call what it can do before it does any work:
+
+```json
+{ "id": "turns.start", "title": "Send a message: start a conversation or continue one",
+  "method": "POST", "path": "/api/operator/v1/workspaces/:workspaceId/turns",
+  "granted": false,
+  "needs": { "message": "This key does not have \"Run agents\" (operator:run). Its owner can issue one that does.",
+             "scopes": ["operator:run"], "url": "https://app.example/settings/keys" } }
+```
+
+Every standard route the app has is listed, then the app's own. A standard operation the app does not have is absent.
+`granted` is for this key; the caller's role in a workspace is still checked on each request.
+Read `actions` to decide what the key may do. `app.capabilities` names only the optional parts of the API that the app implements, so a missing `turns.start` there says nothing about the key.
+
+The app supplies three optional values to `createOperatorApi`:
+
+- `keysUrl`: the page where the owner creates and changes keys. It is the default link in `needs`.
+- `actions`: the app's own routes an operator key may call, such as submitting a draft: `{ id, title, method, path, scopes }`.
+- `actionNeeds(ctx, action)`: what the caller is missing although its scopes allow the action, such as a paid seat or a feature that is off; null otherwise. Use the same check the route uses.
 
 ### Turn lifecycle
 

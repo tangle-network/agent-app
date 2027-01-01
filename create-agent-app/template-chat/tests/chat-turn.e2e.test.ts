@@ -44,7 +44,7 @@ import {
 } from '@tangle-network/agent-gateway'
 
 import { createMemoryTurnStreamHarness, MEMORY_TURN_STREAM_AUTH_SECRET } from '@tangle-network/agent-app/turn-stream'
-import type { OperatorTurn } from '@tangle-network/agent-app/operator'
+import type { OperatorDescription, OperatorTurn } from '@tangle-network/agent-app/operator'
 import { TurnStreamDO } from '../src/turn-lock'
 import { config } from '../agent.config'
 import { canExport, nextStep } from '../src/journey'
@@ -996,9 +996,14 @@ describe('external-agent HTTP customer journey', () => {
         headers: { authorization: `Bearer ${key}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
       expect((await call('/api/operator/v1', { headers: { cookie: ownerCookie } })).status).toBe(401)
-      const discovery = await (await authorized(read.key, '')).json() as { app: { capabilities: string[] } }
+      const discovery = await (await authorized(read.key, '')).json() as OperatorDescription
       expect(discovery.app.capabilities).toContain('files.read')
       expect(discovery.app.capabilities).not.toContain('workspaces.create')
+      const action = (described: OperatorDescription, id: string) => described.actions!.find(item => item.id === id)
+      expect(action(discovery, 'files.read')).toMatchObject({ granted: true })
+      expect(action(discovery, 'workspaces.create')).toBeUndefined()
+      expect(action(discovery, 'turns.start')).toMatchObject({ granted: false, needs: { scopes: ['operator:run'], url: `${origin}/?view=api-access` } })
+      expect(action(await (await authorized(run.key, '')).json() as OperatorDescription, 'turns.start')).toMatchObject({ granted: true })
       const { workspaces } = await (await authorized(read.key, '/workspaces')).json() as { workspaces: Array<{ id: string }> }
       expect(workspaces).toHaveLength(1)
       const workspace = workspaces[0]!.id
@@ -1006,6 +1011,7 @@ describe('external-agent HTTP customer journey', () => {
       expect((await authorized(read.key, `/workspaces/${workspace}/turns`, input)).status).toBe(403)
       h.setOperatorRunEnabled(false)
       expect((await authorized(run.key, `/workspaces/${workspace}/turns`, input)).status).toBe(403)
+      expect(action(await (await authorized(run.key, '')).json() as OperatorDescription, 'turns.start')).toMatchObject({ granted: false, needs: { message: expect.stringContaining('deployment payer') } })
       expect(executions).toBe(0)
       expect(await h.sql.query('SELECT turn_id FROM operator_turn_admissions')).toHaveLength(0)
       expect((await h.app.store.listThreads({ workspaceId: workspace })).total).toBe(0)
