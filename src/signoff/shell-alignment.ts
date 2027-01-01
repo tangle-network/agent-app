@@ -12,7 +12,8 @@
  * (`judgeShellAlignment`) is a pure function so it is unit-tested without a browser.
  */
 
-import { createRequestMeter, createMeteredBrowserPage, QUIET_CHROMIUM_ARGS, type NetworkCount, gotoRoute } from './browser-budget'
+import type { NetworkCount } from './browser-budget'
+import { measurePages, type PageCheckOptions, type PageSite } from './page-check'
 
 /** A horizontal divider: the bottom border of a top-anchored row. Coordinates in CSS px. */
 export interface ShellDivider {
@@ -23,10 +24,7 @@ export interface ShellDivider {
   readonly bottom: number
 }
 
-export interface ShellDividerSample {
-  readonly route: string
-  readonly width: number
-  readonly theme: string
+export interface ShellDividerSample extends PageSite {
   /** `--shell-header-height` resolved to px on this page. */
   readonly shellHeaderPx: number
   /** The rail's first divider (desktop), or null when the rail is hidden. */
@@ -37,10 +35,7 @@ export interface ShellDividerSample {
   readonly headers: readonly ShellDivider[]
 }
 
-export interface ShellAlignmentFinding {
-  readonly route: string
-  readonly width: number
-  readonly theme: string
+export interface ShellAlignmentFinding extends PageSite {
   readonly header: string
   /** Signed px: positive when the header divider sits below the expected line. */
   readonly offsetPx: number
@@ -105,7 +100,7 @@ function formatPx(value: number): string {
  * only a bottom divider, while inputs, cards and the inset surface draw a full
  * box and are skipped. Returns raw geometry; `judgeShellAlignment` decides.
  */
-export function collectShellDividers(): Omit<ShellDividerSample, 'route' | 'width' | 'theme'> {
+export function collectShellDividers(): Omit<ShellDividerSample, keyof PageSite> {
   const probe = document.createElement('div')
   probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--shell-header-height, 3.5rem)'
   document.body.appendChild(probe)
@@ -154,20 +149,8 @@ export function collectShellDividers(): Omit<ShellDividerSample, 'route' | 'widt
   return { shellHeaderPx, rail, phoneBar, headers: unique }
 }
 
-export interface ShellAlignmentOptions {
-  readonly baseUrl: string
-  readonly routes: readonly string[]
-  readonly widths?: readonly number[]
-  readonly themes?: readonly ('light' | 'dark')[]
-  /** Playwright storage state (cookies, localStorage) for an authenticated app. */
-  readonly storageState?: string
-  /** Run in each page before the app loads, with `theme` in scope, to apply the app's own theme switch. */
-  readonly themeScript?: string
-  /** Write a screenshot per failing route and width here. */
-  readonly screenshotDir?: string
+export interface ShellAlignmentOptions extends PageCheckOptions {
   readonly tolerancePx?: number
-  /** Wait for this selector after navigation (default `[data-shell-header]`). */
-  readonly readySelector?: string
 }
 
 export interface ShellAlignmentReport {
@@ -178,53 +161,14 @@ export interface ShellAlignmentReport {
   readonly maxOffsetPx: number
 }
 
-const PHONE_HEIGHT = 844
-const DESKTOP_HEIGHT = 900
-
-/** Drive Chromium over every route × width × theme and judge each page. Needs the optional `playwright` peer. */
+/** Judge every route × width × theme. Needs the optional `playwright` peer. */
 export async function checkShellAlignment(options: ShellAlignmentOptions): Promise<ShellAlignmentReport> {
-  const { chromium } = await import('playwright')
-  const widths = options.widths ?? [1440, 390]
-  const themes = options.themes ?? ['light', 'dark']
-  const browser = await chromium.launch({ args: [...QUIET_CHROMIUM_ARGS] })
-  const meter = createRequestMeter()
-  const samples: ShellDividerSample[] = []
-  const findings: ShellAlignmentFinding[] = []
-  try {
-    for (const width of widths) {
-      for (const theme of themes) {
-        const { context, page } = await createMeteredBrowserPage(browser, {
-          viewport: { width, height: width < 768 ? PHONE_HEIGHT : DESKTOP_HEIGHT },
-          colorScheme: theme,
-          ...(options.storageState ? { storageState: options.storageState } : {}),
-        }, meter, options.themeScript)
-        for (const route of options.routes) {
-          // An app that polls never reaches network idle, so wait for the shell to
-          // render and give in-flight data a short, capped settle.
-          await meter.pace()
-          await gotoRoute(page, new URL(route, options.baseUrl).toString())
-          await page.waitForSelector(options.readySelector ?? '[data-shell-header]', { state: 'visible', timeout: 15_000 }).catch(() => undefined)
-          await page.waitForLoadState('networkidle', { timeout: 3_000 }).catch(() => undefined)
-          await page.evaluate(() => document.fonts?.ready)
-          const geometry = await page.evaluate(collectShellDividers)
-          const sample: ShellDividerSample = { route, width, theme, ...geometry }
-          samples.push(sample)
-          const found = judgeShellAlignment(sample, options.tolerancePx)
-          findings.push(...found)
-          if (found.length && options.screenshotDir) {
-            const name = `${route.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'root'}-${width}-${theme}.png`
-            // Evidence only: a screenshot that stalls must not lose the measurement.
-            await page.screenshot({ path: `${options.screenshotDir}/${name}`, timeout: 10_000, animations: 'disabled' }).catch(() => undefined)
-          }
-        }
-        await context.close()
-      }
-    }
-  } finally {
-    await browser.close()
-  }
+  const { samples, findings, network } = await measurePages(options, {
+    collect: collectShellDividers,
+    judge: (sample) => judgeShellAlignment(sample, options.tolerancePx),
+  })
   const maxOffsetPx = findings.reduce((max, f) => (Number.isFinite(f.offsetPx) ? Math.max(max, Math.abs(f.offsetPx)) : max), 0)
-  return { samples, findings, maxOffsetPx, network: meter.count() }
+  return { samples, findings, maxOffsetPx, network }
 }
 
 export function formatShellAlignmentReport(report: ShellAlignmentReport): string {
