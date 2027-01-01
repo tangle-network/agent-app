@@ -20,6 +20,7 @@ export interface PlansBackendOptions {
   /** The app's own consent has to come first. */
   consent?: string
   keys?: boolean
+  globalKimi?: boolean
   /** Why one more plan, "Mystery Plan", can't be connected here. */
   off?: string
   /** What some vendors say before they are connected, or need first. */
@@ -32,7 +33,7 @@ export interface PlansBackendOptions {
 interface Open { signIn: PlanSignIn; at: number; approvedAt?: number; answer: string; renews?: string; stuck?: boolean }
 
 /** In the order a server might keep them. The list puts the ones most people have first. */
-const providers: ModelPlanProvider[] = [
+const standard: ModelPlanProvider[] = [
   { id: 'amp', label: 'Amp', how: 'key' },
   { id: 'claude-subscription', label: 'Claude', account: 'Pro or Max', how: 'sign-in' },
   { id: 'codex', label: 'ChatGPT', account: 'Plus, Pro or Team', how: 'sign-in' },
@@ -59,13 +60,15 @@ const runs: Record<string, Pick<ModelPlan, 'models' | 'plan' | 'limits'>> = {
   'github-copilot': { models: ['gpt-5.6', 'sonnet'] },
   'zai-coding-plan': { plan: 'Pro', models: ['glm-5.4', 'glm-5.3'] },
 }
-const NEEDS_CODE = new Set(['codex', 'gemini', 'kimi-code', 'github-copilot']), HANDS_CODE = new Set(['claude-subscription', 'openrouter'])
+const NEEDS_CODE = new Set(['codex', 'gemini', 'kimi-code', 'kimi-code-global', 'github-copilot']), HANDS_CODE = new Set(['claude-subscription', 'openrouter'])
 const apiKeys: ModelPlanProvider[] = ['OpenAI', 'Anthropic', 'DeepSeek'].map(label => ({ id: 'key/' + label.toLowerCase(), label, kind: 'api-key', how: 'key' }))
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
 
 export function createPlansBackend(options: PlansBackendOptions = {}) {
   const { cases = {}, startMs = 900 } = options
+  const providers: ModelPlanProvider[] = options.globalKimi
+    ? [...standard, { id: 'kimi-code-global', label: 'Kimi outside mainland China', how: 'sign-in' }] : standard
   const open = new Map<string, Open>()
   /** The vendors that had a sign-in here. */
   const started = new Set<string>()
@@ -124,7 +127,7 @@ export function createPlansBackend(options: PlansBackendOptions = {}) {
 
   const page = (): ModelPlansDocument => ({
     // Who may sign in to a vendor is known only once the account is linked. Until then the server lists a key.
-    plans, providers: [...providers.map(item => ({ ...item, ...(!consented && { how: 'key' as const }), ...options.says?.[item.id] })), ...options.keys ? apiKeys : [], ...options.off ? [{ id: 'mystery', label: 'Mystery Plan', off: options.off }] : []], selectedPlanId: selected,
+    plans, providers: [...providers.map(item => ({ ...item, ...(!consented && { how: 'key' as const }), ...options.says?.[item.id] })), ...options.keys ? apiKeys.map(item => ({ ...item, ...options.says?.[item.id] })) : [], ...options.off ? [{ id: 'mystery', label: 'Mystery Plan', off: options.off }] : []], selectedPlanId: selected,
     ...(options.consent && { personalSandbox: { connected: consented, connectHref: options.consent, connectFields: { returnTo: 'plan' } } }),
   })
 
