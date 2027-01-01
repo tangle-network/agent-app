@@ -1,6 +1,7 @@
 import type { McpToolDefinition } from '../tools/mcp-rpc'
 import { type DesignCanvasMcpToolEnv, applyPlan, collectPageSlotAttrs } from './mcp-context'
-import { objectSchema, requireMcpString, isRecord, requireEnum } from '../tools/mcp-arguments'
+import { isRecord } from '../records'
+import { objectSchema, requireMcpString, requireEnum } from '../tools/mcp-arguments'
 import { pageIdProp, elementIdProp, optionalRecord, optionalString, optionalNumber } from './mcp-input'
 import type { SceneOperation } from './operations'
 import { requirePage } from './model'

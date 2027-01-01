@@ -1,3 +1,4 @@
+import { sha256Hex } from '../crypto/digest'
 import { searchKnowledge, type KnowledgeIndex, type KnowledgePage } from '@tangle-network/agent-knowledge'
 import { createChatTurnRoutes, type ChatTurnExecutionLimits, type ChatTurnLock, type ChatTurnMessageStore, type ChatTurnRouteProducer } from '../chat-routes/turn-routes'
 import { streamChatRouteAsSandboxEvents } from '../chat-routes/gateway-adapter'
@@ -275,6 +276,5 @@ function requireIdentity(value: unknown): asserts value is string {
 }
 
 async function scopedId(parts: string[]): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(parts)))
-  return `consultation:${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`
+  return `consultation:${await sha256Hex(JSON.stringify(parts))}`
 }

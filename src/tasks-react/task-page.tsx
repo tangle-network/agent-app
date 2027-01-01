@@ -1,3 +1,4 @@
+import { isRecord } from '../records'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Check, CircleAlert } from 'lucide-react'
 import { Button, Input, Label, Textarea } from '@tangle-network/ui/primitives'
@@ -21,7 +22,6 @@ type Act = (action: TaskAction, done: string) => Promise<boolean>
 interface PartProps { decides: boolean; busy: boolean; act: Act }
 
 const pad = 'px-4 py-5 sm:px-5'
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const words = (key: string) => {
   const text = key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase()
   return text.charAt(0).toUpperCase() + text.slice(1)

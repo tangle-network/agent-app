@@ -19,6 +19,8 @@
  * an ambiguous write cannot overwrite an older object.
  */
 
+import { base64ToBytes } from '../crypto/base64'
+import { sha256Hex } from '../crypto/digest'
 import {
   statSandboxFileSize,
   readSandboxBinaryBytes,
@@ -82,15 +84,6 @@ export interface AttachmentPathArgs {
   mediaType: string
   /** `image`/`file` split of the media type. */
   kind: ChatAttachmentKind
-}
-
-/** Decode base64 with `atob` (not `Buffer.from`, which SKIPS out-of-alphabet
- *  characters and would decode a corrupt payload to something plausible). */
-function base64ToBytes(base64: string): Uint8Array {
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
-  return bytes
 }
 
 function parseDataUrl(url: string): { base64: boolean; data: string } | null {
@@ -210,10 +203,7 @@ async function resolveBytes(input: {
  *  `Math.random`) so promoting the same source part twice, even across
  *  requests, resolves to the same store path and overwrites in place. */
 async function hash8(seed: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed))
-  return Array.from(new Uint8Array(digest).slice(0, 4))
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('')
+  return (await sha256Hex(seed)).slice(0, 8)
 }
 
 /** Neutral default placement: everything under `uploads/agent/<date>/`, named

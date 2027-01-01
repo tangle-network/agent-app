@@ -37,6 +37,7 @@
  * child key.
  */
 
+import { asRecord } from '../records'
 import { platformBaseUrlFromEnv } from './deployment'
 import { type PlatformBusyWait, sendThroughPlatformBusy, sleepUnlessAborted } from './platform-busy'
 
@@ -214,8 +215,6 @@ function refusal(status: number, code: unknown): DelegatedKeyRefusal {
 const failure = <T,>(status: number, code: DelegatedKeyCode, message: string, extra: Partial<DelegatedKeyRefusal> = {}): DelegatedKeyOutcome<T> =>
   ({ succeeded: false, error: { status, code, message, ...extra } })
 
-const record = (value: unknown): Record<string, unknown> | null =>
-  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
 
 function sameSet(granted: unknown, requested: readonly string[]): boolean {
   if (!Array.isArray(granted) || granted.some(model => typeof model !== 'string')) return false
@@ -244,7 +243,7 @@ function childProblem(data: Record<string, unknown>, request: DelegatedKeyReques
     return 'a monthly budget larger than requested'
   }
 
-  const attribution = record(data.attribution)
+  const attribution = asRecord(data.attribution)
   if (!attribution) return 'no attribution'
   if (attribution.version !== 1 || attribution.targetService !== request.product) return 'attribution for another target'
   if (request.expect?.originAppId !== undefined && (attribution.originAppId ?? null) !== request.expect.originAppId) {
@@ -289,7 +288,7 @@ export function createPlatformDelegatedKeyClient(options: PlatformDelegatedKeyCl
         redirect: 'manual',
         signal,
       }), wait)
-      return { status: response.status, body: record(await response.json().catch(() => null)) }
+      return { status: response.status, body: asRecord(await response.json().catch(() => null)) }
     } catch {
       return null
     }
@@ -317,9 +316,9 @@ export function createPlatformDelegatedKeyClient(options: PlatformDelegatedKeyCl
       },
     }, wait)
     if (!result) return { succeeded: false, error: refusal(503, null) }
-    const data = record(result.body?.data)
+    const data = asRecord(result.body?.data)
     if (result.status !== 201 || result.body?.success !== true || !data) {
-      return { succeeded: false, error: refusal(result.status, record(result.body?.error)?.code) }
+      return { succeeded: false, error: refusal(result.status, asRecord(result.body?.error)?.code) }
     }
     const problem = childProblem(data, request, name, options.serviceName, now())
     if (problem) {
@@ -333,7 +332,7 @@ export function createPlatformDelegatedKeyClient(options: PlatformDelegatedKeyCl
       return failure(502, 'delegated_key.response_invalid', `Platform returned ${problem}.`,
         id && !revoked?.succeeded ? { unrevokedKeyId: id } : {})
     }
-    const attribution = record(data.attribution)!
+    const attribution = asRecord(data.attribution)!
     return { succeeded: true, value: {
       key: data.key as string, id: data.id as string, name, product: request.product,
       expiresAt: new Date(attribution.expiresAt as string),
@@ -392,7 +391,7 @@ export function createPlatformDelegatedKeyClient(options: PlatformDelegatedKeyCl
         if (!name || !product || !sourceKeyId) {
           const row = await call(`/v1/keys/${encodeURIComponent(keyId)}`, { method: 'GET', bearer: sourceKey, service: false })
           if (row?.status === 404) return { succeeded: true, value: null }
-          const data = row?.status === 200 ? record(row.body?.data) : null
+          const data = row?.status === 200 ? asRecord(row.body?.data) : null
           if (data?.revokedAt) return { succeeded: true, value: null }
           const text = (value: unknown) => typeof value === 'string' && value ? value : undefined
           name ||= text(data?.name)
@@ -411,13 +410,13 @@ export function createPlatformDelegatedKeyClient(options: PlatformDelegatedKeyCl
         if (!retired) return { succeeded: false, error: refusal(503, null) }
         const ok = retired.status >= 200 && retired.status < 300 && retired.body?.success === true
         // Nothing revoked: the slot named another source, or no live child matched. Never assumed done.
-        if (ok && record(retired.body?.data)?.revoked === 0) {
+        if (ok && asRecord(retired.body?.data)?.revoked === 0) {
           return failure<null>(409, 'delegated_key.slot_not_revoked', 'Platform revoked nothing in this slot.')
         }
         if (ok) return { succeeded: true, value: null }
-        return { succeeded: false, error: refusal(retired.status, record(retired.body?.error)?.code) }
+        return { succeeded: false, error: refusal(retired.status, asRecord(retired.body?.error)?.code) }
       }
-      return { succeeded: false, error: refusal(result.status, record(result.body?.error)?.code) }
+      return { succeeded: false, error: refusal(result.status, asRecord(result.body?.error)?.code) }
     },
 
     async listChildren({ sourceKey, name, product }) {
@@ -426,10 +425,10 @@ export function createPlatformDelegatedKeyClient(options: PlatformDelegatedKeyCl
       if (!result) return { succeeded: false, error: refusal(503, null) }
       const rows = result.body?.data
       if (result.status !== 200 || result.body?.success !== true || !Array.isArray(rows)) {
-        return { succeeded: false, error: refusal(result.status, record(result.body?.error)?.code) }
+        return { succeeded: false, error: refusal(result.status, asRecord(result.body?.error)?.code) }
       }
       return { succeeded: true, value: rows.flatMap((row) => {
-        const value = record(row)
+        const value = asRecord(row)
         return value && typeof value.id === 'string' && value.name === canonical && value.product === product && !value.revokedAt
           ? [{ id: value.id }] : []
       }) }

@@ -16,6 +16,8 @@
  * Web-standard fetch and SubtleCrypto only, so it runs in Workers and Node.
  */
 
+import { sha256Hex } from '../crypto/digest'
+
 export const PLATFORM_KEY_PREFIX = 'sk-tan-'
 
 /** `provisionedByService` of keys minted by Platform agent signup. */
@@ -89,11 +91,6 @@ export function platformKeyRefusal(reason: unknown): Extract<PlatformAgentKeyVer
   return { ok: false, status: 401, code: 'agent_key.invalid', message: 'The key is invalid, revoked or expired.' }
 }
 
-async function cacheKey(rawKey: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawKey))
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
 function nonEmptyString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null
 }
@@ -108,7 +105,7 @@ export function createPlatformAgentKeyVerifier(options: PlatformAgentKeyVerifier
   return {
     async verify(rawKey) {
       if (!rawKey.startsWith(PLATFORM_KEY_PREFIX)) return platformKeyRefusal('key_not_found')
-      const id = await cacheKey(rawKey)
+      const id = await sha256Hex(rawKey)
       const cached = cache.get(id)
       if (cached && cached.validUntil > now()) return cached
       cache.delete(id)

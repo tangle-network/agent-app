@@ -203,7 +203,7 @@ interface StudioAudioElementLike
 `function`
 
 ```ts
-(props: StudioComposerProps) => Element
+({ workspaceId, onGenerated, variant, pickReferenceImage, sendTone, className, }: StudioComposerProps) => Element
 ```
 
 ### `StudioComposerProps`
@@ -259,7 +259,7 @@ interface StudioGenerationScreenProps
 `function`
 
 ```ts
-(props: StudioHistoryScreenProps) => Element
+({ fetchPage, initialPage, onBack, actions, searchDebounceMs, className, }: StudioHistoryScreenProps) => Element
 ```
 
 ### `StudioHistoryScreenProps`

@@ -1296,7 +1296,7 @@ interface ReuseCacheLike
 
 ### `ReuseChecks`
 
-`interface` — What isolates share about a running box: its id and the checks a reuse may trust (see `ReuseChecks` in `./index`).
+`interface`
 
 ```ts
 interface ReuseChecks
@@ -2256,7 +2256,7 @@ interface WarmReceiptD1Like
 
 ### `WarmReceiptReport`
 
-`type` — Warm receipts: the record that a warm step already ran for exactly the inputs it depends on, so a second warm with the same inputs does no work.
+`type`
 
 ```ts
 type WarmReceiptReport

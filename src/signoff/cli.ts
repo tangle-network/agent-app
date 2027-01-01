@@ -21,11 +21,9 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { runDefaultsCli } from './defaults-cli'
 import { invokedAsScript } from './invoked-as-script'
+import { runShellAlignmentCli, runSurfaceLadderCli, runWorkspaceSurfaceCli } from './page-check-cli'
 import { formatSignoffLine, formatSignoffReport } from './report'
 import { runSignoff, type RunSignoffOptions } from './run'
-import { runShellAlignmentCli } from './shell-alignment-cli'
-import { runSurfaceLadderCli } from './surface-ladder-cli'
-import { runWorkspaceSurfaceCli } from './workspace-surface-cli'
 import type { SignoffEvent, SignoffSource, SignoffPhase } from './types'
 
 interface ParsedArgs extends RunSignoffOptions {

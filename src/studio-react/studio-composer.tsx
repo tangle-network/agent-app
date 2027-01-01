@@ -13,6 +13,7 @@
  * an invented one and not a disabled one.
  */
 
+import { isRecord } from '../records'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ChatComposer, ComposerModelPicker } from '@tangle-network/ui/chat'
 import {
@@ -216,10 +217,6 @@ export interface StudioComposerProps {
   className?: string
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 function isMediaCatalog(value: unknown): value is MediaModelCatalogResponse {
   if (!isRecord(value) || !isRecord(value.defaults) || !isRecord(value.models)) return false
   const { defaults, models } = value
@@ -235,7 +232,8 @@ function isMediaCatalog(value: unknown): value is MediaModelCatalogResponse {
     ))
   })
 }
-function useStudioComposerViewState({
+
+export function StudioComposer({
   workspaceId,
   onGenerated,
   variant = 'home',
@@ -465,7 +463,6 @@ function useStudioComposerViewState({
   // working choice the user could send. A model the catalog does not list
   // (an image-to-video sibling) reads as its id.
   const modelDisplayName = laneDown ? 'Unavailable' : modelOption?.name || modelId || 'Select a model'
-  const modelUnavailable = laneDown || modelOption?.status === 'unavailable'
   const canReloadModels = Boolean(workspaceId) && !loadingModels && Boolean(catalogError || (catalogReady && curatedModels.length === 0))
   const { settingParams, settings } = createStudioGenerationSettings({ type, params, values, options, setOption, modelId })
   if (audioSupported) {
@@ -488,25 +485,7 @@ function useStudioComposerViewState({
     setCatalogLoading(true)
     setCatalogRequest((current) => current + 1)
   }
-  return { variant, className, prompt, setPrompt, generate, modelStatus, laneWarningId, type,
-    loadingModels, canReloadModels, reloadModels, catalogError, setType, bandRef, showModelMenu,
-    laneDown, modelId, chooseModel, pickerModels, laneLabel, modelDisplayName, modelUnavailable,
-    triggerBrand, settings, referenceSupported, referenceImageUrl, attachReference, removeReference,
-    pickReferenceImage, canSubmit, sendTone, notice }
-}
 
-type StudioComposerViewState = ReturnType<typeof useStudioComposerViewState>
-
-export function StudioComposer(props: StudioComposerProps) {
-  const view = useStudioComposerViewState(props)
-  return <StudioComposerView {...view} />
-}
-
-function StudioComposerView({ variant, className, prompt, setPrompt, generate, modelStatus,
-  laneWarningId, type, loadingModels, canReloadModels, reloadModels, catalogError, setType, bandRef,
-  showModelMenu, laneDown, modelId, chooseModel, pickerModels, laneLabel, modelDisplayName,
-  modelUnavailable, triggerBrand, settings, referenceSupported, referenceImageUrl, attachReference,
-  removeReference, pickReferenceImage, canSubmit, sendTone, notice }: StudioComposerViewState) {
   return (
     <ChatComposer value={prompt} onValueChange={setPrompt} onSend={() => void generate()} canSend={canSubmit}
       actionLabel="Generate" actionTone={sendTone} error={notice || undefined}

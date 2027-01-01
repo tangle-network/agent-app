@@ -14,12 +14,13 @@
  * styles only with the shared design tokens.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { RunRowShell } from '@tangle-network/ui/run'
 import { Markdown } from '@tangle-network/ui/markdown'
 import { BrainGlyph } from './controls'
 import { Button } from '@tangle-network/ui/primitives'
 import { useChatScroll } from './chat-scroll'
+import { useSecondTick } from './use-second-tick'
 
 /** Props for {@link ReasoningRow}: the fields of a `ChatReasoningState`, plus presentation. */
 export interface ReasoningRowProps {
@@ -50,16 +51,6 @@ function reasoningPreview(text: string): string | undefined {
 function thoughtForLabel(durationMs: number): string {
   const seconds = Math.max(1, Math.round(durationMs / 1000))
   return `Thought for ${seconds} second${seconds === 1 ? '' : 's'}`
-}
-
-/** Re-render once a second while `active`, so a live timer advances between deltas. */
-function useSecondTick(active: boolean): void {
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    if (!active) return
-    const id = setInterval(() => setTick((n) => n + 1), 1000)
-    return () => clearInterval(id)
-  }, [active])
 }
 
 const defaultRenderText = (text: string) => <Markdown className="text-base leading-relaxed">{text}</Markdown>

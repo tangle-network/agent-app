@@ -10,6 +10,8 @@
  * session id) — no sandbox-SDK import, so any box-resolution strategy works.
  */
 
+import { asRecord } from '../records'
+import { sanitizeUpstreamMessage } from '../redact/upstream-message'
 import type { InteractionData, InteractionOutcome, InteractionRequestWire } from './contract'
 
 /** Describe error details including code, message, and upstream HTTP status for sidecar interactions */
@@ -40,15 +42,6 @@ export interface SidecarInteractionsConnection {
 }
 
 const DEFAULT_TIMEOUT_MS = 5_000
-
-/** Strips bearer tokens / key material before an upstream message is logged
- *  or surfaced. */
-function sanitizeUpstreamMessage(input: unknown): string {
-  const message = input instanceof Error ? input.message : String(input)
-  return message
-    .replace(/Bearer\s+[^\s]+/gi, 'Bearer [redacted]')
-    .replace(/\b(?:sk|pk|tc)[_-][A-Za-z0-9_-]{8,}\b/g, '[redacted-key]')
-}
 
 /** One transport for session controls and interaction answers. Keep the established
  * error codes per family; authentication, deadlines and decoding cannot drift. */
@@ -100,11 +93,6 @@ async function sidecarFetch(
   }
   if (!payload) return failure('MALFORMED_RESPONSE', 'The sidecar returned no JSON object.', response.status)
   return { succeeded: true, value: payload }
-}
-
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown> : undefined
 }
 
 /** Outstanding (unanswered) interactions for the session — the sidecar's

@@ -7,6 +7,7 @@
 
 import { Button, Card, StatusPill, type StatusTone } from '@tangle-network/ui/primitives'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { formatBytes } from './format-bytes'
 import type { ExportProgress } from './types'
 
 export interface WorkspaceExportPanelProps {
@@ -24,18 +25,6 @@ export interface WorkspaceExportPanelProps {
 }
 
 const DEFAULT_DESCRIPTION = 'Everything in one zip. Credentials are never included.'
-
-const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB']
-
-function formatBytes(bytes: number): string {
-  let value = bytes
-  let unit = 0
-  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
-    value /= 1024
-    unit += 1
-  }
-  return `${value < 10 && unit ? value.toFixed(1) : Math.round(value)} ${BYTE_UNITS[unit]}`
-}
 
 const TONE: Record<ExportProgress['status'], StatusTone> = { running: 'info', complete: 'success', failed: 'danger' }
 const LABEL: Record<ExportProgress['status'], string> = { running: 'Preparing', complete: 'Ready', failed: 'Failed' }

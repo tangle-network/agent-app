@@ -8,10 +8,10 @@ Source: `src/stream/index.ts`
 
 ### `asRecord`
 
-`function` — Resolve an unknown value to a JsonRecord if it is a non-array object or return undefined
+`function` — The value as a record, or undefined when it is anything else.
 
 ```ts
-(value: unknown) => JsonRecord | undefined
+(value: unknown) => Record<string, unknown> | undefined
 ```
 
 ### `asString`

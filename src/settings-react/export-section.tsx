@@ -16,6 +16,7 @@ import {
 } from '@tangle-network/ui/primitives'
 import { ChevronDown } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { formatBytes } from '../workspace-export/format-bytes'
 import { useWorkspaceExport } from '../workspace-export/react'
 import type { ExportProgress } from '../workspace-export/types'
 
@@ -36,18 +37,6 @@ export interface ExportSectionProps {
   continuesInBackground?: boolean
   /** More rows for this card, such as a JSON download or "Duplicate project…". */
   children?: ReactNode
-}
-
-const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB']
-
-function formatBytes(bytes: number): string {
-  let value = bytes
-  let unit = 0
-  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
-    value /= 1024
-    unit += 1
-  }
-  return `${value < 10 && unit ? value.toFixed(1) : Math.round(value)} ${BYTE_UNITS[unit]}`
 }
 
 function unitState(unit: ExportProgress['units'][number]): string {

@@ -1,3 +1,4 @@
+import { isRecord } from '../records'
 import { callFactCheck } from './call-facts'
 
 /** One thing said on the call, in order. */
@@ -127,8 +128,6 @@ Copy names, numbers, dates and amounts exactly as they were said. Keep "Tuesday"
 What the assistant proposed is settled only if the person agreed to it.
 Use plain, everyday words. Speak to the reader as "you" and name the person instead of "the caller". Never write "expressed", "discussed", "indicated" or "it was noted".
 ${language ? `Write in this language: ${language}. Keep names as they are.` : 'Write every text in the language the person spoke on the call.'}`
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The model's reply with everything the call does not support removed. Throws, in words the model can act on, when nothing usable is left. */
 function readReply(reply: string, call: EndedCall, language?: string): CallSummary {

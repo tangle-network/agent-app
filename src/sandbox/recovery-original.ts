@@ -1,3 +1,4 @@
+import { isRecord } from '../records'
 import type { Sandbox } from '@tangle-network/sandbox'
 import { parseJsonObjectBody } from '../web/core'
 import {
@@ -63,10 +64,6 @@ async function committedOriginal(
   return { boxKey: box.name, suspendedAt, incarnationId: typeof id === 'string' ? id : undefined }
 }
 
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 /** A missing local binding is not proof that a prior create did not make a
  * box. The SDK list() drops listingComplete, so preserve that public API
  * envelope through its ordinary authenticated transport. No filters or pages:
@@ -88,7 +85,7 @@ async function inspectReplacement(
   if (!Array.isArray(entries) || entries.length > MAX_RECOVERY_READ_RECORDS) return 'unverified'
   const ids = new Set<string>()
   for (const entry of entries) {
-    if (!record(entry) || typeof entry.id !== 'string' || !entry.id.trim()
+    if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id.trim()
       || typeof entry.name !== 'string' || !entry.name.trim() || ids.has(entry.id)) return 'unverified'
     ids.add(entry.id)
     // A positive physical match is a conflict even if a peer also reports
@@ -129,7 +126,7 @@ function finalSnapshot(
   let latest: (FinalSnapshot & { final: boolean }) | undefined
   const ids = new Set<string>()
   for (const entry of entries) {
-    if (!record(entry)) return undefined
+    if (!isRecord(entry)) return undefined
     const id = entry.snapshotId ?? entry.id
     const owner = entry.sandboxId ?? entry.projectRef
     const createdAt = typeof entry.createdAt === 'string' ? Date.parse(entry.createdAt) : NaN

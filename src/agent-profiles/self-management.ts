@@ -208,7 +208,6 @@ type DrizzleLike = any
 // JSON list of mounted skill ids. These adapters mean each product wires
 // the verb in 3 lines instead of hand-writing a drizzle query.
 
-import type { drizzle as drizzleD1 } from 'drizzle-orm/d1'
 import { eq } from 'drizzle-orm'
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core'
 

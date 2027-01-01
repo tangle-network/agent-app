@@ -171,7 +171,7 @@ interface AgentProfileChoicesProps
 `function`
 
 ```ts
-(props: AgentProfileEditorProps) => Element
+({ value, onChange, disabled, className, config, allowedResourceKinds, filePathPrefix, allowExecutableFiles, requireGit…
 ```
 
 ### `AgentProfileEditorConfig`
@@ -4147,7 +4147,7 @@ type SessionBulkAction
 `function`
 
 ```ts
-(props: SessionHistoryPanelProps) => Element
+({ history, hasAnySessions, query, onQueryChange, sort, onSortChange, hrefForSession, linkComponent: Link, respondingSe…
 ```
 
 ### `SessionHistoryPanelProps`

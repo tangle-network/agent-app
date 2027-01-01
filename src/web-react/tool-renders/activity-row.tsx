@@ -5,25 +5,16 @@
  *
  * The 22px slot stays centered on the timeline rail. Text and glyphs follow the transcript scale.
  */
-import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
 import { TRANSCRIPT_TEXT } from '@tangle-network/ui/chat'
 import { Markdown } from '@tangle-network/ui/markdown'
 import { BrainGlyph } from '../control-glyphs'
+import { useSecondTick } from '../use-second-tick'
 import { BanGlyph, ChevronGlyph } from './glyphs'
 import { DEFAULT_MASK_LABELS, type MaskLabels } from './mask'
 import { formatDuration, ObjectChip } from './parts'
 import { RawDetails } from './raw-details'
 import { groupStatus, type ResolvedCall, type ToolContext, type ToolRenderer, type ToolSummary } from './registry'
-
-/** Re-render once a second while `active`, so a live counter advances between events. */
-function useSecondTick(active: boolean): void {
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    if (!active) return
-    const id = setInterval(() => setTick((n) => n + 1), 1000)
-    return () => clearInterval(id)
-  }, [active])
-}
 
 const seen = new Map<string, { start?: number; end?: number }>()
 

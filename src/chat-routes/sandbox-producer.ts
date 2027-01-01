@@ -45,7 +45,6 @@ import {
   type JsonRecord,
   type StreamEvent,
 } from '../stream/index'
-import type { ModelFailoverAttempt } from '../model-resolution/failover'
 import type { ModelPolicy } from '../policy-filters/index'
 import { isTerminalPromptEvent } from '../sandbox/prompt-events'
 import { SandboxRunError } from '../sandbox/sandbox-run-error'

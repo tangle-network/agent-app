@@ -637,3 +637,17 @@ function createJsxReaders(
   }
   return { readJsxChildren, readJsxTag, openTag }
 }
+
+/** The offset just past the parenthesis that closes the one at `open`, or -1. */
+export function matchingParen(masked: string, open: number): number {
+  let depth = 0
+  for (let i = open; i < masked.length; i++) {
+    const ch = masked[i]
+    if (ch === '(') depth++
+    else if (ch === ')') {
+      depth--
+      if (depth === 0) return i + 1
+    }
+  }
+  return -1
+}

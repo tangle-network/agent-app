@@ -7,7 +7,6 @@
  * All dimensions are in SCREEN pixels (caller applies the zoom factor).
  */
 
-import type { PageBleed } from '../../design-canvas/model'
 
 interface BleedTrimOverlayProps {
   /** Page dimensions in screen pixels (already multiplied by zoom). */

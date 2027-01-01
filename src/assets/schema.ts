@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { AssetSpec, AssetFormat } from './types'
+import type { AssetSpec } from './types'
 
 // --- Brand ---
 

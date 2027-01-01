@@ -1,3 +1,4 @@
+import { asRecord } from '../records'
 import {
   type PromptInputPart,
   flattenHistory,
@@ -134,19 +135,15 @@ interface PromptStreamObservation {
 
 const OBSERVED_TYPE_LIMIT = 16
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
-}
-
 function failureText(data: Record<string, unknown> | undefined): string | undefined {
   const error = data?.error
-  const text = [record(error)?.message, error, data?.message, data?.code]
+  const text = [asRecord(error)?.message, error, data?.message, data?.code]
     .find((value): value is string => typeof value === 'string' && value.trim().length > 0)
   return text === undefined ? undefined : redactErrorMessage(text)
 }
 
 function observePromptEvent(observation: PromptStreamObservation, type: string, data: Record<string, unknown> | undefined): void {
-  const key = type === 'message.part.updated' ? `${type}(${String(record(data?.part)?.type ?? 'unknown')})` : type
+  const key = type === 'message.part.updated' ? `${type}(${String(asRecord(data?.part)?.type ?? 'unknown')})` : type
   if (observation.types.has(key) || observation.types.size < OBSERVED_TYPE_LIMIT) {
     observation.types.set(key, (observation.types.get(key) ?? 0) + 1)
   }
@@ -187,7 +184,7 @@ async function collectSandboxPrompt(
     observe?.(rawEvent)
     const event = rawEvent as { type?: string; data?: Record<string, unknown> }
     if (!event.type) continue
-    observePromptEvent(observation, event.type, record(event.data))
+    observePromptEvent(observation, event.type, asRecord(event.data))
 
     if (event.type === 'message.part.updated') {
       const part = event.data?.part as Record<string, unknown> | undefined

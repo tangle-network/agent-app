@@ -24,6 +24,8 @@
  * its next turn instead of waiting for the box to be recreated.
  */
 
+import { isRecord } from '../../records'
+
 export const VAULT_BOX_STATE_KEY = 'vaultBoxState'
 export const VAULT_BOX_STATE_SCHEMA = 'vault-box-state-v1'
 
@@ -99,10 +101,6 @@ export interface SandboxBootstrapConfirmation extends VaultBoxIdentity {
 
 export function emptyVaultBoxState(): StoredVaultBoxState {
   return { schema: VAULT_BOX_STATE_SCHEMA, generation: 0, inFlight: null, sync: null, bootstrap: null }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function parseIdentityRecord(value: unknown): VaultBoxIdentity | null {

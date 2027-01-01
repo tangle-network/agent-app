@@ -9,6 +9,7 @@
  * agent-app's shell path (`createComputerStep` with `shell`) folds its own stream. A product's own prompt path (`run`)
  * creates one, passes it each raw event it consumes, and hands `read` to the step's `produced`.
  */
+import { asRecord } from '../records'
 import { textPartId } from './prompt-result'
 
 const TEXT_LIMIT = 2_000
@@ -24,10 +25,6 @@ export interface ComputerOutput {
 
 type Entry = { kind: 'text'; text: string } | { kind: 'tool'; part: Record<string, unknown> }
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
-}
-
 function show(value: unknown): string {
   if (value === undefined || value === null) return ''
   if (typeof value === 'string') return value.trim()
@@ -37,7 +34,7 @@ function show(value: unknown): string {
 const head = (text: string, limit: number) => text.length > limit ? `${text.slice(0, limit)}…` : text
 
 function toolText(part: Record<string, unknown>): string {
-  const state = record(part.state) ?? {}
+  const state = asRecord(part.state) ?? {}
   const status = typeof state.status === 'string' ? state.status : 'running'
   const result = head(show(status === 'error' ? state.error : state.output), TOOL_OUTPUT_LIMIT)
   return `[${show(part.tool) || 'tool'} ${status}] ${head(show(state.input), TOOL_INPUT_LIMIT)}${result ? `\n${result}` : ''}`
@@ -49,10 +46,10 @@ export function createComputerOutput(options: { isPromptEcho?(text: string): boo
   let anonymous = 0
   return {
     observe(raw) {
-      const event = record(raw)
+      const event = asRecord(raw)
       if (event?.type !== 'message.part.updated') return
-      const data = record(event.data)
-      const part = record(data?.part)
+      const data = asRecord(event.data)
+      const part = asRecord(data?.part)
       if (!part) return
       const delta = typeof data?.delta === 'string' ? data.delta : undefined
       if (part.type === 'text') {

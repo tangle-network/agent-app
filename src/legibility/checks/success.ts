@@ -33,7 +33,7 @@
  * to `httpCalls`.
  */
 
-import { enclosingFunctionBlock } from '../source'
+import { enclosingFunctionBlock, matchingParen } from '../source'
 import type { ScannedFile } from '../scan'
 import { evidenceOf } from '../scan'
 import type { RawFinding, SuccessOptions } from '../types'
@@ -77,19 +77,6 @@ function callSites(masked: string): CallSite[] {
     sites.push({ name, start, parenStart, parenEnd: matchingParen(masked, parenStart) })
   }
   return sites
-}
-
-function matchingParen(masked: string, open: number): number {
-  let depth = 0
-  for (let i = open; i < masked.length; i++) {
-    const ch = masked[i]
-    if (ch === '(') depth++
-    else if (ch === ')') {
-      depth--
-      if (depth === 0) return i + 1
-    }
-  }
-  return -1
 }
 
 /** Run the unchecked-success check over one lexed file. */

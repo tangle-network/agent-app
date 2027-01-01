@@ -20,6 +20,8 @@
  * rows any reader of the table can see.
  */
 
+import { sha256Hex } from '../crypto/digest'
+
 export type WarmReceiptReport = Record<string, string | number | boolean | null>
 
 export interface WarmReceipt {
@@ -50,9 +52,7 @@ export async function warmKey(parts: Record<string, string | number | boolean | 
   // A missing value would give every member the same key and serve one member's receipt to another.
   const missing = Object.keys(parts).filter((name) => parts[name] === undefined)
   if (missing.length) throw new Error(`warmKey: ${missing.join(', ')} undefined`)
-  const canonical = JSON.stringify(Object.keys(parts).sort().map((name) => [name, parts[name]]))
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical))
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return sha256Hex(JSON.stringify(Object.keys(parts).sort().map((name) => [name, parts[name]])))
 }
 
 /** Receipts in one isolate's memory: for tests and single-process hosts. */

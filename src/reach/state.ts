@@ -8,7 +8,7 @@ export const LEASE = 10 * MINUTE
 /** How long after a message to ask the provider about it, again and again. */
 const CHECKS = [MINUTE, 10 * MINUTE, 60 * MINUTE, 360 * MINUTE, DAY, 2 * DAY]
 
-export type Step = Pick<ReachEvent, 'type'> & Partial<ReachEvent>
+type Step = Pick<ReachEvent, 'type'> & Partial<ReachEvent>
 export interface Change { next: Partial<ReachRequest>; steps?: Step[]; received?: ReachReceived[]; tell?: ReachWhy[]; /** Run `onAnswer` once this is saved. */ start?: boolean }
 
 const VERSION = ['from', 'title', 'person', 'channel', 'asks', 'words', 'template', 'remind', 'notBefore', 'expiresAt', 'contentHash', 'approval', 'filer', 'state', 'reason', 'retryAt', 'declined', 'complete'] as const satisfies (keyof ReachVersion)[]
