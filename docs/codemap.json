@@ -14636,6 +14636,28 @@
       ]
     },
     {
+      "id": "./peer-floors/upgrade-cli",
+      "source": "src/peer-floors/upgrade-cli.ts",
+      "dependsOn": [
+        "signoff"
+      ],
+      "error": null,
+      "exports": [
+        {
+          "name": "upgradeApp",
+          "kind": "function",
+          "signature": "({ appDir, to, write, registry: url }: UpgradeOptions) => Promise<string>",
+          "doc": "Work out the move, write the pins when asked, and return the report."
+        },
+        {
+          "name": "UpgradeOptions",
+          "kind": "interface",
+          "signature": "interface UpgradeOptions",
+          "doc": null
+        }
+      ]
+    },
+    {
       "id": "./plans",
       "source": "src/plans/index.ts",
       "dependsOn": [],
@@ -18078,7 +18100,10 @@
     {
       "id": "./redact",
       "source": "src/redact/index.ts",
-      "dependsOn": [],
+      "dependsOn": [
+        "web-react",
+        "workspace-export"
+      ],
       "error": null,
       "exports": [
         {
@@ -30951,6 +30976,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35012,6 +35038,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35349,6 +35376,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35396,6 +35424,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35461,6 +35490,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35532,6 +35562,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35609,6 +35640,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -35668,6 +35700,7 @@
         "plans",
         "platform",
         "profile-editor",
+        "redact",
         "runtime",
         "session-shell",
         "theme",
@@ -36735,7 +36768,8 @@
       "id": "./workspace-export",
       "source": "src/workspace-export/index.ts",
       "dependsOn": [
-        "object-store"
+        "object-store",
+        "redact"
       ],
       "error": null,
       "exports": [
@@ -36965,7 +36999,7 @@
           "name": "REDACTED",
           "kind": "const",
           "signature": "\"[redacted]\"",
-          "doc": "Keeps credentials out of workspace exports."
+          "doc": null
         },
         {
           "name": "sandboxArchive",
@@ -37009,7 +37043,8 @@
       "id": "./workspace-export/react",
       "source": "src/workspace-export/react.tsx",
       "dependsOn": [
-        "object-store"
+        "object-store",
+        "redact"
       ],
       "error": null,
       "exports": [
