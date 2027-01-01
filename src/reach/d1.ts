@@ -54,6 +54,8 @@ export interface ReachPending {
   why: ReachWhy
   received?: string[]
   stop?: ReachAddress
+  /** The channels whose line already took the stop. */
+  told?: ReachChannel[]
   tries: number
 }
 /** What a write rests on, beside the request being as it was read. When any of it is no longer true, nothing is saved. */

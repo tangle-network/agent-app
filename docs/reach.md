@@ -209,7 +209,7 @@ A request is `draft`, then `approved` while it waits for its time, `sending`, `s
 | `no_access` | The member who approved it can no longer file | Someone who can calls `takeOver` |
 | `stuck` | `onAnswer` threw six times and is not tried again | Fix the cause, then `takeOver` |
 | `send_again` | A copied link had no answer. `url` is a fresh one | Send it |
-| `stopped` | An address wants no more messages. It is in `stop` | Tell any other system that writes to it |
+| `stopped` | An address wants no more messages on `stop.channels`. On a channel that is not listed they have agreed again | Tell any other system that writes to it on those channels |
 
 `held({ workspaceId, by }, { limit, before })` lists what waits and what this member may open, newest first, each `item` with the `requests` it belongs to or could answer. Pass the last item as `before` for the next page. `ref` is the item.
 
