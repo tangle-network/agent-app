@@ -93,6 +93,7 @@ function useChatComposerViewState({
   disabled = false,
   sendDisabled = false,
   twoRows = false,
+  oneRowWhileEmpty = false,
   placeholder = 'Message the agent…',
   value,
   onValueChange,
@@ -402,7 +403,7 @@ function useChatComposerViewState({
     text, setText, send, placeholder, autoFocus, inputMinHeight, maxHeight, registerRichFocus,
     handleSlashKeyDown, setMentionSuggestionOpen, slashOpen, slashListId, slashFiltered,
     slashActiveIndex, ingestPastedFiles, filePicker, trailing, dictation, isStreaming, runningStatus,
-    twoRows, sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
+    twoRows, oneRowWhileEmpty: oneRowWhileEmpty && !dictationBusy, sendVariant, onCancel, canSend, sendLabel, sendTone, textareaRef, slashPanelRef, skillQuery,
     hasSkills, setSlashActive, pickSlash, steering, stopAndSend, canStopAndSend,
     showStopAndSend: steering && Boolean(onStopAndSend) }
 }
@@ -424,6 +425,9 @@ function ChatComposerView(view: ChatComposerViewState) {
     isStreaming, runningStatus, onCancel, canSend, slashOpen, slashListId, slashActiveIndex,
     slashFiltered, textareaRef, slashPanelRef, skillQuery, hasSkills, setSlashActive, pickSlash,
   } = view
+  const layout: Pick<ChatComposerProps, 'twoRows' | 'oneRowWhileEmpty'> = {
+    twoRows: view.twoRows, oneRowWhileEmpty: view.oneRowWhileEmpty,
+  }
   const frameProps = { ref: cardRef, className: floating ? 'shadow-raised' : undefined, 'data-testid': 'composer-card' }
   return (
     <div
@@ -536,7 +540,7 @@ function ChatComposerView(view: ChatComposerViewState) {
         </div>
       )}
 
-      <ComposerFrame twoRows={view.twoRows} value={text} onValueChange={setText} onSend={send} canSend={canSend}
+      <ComposerFrame {...layout} value={text} onValueChange={setText} onSend={send} canSend={canSend}
         rootProps={frameProps}
         placeholder={view.placeholder} inputProps={view.inputProps}
         editor={mention && <ComposerEditor {...view} />}
@@ -569,7 +573,9 @@ function ChatComposerView(view: ChatComposerViewState) {
           {controls}
         </div>}
         actionLabel={view.sendLabel} stopLabel="Stop response" actionTone={view.sendTone} showActionLabel={view.sendVariant === 'pill'}
-        actions={primary => <ComposerActions {...view} primary={primary} />}
+        // UI 12.0.71 passes only the primary button.
+        actions={(primary: ReactNode, box?: { resting: boolean }) =>
+          <ComposerActions {...view} primary={primary} resting={box?.resting ?? false} />}
       />
 
       {/* The slash menu ports through PopoverSurface like every canonical
@@ -715,9 +721,9 @@ function ComposerEditor({ mention, textareaInput, MentionEditor, text, setText, 
   )
 }
 
-function ComposerActions({ twoRows, trailing, dictation, disabled, isStreaming, primary,
+function ComposerActions({ twoRows, resting, trailing, dictation, disabled, isStreaming, primary,
   showStopAndSend, stopAndSend, canStopAndSend, steering, send, canSend, sendLabel
-}: ChatComposerViewState & { primary: ReactNode }) {
+}: ChatComposerViewState & { primary: ReactNode; resting: boolean }) {
   return (
     <div data-testid="composer-actions" className={`ml-auto flex min-w-0 max-w-full flex-wrap justify-end ${twoRows ? 'items-center gap-1' : 'items-end gap-2'}`}>
       {trailing && (
@@ -747,7 +753,8 @@ function ComposerActions({ twoRows, trailing, dictation, disabled, isStreaming, 
             </button>
           </div>
         ) : dictation.recording ? (
-          <div className="flex shrink-0 items-center gap-1.5">
+          // Open, as a menu is: the frame keeps the rows it has, so Stop stands where the microphone was pressed.
+          <div data-state="open" className="flex shrink-0 items-center gap-1.5">
             <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-destructive" />
             <span
               aria-hidden="true"
@@ -784,7 +791,8 @@ function ComposerActions({ twoRows, trailing, dictation, disabled, isStreaming, 
       ) : null}
 
       {primary}
-      {showStopAndSend ? (
+      {/* Both act on words, and a box at rest has none. */}
+      {showStopAndSend && !resting ? (
         <button
           type="button"
           onClick={stopAndSend}
@@ -796,7 +804,7 @@ function ComposerActions({ twoRows, trailing, dictation, disabled, isStreaming, 
           Stop and send
         </button>
       ) : null}
-      {isStreaming && steering && (
+      {isStreaming && steering && !resting && (
         <button type="button" onClick={send} aria-label={sendLabel} disabled={!canSend} className="tc-control">{sendLabel}</button>
       )}
     </div>

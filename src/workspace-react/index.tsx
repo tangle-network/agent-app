@@ -183,6 +183,9 @@ export interface AgentWorkspaceLayoutProps
   railLabels?: SidebarLayoutProps['railLabels']
   /** Show the page as a rounded sheet beside the sidebar on wide screens. */
   framed?: boolean
+  /** On a phone, show a positive count on the menu button and describe it in words for screen readers.
+   *  Requires a UI with `ChatSidebar.phoneWaiting`. UI 12.0.71 ignores this option. */
+  phoneWaiting?: { count: number; words: string }
   /**
    * Warm the open workspace: the shell posts to the product's prewarm route
    * (`createWorkspacePrewarmRoute`) when the page opens in a visible tab, and
@@ -400,7 +403,7 @@ function groupChats(rows: WorkspaceRow[], now: number) {
 }
 
 function WorkspaceSidebar(props: SidebarLayoutProps & WorkspaceAccountOptions &
-  Pick<AgentWorkspaceLayoutProps, 'singleLineSessionTitles' | 'framed'> & { header: ReactNode; mark?: ReactNode }) {
+  Pick<AgentWorkspaceLayoutProps, 'singleLineSessionTitles' | 'framed' | 'phoneWaiting'> & { header: ReactNode; mark?: ReactNode }) {
   const { railCollapsed, setRailCollapsed, panelOpen, setPanelOpen, togglePanel, hidden } = useSidebar()
   const [phoneOpen, setPhoneOpen] = useState(false)
   const [opened, setOpened] = useState<Record<string, boolean>>({})
@@ -465,13 +468,16 @@ function WorkspaceSidebar(props: SidebarLayoutProps & WorkspaceAccountOptions &
   const hasAccount = !props.isLoading && (props.user !== undefined || !!props.onLogout || !!props.onSettingsClick)
   const main = <main className={['agent-workspace-main', props.contentClassName].filter(Boolean).join(' ')}>{props.children}</main>
   if (hidden) return main
+  const phone: Pick<ChatSidebarProps, 'phoneActions'> & Pick<AgentWorkspaceLayoutProps, 'phoneWaiting'> = {
+    phoneActions: props.mobileBarActions, phoneWaiting: props.phoneWaiting,
+  }
   return <div className={props.className}>
     <ChatSidebar label="Workspace navigation" header={props.header} mark={props.mark} framed={props.framed} sections={sections}
       account={<>{props.railFooter}{hasAccount && <WorkspaceAccount account={props} />}</>}
       collapsed={!props.railLabels || railCollapsed} onCollapsedChange={setRailCollapsed} collapsible={props.railLabels}
       phoneOpen={phoneOpen} onPhoneOpenChange={setPhoneOpen} railClassName={['agent-workspace-sidebar', TOUCH_TARGETS, props.sidebarClassName].filter(Boolean).join(' ')}
       phoneQuery={phoneQuery}
-      phoneActions={props.mobileBarActions} drawerPanel={props.panel}
+      {...phone} drawerPanel={props.panel}
       navigation={compact => props.navItems.filter(item => item.loadSubItems).map(item =>
         <RailExpandable key={item.id} {...item} showLabel={!compact} activeSubIds={item.subActiveIds}
           LinkComponent={Link} isActive={item.id === props.activeId} onNavigate={() => setPhoneOpen(false)} />)}>

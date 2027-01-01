@@ -7,8 +7,9 @@
 import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
 import { createInterface } from 'node:readline'
-import type { BrowserContext, ElementHandle, Locator, Page } from 'playwright'
+import type { BrowserContext, ElementHandle, Frame, Locator, Page } from 'playwright'
 import { oneLine, type Journey } from './journey.js'
+import { blankFields, SECRET_FIELDS } from './scrub.js'
 
 export interface StrangerSees {
   you: string
@@ -140,11 +141,11 @@ export function modelStranger(o: { url: string; key?: string; model: string }): 
   }
 }
 
-/** All the words on a page, in fields and frames too, wherever it is scrolled to. What the stranger typed while only looking is left out. */
+/** All the words on a page, in fields and frames too, wherever it is scrolled to. What the stranger typed while only looking is left out, and so is a password. */
 export async function pageText(page: Page): Promise<string> {
-  const read = () => [document.body?.innerText ?? '', ...[...document.querySelectorAll<HTMLInputElement>('input:not([type=password]), textarea, select')].filter((el) => !el.hasAttribute('data-stranger')).map((el) =>
+  const read = (secrets: string) => [document.body?.innerText ?? '', ...[...document.querySelectorAll<HTMLInputElement>('input, textarea, select')].filter((el) => !el.matches(`[data-stranger], ${secrets}`)).map((el) =>
     el instanceof HTMLSelectElement ? el.selectedOptions[0]?.textContent ?? '' : el.value)].join('\n')
-  return (await Promise.all(page.frames().map((frame) => frame.evaluate(read).catch(() => '')))).join('\n')
+  return (await Promise.all(page.frames().map((frame) => frame.evaluate(read, SECRET_FIELDS).catch(() => '')))).join('\n')
 }
 
 const nameOf = (target: Locator | ElementHandle<Element>) => (target as Locator).evaluate((el) => {
@@ -184,10 +185,24 @@ const read = <T>(work: () => Promise<T>): Promise<T> => work().catch(async () =>
 /** How long a person waits for a file to be read, as long as the screen says that the app is working on it. */
 export const READING_MS = 180_000
 
-/** Keeps the screen as it is now. The browser's own account of one spells out a password field. */
+/** The browser's own account of a page spells out a password field. This empties each one, whatever is in it. */
+async function withoutSecrets(page: Page, seen: string): Promise<string> {
+  const filled = (frame: Frame) => frame.locator(SECRET_FIELDS).evaluateAll((fields) => fields.some((el) => (el as HTMLInputElement).value || el.textContent)).catch(() => true)
+  if (!(await Promise.all(page.frames().map(filled))).some(Boolean)) return seen
+  const refOf = (line: string) => /\[ref=(\w+)\]/.exec(line)?.[1]
+  const refs = seen.split('\n').filter((line) => /^\s*- '?(?:textbox|searchbox|spinbutton|combobox)\b/.test(line)).map(refOf).filter((ref) => ref !== undefined)
+  // Only a field that says it is no password keeps its words. One that is gone, or has no name to ask by, cannot.
+  const open = new Set(await Promise.all(refs.map((ref) => page.locator(`aria-ref=${ref}`).evaluate((el, secrets) => !el.matches(secrets), SECRET_FIELDS, { timeout: 5_000 }).then((yes) => yes ? ref : null, () => null))))
+  return blankFields(seen, (line) => {
+    const ref = refOf(line)
+    return ref !== undefined && open.has(ref)
+  })
+}
+
+/** Keeps the screen as it is now. */
 export async function look(visit: Visit): Promise<Screen> {
   if (visit.view.isClosed()) visit.view = visit.page
-  const seen = await read(() => visit.view.locator('body').ariaSnapshot({ mode: 'ai' }))
+  const seen = await read(async () => withoutSecrets(visit.view, await visit.view.locator('body').ariaSnapshot({ mode: 'ai' })))
   const screen = { text: await pageText(visit.view), seen: blank(visit, seen).slice(0, 40_000), address: visit.view.url(), picture: visit.journey.steps.at(-1)?.screen?.picture ?? null }
   visit.screens.push(screen)
   return screen

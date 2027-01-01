@@ -571,11 +571,13 @@ export function streamWithModelFailover(
         }
         return pass.outcome
       }
-      // Discard the empty pass entirely — including its `step-finish` token
-      // receipt, which must not be billed — and re-run the same model.
-      const iterator = pass.outcome.committed ? pass.outcome.iterator : null
-      if (pass.outcome.committed) pass.outcome.abort()
-      if (iterator) void closeIterator(iterator, options.log)
+      // Discard the blank answer and its usage. If the retry fails, releasing the lock still requires
+      // evidence that this run ended. EOF and a synthetic failed done leave that question open.
+      if (pass.outcome.committed) {
+        attemptState.ends.push(Promise.resolve(isTerminalPromptEvent(pass.outcome.buffered.at(-1))))
+        pass.outcome.abort()
+        if (pass.outcome.iterator) void closeIterator(pass.outcome.iterator, options.log)
+      }
       const info: EmptyTurnRetryInfo = { model, retry: retry + 1, remaining: emptyTurnRetries - retry - 1 }
       options.log?.('[chat-routes] turn completed with no assistant text; re-running the same model', {
         ...info,
@@ -699,7 +701,7 @@ function createProgressQueue(): {
   }
 }
 
-/** The attempts opened, and for each that failed in its stream, whether the box said its run ended. */
+/** Count every open and track end receipts for discarded blank runs and in-stream outages. */
 interface AttemptState { index: number; ends: Array<Promise<boolean>> }
 
 function createModelAttemptDrainer(

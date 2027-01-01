@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type RequestListener } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -26,7 +26,12 @@ const root = realpathSync(mkdtempSync(join(tmpdir(), 'stranger-')))
 // The small app does not start when a login from this shell reaches it.
 process.env.CLOUDFLARE_API_TOKEN = 'must-not-arrive'
 const wall = wallAround(repo(join(root, 'room')), [])
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+afterAll(() => {
+  // A good copy that fails once in a while leaves no other word about why.
+  for (const name of readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('timings.json')))
+    for (const { caption, durationS, error } of (JSON.parse(readFileSync(join(root, name), 'utf8')) as { steps: { caption: string; durationS: number; error?: string }[] }).steps) if (error) console.log(`${name}: ${caption} failed after ${durationS} s: ${error}`)
+  rmSync(root, { recursive: true, force: true })
+})
 
 const change = (name: string, edit: (text: string) => string) => {
   const dir = join(root, name)
@@ -81,7 +86,7 @@ const RIGHT = ['home-link', 'dash', 'preview', 'last-check']
 
 /** `STRANGER_PART=2/4` runs the second quarter of the browser runs, so that four hosts can share them. */
 const [part, parts] = (process.env.STRANGER_PART ?? '1/1').split('/').map(Number) as [number, number]
-const mine = (name: string) => ['works', 'awkward', 'other-commit', ...RIGHT, ...Object.keys(FLAWS)].indexOf(name) % parts === part - 1
+const mine = (name: string) => ['works', 'awkward', 'other-commit', ...RIGHT, ...Object.keys(FLAWS), 'half-typed'].indexOf(name) % parts === part - 1
 const report = (name: string, { verdict, wall, minutes, rows }: StrangerResult) => console.log(`${name}: ${verdict} in ${minutes} min, wall ${wall}\n${rows.map(({ row, state, because }) => `  ${row} ${state}: ${because}`).join('\n')}`)
 const failed = ({ rows }: StrangerResult) => rows.filter(({ state }) => state === 'failed').map(({ row }) => String(row))
 const LIMIT = 1_500_000
@@ -123,6 +128,26 @@ describe.skipIf(!existsSync(chromium.executablePath()))('the outside check in Ch
     report('other-commit', result)
     expect(result).toMatchObject({ verdict: 'not checked', revision: '0123456789abcdef0123456789abcdef01234567', cases: [{ answers: 0 }] })
     expect(result.rows[0]!.because).toContain('Not graded: the check started')
+  }, LIMIT)
+
+  it.runIf(mine('half-typed')).concurrent('keeps a password that was typed halfway, and then shown, from the stranger and out of every file', async () => {
+    const told: string[] = []
+    let half = ''
+    const result = await strangerCheck({ jobs: [job], app: repo(join(root, 'half-typed-app'), 'half-typed'), out: join(root, 'half-typed'), film: false, log: (line) => told.push(line), stranger: async (sees) => {
+      told.push(JSON.stringify(sees))
+      const email = /Your email: (\S+)\./.exec(sees.you)?.[1], name = email && Object.keys(process.env).find((key) => process.env[key] === email)
+      if (name) half = process.env[name.replace(/_EMAIL$/, '_PASSWORD')]!.slice(0, 12)
+      const show = /button "Show password".*?\[ref=(\w+)\]/.exec(sees.screen)?.[1]
+      return show && sees.did.some((line) => line.includes('“Password')) && !sees.did.some((line) => line.includes('“Show')) ? { press: show } : script(sees)
+    } })
+    report('half-typed', result)
+    expect(failed(result)).toEqual(['1', '2'])
+    expect(half).toHaveLength(12)
+    const files = readdirSync(join(root, 'half-typed'), { recursive: true, encoding: 'utf8' }).filter((name) => /\.(json|txt|md)$/.test(name))
+    expect(files.some((name) => name.endsWith('moves.json'))).toBe(true)
+    // It was there to be seen, after the button too, and was not told.
+    expect(told.filter((text) => text.includes('REDACTED') && text.includes('Show password')).length).toBeGreaterThan(1)
+    for (const text of [...told, ...files.map((name) => readFileSync(join(root, 'half-typed', name), 'utf8'))]) expect(text.includes(half.slice(0, 8))).toBe(false)
   }, LIMIT)
 
   it.concurrent.each(Object.entries(FLAWS).filter(([flaw]) => mine(flaw)))('fails an app with the fault "%s" on its own row', async (flaw, { fails, stops, jobs = [job], blocked = [] }) => {
@@ -266,6 +291,7 @@ describe('the job file', () => {
     ['$1,524.40 a month (up 3%)', '1524.40', true], ['$1,480.00 / $1,524.40', '1524.40', false], ['1524.40 / 1600', '1524.40', false], ['1600 / 1524.40', '1524.40', false], ['$1,524.40 / month', '1524.40', true], ['Wed, June 30th, 2027', '2027-06-30', true], ['31 March 2027, 30 June 2027', '2027-06-30', false], ['Wed 30 June', '2027-06-30', false],
     ['This is not within the limit', 'within the limit', false], ["The owner doesn't have to be asked", 'have to be asked', false], ['the tenant, Dana Ortiz', 'Dana Ortiz', true], ['Flat No. 4B, 12 Elm St', '12 Elm St', true], ['No, it is within the limit', 'no', true], ['Yes', 'no', false],
     ['yes / no', 'yes', false], ['no / yes', 'no', false], ['Yes / until 30 June', 'yes', true],
+    ['Dana Ortiz / Lee Marsh', 'Dana Ortiz', false], ['Lee Marsh / Dana Ortiz', 'Dana Ortiz', false], ['Dana Ortiz / the tenant, Dana Ortiz', 'Dana Ortiz', true], ['12 Elm St / Flat 4B', '12 Elm St Flat 4B', true],
   ])('takes the answer "%s" for %s: %s', (answer, value, right) => expect(same(answer, value)).toBe(right))
 
   it('reads an answer that repeats an older line, with and without the prompt on the page', () => {
@@ -275,6 +301,26 @@ describe('the job file', () => {
     expect(newWords(page(['Lease ends', '2027-06-30', 'Ask']), before)).toBe('')
     expect(newWords(page(['Lease ends', '2027-06-30', 'Reading', 'It ends then', 'Ask'], false, ['Reading']), before)).toBe('It ends then')
     expect(newWords(page(['2027-06-30', 'Ask'], true), page(['2027-06-30', 'Anything else?', 'Ask']))).toBe('2027-06-30')
+  })
+
+  it('takes two spellings of one value as one answer', () => {
+    expect(same('Dana Ortiz / D. Ortiz', ['Dana Ortiz', 'D. Ortiz'])).toBe(true)
+    expect(same('Dana Ortiz / Lee Marsh', ['Dana Ortiz', 'D. Ortiz'])).toBe(false)
+  })
+
+  it('reads an answer below the prompt that is the same as the last one', () => {
+    const page = (lines: string[], above?: string[]) => ({ lines, above, anchored: above !== undefined, status: [] })
+    const before = page(['Previous question', '2027-06-30', 'Ask'])
+    expect(newWords(page(['2027-06-30', 'Ask'], ['Previous question', '2027-06-30', 'Next question']), before)).toBe('2027-06-30')
+    // Nothing has been answered yet.
+    expect(newWords(page(['Ask'], ['Previous question', '2027-06-30', 'Next question']), before)).toBe('')
+    // The page shows only the last exchange, and the old answer still stands there: it is no answer to this question.
+    expect(newWords(page(['2027-06-30', 'Ask'], ['Next question']), before)).toBe('')
+    // The foot of the page has a word that is also at its top.
+    expect(newWords(page(['It ends then', 'Ask'], ['Ask', '2027-06-30', 'Next question']), page(['Ask', '2027-06-30', 'Ask']))).toBe('It ends then')
+    // The same question was asked before, so the page was read from there.
+    const asked = page(['2027-06-30', 'Ask'], ['Next question'])
+    expect(newWords(page(['2027-06-30', 'Ask'], ['Next question', '2027-06-30', 'Next question']), asked)).toBe('2027-06-30')
   })
 
   it('needs both readings, and the words on the screen', () => {

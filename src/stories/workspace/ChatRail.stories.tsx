@@ -25,7 +25,7 @@ function sampleChats(): SessionSummary[] {
   ]
 }
 
-export function ChatWorkspace({ empty = false, compact = false, framed = false, folders = false, singleLineSessionTitles = false } = {}) {
+export function ChatWorkspace({ empty = false, compact = false, framed = false, folders = false, singleLineSessionTitles = false, waiting = false } = {}) {
   const [open, onOpenChange] = useState(true)
   const [chats, setChats] = useState(sampleChats)
   const [collapsed, setCollapsed] = useState(compact)
@@ -47,6 +47,7 @@ export function ChatWorkspace({ empty = false, compact = false, framed = false, 
     product={{ name: 'Observatory', mark: <Orbit aria-hidden />, href: '#' }}
     railCollapsed={collapsed} onRailCollapsedChange={setCollapsed}
     framed={framed}
+    phoneWaiting={waiting ? { count: empty ? 0 : 1, words: 'One chat needs your attention' } : undefined}
     singleLineSessionTitles={singleLineSessionTitles}
     navItems={[{ variant: 'primary', id: 'new', label: 'New chat', href: '#new', icon: SquarePen },
       { id: 'projects', label: 'Projects', icon: Layers, href: '#projects', ...(folders && {
@@ -114,4 +115,6 @@ const openDrawer: Story['play'] = async ({ canvasElement }) => {
 
 export const DarkPhone: Story = { play: openDrawer, globals: { agentTheme: 'agent-dark', viewport: { value: 'phone' } } }
 export const LightPhone: Story = { play: openDrawer, globals: { agentTheme: 'agent-light', viewport: { value: 'phone' } } }
+export const PhoneWaiting: Story = { args: { waiting: true }, globals: { viewport: { value: 'phone' } } }
+export const PhoneCaughtUp: Story = { args: { waiting: true, empty: true }, globals: { viewport: { value: 'phone' } } }
 export const SingleLineSessionTitles: Story = { args: { singleLineSessionTitles: true }, play: openDrawer }

@@ -2,4 +2,4 @@
 "@tangle-network/agent-app": patch
 ---
 
-A failed answer is saved, and its conversation freed for the next message, as soon as it fails, and no longer at the durable owner's next poll 5 to 30 s later.
+When an answer fails, the request can now wake the Cloudflare Workflow to check the run, save the failure and free the conversation before the next scheduled poll. Polling continues if the event cannot be delivered or the run is still active.

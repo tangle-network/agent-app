@@ -13,13 +13,13 @@
  * Everything here fails toward redaction: a false positive costs the owner one
  * masked value; a false negative would publish a credential.
  */
-import { KEY_FORMATS } from '../redact/key-formats'
+import { KEY_FORMATS, KEY_FORMATS_IN_BYTES } from '../redact/key-formats'
 
 export const REDACTED = '[redacted]'
 const MASK_BYTE = 0x2a
 
 /** A database file can store one text column right after another, so here a key may also follow a letter. */
-const GLUED_KEY = String.raw`sk-[A-Za-z0-9_-]{20,}|[rs]k_(?:live|test|sb)_[A-Za-z0-9_]{12,}`
+const GLUED_KEY = String.raw`sk-(?:(?!-----BEGIN )[A-Za-z0-9_-]){20,}|[rs]k_(?:live|test|sb)_[A-Za-z0-9_]{12,}`
 
 /** Names whose value is a credential, after camelCase is folded to snake_case. */
 const SECRET_NAME =
@@ -63,13 +63,11 @@ export function createSecretScanner(options: { knownSecrets?: readonly string[] 
   const known = [...new Set(options.knownSecrets ?? [])]
     .filter((s) => typeof s === 'string' && s.length >= 8)
     .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp)
-  const source = [...known, KEY_FORMATS, GLUED_KEY].join('|')
-  const pattern = () => new RegExp(source, 'g')
+  const pattern = (formats: string) => new RegExp([...known.map(escapeRegExp), formats, GLUED_KEY].join('|'), 'g')
 
   function maskText(text: string): { text: string; count: number } {
     let count = 0
-    const out = text.replace(pattern(), () => {
+    const out = text.replace(pattern(KEY_FORMATS), () => {
       count += 1
       return REDACTED
     })
@@ -132,7 +130,7 @@ export function createSecretScanner(options: { knownSecrets?: readonly string[] 
 
     function scan(buffer: Uint8Array, final: boolean): number {
       const text = decodeBytes(buffer)
-      const regex = pattern()
+      const regex = pattern(KEY_FORMATS_IN_BYTES)
       let emitEnd = final ? buffer.length : Math.max(0, buffer.length - window)
       let masked = 0
       for (let match = regex.exec(text); match; match = regex.exec(text)) {
@@ -142,12 +140,20 @@ export function createSecretScanner(options: { knownSecrets?: readonly string[] 
           regex.lastIndex += 1
           continue
         }
-        if (!final && (end === buffer.length || start >= emitEnd)) {
+        // A private key whose end has not come yet, near enough to the end of the bytes to wait for it.
+        const open = match[0].startsWith('-----BEGIN ') && !match[0].includes('-----END ') && buffer.length - start <= maxCarry
+        if (!final && (end === buffer.length || start >= emitEnd || open)) {
           // Possibly truncated, or kept for the next chunk anyway; leave it for that one to see whole.
           emitEnd = Math.min(emitEnd, start)
           break
         }
-        buffer.fill(MASK_BYTE, start, end)
+        let stop = maskEnd(buffer, end)
+        // Where a known secret ends is certain, whatever bytes follow: the mask covers all of it.
+        if (stop < end) for (const secret of known) {
+          const at = match[0].lastIndexOf(secret)
+          if (at >= 0) stop = Math.max(stop, start + at + secret.length)
+        }
+        buffer.fill(MASK_BYTE, start, stop)
         masked += 1
       }
       if (masked) onMask(masked)
@@ -189,6 +195,16 @@ export function createSecretScanner(options: { knownSecrets?: readonly string[] 
   }
 
   return { maskText, redactValue, maskBytes }
+}
+
+/**
+ * Where the mask of a match that ends at `end` stops. In a database the bytes behind a row's last text belong to the next
+ * row: its length and its number come first, one byte each in a short row, and can look like two more letters of a key.
+ * Hidden, they would make the file unreadable. So with bytes that are not plain text close behind, the last two stay.
+ */
+function maskEnd(buffer: Uint8Array, end: number): number {
+  const binary = buffer.subarray(end, end + 8).some((byte) => (byte < 0x20 && byte !== 0x09 && byte !== 0x0a && byte !== 0x0d) || byte >= 0x7f)
+  return binary ? end - 2 : end
 }
 
 /**

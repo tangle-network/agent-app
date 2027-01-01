@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.0.270
+
+- Mask a known secret to its last character (#1929)
+- Read an answer that repeats the last one, and refuse one that names two (#1917)
+
+## 4.0.269
+
+- Move an app to the matching set of shared packages with one command (#1907)
+- Make link previews only for public website addresses (#1921)
+- Keep long text fast in Safari and exported files whole (#1928)
+
+## 4.0.268
+
+- Tell only what is still stopped when a stop notice is tried again (#1926)
+- A stop always wins over an agreement given before it (#1925)
+
+## 4.0.267
+
+- Make shared insight examples clear and responsive (#1914)
+
 ## 4.0.266
 
 - Mask a private key block whole again (#1918)

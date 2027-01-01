@@ -29,7 +29,7 @@ import { loadJourneysConfig, resolveJourneysConfig, threadRouteIn, type Journeys
 import { newWords, promptHead, readChatPage } from './page-reading.js'
 import { scoreTurn, turnLooksActive, TurnEvidence, type TranscriptSnapshot, type TurnOutcome } from './score.js'
 import { checkScreen, screenMemory, settled, watchMotion, watchPress, type ScreenFinding } from './screen.js'
-import { assertNoSecrets, scrubTrace } from './scrub.js'
+import { assertNoSecrets, blankError, blankFields, scrubTrace, SECRET_STYLE } from './scrub.js'
 import { clickUntilSubmitted, composerText, createSubmissionTracker, settleText } from './send.js'
 import { secretNeedles, storageStateFor } from './session.js'
 import { filmWalk, postProcessVideo, type Chapter } from './video.js'
@@ -189,6 +189,12 @@ export class Journey {
     (this.opts.say ?? (warn ? console.warn : console.log))(line)
   }
 
+  /** An error as it may be kept: the browser's own words repeat what was typed, passwords too. */
+  private safe<T>(error: T): T {
+    const { hard, soft } = secretNeedles(this.config)
+    return blankError(error, [...hard, ...soft])
+  }
+
   /**
    * A recorded, traced context: 1440x900, or with `device: 'phone'` a 390x844 touch phone. A config identity starts signed in
    * from the cached session (no login form is ever recorded); `'anon'` starts
@@ -219,6 +225,12 @@ export class Journey {
       // The shared theme setting (`theme/dom.ts`). A page with no storage follows the browser.
       await context.addInitScript((theme) => { try { localStorage.setItem('theme', theme) } catch { /* no storage here */ } }, walkTheme(walk.kind))
     }
+    // For the film. A constructed sheet, so a page's own content policy does not stop it.
+    await context.addInitScript((css) => {
+      const sheet = new CSSStyleSheet()
+      sheet.replaceSync(css)
+      document.adoptedStyleSheets.push(sheet)
+    }, SECRET_STYLE)
     context.setDefaultTimeout(20_000)
     context.setDefaultNavigationTimeout(60_000)
     if (this.opts.cursor) await context.addInitScript(CURSOR_SCRIPT)
@@ -245,7 +257,7 @@ export class Journey {
     this.recorded.push(r)
     if (walk) {
       const { origin } = new URL(this.config.baseUrl)
-      page.on('pageerror', (error) => r.heard.push({ rule: 'script-error', detail: `The page threw “${oneLine(error.message, 120)}”` }))
+      page.on('pageerror', (error) => r.heard.push({ rule: 'script-error', detail: `The page threw “${oneLine(this.safe(error).message, 120)}”` }))
       page.on('response', (response) => {
         const { origin: from, pathname } = new URL(response.url())
         if (response.status() < 400 || from !== origin) return
@@ -286,15 +298,15 @@ export class Journey {
     try {
       return await work()
     } catch (error) {
-      failure = error
+      failure = this.safe(error)
       entry.ok = false
-      entry.error = String((error as Error)?.message ?? error).slice(0, 400)
+      entry.error = String((failure as Error)?.message ?? failure).slice(0, 400)
       this.mark(`Step failed: ${caption}`, page)
-      if (!opts.detour) throw error
+      if (!opts.detour) throw failure
       return undefined
     } finally {
       entry.durationS = secs(Date.now() - start)
-      if (this.opts.walk) await this.look(entry, start, opts, page).catch((error) => this.say(`${caption}: the screen was not read: ${error}`, true))
+      if (this.opts.walk) await this.look(entry, start, opts, page).catch((error) => this.say(`${caption}: the screen was not read: ${this.safe(error)}`, true))
       else if (failure && opts.detour) this.say(`  goes on: ${opts.detour}`)
     }
   }
@@ -316,7 +328,7 @@ export class Journey {
     const picture = `${name}-${r.device}.png`
     if (shown === r.page) await this.shot(name, r.page, { phone: false })
     else {
-      await shown.screenshot({ path: join(this.outDir, picture) })
+      await shown.screenshot({ path: join(this.outDir, picture), style: SECRET_STYLE })
       this.screenshots.add(join(this.outDir, picture))
     }
     const { width, height } = shown.viewportSize() ?? DESKTOP
@@ -333,7 +345,7 @@ export class Journey {
     const heard = [...signs, ...r.heard.splice(0)]
     for (const { rule } of heard) read.counts[rule] = (read.counts[rule] ?? 0) + 1
     Object.assign(screen, read, { findings: [...read.findings, ...heard.filter((f, i) => heard.findIndex((g) => g.detail === f.detail) === i)] })
-    if (!entry.ok) writeFileSync(join(this.outDir, `${name}.txt`), await shown.locator('body').ariaSnapshot().catch(() => 'No page'))
+    if (!entry.ok) writeFileSync(join(this.outDir, `${name}.txt`), await shown.locator('body').ariaSnapshot().then(blankFields, () => 'No page'))
   }
 
   /** Reads every letter and button again, after the page was changed on purpose. */
@@ -399,8 +411,10 @@ export class Journey {
   /** Type at a readable pace into an input or textarea. */
   async type(target: Locator, text: string, opts: { delay?: number } = {}): Promise<void> {
     await this.click(target, { pauseAfter: 200 })
+    // Before the first letter: typing can stop halfway, and the app can show what is there.
+    if (secretNeedles(this.config).hard.some((secret) => text.includes(secret))) await target.evaluate((el) => el.setAttribute('data-journey-secret', ''))
     const delay = opts.delay ?? 28
-    await target.pressSequentially(text, { delay, timeout: 30_000 + text.length * (delay + 60) })
+    await target.pressSequentially(text, { delay, timeout: 30_000 + text.length * (delay + 60) }).catch((error) => { throw this.safe(error) })
     await sleep(400)
     this.lastPress = Date.now()
   }
@@ -438,7 +452,7 @@ export class Journey {
         if (i > 0) await box.press('Shift+Enter')
         // Sized by length: a loaded host types slower than the context's 20 s default allows.
         const line = lines[i]!
-        if (line) await box.pressSequentially(line, { delay: attempt === 0 ? delay : 0, timeout: 30_000 + line.length * (delay + 60) })
+        if (line) await box.pressSequentially(line, { delay: attempt === 0 ? delay : 0, timeout: 30_000 + line.length * (delay + 60) }).catch((error) => { throw this.safe(error) })
       }
       const text = (await composerText(box).catch(() => '')).replace(/\s+/g, ' ').trim()
       if (text.includes(want)) return
@@ -473,7 +487,7 @@ export class Journey {
     const own = join(this.outDir, `${slug}-${r.device}.png`)
     const cursor = (display: string) => r.page.evaluate((d) => { const c = document.getElementById('__journey_cursor'); if (c) c.style.display = d }, display).catch(() => {})
     await cursor('none')
-    await r.page.screenshot({ path: own, fullPage: opts.fullPage ?? false })
+    await r.page.screenshot({ path: own, fullPage: opts.fullPage ?? false, style: SECRET_STYLE })
     this.screenshots.add(own)
     await cursor('')
     // A recorded phone is its own phone screenshot.
@@ -492,7 +506,7 @@ export class Journey {
       await phone.goto(opts.phoneUrl ?? r.page.url(), { waitUntil: 'load' })
       await phone.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => {})
       await sleep(1_500)
-      await phone.screenshot({ path: phonePath, fullPage: opts.fullPage ?? false })
+      await phone.screenshot({ path: phonePath, fullPage: opts.fullPage ?? false, style: SECRET_STYLE })
       this.screenshots.add(phonePath)
     } finally {
       await phone.close()
@@ -539,7 +553,7 @@ export class Journey {
       })
       if (this.config.chat.threadPath || this.config.chat.threadQuery) await page.waitForURL((url) => threadRouteIn(url.href, this.config) !== null, { timeout: 45_000 })
     } catch (error) {
-      return this.notSent(page, prompt, sentAt, String((error as Error).message).slice(0, 300))
+      return this.notSent(page, prompt, sentAt, this.safe(error as Error).message.slice(0, 300))
     } finally {
       page.off('request', count)
     }
@@ -669,7 +683,7 @@ export class Journey {
           if (t.stopPressedS === null && stopDue && s.stopVisible) {
             t.stopPressedS = since()
             this.mark(`Presses Stop after ${t.stopPressedS} s`, page)
-            await this.click(this.composerButton(page, this.config.chat.stopName), { pauseAfter: 200 }).catch((e) => this.say(`Stop press failed: ${e}`, true))
+            await this.click(this.composerButton(page, this.config.chat.stopName), { pauseAfter: 200 }).catch((e) => this.say(`Stop press failed: ${this.safe(e)}`, true))
           }
           if (status.length > 0) sawActive = true
           const active = turnLooksActive({ stopVisible: s.stopVisible, statusLines: status.length, msSinceStatusChanged: Date.now() - statusChangedAt })
@@ -727,7 +741,7 @@ export class Journey {
     await r.phone?.close().catch(() => {})
     const endedAt = Date.now()
     const rawTrace = join(r.rawDir, 'trace.raw.zip')
-    if (!this.opts.walk) await r.context.tracing.stop({ path: rawTrace }).catch((e) => this.say(`tracing.stop failed for ${r.label}: ${e}`, true))
+    if (!this.opts.walk) await r.context.tracing.stop({ path: rawTrace }).catch((e) => this.say(`tracing.stop failed for ${r.label}: ${this.safe(e)}`, true))
     const video = r.page.video()
     await r.context.close()
     r.stopped = { rawTrace, webm: video ? await video.path().catch(() => null) : null, endedAt }
@@ -752,6 +766,7 @@ export class Journey {
       await this.browser.close()
     }
     const needles = secretNeedles(this.config)
+    const stopped = this.safe(opts.stopped)
     const { walk } = this.opts
     let film: string | null = null
     for (const r of this.recorded) {
@@ -776,12 +791,12 @@ export class Journey {
         this.say(`trace ${r.label}: ${result.entries} entries, ${result.dropped} sensitive bodies dropped, ${result.rewritten} rewritten`)
         files.push(clean)
       } catch (error) {
-        this.say(`trace ${r.label} not written: ${(error as Error).message}`, true)
+        this.say(`trace ${r.label} not written: ${this.safe(error as Error).message}`, true)
       }
     }
     writeFileSync(join(this.outDir, 'chapters.json'), JSON.stringify(this.chapters.map((c) => ({ ...c, at: new Date(c.at).toISOString(), until: c.until ? new Date(c.until).toISOString() : undefined, offsetS: secs(c.at - this.startedAt) })), null, 2))
     writeFileSync(join(this.outDir, 'timings.json'), JSON.stringify({ journey: this.id, app: this.config.app, base: this.config.baseUrl, startedAt: new Date(this.startedAt).toISOString(), wallS: secs(Date.now() - this.startedAt), steps: this.steps, turns: this.turns,
-      ...(walk ? { walk: { ...walk, ruler: SCREEN_RULER, film: film && relative(this.outDir, film), stopped: opts.stopped ? oneLine(String((opts.stopped as Error).message ?? opts.stopped), 400) : null } } : {}) }, null, 2))
+      ...(walk ? { walk: { ...walk, ruler: SCREEN_RULER, film: film && relative(this.outDir, film), stopped: stopped ? oneLine(String((stopped as Error).message ?? stopped), 400) : null } } : {}) }, null, 2))
     assertNoSecrets(this.outDir, needles)
     pruneJourneyArtifacts(this.outDir, new Set([
       ...files,

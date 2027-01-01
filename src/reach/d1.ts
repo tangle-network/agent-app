@@ -54,6 +54,8 @@ export interface ReachPending {
   why: ReachWhy
   received?: string[]
   stop?: ReachAddress
+  /** The channels whose line already took the stop. */
+  told?: ReachChannel[]
   tries: number
 }
 /** What a write rests on, beside the request being as it was read. When any of it is no longer true, nothing is saved. */
@@ -153,8 +155,17 @@ export function createD1ReachStore<Statement extends TaskD1Statement>(db: TaskD1
         workspaceId, channel, address, workspaceId, requestId, workspaceId, channel, address).all<{ seq: number; record: string; pause: number }>()
       return { rows: await Promise.all(results.slice(0, -1).map((row) => vault.read<ReachConsent>(row.record))), heard: results[0]!.seq, pause: results.at(-1)!.pause }
     },
-    async addConsent(rows: ReachConsent[], address: string, notice?: ReachPending): Promise<void> {
-      await run(...await Promise.all(rows.map(async (row) => bind('INSERT INTO reach_consent (workspace_id, channel, address, record) VALUES (?, ?, ?, ?)', row.workspaceId, row.channel, address, await vault.write(row)))), ...notice ? [await saveNotices([notice], rows[0]!.at)] : [])
+    /**
+     * Adds what an address said, in order, with its notice. `heard` is the last thing read on each channel it was decided on: when
+     * anything was said since, nothing is saved and this is false. Without it, it is saved whatever was said.
+     */
+    async addConsent(rows: ReachConsent[], address: string, { heard = [], notice }: { heard?: { channel: ReachChannel; seq: number }[]; notice?: ReachPending } = {}): Promise<boolean> {
+      const { workspaceId, at } = rows[0]!, unchanged = `NOT EXISTS (SELECT 1 FROM json_each(?) h WHERE COALESCE((SELECT MAX(seq) FROM reach_consent WHERE workspace_id = ? AND channel = h.value ->> 0 AND address = ?), 0) <> h.value ->> 1)`
+      const given: Value[] = [JSON.stringify(heard.map(({ channel, seq }) => [channel, seq])), workspaceId, address]
+      const add = bind(`INSERT INTO reach_consent (workspace_id, channel, address, record) SELECT ?, e.value ->> 0, ?, e.value ->> 1 FROM json_each(?) e WHERE ${unchanged} ORDER BY e.key`,
+        workspaceId, address, JSON.stringify(await Promise.all(rows.map(async (row) => [row.channel, await vault.write(row)]))), ...given)
+      // The notice goes first, because the rows themselves change what was last said.
+      return (await run(...notice ? [await saveNotices([notice], at, unchanged, ...given)] : [], add)).at(-1)! > 0
     },
     /** What came back for one request, oldest first. */
     receivedFor: (request: { workspaceId: string; id: string }, state?: ReachReceived['state']) =>

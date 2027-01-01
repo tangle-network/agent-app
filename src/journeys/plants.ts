@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import type { Page } from 'playwright'
 import type { JourneysConfig } from './config.js'
 import { startJourney, type Journey } from './journey.js'
+import { blankError } from './scrub.js'
 import type { ScreenBox, ScreenRule } from './screen.js'
 import type { WalkKind } from './walk.js'
 
@@ -87,7 +88,8 @@ export async function provePlants(plants: readonly Plant[], o: { config: Journey
   await Promise.all(Array.from({ length: o.atOnce ?? 2 }, async () => {
     for (let plant = left.shift(); plant; plant = left.shift()) {
       const { id, rule, says, kind = 'breach', on = '1440-dark' } = plant
-      results.push(await prove(plant, o.config, o.out).catch((error): PlantResult => {
+      results.push(await prove(plant, o.config, o.out).catch((thrown): PlantResult => {
+        const error = blankError(thrown)
         console.error(`plant ${id} was not run: ${error}`)
         return { id, rule, says, kind, on, at: new Date().toISOString(), before: 0, found: 0, detail: `Not run: ${String(error).slice(0, 200)}`, clean: '', planted: '', width: 0, height: 0 }
       }))

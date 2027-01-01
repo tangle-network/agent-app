@@ -209,7 +209,7 @@ A request is `draft`, then `approved` while it waits for its time, `sending`, `s
 | `no_access` | The member who approved it can no longer file | Someone who can calls `takeOver` |
 | `stuck` | `onAnswer` threw six times and is not tried again | Fix the cause, then `takeOver` |
 | `send_again` | A copied link had no answer. `url` is a fresh one | Send it |
-| `stopped` | An address wants no more messages. It is in `stop` | Tell any other system that writes to it |
+| `stopped` | An address wants no more messages on `stop.channels`. On a channel that is not listed they have agreed again | Tell any other system that writes to it on those channels |
 
 `held({ workspaceId, by }, { limit, before })` lists what waits and what this member may open, newest first, each `item` with the `requests` it belongs to or could answer. Pass the last item as `before` for the next page. `ref` is the item.
 
@@ -255,7 +255,7 @@ sms: createLineSender({ lines: hub.lines, lineId: env.LINE_ID, member: (number) 
 
 WhatsApp takes free words only within 24 hours of the person's last message, so a first message or a late reminder needs a template that WhatsApp has approved. Pass it as `template`, and as `remind.template`, and make `words` exactly what it says, because that is what a person approves. `{link}` in any of its values becomes the private link.
 
-Texts need a yes from the person and then a yes from the phone, because a typed number can be wrong. Record the first with `allow({ workspaceId, personId, channel, address, wording, source, at })`, where `at` is when they agreed, not when you save it. A yes from before their last stop, or within a minute after it, changes nothing, so a form or a sync can send it again.
+Texts need a yes from the person and then a yes from the phone, because a typed number can be wrong. Record the first with `allow({ workspaceId, personId, channel, address, wording, source, at })`, where `at` is when they agreed, not when you save it. A yes from before their last stop, or within a minute after it, changes nothing, so a form or a sync can send it again. A stop always wins over a yes given before it, in whatever order they are saved. A stop counts from when it reaches you, so one that arrives late also ends a yes given meanwhile, and they have to agree again. A YES from the phone confirms only a yes given before it was sent, or up to a minute after, by the `at` you pass to `receive` in milliseconds. One that comes later is held for a person: ask for a new one.
 
 When two people share a number, it belongs to whoever agreed last. The other one is blocked there with "has not agreed", and only a newer yes of theirs takes it over. A stop from either ends messages to both. A reply that could be about a request of each waits for a person. Reach the second one by email or a copied link. The second is the next "yes" from that phone passed to `receive`, which also answers an open question when it can, or `confirmed: true` when your line already collected it. Set `consent: { sms: 'agreed' }` only when your line enforces its own opt-in.
 

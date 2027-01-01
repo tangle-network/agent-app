@@ -127,8 +127,8 @@ export interface NativeCompletionRegistration {
   /** This request still forwards the turn's events. The route calls it when `handoffCompletion` forwards its options;
    *  a product that projects the turn itself calls it on each event and at least every 5 s. */
   renew(): Promise<void>
-  /** This request saw the turn end. It writes and frees an `answered` turn itself where it can. Any other end, a failed
-   *  answer above all, wakes the Workflow, which settles the turn at once and not at its next poll. */
+  /** This request saw the turn end. It writes and frees an `answered` turn itself where it can.
+   *  Otherwise it asks the Workflow to check the run before the next scheduled poll. */
   projectionEnded(answered?: boolean): Promise<void>
   /** The dispatch created no execution: nothing reached the box, or the Sandbox refused the run with a 4xx
    *  (`isSandboxRunDispatchRefusal`). Records the refusal on the admission, so the Workflow's next observation

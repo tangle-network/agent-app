@@ -7,6 +7,7 @@ export interface ReachReport {
   /** There were more steps than one report reads, so this covers the newest of them. Ask for a shorter time. */
   partial: boolean
   drafted: number
+  /** Requests a sender took, or delivered at once. */
   sent: number
   answered: number
   done: number
@@ -24,7 +25,9 @@ export function reachReport(newest: ReachEvent[], limit = REPORT_LIMIT): ReachRe
   const events = newest.slice(0, limit).reverse()
   const requests = new Map<string, ReachEvent[]>()
   for (const event of events) requests.set(event.requestId, requests.get(event.requestId) ?? []).get(event.requestId)!.push(event)
-  const all = [...requests.values()], reached = (type: ReachEvent['type']) => all.filter((steps) => steps.some((step) => step.type === type))
+  const all = [...requests.values()], has = (steps: ReachEvent[], type: ReachEvent['type']) => steps.some((step) => step.type === type), reached = (type: ReachEvent['type']) => all.filter((steps) => has(steps, type))
+  // A sender that delivers at once never says `sent`. A delivery alone is of a message that left before this report begins.
+  const sent = all.filter((steps) => has(steps, 'sent') || has(steps, 'sending') && has(steps, 'delivered'))
   const time = (type: ReachEvent['type']) => {
     const took = all.flatMap((every) => {
       const steps = every.filter((step) => !step.reminder), to = steps.find((step) => step.type === type), left = steps.filter((step) => (step.type === 'sending' || step.type === 'sent') && step.at <= (to?.at ?? 0))
@@ -45,7 +48,7 @@ export function reachReport(newest: ReachEvent[], limit = REPORT_LIMIT): ReachRe
   const priced = events.filter((event) => event.costMicros !== undefined)
   return {
     partial: newest.length > limit,
-    drafted: reached('drafted').length, sent: reached('sent').length, answered: reached('answered').length, done: reached('done').length,
+    drafted: reached('drafted').length, sent: sent.length, answered: reached('answered').length, done: reached('done').length,
     times: { deliver: time('delivered'), open: time('opened'), answer: time('answered'), finish: time('done') },
     failures: [...failures.values()].sort((a, b) => b.count - a.count),
     cost: { micros: priced.reduce((sum, event) => sum + event.costMicros!, 0), messages, unknown: Math.max(0, messages - priced.length) },

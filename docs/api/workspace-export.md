@@ -304,7 +304,7 @@ interface R2FilesBucket
 
 ### `REDACTED`
 
-`const` — Keeps credentials out of workspace exports.
+`const`
 
 ```ts
 "[redacted]"

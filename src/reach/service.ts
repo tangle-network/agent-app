@@ -265,8 +265,22 @@ export function createReach(options: ReachOptions) {
   async function tell(id: string): Promise<string | null> {
     const at = clock(), pending = await store.takeNotice(id, at, at + LEASE)
     if (!pending) return null
-    const { why, workspaceId, stop, tries } = pending
+    const { why, workspaceId, tries } = pending
+    const told = [...pending.told ?? []]
+    let stop: ReachNotice['stop']
     try {
+      if (pending.stop) {
+        // This can be tried again for a day, and they may have agreed again meanwhile. Only what is still stopped is told, and a line that took it is not asked twice.
+        const { channel, address } = pending.stop, key = addressKey(channel, address)!, channels: ReachChannel[] = [], failed: unknown[] = []
+        for (const one of channelsOf(key)) {
+          if (!consentOf((await store.consent(workspaceId, one, key)).rows).stopped) continue
+          channels.push(one)
+          if (!told.includes(one)) try { await senders[one]?.stop?.(address); told.push(one) } catch (error) { failed.push(error) }
+        }
+        if (failed.length) throw failed[0]
+        if (!channels.length) { await store.dropNotice(id); return null }
+        stop = { channel: channels.includes(channel) ? channel : channels[0]!, address, channels }
+      }
       const items = await Promise.all((pending.received ?? []).map((item) => store.item(workspaceId, item))), received = items.filter((item) => item?.state === 'held') as ReachReceived[]
       const about = why === 'held' ? received[0]?.requestId : pending.requestId
       let request = about ? await store.load(about) : null, url: string | undefined
@@ -277,7 +291,6 @@ export function createReach(options: ReachOptions) {
         request = await change(request!.id, (now) => ({ next: { links: [...now.links, link.hash] } }))
         url = options.linkUrl(link.token)
       }
-      if (stop) for (const channel of channelsOf(addressKey(stop.channel, stop.address)!)) await senders[channel]?.stop?.(stop.address)
       const several = await Promise.all((why === 'held' && !request ? received[0]?.could ?? [] : []).map(store.load))
       const to = several.includes(null) ? null : await whoFor(request ? [request] : several as ReachRequest[])
       // With nobody left who may open it, it still has to be told, without a word about whom.
@@ -287,7 +300,7 @@ export function createReach(options: ReachOptions) {
       return null
     } catch (error) {
       const wait = RETRIES[tries]
-      await store.putNotice({ ...pending, tries: tries + 1 }, wait ? clock() + wait : null)
+      await store.putNotice({ ...pending, ...told.length && { told }, tries: tries + 1 }, wait ? clock() + wait : null)
       return `notice ${why} ${wait ? 'failed' : 'given up'}: ${reasonOf(error)}`
     }
   }
@@ -374,6 +387,26 @@ export function createReach(options: ReachOptions) {
     }
   }
 
+  /** Decides and saves in one step: when an address said something else meanwhile, it is read and decided again. False when it never settled. */
+  async function decide(once: () => Promise<boolean>): Promise<boolean> {
+    for (let turn = 0; turn < 20; turn++) if (await once()) return true
+    return false
+  }
+
+  /** Their YES, from the phone itself. It confirms only the yes it was sent after, so one that comes late says nothing about a newer one. */
+  async function confirm({ workspaceId, channel, address, from, source, at }: { workspaceId: string; channel: ReachChannel; address: string; from: string; source: string; at: number }): Promise<boolean> {
+    let confirmed = false
+    const settled = await decide(async () => {
+      const { rows, heard } = await store.consent(workspaceId, channel, address), now = consentOf(rows)
+      // The same message can come twice at once. The second is the same YES, not words nobody has read.
+      const again = now.confirmedFrom.includes(source)
+      confirmed = again || now.agreedBy !== null && !now.confirmed && at >= now.last! - MINUTE
+      return again || !confirmed || store.addConsent([{ workspaceId, channel, address: from, personId: now.agreedBy!, kind: 'confirmed', source, at: clock() }], address, { heard: [{ channel, seq: heard }] })
+    })
+    if (!settled) throw new Error('This address is being written to by others. Nothing was kept. Call it again.')
+    return confirmed
+  }
+
   /**
    * The one place that ends messages to an address, for one company, on every channel that uses it. The stop is saved with
    * the notice that tells the app and the lines. Returns false, and stops nothing, when the address cannot be read.
@@ -382,10 +415,18 @@ export function createReach(options: ReachOptions) {
     const address = addressKey(channel, input.address), at = clock()
     if (!address) return false
     const channels = channelsOf(address), open = await usedAt(workspaceId, address, true), known = open[0] ?? (await usedAt(workspaceId, address, false))[0]
-    const news = !(await Promise.all(channels.map((one) => store.consent(workspaceId, one, address)))).every(({ rows }) => consentOf(rows).stopped)
     const given = known && [...known.messages, { channel: known.channel, address: addressOf(known) }].find((one) => addressKey(one.channel, one.address) === address)?.address || reachAddress(channel, input.address)!, id = crypto.randomUUID()
     // A stop said again is saved again, because a yes counts only when it is newer than the last one.
-    await store.addConsent(channels.map((one) => ({ workspaceId, channel: one, address: given, personId: known?.person.id ?? '', kind: 'stopped', source, at })), address, news ? { id, workspaceId, requestId: known?.id ?? null, why: 'stopped', stop: { channel, address: given }, tries: 0 } : undefined)
+    const rows = channels.map((one) => ({ workspaceId, channel: one, address: given, personId: known?.person.id ?? '', kind: 'stopped' as const, source, at }))
+    const notice: ReachPending = { id, workspaceId, requestId: known?.id ?? null, why: 'stopped', stop: { channel, address: given }, tries: 0 }
+    let news = false
+    const saved = await decide(async () => {
+      const said = await Promise.all(channels.map((one) => store.consent(workspaceId, one, address)))
+      news = !said.every((one) => consentOf(one.rows).stopped)
+      return store.addConsent(rows, address, { heard: said.map(({ heard }, index) => ({ channel: channels[index]!, seq: heard })), ...news && { notice } })
+    })
+    // A stop is never lost to others writing at once. Then it is told again rather than not at all.
+    if (!saved) { news = true; await store.addConsent(rows, address, { notice }) }
     if (news) await background(tell(id))
     // One that has moved to another address goes on there.
     for (const { id } of open) await change(id, (now) => !takesAnswers(now, at) || now.state === 'stopped' || addressKey(now.channel, addressOf(now)) !== address ? null
@@ -497,14 +538,20 @@ export function createReach(options: ReachOptions) {
       const { workspaceId, channel, personId, wording } = consent, address = addressKey(channel, consent.address), given = reachAddress(channel, consent.address)
       if (!address || !given || !wording.trim()) return refuse('invalid', address ? 'Keep the words the person agreed to.' : `“${consent.address}” is not a full ${channel} address.`)
       if (!(consent.at <= clock() + MINUTE)) return refuse('invalid', 'Say when the person agreed. It cannot be later than now.')
-      const { rows } = await store.consent(workspaceId, channel, address), last = rows.find((row) => row.kind !== 'confirmed'), now = consentOf(rows), same = now.agreedBy === personId && now.wording === wording
-      // The same yes again changes nothing, so it cannot push an older stop out of sight or ask the phone twice.
-      // A clock can run a minute ahead, so a yes from the minute after a stop may still be from before it.
-      const at = Math.min(consent.at, clock())
-      if (last && !same && (now.stopped ? consent.at <= last.at + MINUTE : at < last.at)) return refuse('closed', now.stopped ? 'They asked for no more messages after that. They would have to agree again.' : 'A newer yes is already kept for this address.')
-      if (!same) await store.addConsent([{ ...consent, at, address: given, kind: 'agreed' }], address)
-      if (confirmed && !(same && now.confirmed)) await store.addConsent([{ ...consent, at, address: given, kind: 'confirmed' }], address)
-      return ok(null)
+      let result: ReachResult<null> = ok(null)
+      const settled = await decide(async () => {
+        const { rows, heard } = await store.consent(workspaceId, channel, address), now = consentOf(rows), { last } = now, same = now.agreedBy === personId && now.wording === wording
+        // The same yes again changes nothing, so it cannot push an older stop out of sight or ask the phone twice.
+        // A clock can run a minute ahead, so a yes from the minute after a stop may still be from before it.
+        const at = Math.min(consent.at, clock())
+        // An older yes said again confirms nothing newer either.
+        const old = last !== null && (now.stopped ? at <= last + MINUTE : same ? confirmed && !now.confirmed && at < last - MINUTE : at < last)
+        if (old) { result = refuse('closed', now.stopped ? 'They asked for no more messages after that. They would have to agree again.' : 'A newer yes is already kept for this address.'); return true }
+        const row = { ...consent, at, address: given }, add = [...same ? [] : [{ ...row, kind: 'agreed' as const }], ...confirmed && !(same && now.confirmed) ? [{ ...row, kind: 'confirmed' as const }] : []]
+        return !add.length || store.addConsent(add, address, { heard: [{ channel, seq: heard }] })
+      })
+      if (!settled) throw new Error('This address is being written to by others. Nothing was kept. Call it again.')
+      return result
     },
     /** End messages to an address, for a stop that came in some other way. False when the address cannot be read. */
     stop,
@@ -544,9 +591,7 @@ export function createReach(options: ReachOptions) {
         return { ...await receive(looks ? { unsure: 'stopped' } : { as: 'stopped' }), outcome: 'stopped' }
       }
       if (!files.length && channel !== 'email') {
-        const { agreedBy, confirmed } = consentOf(saysYes(said) && rules.needed[channel] === 'confirmed' && address ? (await store.consent(workspaceId, channel, address)).rows : [])
-        const confirms = agreedBy !== null && !confirmed
-        if (confirms) await store.addConsent([{ workspaceId, channel, address: reachAddress(channel, message.from)!, personId: agreedBy, kind: 'confirmed', source, at: clock() }], address!)
+        const confirms = saysYes(said) && rules.needed[channel] === 'confirmed' && address !== null && await confirm({ workspaceId, channel, address, from: reachAddress(channel, message.from)!, source, at: message.at })
         if (confirms && answer === undefined) return receive({ as: 'confirmed' })
         if (saysStart(said) && (answer === undefined || ask!.kind === 'text')) return receive({ as: 'start' })
       }

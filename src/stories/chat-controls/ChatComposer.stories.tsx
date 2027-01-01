@@ -115,6 +115,28 @@ export const OneLinePhone: Story = {
   ),
 }
 
+/** Focus the input to expand it, or start dictation while the composer is at rest.
+ *  The transcript comes from a local fixture. Stop returns to the idle composer. */
+function PhoneComposer({ streaming = false }) {
+  const [running, setRunning] = useState(streaming)
+  return (
+    <div className="w-[358px] max-w-full">
+      <ChatComposer
+        twoRows oneRowWhileEmpty
+        controls={useModelPill()}
+        isStreaming={running} sendWhileStreaming
+        onSend={() => setRunning(true)}
+        onCancel={() => setRunning(false)}
+        onStopAndSend={() => setRunning(true)}
+        voice={{ provider: { transcribe: async () => ({ text: 'Compare the field notes.' }) } }}
+      />
+    </div>
+  )
+}
+
+export const PhoneWhileEmpty: Story = { render: () => <PhoneComposer /> }
+export const PhoneWhileRunning: Story = { render: () => <PhoneComposer streaming /> }
+
 /** Typed — Send enabled. */
 export const Typed: Story = {
   render: () => (

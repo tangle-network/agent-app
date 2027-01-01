@@ -5,7 +5,8 @@
  * authorization headers and HAR cookie lists, blanks token-like query values,
  * drops the bodies of auth, token, session and collaboration calls, and then
  * replaces every needle (passwords, cookie values, the identities' emails)
- * anywhere in any entry. `assertNoSecrets` re-reads every output file, inside
+ * anywhere in any entry. `blankError` takes typed text and the same needles out
+ * of an error before it is kept. `assertNoSecrets` re-reads every output file, inside
  * the zips too, and refuses the whole folder if a password or cookie value
  * survived anywhere.
  */
@@ -25,6 +26,13 @@ const REDACTED = 'REDACTED'
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 type JsonObject = { [key: string]: Json }
+
+/** Fields whose text never leaves the page, however much of it is there and whether the app shows it or not. The recorder sets the last one itself, before it types a secret. */
+export const SECRET_FIELDS = 'input[type="password" i], [autocomplete~="current-password" i], [autocomplete~="new-password" i], [autocomplete~="one-time-code" i], [data-journey-secret]'
+/** Dots in place of the letters, in every picture and film. */
+export const SECRET_STYLE = `:is(${SECRET_FIELDS}) { -webkit-text-security: disc !important }`
+const isSecretField = (attributes: JsonObject) => String(attributes.type ?? '').toLowerCase() === 'password'
+  || /(?:^|\s)(?:current-password|new-password|one-time-code)(?:\s|$)/i.test(String(attributes.autocomplete ?? '')) || 'data-journey-secret' in attributes
 
 const isObject = (v: Json | undefined): v is JsonObject => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -53,6 +61,9 @@ function forgetBody(holder: JsonObject, drop: Set<string>): void {
 /** Scrub any HAR-like request/response anywhere in one trace event. */
 function walk(node: Json | undefined, drop: Set<string>): void {
   if (Array.isArray(node)) {
+    // An element in a trace's copy of the page: its name, its attributes and what is in it. The copy holds what was typed so far.
+    const [name, attributes] = node
+    if (typeof name === 'string' && isObject(attributes) && isSecretField(attributes)) for (const key of ['value', '__playwright_value_']) if (attributes[key]) attributes[key] = REDACTED
     for (const v of node) walk(v, drop)
     return
   }
@@ -78,6 +89,7 @@ function walk(node: Json | undefined, drop: Set<string>): void {
     if (key.toLowerCase() === 'cookies' && Array.isArray(value)) node[key] = []
     else if (key === 'storageState') node[key] = null
     else if (SENSITIVE_HEADERS.has(key.toLowerCase()) && typeof value === 'string') node[key] = REDACTED
+    else if ((key === 'message' || key === 'stack') && typeof value === 'string') node[key] = blankText(value)
     else walk(value, drop)
   }
 }
@@ -117,6 +129,45 @@ export function replaceNeedles(data: Buffer, needles: readonly string[]): Buffer
     out = Buffer.concat(parts)
   }
   return out
+}
+
+/** Playwright's call log repeats what it typed. A quote in the text is not escaped, so the end of the line decides. */
+const TYPED = /(\b(?:type|fill)\(")[\s\S]*?(?:"\)(?=(?:\u001b\[\d+m)*[^\S\n]*(?:\n|$))|$)/g
+/** It also describes the field: its `value`, and the first words inside one that is written into. Both can be cut short, which hides them from a search for the whole secret. */
+const VALUE = /(\svalue=")[\s\S]*?(?:"(?=\s[\w:@.-]+[=\s/>]|\s*\/?>)|…(?=\/?>)|$)/g
+const ELEMENT = /<([a-z][\w-]*)((?:"[^"\n]*"|"[^"\n]*…(?=>)|[^">\n])*)>([^\n]*?)<\/\1>/g
+
+/** Text of an error without what was typed, and without any needle. */
+function blankText(text: string, needles: readonly string[] = []): string {
+  const plain = text.replace(TYPED, `$1${REDACTED}")`).replace(VALUE, `$1${REDACTED}"`)
+    .replace(ELEMENT, (all, tag: string, attributes: string) => tag === 'textarea' || /\s(?:contenteditable|role="(?:textbox|searchbox|combobox)")/.test(attributes) ? `<${tag}${attributes}>${REDACTED}</${tag}>` : all)
+  // The longest first, so that no needle leaves the rest of a longer one behind.
+  return replaceNeedles(Buffer.from(plain, 'utf8'), [...needles].sort((a, b) => b.length - a.length)).toString('utf8')
+}
+
+/** Takes what was typed, and every needle, out of an error's message, stack and cause. It changes the error itself, so whoever catches it next has the clean one. */
+export function blankError<T>(error: T, needles: readonly string[] = []): T {
+  if (typeof error === 'string') return blankText(error, needles) as T
+  if (typeof error !== 'object' || error === null) return error
+  const held = error as { message?: unknown; stack?: unknown; cause?: unknown }
+  for (const key of ['message', 'stack'] as const) {
+    const text = held[key]
+    if (typeof text === 'string') Object.defineProperty(error, key, { value: blankText(text, needles), configurable: true, enumerable: false, writable: true })
+  }
+  if (held.cause && held.cause !== error) held.cause = blankError(held.cause, needles)
+  return error
+}
+
+/** An aria snapshot without what is in its fields, but for the ones to `keep`. A field half filled holds half a password, which no needle finds. */
+export function blankFields(snapshot: string, keep: (line: string) => boolean = () => false): string {
+  let field = -1
+  return snapshot.split('\n').flatMap((line) => {
+    const depth = line.search(/\S/)
+    if (field >= 0 && depth > field) return /^\s*- (?:\/|option\b)/.test(line) ? [line] : []
+    const own = !keep(line) && /^(\s*- '?(?:textbox|searchbox|spinbutton|combobox)\b(?:[^"\n]|"(?:[^"\\]|\\.)*")*?):(.*)$/.exec(line)
+    field = own ? depth : -1
+    return [own && own[2]!.trim() ? `${own[1]}: ${REDACTED}` : line]
+  }).join('\n')
 }
 
 const isEvents = (name: string) => name.endsWith('.trace') || name.endsWith('.network')

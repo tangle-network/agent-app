@@ -121,6 +121,42 @@ describe('1. stop must stop', () => {
     expect(t.notices).toMatchObject([{ why: 'stopped', stop: { channel: 'sms', address: PHONE } }])
   })
 
+  it('told again after a fault, names only what is still stopped, and asks no line twice', async () => {
+    const told: string[] = [], down = new Set(['sms', 'app']), line = (name: string) => ({ send: async () => ({ state: 'sent' as const, providerId: 'x' }), stop: async () => { told.push(name); if (down.has(name)) throw new Error(`${name} is down`) } })
+    const t = app({ senders: { sms: line('sms'), whatsapp: line('whatsapp') } }), notify = t.options.notify
+    t.options.notify = async (notice) => { if (down.has('app')) throw new Error('chat is down'); return notify(notice) }
+    const agree = async () => expect(await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel: 'sms', address: PHONE, wording: 'Text me.', source: 'form', at: t.time.now, confirmed: true })).toMatchObject({ succeeded: true })
+    await agree()
+    await t.reach.stop({ workspaceId: 'ws_a', channel: 'sms', address: PHONE, source: 'desk' })
+    // One line that is down does not keep the stop from the next.
+    expect(told).toEqual(['sms', 'whatsapp'])
+    t.time.now += 5 * 60_000
+    await t.reach.tick()
+    expect(told).toEqual(['sms', 'whatsapp', 'sms'])
+    await agree()
+    down.clear()
+    t.time.now += HOUR
+    await t.reach.tick()
+    expect(told).toEqual(['sms', 'whatsapp', 'sms'])
+    expect(t.notices).toMatchObject([{ why: 'stopped', stop: { channel: 'whatsapp', address: PHONE, channels: ['whatsapp', 'imessage', 'call'] }, text: `${PHONE} asked for no more messages by WhatsApp, iMessage and phone.` }])
+  })
+
+  it('from an email address they have agreed to again is never told as a stop of their email', async () => {
+    for (const again of [['email'], ['email', 'imessage']] as const) {
+      let down = true
+      const t = app(), notify = t.options.notify, address = 'dana@example.com'
+      t.options.notify = async (notice) => { if (down) throw new Error('chat is down'); return notify(notice) }
+      await t.reach.stop({ workspaceId: 'ws_a', channel: 'email', address, source: 'desk' })
+      t.time.now += HOUR
+      for (const channel of again) expect(await t.reach.allow({ workspaceId: 'ws_a', personId: 'p_dana', channel, address, wording: 'Write to me.', source: 'form', at: t.time.now })).toMatchObject({ succeeded: true })
+      down = false
+      expect((await t.reach.tick()).errors).toEqual([])
+      t.time.now += DAY
+      await t.reach.tick()
+      expect(t.notices.map(({ stop, text }) => [stop!.channel, stop!.channels, text])).toEqual(again.length === 2 ? [] : [['imessage', ['imessage'], `${address} asked for no more messages by iMessage.`]])
+    }
+  })
+
   it('keeps what else they wrote for a person', async () => {
     const t = app(), request = await t.send({ asks: [status] })
     expect((await t.reach.receive(mail(request.id, 'Stop\n\nI already gave all of this to your office in March.'))).outcome).toBe('stopped')
@@ -670,6 +706,30 @@ describe('14. numbers and lists', () => {
     await t.reach.tick()
     await t.reach.settle(request, { state: 'delivered', providerId: 't_2' })
     expect((await t.reach.report({ workspaceId: 'ws_a' })).times.deliver).toBeNull()
+  })
+
+  it('a message its sender delivers at once counts as sent, and once', async () => {
+    const t = app()
+    await t.agree()
+    t.outcome.next = () => ({ state: 'delivered', providerId: 't_now' })
+    await t.send(question)
+    expect(await t.reach.report({ workspaceId: 'ws_a' })).toMatchObject({ drafted: 1, sent: 1, times: { deliver: { count: 1 } } })
+    t.outcome.next = () => ({ state: 'sent', providerId: 't_later' })
+    const later = await t.send({ ...question, record: { client: 'c_13' } })
+    await t.reach.settle(later, { state: 'delivered', providerId: 't_later' })
+    t.outcome.next = () => ({ state: 'failed', reason: 'unreachable' })
+    await t.send({ ...question, record: { client: 'c_14' } })
+    expect(await t.reach.report({ workspaceId: 'ws_a' })).toMatchObject({ drafted: 3, sent: 2 })
+  })
+
+  it('a message that left before the report begins is not sent again by its delivery', async () => {
+    const t = app()
+    await t.agree()
+    const request = await t.send(question)
+    t.time.now += HOUR
+    await t.reach.settle(request, { state: 'delivered', providerId: 't_1' })
+    expect(await t.reach.report({ workspaceId: 'ws_a', since: t.time.now })).toMatchObject({ drafted: 0, sent: 0 })
+    expect(await t.reach.report({ workspaceId: 'ws_a' })).toMatchObject({ drafted: 1, sent: 1 })
   })
 
   it('a list by state reads its own index', async () => {

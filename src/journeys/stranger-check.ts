@@ -19,7 +19,7 @@ import { readRevision } from '../conformance/revision.js'
 import { resolveJourneysConfig } from './config.js'
 import { startJourney, type Journey, type TurnRecord } from './journey.js'
 import type { ScreenRule } from './screen.js'
-import { assertNoSecrets } from './scrub.js'
+import { assertNoSecrets, blankError } from './scrub.js'
 import { secretNeedles } from './session.js'
 import { hostApp, type HostedApp } from './stranger-app.js'
 import { bare, insideCheckout, lacksYear, loadJob, plain, recordOf, same, shows, straight, TODAY, valuesOf, YES_NO, type Fact, type LoadedJob } from './stranger-job.js'
@@ -414,6 +414,7 @@ async function runJob(job: LoadedJob, { o, app, address, folder, out, say }: Run
       chat: { transcript: 'body', status: '[role="status"], [role="progressbar"]', wordsAfterPrompt: true, sendPaths: [/^\//] },
     }, {})
     const journey = await startJourney('stranger', { config, say, walk: { kind: '390-light', title: job.practice ? job.title : 'A hidden job', harness: 'stranger-check' } })
+    const safe = <T>(error: T): T => { const { hard, soft } = secretNeedles(config); return blankError(error, [...hard, ...soft]) }
     const moves: unknown[] = []
     const stranger: Stranger = async (sees) => {
       const move = await o.stranger(sees)
@@ -424,13 +425,13 @@ async function runJob(job: LoadedJob, { o, app, address, folder, out, say }: Run
     try {
       await drive({ job, journey, facts, stranger, messages: app ? async () => app.doors.sent() : o.messages, doors: app?.doors, restart: app?.restart, people, known: Boolean(o.accounts), mark, reply: word('W') })
     } catch (error) {
-      broke = error
-      say(`The check stopped: ${(error as Error).message}`)
+      broke = safe(error)
+      say(`The check stopped: ${(broke as Error).message}`)
     } finally {
       writeFileSync(join(journey.outDir, 'moves.json'), JSON.stringify(moves, null, 2))
       const end = (film: boolean) => journey.finish({ film, stopped: broke })
       // A host without ffmpeg still has the pictures and everything that was read.
-      await end(o.film ?? true).catch((error: Error) => { say(`No film: ${error.message}`); return end(false) })
+      await end(o.film ?? true).catch((error: Error) => { say(`No film: ${safe(error).message}`); return end(false) })
         .finally(() => rmSync(join(folder, 'state'), { recursive: true, force: true }))
     }
     // A check that broke has measured nothing it can stand behind.

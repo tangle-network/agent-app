@@ -1062,7 +1062,7 @@ describe('createChatTurnRoutes — the lock of a turn whose every model failed',
   const quota = { type: 'error', data: { message: OPENCODE_QUOTA_MESSAGE, code: 'provider_quota_exhausted' } }
   const gateway = { type: 'error', data: { message: 'opencode execution failed: the provider returned 502 (exit code 1)' } }
 
-  async function turn(models: string[], open: () => AsyncIterable<unknown>) {
+  async function turn(models: string[], open: () => AsyncIterable<unknown>, emptyTurnRetries = 0) {
     const { createChatTurnRoutes } = await import('../../src/chat-routes/index')
     const lock: string[] = [], pending: Promise<unknown>[] = []
     const routes = createChatTurnRoutes({
@@ -1075,7 +1075,9 @@ describe('createChatTurnRoutes — the lock of a turn whose every model failed',
         release: async () => { lock.push('released') },
         park: async () => { lock.push('parked'); return true },
       },
-      produce: () => createSandboxChatProducer({ model: models[0], fallbackModels: models.slice(1), errorNotice: true, openEvents: open, log: () => {} }),
+      produce: () => createSandboxChatProducer({
+        model: models[0], fallbackModels: models.slice(1), errorNotice: true, openEvents: open, emptyTurnRetries, log: () => {},
+      }),
       log: () => {},
     })
     const response = await routes.turn(
@@ -1101,6 +1103,17 @@ describe('createChatTurnRoutes — the lock of a turn whose every model failed',
     ['two models, both unavailable', ['dead-a', 'dead-b'], failure],
   ])('releases it once the box said the run ended: %s', async (_name, models, error) => {
     expect((await turn(models, () => feed([error, ended]))).lock).toEqual(['released'])
+  })
+
+  it.each([
+    { first: EMPTY_COMPLETED_SEQUENCE, end: 'a blank result', expected: 'released' },
+    { first: [], end: 'EOF', expected: 'parked' },
+    { first: [{ type: 'done', data: { status: 'failed' } }], end: 'a synthetic failed done', expected: 'parked' },
+  ])('leaves the lock $expected when an outage follows a retry after $end', async ({ first, expected }) => {
+    let opens = 0
+    const result = await turn(['dead-a'], () => feed(++opens === 1 ? first : DEAD_MODEL_SEQUENCE), 1)
+    expect(opens).toBe(2)
+    expect(result.lock).toEqual([expected])
   })
 
   it('parks it when the box never says so, and shows the failure at once', async () => {

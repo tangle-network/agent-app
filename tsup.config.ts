@@ -47,6 +47,7 @@ export default defineConfig({
     'sandbox/index': 'src/sandbox/index.ts',
     'peer-floors/check': 'src/peer-floors/check.ts',
     'peer-floors/cli': 'src/peer-floors/cli.ts',
+    'peer-floors/upgrade-cli': 'src/peer-floors/upgrade-cli.ts',
     'spend/index': 'src/spend/index.ts',
     'spend/cli': 'src/spend/cli.ts',
     'harness/index': 'src/harness/index.ts',

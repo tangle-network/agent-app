@@ -30,6 +30,8 @@ interface PageReadArgs {
 interface RawPageReading {
   /** Visible transcript lines (after the turn's prompt when `anchored`). */
   lines: string[]
+  /** The lines up to and with the turn's prompt; none when it was not found. */
+  above: string[]
   failureNodes: string[]
   retryButtons: number
   status: string[]
@@ -75,6 +77,7 @@ export function readChatPage(c: PageReadArgs): RawPageReading {
     if (at >= 0) text = text.slice(0, at) + text.slice(at + composerText.length)
   }
   let lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
+  let above: string[] = []
   if (anchor && c.promptHead) {
     // The same rule for lines: the last one holding the prompt that is not the assistant's.
     const replyLines = new Set(assistantNodes.flatMap((a) => a.innerText.split('\n').map(squash)))
@@ -83,6 +86,7 @@ export function readChatPage(c: PageReadArgs): RawPageReading {
       const line = squash(lines[i]!)
       if (line.includes(c.promptHead) && !replyLines.has(line)) last = i
     }
+    above = lines.slice(0, last + 1)
     lines = lines.slice(last + 1)
   }
 
@@ -94,18 +98,25 @@ export function readChatPage(c: PageReadArgs): RawPageReading {
   const assistant = c.assistant ? assistantNodes.map((e) => e.innerText).join('\n').trim().length : -1
   const stopVisible = composer !== null && Array.from(composer.querySelectorAll('button')).some((b) =>
     (b.getAttribute('aria-label') ?? b.textContent ?? '').trim() === c.stopName && b.getClientRects().length > 0)
-  return { lines, failureNodes, retryButtons, status, assistant, transcriptChars: full.trim().length, stopVisible, anchored: anchor !== null }
+  return { lines, above, failureNodes, retryButtons, status, assistant, transcriptChars: full.trim().length, stopVisible, anchored: anchor !== null }
 }
 
-type Words = Pick<TranscriptSnapshot, 'lines' | 'anchored'> & { readonly status: readonly string[] }
+type Words = Pick<TranscriptSnapshot, 'lines' | 'anchored'> & { readonly above?: readonly string[]; readonly status: readonly string[] }
 /** The lines below the prompt that were not there before it, without the ones that only say "Thinking…". */
 export function newWords(now: Words, before: Words): string {
-  let [end, was] = [now.lines.length, before.lines.length]
-  // Below the prompt, only what stood at the foot of the page is old. An answer may repeat an earlier one.
-  while (now.anchored && end > 0 && was > 0 && now.lines[end - 1] === before.lines[was - 1]) { end -= 1; was -= 1 }
-  // Without the prompt to go by, a line is old only as often as it stood there before.
+  const page = [...before.above ?? [], ...before.lines]
+  let [end, was] = [now.lines.length, page.length]
+  // A line is old only as often as it stood there before, and what still stands above the prompt is not below it.
   const old = new Map<string, number>()
-  if (!now.anchored) for (const line of before.lines) old.set(line, (old.get(line) ?? 0) + 1)
+  for (const line of page) old.set(line, (old.get(line) ?? 0) + 1)
+  for (const line of now.above ?? []) if (old.get(line)) old.set(line, old.get(line)! - 1)
+  // Below the prompt, only what stood at the foot of the page is old. An answer may repeat the last one, which then stands above.
+  while (now.anchored && end > 0 && was > 0 && now.lines[end - 1] === page[was - 1] && old.get(page[was - 1]!)) {
+    end -= 1
+    was -= 1
+    old.set(page[was]!, old.get(page[was]!)! - 1)
+  }
+  if (now.anchored) old.clear()
   return now.lines.slice(0, end).filter((line) => {
     const left = old.get(line) ?? 0
     if (left) old.set(line, left - 1)

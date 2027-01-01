@@ -152,10 +152,16 @@ function quietUntil({ from, to }: ReachQuiet, timezone: string, now: number): nu
   return at
 }
 
-/** What an address has said, newest row first. A number that now belongs to someone else keeps nothing the last holder said. */
-export function consentOf(rows: ReachConsent[]): { agreedBy: string | null; wording?: string; confirmed: boolean; stopped: boolean } {
-  const last = rows.findIndex((row) => row.kind !== 'confirmed'), row = rows[last]
-  return row?.kind === 'agreed' ? { agreedBy: row.personId, wording: row.wording, confirmed: last > 0, stopped: false } : { agreedBy: null, confirmed: false, stopped: Boolean(row) }
+/**
+ * What an address has said, newest row first. A number that now belongs to someone else keeps nothing the last holder said.
+ * The times decide, not only the order they were saved in: a yes from before a stop never counts again, and a confirmation counts
+ * only for a yes that was there. `last` is when the yes or the stop that counts was given.
+ */
+export function consentOf(rows: ReachConsent[]): { agreedBy: string | null; wording?: string; confirmed: boolean; confirmedFrom: string[]; stopped: boolean; last: number | null } {
+  const index = rows.findIndex((row) => row.kind !== 'confirmed'), row = rows[index], stopped = Math.max(...rows.map((one) => one.kind === 'stopped' ? one.at : -Infinity))
+  if (row?.kind !== 'agreed' || stopped >= row.at) return { agreedBy: null, confirmed: false, confirmedFrom: [], stopped: Boolean(row), last: row ? stopped : null }
+  const confirmedFrom = rows.slice(0, index).filter((one) => one.at >= row.at - MINUTE).map((one) => one.source)
+  return { agreedBy: row.personId, wording: row.wording, confirmed: confirmedFrom.length > 0, confirmedFrom, stopped: false, last: row.at }
 }
 
 type Standing = { ok: true } | { ok: false; code: ReachReason; reason: string } | { ok: 'later'; at: number; code: ReachReason; reason: string }
@@ -233,6 +239,7 @@ export function reachBrief(request: ReachRequest, received: ReachReceived[]): st
       : item.declined ? `- They have nothing for “${label(item.askId)}”.` : `- Words for “${label(item.askId)}”, ${item.state}: ${JSON.stringify(item.text ?? '')}`)].join('\n')
 }
 
+const CHANNEL_NAMES: Record<ReachChannel, string> = { email: 'email', sms: 'text', whatsapp: 'WhatsApp', imessage: 'iMessage', call: 'phone', link: 'link' }
 /** What a notice says to the team. */
 export function noticeText(why: ReachWhy, request: ReachRequest | null, { received = [], stop }: Pick<ReachNotice, 'received' | 'stop'>): string {
   const name = request?.person.name ?? 'Someone', about = request ? `“${request.title}”` : 'something', reason = request?.change?.reason ?? request?.reason ?? ''
@@ -245,6 +252,10 @@ export function noticeText(why: ReachWhy, request: ReachRequest | null, { receiv
     case 'no_access': return `${name} answered ${about}, and the person who approved it can no longer file it. Someone else has to take it over.`
     case 'stuck': return `${name} answered ${about}, and it could not be filed after several tries. ${reason}`.trim()
     case 'send_again': return request?.remind?.words ?? `${name} has not answered ${about}.`
-    case 'stopped': return `${request ? name : stop?.address ?? 'Someone'} asked for no more messages${request && stop ? ` at ${stop.address}` : ''}.`
+    case 'stopped': {
+      // Named only when they have agreed again to the others.
+      const by = stop && stop.channels.length < channelsOf(addressKey(stop.channel, stop.address) ?? '').length ? ` by ${stop.channels.map((one) => CHANNEL_NAMES[one]).join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ''
+      return `${request ? name : stop?.address ?? 'Someone'} asked for no more messages${request && stop ? ` at ${stop.address}` : ''}${by}.`
+    }
   }
 }

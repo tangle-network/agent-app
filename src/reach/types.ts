@@ -160,8 +160,8 @@ export interface ReachNotice {
   received?: ReachReceived[]
   /** For `held`, when nobody may open all it could be about: the ids of what waits and of those requests, for whoever settles it on the server. */
   waits?: { items: string[]; requests: string[] }
-  /** For `stopped`: tell anything else that writes to this address. */
-  stop?: ReachAddress
+  /** For `stopped`: tell anything else that writes to this address on these `channels`. On one that is not among them they have agreed again. */
+  stop?: ReachAddress & { channels: ReachChannel[] }
   /** For `send_again`: a fresh private link to paste. */
   url?: string
 }
