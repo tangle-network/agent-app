@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.278
+
+- Make the type check pass again and regenerate the operator docs (#1938)
+
 ## 4.0.277
 
 - Start the signoff without building the package first (#1937)
