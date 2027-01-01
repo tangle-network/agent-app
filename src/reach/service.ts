@@ -265,8 +265,22 @@ export function createReach(options: ReachOptions) {
   async function tell(id: string): Promise<string | null> {
     const at = clock(), pending = await store.takeNotice(id, at, at + LEASE)
     if (!pending) return null
-    const { why, workspaceId, stop, tries } = pending
+    const { why, workspaceId, tries } = pending
+    const told = [...pending.told ?? []]
+    let stop: ReachNotice['stop']
     try {
+      if (pending.stop) {
+        // This can be tried again for a day, and they may have agreed again meanwhile. Only what is still stopped is told, and a line that took it is not asked twice.
+        const { channel, address } = pending.stop, key = addressKey(channel, address)!, channels: ReachChannel[] = [], failed: unknown[] = []
+        for (const one of channelsOf(key)) {
+          if (!consentOf((await store.consent(workspaceId, one, key)).rows).stopped) continue
+          channels.push(one)
+          if (!told.includes(one)) try { await senders[one]?.stop?.(address); told.push(one) } catch (error) { failed.push(error) }
+        }
+        if (failed.length) throw failed[0]
+        if (!channels.length) { await store.dropNotice(id); return null }
+        stop = { channel: channels.includes(channel) ? channel : channels[0]!, address, channels }
+      }
       const items = await Promise.all((pending.received ?? []).map((item) => store.item(workspaceId, item))), received = items.filter((item) => item?.state === 'held') as ReachReceived[]
       const about = why === 'held' ? received[0]?.requestId : pending.requestId
       let request = about ? await store.load(about) : null, url: string | undefined
@@ -277,7 +291,6 @@ export function createReach(options: ReachOptions) {
         request = await change(request!.id, (now) => ({ next: { links: [...now.links, link.hash] } }))
         url = options.linkUrl(link.token)
       }
-      if (stop) for (const channel of channelsOf(addressKey(stop.channel, stop.address)!)) await senders[channel]?.stop?.(stop.address)
       const several = await Promise.all((why === 'held' && !request ? received[0]?.could ?? [] : []).map(store.load))
       const to = several.includes(null) ? null : await whoFor(request ? [request] : several as ReachRequest[])
       // With nobody left who may open it, it still has to be told, without a word about whom.
@@ -287,7 +300,7 @@ export function createReach(options: ReachOptions) {
       return null
     } catch (error) {
       const wait = RETRIES[tries]
-      await store.putNotice({ ...pending, tries: tries + 1 }, wait ? clock() + wait : null)
+      await store.putNotice({ ...pending, ...told.length && { told }, tries: tries + 1 }, wait ? clock() + wait : null)
       return `notice ${why} ${wait ? 'failed' : 'given up'}: ${reasonOf(error)}`
     }
   }

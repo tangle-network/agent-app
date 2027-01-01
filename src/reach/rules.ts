@@ -239,6 +239,7 @@ export function reachBrief(request: ReachRequest, received: ReachReceived[]): st
       : item.declined ? `- They have nothing for “${label(item.askId)}”.` : `- Words for “${label(item.askId)}”, ${item.state}: ${JSON.stringify(item.text ?? '')}`)].join('\n')
 }
 
+const CHANNEL_NAMES: Record<ReachChannel, string> = { email: 'email', sms: 'text', whatsapp: 'WhatsApp', imessage: 'iMessage', call: 'phone', link: 'link' }
 /** What a notice says to the team. */
 export function noticeText(why: ReachWhy, request: ReachRequest | null, { received = [], stop }: Pick<ReachNotice, 'received' | 'stop'>): string {
   const name = request?.person.name ?? 'Someone', about = request ? `“${request.title}”` : 'something', reason = request?.change?.reason ?? request?.reason ?? ''
@@ -251,6 +252,10 @@ export function noticeText(why: ReachWhy, request: ReachRequest | null, { receiv
     case 'no_access': return `${name} answered ${about}, and the person who approved it can no longer file it. Someone else has to take it over.`
     case 'stuck': return `${name} answered ${about}, and it could not be filed after several tries. ${reason}`.trim()
     case 'send_again': return request?.remind?.words ?? `${name} has not answered ${about}.`
-    case 'stopped': return `${request ? name : stop?.address ?? 'Someone'} asked for no more messages${request && stop ? ` at ${stop.address}` : ''}.`
+    case 'stopped': {
+      // Named only when they have agreed again to the others.
+      const by = stop && stop.channels.length < channelsOf(addressKey(stop.channel, stop.address) ?? '').length ? ` by ${stop.channels.map((one) => CHANNEL_NAMES[one]).join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ''
+      return `${request ? name : stop?.address ?? 'Someone'} asked for no more messages${request && stop ? ` at ${stop.address}` : ''}${by}.`
+    }
   }
 }
