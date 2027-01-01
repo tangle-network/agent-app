@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.270
+
+- Mask a known secret to its last character (#1929)
+- Read an answer that repeats the last one, and refuse one that names two (#1917)
+
 ## 4.0.269
 
 - Move an app to the matching set of shared packages with one command (#1907)
