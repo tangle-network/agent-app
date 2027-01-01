@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.271
+
+- Free failed conversations after confirmed run completion and add phone chat options (#1923)
+
 ## 4.0.270
 
 - Mask a known secret to its last character (#1929)
