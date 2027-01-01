@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { maskSecrets, maskedString } from '../web-react/tool-renders/mask'
 import { createSecretScanner } from '../workspace-export/secrets'
 import { redactErrorMessage } from './index'
+import { KEY_FORMATS, KEY_FORMATS_IN_BYTES } from './key-formats'
 
 const toolView = (text: string) => maskedString(maskSecrets(text))
 const exported = (text: string) => createSecretScanner().maskText(text).text
@@ -22,6 +23,18 @@ const formats: Array<[name: string, parts: string[]]> = [
   ['ghp_', ['ghp', '_', tail(36)]],
   ['gho_', ['gho', '_', tail(16)]],
   ['ghs_', ['ghs', '_', tail(36)]],
+  ['ghu_', ['ghu', '_', tail(36)]],
+  ['ghr_', ['ghr', '_', tail(36)]],
+  ['xoxp-', ['xoxp', '-', tail(24)]],
+  ['xoxo-', ['xoxo', '-', tail(24)]],
+  ['xoxr-', ['xoxr', '-', tail(24)]],
+  ['xoxs-', ['xoxs', '-', tail(24)]],
+  ['sk_test_', ['sk', '_test_', tail(24)]],
+  ['sk_sb_', ['sk', '_sb_', tail(24)]],
+  ['rk_live_', ['rk', '_live_', tail(24)]],
+  ['rk_sb_', ['rk', '_sb_', tail(24)]],
+  ['pk_test_', ['pk', '_test_', tail(24)]],
+  ['pk_sb_', ['pk', '_sb_', tail(24)]],
   ['github_pat_', ['github', '_pat_', tail(22), '_', tail(59)]],
   ['xoxb-', ['xoxb', '-', '1234567890', '-', tail(24)]],
   ['xoxa-', ['xoxa', '-', tail(24)]],
@@ -37,6 +50,10 @@ const formats: Array<[name: string, parts: string[]]> = [
   ['lak_', ['lak', '_', tail(32)]],
   ['JWT', ['ey', 'J', tail(20), '.ey', 'J', tail(30), '.', tail(43)]],
   ['private key', ['-----BEGIN ', 'PRIVATE KEY-----', '\n', tail(64), '\n', '-----END ', 'PRIVATE KEY-----']],
+  ['EC private key', ['-----BEGIN ', 'EC PRIVATE KEY-----', '\n', tail(64), '\n', '-----END ', 'EC PRIVATE KEY-----']],
+  ['OPENSSH private key', ['-----BEGIN ', 'OPENSSH PRIVATE KEY-----', '\n', tail(64), '\n', '-----END ', 'OPENSSH PRIVATE KEY-----']],
+  ['ENCRYPTED private key', ['-----BEGIN ', 'ENCRYPTED PRIVATE KEY-----', '\n', tail(64), '\n', '-----END ', 'ENCRYPTED PRIVATE KEY-----']],
+  ['DSA private key', ['-----BEGIN ', 'DSA PRIVATE KEY-----', '\n', tail(64), '\n', '-----END ', 'DSA PRIVATE KEY-----']],
   ['private key inside JSON', ['-----BEGIN ', 'RSA PRIVATE KEY-----', '\\n', tail(60), '\\u002B', tail(3), '\\n', '-----END ', 'RSA PRIVATE KEY-----']],
 ]
 /** A private key whose end is missing. */
@@ -82,7 +99,7 @@ it.each(formats.filter(([name]) => !alsoALine.includes(name)))('hides a %s value
 })
 
 /** Lines of a private key that begin as each format does. Without its "-", "_" or "." a prefix is a valid line. */
-const prefixes = [...new Set(formats.filter(([name]) => !name.startsWith('private')).map(([, parts]) => parts.join('').slice(0, 12)))]
+const prefixes = [...new Set(formats.filter(([name]) => !name.includes('private')).map(([, parts]) => parts.join('').slice(0, 12)))]
 const line = (start: string) => (start + tail(64)).slice(0, 64)
 const breaks: Array<[name: string, lineBreak: string]> = [['\\n', '\n'], ['\\r\\n', '\r\n'], ['an escaped \\n', '\\n'], ['an escaped \\r\\n', '\\r\\n']]
 
@@ -110,7 +127,7 @@ it.each(breaks)('hides a private key that is cut short whatever its lines begin 
 })
 
 it.each([
-  ...formats.filter(([name]) => name === 'sk-' || name === 'JWT'),
+  ...formats.filter(([name]) => ['sk-', 'sk_live_', 'rk_live_', 'rk_test_', 'JWT'].includes(name)),
   // The first part holds another token start near its end.
   ['JWT with a start inside', ['ey', 'J', tail(36), 'ey', 'J', 'AifQ.ey', 'J', tail(30), '.', tail(43)]] satisfies (typeof formats)[number],
   // About as long as a header that carries a certificate chain.
@@ -139,6 +156,84 @@ it('leaves the style names of a notebook alone in an export', () => {
 it('still hides a short sk- value in the tool view', () => {
   expect(toolView(`before ${['sk', '-', tail(16)].join('')} after`)).toBe('before [API key] after')
 })
+
+const headers = ['Proc-Type: 4,ENCRYPTED', 'DEK-Info: AES-256-CBC,0A0B0C0D', '']
+/** A private key as an app or a log prints it: whole or cut short, plain or encrypted. */
+const printed = (lineBreak: string) => [[], headers].flatMap((extra) => {
+  const start = [['-----BEGIN ', 'RSA PRIVATE KEY-----'].join(''), ...extra, tail(64), tail(64)]
+  return [[...start, ['-----END ', 'RSA PRIVATE KEY-----'].join('')], start].map((lines) => lines.join(lineBreak))
+})
+
+const fields = ['APP_SECRET=', 'Authorization: Bearer ', 'secret:', 'secret: ', 'password=', 'cookie: ', 'Set-Cookie: a=b; ', 'GH_TOKEN=', 'APP_SECRET="', 'APP_SECRET=abcdefghijk']
+const befores: Array<[name: string, before: string]> = [...fields.map((field): [string, string] => [field, field]), ['another key', ['sk', '-', tail(24)].join('')]]
+
+it.each(befores)('hides a private key right after %s', (_name, before) => {
+  for (const lineBreak of ['\n', '\r\n', '\\n']) {
+    for (const key of printed(lineBreak)) {
+      for (const hide of [toolView, redactErrorMessage, exported]) expect(hide(`${before}${key}\nnext line`)).not.toContain(tail(12))
+    }
+  }
+})
+
+it.each(breaks)('hides an encrypted private key that is cut short, broken by %s', (_name, lineBreak) => {
+  const key = printed(lineBreak).at(-1)!
+  expect(toolView(`before ${key}...`)).toBe('before [API key]...')
+  expect(redactErrorMessage(`before ${key}...`)).toBe('before [REDACTED:credential]...')
+  expect(exported(`before ${key}...`)).toBe('before [redacted]...')
+})
+
+const inFile = async (...parts: string[]) =>
+  new Response(new Blob(parts).stream().pipeThrough(createSecretScanner().maskBytes(() => {}))).text()
+
+it('hides a private key of many lines in a file that is read in two parts', async () => {
+  for (const extra of [[], headers]) {
+    const key = [['-----BEGIN ', 'RSA PRIVATE KEY-----'].join(''), ...extra, ...Array.from({ length: 200 }, () => tail(64)), ['-----END ', 'RSA PRIVATE KEY-----'].join('')].join('\n')
+    const filler = '.'.repeat(256 * 1024 - 11_000)
+    expect((await inFile(filler + key, ' after')).slice(filler.length)).toBe(`${'*'.repeat(key.length)} after`)
+  }
+})
+
+it('leaves the JSON values around a private key that is cut short as they are', async () => {
+  const record = { a: { b: ['-----BEGIN ', 'PRIVATE KEY-----', '\nAAAA'].join('') }, c: ['tail -----END ', 'PRIVATE KEY-----'].join(''), kept: [1, 2] }
+  const lines = [{ text: record.a.b }, { kept: 1 }, { text: record.c }].map((line) => JSON.stringify(line)).join('\n')
+  // A whole key inside one value, with quotes around it, is hidden to its end.
+  const quoted = { text: `say "hi" ${printed('\n')[0]} "bye"`, kept: true }
+  for (const hide of [toolView, exported, inFile]) {
+    const { a, ...rest } = JSON.parse(await hide(JSON.stringify(record))) as typeof record
+    expect(rest).toEqual({ c: record.c, kept: record.kept })
+    expect(a.b).not.toContain('AAAA')
+    expect((JSON.parse((JSON.parse(await hide(JSON.stringify({ log: JSON.stringify(record) }))) as { log: string }).log) as typeof record).kept).toEqual([1, 2])
+    expect((await hide(lines)).split('\n').map((line) => Object.keys(JSON.parse(line) as object))).toEqual([['text'], ['kept'], ['text']])
+    const value = JSON.parse(await hide(JSON.stringify(quoted))) as typeof quoted
+    expect(value.kept).toBe(true)
+    expect(value.text).toMatch(/^say "hi" .* "bye"$/)
+    expect(value.text).not.toContain(tail(12))
+  }
+})
+
+it('has no rule that looks back over a whole run of letters from every one of them', () => {
+  // Safari does that unless the rule first looks ahead for its own first letters. Node does not show it.
+  for (const formats of [KEY_FORMATS, KEY_FORMATS_IN_BYTES]) {
+    const lookBehinds = [...formats.matchAll(/(.{0,7})\(\?<[!=][^)]*[*+]/g)]
+    expect(lookBehinds.length).toBeGreaterThan(0)
+    for (const [, before] of lookBehinds) expect(before).toBe('(?=eyJ)')
+  }
+})
+
+it.each([['the tool view', toolView], ['an export', exported]] as const)('reads 1 MB without a space in time that grows with its length in %s', (_name, hide) => {
+  for (const run of ['abcdefghij', '0123456789abcdef', 'eyJ', '.']) {
+    const time = (length: number) => {
+      const text = run.repeat(length / run.length)
+      const start = process.cpuUsage()
+      hide(text)
+      const { user, system } = process.cpuUsage(start)
+      return user + system
+    }
+    time(100_000)
+    // Ten times the text: about 10 times as long, and about 100 times when it follows the square.
+    expect(time(1_000_000) / Math.max(time(100_000), 1_000)).toBeLessThan(40)
+  }
+}, 60_000)
 
 it.each([['the tool view', toolView], ['an export', exported]] as const)('reads a long run of token starts in time that grows with its length in %s', (_name, hide) => {
   // Processor time of this process, which a busy machine does not stretch; the best of three.
