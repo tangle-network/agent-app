@@ -20,8 +20,8 @@
  *   the product's own                   src/product.ts
  */
 
-export { DetachedTurnStreamDO as TurnStreamDO } from './turn-lock'
-import { chatHealth } from './turn-lock'
+import type { TurnStreamDOState } from '@tangle-network/agent-app/turn-stream'
+import { chatHealth, DetachedTurnStreamDO } from './turn-lock'
 
 import { chatAgentSurfaces } from './agent-surfaces'
 import { createArtifactIndex } from './files'
@@ -36,6 +36,22 @@ import {
   buildGatewayApp,
   type GatewayAppOptions,
 } from './gateway'
+
+/**
+ * The workspace lock, and the host of each turn an outside agent starts: the operator API sends the start to a new
+ * object of this class, which answers as soon as the turn is admitted and then finishes it. In the Worker, the turn
+ * would end about 30 seconds after the agent's request does.
+ */
+export class TurnStreamDO extends DetachedTurnStreamDO {
+  constructor(state: TurnStreamDOState, rawEnv: AppEnv) {
+    super(state, rawEnv, { turnRoutes: () => ({
+      turn: async (request, ctx) => {
+        const env = withLimitAlarms(rawEnv)
+        return buildGatewayApp(env, buildChatApp(env), ctx).fetch(request)
+      },
+    }) })
+  }
+}
 
 export interface WorkerAssembly {
   buildChatApp(env: AppEnv): ChatApp

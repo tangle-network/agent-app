@@ -1,5 +1,6 @@
 import { parseChatAttachmentInputs } from '../chat-routes/attachment-validation.js'
 import { createApiKeyRequestAuth, type RequestApiKey } from '../platform/api-key-auth.js'
+import { runOnTurnHost, type TurnHost } from '../turn-stream/adapters.js'
 import {
   OPERATOR_ACCESS,
   OPERATOR_API_BASE_PATH,
@@ -25,11 +26,21 @@ import {
   type StartTurnInput,
 } from './contract.js'
 
+/** What the platform gives one request: a Worker's `ctx`, or the context `TurnStreamDO` passes to its `turnRoutes`. */
+export interface OperatorRequestContext {
+  /** Keeps work alive after the response. Cloudflare ends it about 30 seconds later in a Worker, and only when it is done in a hosted turn. */
+  waitUntil?(work: Promise<unknown>): void
+  /** Set by `TurnStreamDO` on a request it runs for `turnHost`. Pass the context through unchanged. */
+  hosted?: boolean
+}
+
 /** The verified caller of one operator request. */
 export interface OperatorContext<Identity> {
   identity: Identity
   key: { keyId: string; scopes: readonly string[] }
   request: Request
+  /** The second argument of `handle`, when the app passed one. */
+  execution?: OperatorRequestContext
 }
 
 /**
@@ -112,6 +123,14 @@ export interface OperatorApiOptions<Key extends RequestApiKey, Identity> {
   maxWaitSeconds?: number
   /** Interval between state reads during a held turn read. */
   pollIntervalMs?: number
+  /**
+   * Run each turn start in a new object of the app's turn-stream binding, so the caller gets its answer as soon as the
+   * turn is admitted and the turn finishes without the request. The binding's `TurnStreamDO` subclass routes the
+   * request back here: `turnRoutes: env => ({ turn: (request, ctx) => operatorApi(env).handle(request, ctx) })`.
+   * `createChatTurnRoutes`' `turnHost` says how to deploy the class. A start whose object cannot be reached runs in
+   * the request, as without this, and the failure goes to `onError`.
+   */
+  turnHost?: TurnHost
   /** Unexpected adapter failures; responses never carry their detail. */
   onError?(error: unknown, route: OperatorRouteId): void
 }
@@ -119,7 +138,8 @@ export interface OperatorApiOptions<Key extends RequestApiKey, Identity> {
 export interface OperatorApi {
   /** True when the request addresses this API's base path. */
   matches(request: Request): boolean
-  handle(request: Request): Promise<Response>
+  /** Pass the platform's `ctx`: a turn with a durable owner then returns once that owner holds it. */
+  handle(request: Request, execution?: OperatorRequestContext): Promise<Response>
 }
 
 /** A refusal with a stable code; adapters throw it for expected failures. */
@@ -319,7 +339,18 @@ export function createOperatorApi<Key extends RequestApiKey, Identity>(
     }))
   }
 
-  async function handle(request: Request): Promise<Response> {
+  /** A start goes to the turn host unread; its object verifies the key and counts the request. One with no key is refused here. */
+  async function handle(request: Request, execution?: OperatorRequestContext): Promise<Response> {
+    const host = execution?.hosted ? undefined : options.turnHost
+    const start = host && request.headers.has('Authorization')
+      && matchOperatorRoute(request.method, new URL(request.url).pathname, basePath)?.route.id === 'turns.start'
+    return start ? runOnTurnHost(host, request, (error) => {
+      options.onError?.(error, 'turns.start')
+      return answer(request, execution)
+    }) : answer(request, execution)
+  }
+
+  async function answer(request: Request, execution: OperatorRequestContext | undefined): Promise<Response> {
     const url = new URL(request.url)
     const match = matchOperatorRoute(request.method, url.pathname, basePath)
     if (!match) return refusal(404, 'operator.route_not_found', 'No operator route matches this method and path')
@@ -352,6 +383,7 @@ export function createOperatorApi<Key extends RequestApiKey, Identity>(
       identity: verified.identity,
       key: { keyId: verified.key.keyId, scopes: [...verified.key.scopes] },
       request,
+      ...(execution ? { execution } : {}),
     }
     const restriction = operatorKeyWorkspaces(verified.key.scopes)
 

@@ -682,11 +682,27 @@ export interface TurnHost {
   locationHint?: TurnStreamLocationHint
 }
 
-/** Send a browser's turn request, unread and with its cookies, to a new object of the host binding, and return that
- *  object's streamed response. The object's capability names its id, so only this Worker can start a turn there. */
+/** Send a turn request, unread and with its credentials, to a new object of the host binding, and return that object's
+ *  streamed response. The object's capability names its id, so only this Worker can start a turn there. */
 export async function forwardTurnToHost(host: TurnHost, request: Request): Promise<Response> {
   const id = host.namespace.newUniqueId()
   const headers = new Headers(request.headers)
   headers.set(TURN_STREAM_TOKEN_HEADER, await mintTurnStreamToken(turnHostChannelKey(String(id)), host.auth.secret))
   return host.namespace.get(id, { locationHint: host.locationHint ?? DEFAULT_TURN_LOCK_LOCATION_HINT }).fetch(new Request(request, { headers }))
+}
+
+/** Answer a turn request from a new object of the host binding. `unreachable` answers for an object that cannot be
+ *  reached, with the request's body still unread; a throw from the turn's own code in the object stays a throw. */
+export async function runOnTurnHost(host: TurnHost, request: Request, unreachable: (error: unknown) => Promise<Response>): Promise<Response> {
+  try {
+    const response = await forwardTurnToHost(host, request.clone())
+    void request.body?.cancel().catch(() => {})
+    // A Durable Object stub's response has immutable headers. Product Workers set security and CORS headers on
+    // every route response, so return the stream in a response this Worker owns (legal-agent POST /api/chat
+    // answered 500 "Can't modify immutable headers." on 2026-12-06 while its hosted turn ran to completion).
+    return new Response(response.body, response)
+  } catch (error) {
+    if ((error as { remote?: unknown } | null)?.remote === true) throw error
+    return unreachable(error)
+  }
 }

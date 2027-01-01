@@ -252,6 +252,8 @@ export interface ChatTurnRequestContext {
   executionLimits?: ChatTurnExecutionLimits
   /** Set by `TurnStreamDO` on the turn it runs for `turnHost`: the route runs it there, never forwarding it again. */
   hosted?: boolean
+  /** Called once a durable owner holds this turn (`handoffCompletion`), so it settles even if this request ends. */
+  onTurnOwned?(): void
   /** Supplied only by the existing per-turn host. Independent of browser disconnect;
    *  retain through the owned drain/disposal and forward this context unchanged. */
   hostControl?: {

@@ -6,12 +6,12 @@
  * `.dev.vars.example` for the full list with comments.
  */
 
-import type { TurnStreamNamespaceLike, TurnStreamLocationHint } from '@tangle-network/agent-app/turn-stream'
+import type { TurnHost, TurnStreamLocationHint } from '@tangle-network/agent-app/turn-stream'
 
 export interface AppEnv {
   CF_VERSION_METADATA?: { id: string }
-  /** Shared durable workspace single-flight lock, used by every chat entrypoint. */
-  TURN_STREAM?: TurnStreamNamespaceLike
+  /** The workspace single-flight lock every chat entrypoint uses, and the host of turns outside agents start. */
+  TURN_STREAM?: TurnHost['namespace']
   TURN_STREAM_AUTH_SECRET?: string
   /** Compiled same-origin browser assets. */
   ASSETS?: { fetch(request: Request): Promise<Response> }

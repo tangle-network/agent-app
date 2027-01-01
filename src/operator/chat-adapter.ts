@@ -15,7 +15,7 @@ import type {
   OperatorWorkspace,
   StartTurnInput,
 } from './contract.js'
-import { OperatorError, type OperatorAdapter, type OperatorContext } from './server.js'
+import { OperatorError, type OperatorAdapter, type OperatorContext, type OperatorRequestContext } from './server.js'
 import { sha256Hex } from '../crypto/digest'
 import { classifyTurnOutcome } from '../turn-health/classify.js'
 
@@ -83,6 +83,12 @@ export interface ChatOperatorTerminalStatus {
   failureCode?: string | null
 }
 
+/** The chat route's context for one operator turn: `routes.turn(request, turn)`. */
+export interface ChatOperatorTurnContext extends OperatorRequestContext {
+  /** The chat route calls it once a durable owner holds the turn. */
+  onTurnOwned(): void
+}
+
 export interface ChatOperatorAdapterOptions<Identity> {
   /** Optional durable claims; without one, transcript retry detection is not an atomic admission lock. */
   admissions?: ChatOperatorAdmissionStore<Identity>
@@ -119,15 +125,19 @@ export interface ChatOperatorAdapterOptions<Identity> {
     list?(ctx: OperatorContext<Identity>, workspaceId: string, query: { cursor?: string; limit: number }): Promise<{ threads: ChatOperatorThread[]; nextCursor: string | null }>
   }
   /**
-   * Run one turn through the app's own chat route as this caller. The adapter
-   * reads the response to its end, so the turn is driven exactly as a browser
-   * holding its stream drives it, and the start request returns once it settles.
+   * Run one turn through the app's own chat route as this caller: `routes.turn(request, turn)`. The adapter reads
+   * the response to its end, so the turn is driven exactly as a browser holding its stream drives it.
+   *
+   * The start returns as soon as the turn no longer needs its request, and the caller follows the turn from there:
+   * at once in a turn host (`createOperatorApi`'s `turnHost`), or when the chat route hands the turn to its durable
+   * owner. Without either, or without `turnStatus` or `runningTurns` to tell a running turn from a finished one, the
+   * start returns once the turn settles, because ending the request sooner would end the turn.
    * `attachments` arrives only when `acceptsAttachments` is set.
    */
   runTurn(ctx: OperatorContext<Identity>, input: {
     workspaceId: string; threadId: string; turnId: string; content: string; model?: string
     attachments?: ChatAttachmentInput[]
-  }): Promise<Response>
+  }, turn: ChatOperatorTurnContext): Promise<Response>
   /** Optional authoritative status of this user-turn anchor. When supplied,
    *  'working' means the app owns this exact execution even when its stream lease is unavailable.
    *  A terminal object may name a typed failure category without creating an assistant row. */
@@ -449,10 +459,18 @@ export function createChatOperatorAdapter<Identity>(options: ChatOperatorAdapter
         if (raced.threadId !== threadId) throw new OperatorError('operator.turn_identity_conflict', 409)
         return admittedTurn(ctx, workspace.id, input.turnId, raced)
       }
+      const { execution } = ctx
+      let release!: () => void
+      const independent = new Promise<void>((resolve) => { release = resolve })
       const response = await options.runTurn(ctx, {
         workspaceId: workspace.id, threadId, turnId: input.turnId, content: input.content,
         ...(input.model === undefined ? {} : { model: input.model }),
         ...(input.attachments === undefined ? {} : { attachments: input.attachments }),
+      }, {
+        // A Worker's `ctx` keeps its methods on the prototype, so they are bound here rather than spread.
+        ...(execution?.waitUntil ? { waitUntil: (work: Promise<unknown>) => execution.waitUntil!(work) } : {}),
+        ...(execution?.hosted ? { hosted: true } : {}),
+        onTurnOwned: release,
       })
       if (!response.ok) {
         const body = await response.json().catch(() => ({})) as { error?: unknown; code?: unknown }
@@ -468,11 +486,18 @@ export function createChatOperatorAdapter<Identity>(options: ChatOperatorAdapter
         }
         throw new OperatorError(failure.code, response.status, failure.message, response.status === 429 || response.status >= 500)
       }
-      await drain(response, ctx.request.signal)
-      return await turnOf(ctx, workspace.id, threadId, input.turnId) ?? {
+      const reading = drain(response, ctx.request.signal)
+      const mayLeave = execution?.waitUntil && (options.turnStatus || options.runningTurns)
+      if (execution?.hosted) release()
+      const left = mayLeave && await Promise.race([reading.then(() => false), independent.then(() => true)])
+      if (left) execution.waitUntil!(reading.catch(() => { /* The turn's own record says how it ended. */ }))
+      else await reading
+      const turn: OperatorTurn = await turnOf(ctx, workspace.id, threadId, input.turnId) ?? {
         workspaceId: workspace.id, threadId, turnId: input.turnId, state: 'unknown', url: threadUrl(workspace.id, threadId),
         reply: null, failure: null, assets: [], files: [], approvals: [],
       }
+      // It was admitted a moment ago and is being read, even if its running row is not written yet.
+      return left && turn.state === 'unknown' ? { ...turn, state: 'working' } : turn
     },
     async getTurn(ctx, workspace, target) {
       if (!(await threadIn(ctx, workspace.id, target.threadId))) return null

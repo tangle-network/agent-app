@@ -134,7 +134,7 @@ async function runAdmittedTurn<TContext, TResource>({
   }), error => log('[chat-routes] native timing persistence failed', { turnId: turnStreamId,
     error: error instanceof Error ? error.message : String(error) }))
   const { handoffCompletion, releaseLock, markRunning, stopRenewal, releaseBeforeDrain } =
-    createChatTurnOwnership(state, log, turnStreamId, options, payload.threadId)
+    createChatTurnOwnership(state, log, turnStreamId, options, payload.threadId, () => ctx?.onTurnOwned?.())
 
   let produceArgs: ChatTurnProduceArgs<TContext, TResource> = {
     lock: () => state.lockHandle,

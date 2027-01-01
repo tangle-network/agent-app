@@ -28,6 +28,8 @@ import { appSlug } from './sandbox'
 export interface GatewayAppOptions extends Pick<OperatorAppOptions, 'files' | 'assets'> {
   /** Keep the persisted chat turn alive after an API client disconnects. */
   waitUntil?: (promise: Promise<unknown>) => void
+  /** Set in the turn-stream object that hosts an operator turn (src/worker.ts). */
+  hosted?: boolean
   /** Test override. Production uses the D1 adapter from agent-gateway. */
   sql?: SqlAdapter
   /** Test override. Production builds one private, trusted chat assembly. */
@@ -176,7 +178,8 @@ export function buildGatewayApp(
   }))
   app.route('/v1/agents', gateway)
   const operator = buildOperatorApi(env, chatApp, options)
-  app.all('/api/operator/v1', c => operator.handle(c.req.raw))
-  app.all('/api/operator/v1/*', c => operator.handle(c.req.raw))
+  const execution = { waitUntil: options.waitUntil, hosted: options.hosted }
+  app.all('/api/operator/v1', c => operator.handle(c.req.raw, execution))
+  app.all('/api/operator/v1/*', c => operator.handle(c.req.raw, execution))
   return app
 }

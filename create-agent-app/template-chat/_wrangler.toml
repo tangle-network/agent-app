@@ -1,7 +1,8 @@
 name = "__PACKAGE_NAME__"
 main = "src/worker.ts"
 compatibility_date = "2026-09-01"
-compatibility_flags = ["nodejs_compat"]
+# The second flag keeps a turn-stream object alive while it finishes an operator turn with no client connected.
+compatibility_flags = ["nodejs_compat", "durable_object_io_tasks_prevent_eviction"]
 # Shared agent-app Worker defaults. `agent-app-signoff` fails a Worker config
 # without them; docs/worker-defaults.md in @tangle-network/agent-app says why.
 upload_source_maps = true
@@ -38,6 +39,11 @@ run_worker_first = ["/", "/api/*", "/v1/*"]
 [[durable_objects.bindings]]
 name = "TURN_STREAM"
 class_name = "TurnStreamDO"
+
+# A deploy lets running turns finish on the code they started with, for up to this many seconds.
+[durable_objects.code_update_strategy]
+mode = "deferred"
+max_delay = 3600
 
 [[migrations]]
 tag = "v1-turn-lock"

@@ -91,7 +91,7 @@ import { createDefaultChatBackend, type ChatTurnDefaultBackend } from './default
 import { createChatPrewarm } from './route-prewarm'
 import { cancelChatTurn } from './cancellation'
 import { steerChatTurn } from './steer'
-import { forwardTurnToHost, type TurnHost } from '../turn-stream/adapters'
+import { runOnTurnHost, type TurnHost } from '../turn-stream/adapters'
 import type { TurnHostControlNamespace } from '../turn-stream/cancellation'
 import { createTurnView, turnControlResponse } from './turn-event-stream'
 import { startTurnIntentLine } from './turn-intent'
@@ -171,16 +171,8 @@ export function createChatTurnRoutes<TContext = void, TResource = unknown>(
 
   /** Run the turn in a new turn-stream object. An object that cannot be reached leaves the turn to this request, as
    *  without `turnHost`; a throw from the turn's own code in the object stays a throw, as it would be here. */
-  async function hostTurn(host: TurnHost, request: Request, ctx?: ChatTurnRequestContext): Promise<Response> {
-    try {
-      const response = await forwardTurnToHost(host, request.clone())
-      void request.body?.cancel().catch(() => {})
-      // A Durable Object stub's response has immutable headers. Product Workers set security and CORS headers on
-      // every route response, so return the stream in a response this Worker owns (legal-agent POST /api/chat
-      // answered 500 "Can't modify immutable headers." on 2026-12-06 while its hosted turn ran to completion).
-      return new Response(response.body, response)
-    } catch (err) {
-      if ((err as { remote?: unknown } | null)?.remote === true) throw err
+  const hostTurn = (host: TurnHost, request: Request, ctx?: ChatTurnRequestContext): Promise<Response> =>
+    runOnTurnHost(host, request, async (err) => {
       // No second execution owner after the opt-in host might have published H.
       if (request.headers.get(TURN_HOST_CONTROL_HEADER) === TURN_HOST_CONTROL_FIRST) {
         return Response.json({ error: 'The turn host is unavailable.', code: 'turn_control_unavailable' }, { status: 503 })
@@ -188,8 +180,7 @@ export function createChatTurnRoutes<TContext = void, TResource = unknown>(
       log('[chat-routes] turn host unavailable; the turn runs in this request', {
         class: 'turn_host_unavailable', error: err instanceof Error ? err.name : typeof err })
       return withD1QueryCount(() => turn(request, ctx))
-    }
-  }
+    })
 
   async function turn(request: Request, ctx?: ChatTurnRequestContext): Promise<Response> {
     // Parsing and authorization finish before any response opens, for both

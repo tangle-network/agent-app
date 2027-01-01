@@ -142,8 +142,9 @@ not automatically accept Tangle Platform keys or register a Platform product.
 `/api/operator/v1` exposes the shared operator contract over the existing
 personal workspace and transcript. It reports actual optional capabilities,
 returns persisted terminal results, and keeps owner decisions in the browser.
-The chat-backed start request normally runs until settlement; it does not
-promise durable asynchronous admission. Capped keys are refused for execution,
+A start answers once the turn is admitted; the turn then runs in its own
+`TurnStreamDO` object and finishes after the agent disconnects. That object is
+not a durable job queue: a platform failure can still end a running turn. Capped keys are refused for execution,
 rather than bypassing their caps through the browser path.
 
 There is no default safe artifact-byte reader. `/api/files` is metadata only.

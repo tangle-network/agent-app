@@ -2,10 +2,12 @@
  * Real workerd fixture for a chat turn that outlives the browser that sent it. The Worker and the app's
  * TurnStreamDO subclass build the same chat routes with `turnHost`; the producer answers over 5 s. D1 marks record where the
  * producer ran and whose `waitUntil` held the turn's work, and the host binding marks each request it sends to a turn's object (and, for one
- * marked request, loses the object after its turn started).
+ * marked request, loses the object after its turn started). An outside agent's operator start uses the same host and
+ * object class.
  */
 import type { D1Database } from '@cloudflare/workers-types'
 import { createChatTurnRoutes, type ChatTurnMessageStore, type ChatTurnRequestContext } from '../../src/chat-routes/turn-routes'
+import { createChatOperatorAdapter, createOperatorApi } from '../../src/operator'
 import { createBufferedTurnTap, createD1TurnEventStore, TURN_EVENTS_MIGRATION_SQL } from '../../src/stream/turn-buffer'
 import { peekDurableTurnLock, type TurnStreamNamespaceLike } from '../../src/turn-stream/adapters'
 import { TurnStreamDO, type TurnStreamDOState } from '../../src/turn-stream/do'
@@ -101,12 +103,48 @@ function routes(env: Env, where: Where) {
   })
 }
 
+/** The operator API an outside agent calls, over the same chat routes, storage and host. */
+function operator(env: Env, where: Where) {
+  return createOperatorApi<{ keyId: string; ownerId: string; scopes: string[]; expiresAt: number }, { userId: string }>({
+    app: { id: 'proof', name: 'Proof' },
+    basePath: '/operator/v1',
+    keys: {
+      verify: async authorization => authorization === 'Bearer proof-key'
+        ? { keyId: 'key', ownerId: 'member', scopes: ['operator:read', 'operator:run'], expiresAt: Date.now() + 60_000 } : null,
+      resolveIdentity: async key => ({ userId: key.ownerId }),
+      claimRequest: async () => ({ allowed: true }),
+    },
+    turnHost: { namespace: markedHost(env), auth: { secret: env.TURN_STREAM_AUTH_SECRET } },
+    adapter: createChatOperatorAdapter({
+      origin: 'https://proof.example',
+      workspaces: { authorize: async (_ctx, id) => ({ id, name: id }), list: async () => [] },
+      threads: {
+        get: async id => {
+          const row = await env.DB.prepare('SELECT id, workspace_id, title FROM proof_threads WHERE id=?').bind(id).first<{ id: string; workspace_id: string; title: string }>()
+          return row && { id: row.id, workspaceId: row.workspace_id, title: row.title }
+        },
+        create: async (_ctx, input) => {
+          await env.DB.prepare('INSERT INTO proof_threads (id,workspace_id,title) VALUES (?,?,?)').bind(input.id, input.workspaceId, input.title).run()
+          return input
+        },
+        listMessages: id => messages(env.DB).listMessages(id),
+      },
+      runningTurns: async (_ctx, _workspaceId, threadId) => await createD1TurnEventStore(env.DB).listRunning?.(threadId) ?? null,
+      runTurn: (_ctx, { workspaceId, threadId, turnId, content }, turn) => routes(env, where).turn(new Request(`https://proof.example/chat/${workspaceId}`, {
+        method: 'POST', headers: { 'content-type': 'application/json', cookie: 'session=member' }, body: JSON.stringify({ threadId, turnId, content }),
+      }), { ...turn, ...observed(env, where, turn.waitUntil) }),
+    }),
+  })
+}
+
 export class TurnOutlivesBrowserDO extends TurnStreamDO {
   constructor(state: TurnStreamDOState, env: Env) {
     super(state, env, {
       turnRoutes: () => {
         const hosted = routes(env, 'object')
-        return { turn: (request, ctx) => hosted.turn(request, { ...ctx, ...observed(env, 'object', ctx.waitUntil) }) }
+        const agents = operator(env, 'object')
+        return { turn: (request, ctx) => agents.matches(request) ? agents.handle(request, ctx)
+          : hosted.turn(request, { ...ctx, ...observed(env, 'object', ctx.waitUntil) }) }
       },
     })
   }
@@ -236,12 +274,14 @@ export default {
     if (route === 'seed') {
       const ddl = `${TURN_EVENTS_MIGRATION_SQL};
         CREATE TABLE IF NOT EXISTS proof_messages (id TEXT PRIMARY KEY,thread_id TEXT,role TEXT,content TEXT,parts TEXT);
+        CREATE TABLE IF NOT EXISTS proof_threads (id TEXT PRIMARY KEY,workspace_id TEXT,title TEXT);
         CREATE TABLE IF NOT EXISTS proof_marks (kind TEXT NOT NULL)`
       await env.DB.batch(ddl.split(';').map(sql => sql.trim()).filter(Boolean).map(sql => env.DB.prepare(sql)))
       return new Response(null, { status: 204 })
     }
     // As a product Worker does, set response headers on whatever the route returns, the hosted turn's response included.
     if (route === 'chat') return addSecurityHeaders(await routes(env, 'worker').turn(request, observed(env, 'worker', promise => ctx.waitUntil(promise))))
+    if (route === 'operator') return operator(env, 'worker').handle(request, { waitUntil: promise => ctx.waitUntil(promise) })
     if (route === 'replay') return routes(env, 'worker').replay(request, { turnId })
     if (route === 'state') {
       const answers = await env.DB.prepare("SELECT content FROM proof_messages WHERE role = 'assistant' AND thread_id = ? ORDER BY rowid")

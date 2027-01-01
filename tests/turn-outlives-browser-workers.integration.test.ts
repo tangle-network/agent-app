@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { it } from 'vitest'
 import { createTestHarness } from 'wrangler'
+import { createOperatorClient } from '../src/operator'
 import { createBufferedTurnTap, createD1TurnEventStore } from '../src/stream/turn-buffer'
 
 /**
@@ -112,6 +113,43 @@ it('finishes, stores and replays a member’s turn after the browser that sent i
     await worker.close()
   }
 }, 240_000)
+
+it('answers an outside agent’s start while its turn runs in an object, and the turn finishes with nobody connected', async () => {
+  const worker = createTestHarness({ workers: [{ configPath }] })
+  try {
+    const { url } = await worker.listen()
+    assert.equal((await fetch(new URL('/seed', url), { method: 'POST' })).status, 204)
+    const agent = createOperatorClient({ origin: url.origin, basePath: '/operator/v1', allowHttpLoopback: true, getApiKey: () => 'proof-key' })
+    const state = async (thread: string) => await (await fetch(new URL(`/state/agent-workspace/none?thread=${thread}`, url))).json() as State
+
+    const sentAt = Date.now()
+    const started = await agent.startTurn('agent-workspace', { content: 'Answer slowly.' })
+    const answeredAfterMs = Date.now() - sentAt
+    assert(started.succeeded, `The start was refused: ${JSON.stringify(started)}`)
+    const { threadId, turnId } = started.value
+    assert.equal(started.value.state, 'working')
+    assert.equal(started.value.reply, null)
+    assert.deepEqual((await state(threadId)).answers, [], 'The start answered before its turn did')
+
+    // The same turn id reads the running turn; it never starts a second one.
+    const retried = await agent.startTurn('agent-workspace', { content: 'Answer slowly.', turnId })
+    assert(retried.succeeded && retried.value.threadId === threadId, 'A retry reaches the same turn')
+
+    // Nobody is connected to the turn here: only its object's waitUntil holds it.
+    const settled = await until(async () => {
+      const current = await state(threadId)
+      return current.answers.length > 0 && current.lock === null ? current : null
+    }, 'the object finishes the turn on its own', 60_000)
+    console.info(JSON.stringify({ proof: 'operator-start-answers-at-once', answeredAfterMs, settledAfterMs: Date.now() - sentAt }))
+    assert.deepEqual(settled.answers, [ANSWER])
+    assert.deepEqual(settled.marks.filter(kind => kind.startsWith('produce:')), ['produce:object'])
+    assert.deepEqual([...new Set(settled.marks.filter(kind => kind.startsWith('wait-until:')))], ['wait-until:object'])
+    const read = await agent.waitForTurn('agent-workspace', threadId, turnId, { timeoutMs: 20_000, waitSeconds: 5 })
+    assert(read.succeeded && read.value.state === 'succeeded' && read.value.reply?.content === ANSWER, `The saved turn reads as answered: ${JSON.stringify(read)}`)
+  } finally {
+    await worker.close()
+  }
+}, 120_000)
 
 it('commits native admission before writes and preserves D1 through HTTP loss and a real canceled writer', async () => {
   const caseStartedAt = Date.now()

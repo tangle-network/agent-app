@@ -144,8 +144,11 @@ describe('createChatTurnRoutes — durable completion handoff', () => {
       }),
     })
 
+    // An operator start leaves the request on this call (#1729), so it must follow the handoff and come once.
+    const onTurnOwned = vi.fn(() => { expect(nativeDispatched).toBe(false) })
     const response = await routes.turn(request(), {
       waitUntil: (work) => void pending.push(work),
+      onTurnOwned,
     })
     const linesPromise = readLines(response.body!)
     await handoffStartedPromise
@@ -153,6 +156,7 @@ describe('createChatTurnRoutes — durable completion handoff', () => {
     // Handoff cannot return or dispatch native work until the outstanding
     // route draft has flushed and closed.
     expect(nativeDispatched).toBe(false)
+    expect(onTurnOwned).not.toHaveBeenCalled()
     releaseAssistantDraftWrite.resolve()
 
     const lines = await linesPromise
@@ -160,6 +164,7 @@ describe('createChatTurnRoutes — durable completion handoff', () => {
     const turnId = response.headers.get('x-turn-id')!
 
     expect(nativeDispatched).toBe(true)
+    expect(onTurnOwned).toHaveBeenCalledTimes(1)
     expect(lines.some((line) => line.type === 'text' && line.text === 'live after handoff')).toBe(true)
     expect(observed).toContain('error')
     expect(await turnStore.getStatus(turnId)).toBe('complete')
