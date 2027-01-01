@@ -21,7 +21,13 @@ import {
 /** Stable identity required to resume a registered native completion. */
 export interface NativeCompletionWorkflowPayload extends DetachedTurnWorkflowIdentity {
   registeredAt: number
+  /** The owner that created this instance wakes it (`NATIVE_COMPLETION_WAKE`) when its request stops projecting. An
+   *  instance created before that is still replayed with the sleeps it has already taken. */
+  wakes?: true
 }
+
+/** Sent to the Workflow when there is something to observe now, so it does not wait out its poll. */
+export const NATIVE_COMPLETION_WAKE = 'native-completion-wake'
 
 /** A checkpoint addresses the existing native record; it owns no copy of its body. */
 interface NativeCompletionReceiptReference {
@@ -173,6 +179,7 @@ export async function runNativeCompletionWorkflow<
     event: options.event,
     step: options.step,
     pollDelay: options.pollDelay ?? nativeCompletionPollDelay,
+    ...(options.event.payload.wakes ? { wakeOn: NATIVE_COMPLETION_WAKE } : {}),
     stepName: `${name}:observe`,
     drive: async (payload) => {
       const observation = validObservation(await options.observe(payload))

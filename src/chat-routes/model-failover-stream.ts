@@ -60,6 +60,7 @@ import {
   type ModelFailoverAttempt,
 } from '../model-resolution/failover'
 import type { ModelPolicy } from '../policy-filters/index'
+import { isTerminalPromptEvent } from '../sandbox/prompt-events'
 import { asRecord, asString } from '../stream/index'
 
 /** Terminal event types that end an attempt with a failure verdict. */
@@ -350,7 +351,12 @@ export interface ModelFailoverStreamHandle {
   attempts(): ModelFailoverAttempt[]
   /** True when the preferred model did not serve — the attributability signal. */
   usedFallback(): boolean
+  /** After draining, combine the serving stream's terminal receipt (if any) with the ends of all discarded runs. */
+  runsEnded(servingRunEnded: boolean): Promise<boolean>
 }
+
+/** How long the box's own end of a failed run is waited for. It follows the failure at once. */
+const RUN_END_WAIT_MS = 2_000
 
 /** Default ceiling for opening/starting one source through its first event. */
 export const DEFAULT_MODEL_STREAM_OPEN_TIMEOUT_MS = 120_000
@@ -470,6 +476,22 @@ async function closeIterator(iterator: AsyncIterator<unknown>, log?: ModelFailov
   }
 }
 
+/** Read a failed run on to the box's own end of it. False when that does not come in time, or the stream ends without it. */
+async function readRunEnd(iterator: AsyncIterator<unknown>): Promise<boolean> {
+  const deadline = deadlineAfter(RUN_END_WAIT_MS)
+  try {
+    for (;;) {
+      const next = await Promise.race([Promise.resolve(iterator.next()), deadline.promise])
+      if (next === TIMED_OUT || next.done) return false
+      if (isTerminalPromptEvent(next.value)) return true
+    }
+  } catch {
+    return false
+  } finally {
+    deadline.clear()
+  }
+}
+
 /**
  * Wrap `open` in reactive model failover, streaming from the first model in
  * `models` that reaches its commit point.
@@ -511,7 +533,7 @@ export function streamWithModelFailover(
   let serving: string | undefined
   let trail: ModelFailoverAttempt[] = []
   let fellBack = false
-  const attemptState = { index: 0 }
+  const attemptState: AttemptState = { index: 0, ends: [] }
   let finalTimeout: {
     code: ModelAttemptTimeoutCode
     model: string
@@ -548,11 +570,13 @@ export function streamWithModelFailover(
         }
         return pass.outcome
       }
-      // Discard the empty pass entirely — including its `step-finish` token
-      // receipt, which must not be billed — and re-run the same model.
-      const iterator = pass.outcome.committed ? pass.outcome.iterator : null
-      if (pass.outcome.committed) pass.outcome.abort()
-      if (iterator) void closeIterator(iterator, options.log)
+      // Discard the blank answer and its usage. If the retry fails, releasing the lock still requires
+      // evidence that this run ended. EOF and a synthetic failed done leave that question open.
+      if (pass.outcome.committed) {
+        attemptState.ends.push(Promise.resolve(isTerminalPromptEvent(pass.outcome.buffered.at(-1))))
+        pass.outcome.abort()
+        if (pass.outcome.iterator) void closeIterator(pass.outcome.iterator, options.log)
+      }
       const info: EmptyTurnRetryInfo = { model, retry: retry + 1, remaining: emptyTurnRetries - retry - 1 }
       options.log?.('[chat-routes] turn completed with no assistant text; re-running the same model', {
         ...info,
@@ -633,6 +657,12 @@ export function streamWithModelFailover(
     servingModel: () => serving,
     attempts: () => trail,
     usedFallback: () => fellBack,
+    runsEnded: async (servingRunEnded) => {
+      // Cancelling during live progress can leave a fallback admission in flight.
+      if (!progress.closed) return false
+      const accounted = attemptState.ends.length + (servingRunEnded ? 1 : 0)
+      return accounted > 0 && accounted === attemptState.index && (await Promise.all(attemptState.ends)).every(Boolean)
+    },
   }
 }
 
@@ -644,6 +674,7 @@ const PROGRESS_CLOSED: unique symbol = Symbol('progress-closed')
  * before it, so a consumer never loses a progress event to the verdict.
  */
 function createProgressQueue(): {
+  readonly closed: boolean
   push(event: unknown): void
   close(): void
   pull(): Promise<unknown>
@@ -657,6 +688,7 @@ function createProgressQueue(): {
     else items.push(value)
   }
   return {
+    get closed() { return closed },
     push(event) {
       if (closed) return
       deliver(event)
@@ -674,8 +706,11 @@ function createProgressQueue(): {
   }
 }
 
+/** Count every open and track end receipts for discarded blank runs and in-stream outages. */
+interface AttemptState { index: number; ends: Array<Promise<boolean>> }
+
 function createModelAttemptDrainer(
-  attemptState: { index: number },
+  attemptState: AttemptState,
   options: ModelFailoverStreamOptions,
   openTimeoutMs: ReturnType<typeof resolveTimeoutMs>,
   firstResponseTimeoutMs: number | null,
@@ -799,8 +834,11 @@ function createModelAttemptDrainer(
       }
       if (failure?.outage) {
         firstResponseDeadline.clear()
-        abort()
-        void closeIterator(iterator, options.log)
+        // The failure moves on at once. Only the read of the run's end goes on behind it, then the stream is given up.
+        attemptState.ends.push(readRunEnd(iterator).finally(() => {
+          abort()
+          void closeIterator(iterator, options.log)
+        }))
         return {
           outcome: {
             committed: false,

@@ -11,12 +11,12 @@ import { createTurnTrace, type TurnTrace, type TurnTraceSink, type TurnSpan, typ
 import { createD1TurnEventStore, DEFAULT_RUNNING_TURN_RENEW_INTERVAL_MS } from '../stream/turn-buffer'
 import { TurnCancellationRequestedError } from '../turn-stream/cancellation'
 import { releaseDurableTurnLock, type TurnStreamNamespaceLike, type TurnStreamAuth } from '../turn-stream/adapters'
-import { ensureCloudflareWorkflowInstance, type CloudflareWorkflowBindingLike } from './workflow-instance'
+import { ensureCloudflareWorkflowInstance, type CloudflareWorkflowBindingLike, type CloudflareWorkflowInstanceLike } from './workflow-instance'
 import {
   createD1NativeCompletionStore, NATIVE_COMPLETION_PROJECTION_LEASE_MS, type NativeCompletionPayload, type NativeCompletionCheckpoint,
 } from './native-completion-store'
 import type { D1Like } from './index'
-import type { NativeCompletionWorkflowOptions } from './native-completion-workflow'
+import { NATIVE_COMPLETION_WAKE, type NativeCompletionWorkflowOptions } from './native-completion-workflow'
 import type { CloudflareWorkflowEventLike, CloudflareWorkflowStepLike } from './detached-turn-workflow'
 
 export const NATIVE_CHECKPOINT_MAX_BYTES = 256 * 1024
@@ -127,6 +127,8 @@ export interface NativeCompletionRegistration {
   /** This request still forwards the turn's events. The route calls it when `handoffCompletion` forwards its options;
    *  a product that projects the turn itself calls it on each event and at least every 5 s. */
   renew(): Promise<void>
+  /** This request saw the turn end. It writes and frees an `answered` turn itself where it can.
+   *  Otherwise it asks the Workflow to check the run before the next scheduled poll. */
   projectionEnded(answered?: boolean): Promise<void>
   /** The dispatch created no execution: nothing reached the box, or the Sandbox refused the run with a 4xx
    *  (`isSandboxRunDispatchRefusal`). Records the refusal on the admission, so the Workflow's next observation
@@ -176,7 +178,7 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
   const observe = (payload: TPayload, source: TSource | null, readonly = false) =>
     observeWith(readonly ? readonlyAdmission : store.admissionStore, payload, source)
   async function own(input: RegisterInput<TPayload, TSource>, retained: NativeCompletionCheckpoint,
-    step: <T>(name: string, work: () => Promise<T>) => Promise<T>): Promise<NativeCompletionRegistration> {
+    step: <T>(name: string, work: () => Promise<T>) => Promise<T>, instance: CloudflareWorkflowInstanceLike): Promise<NativeCompletionRegistration> {
     const { executionId } = input.payload
     const snapshot = () => nativeCompletionCheckpoint(input.trace, input.timing, input.turnStartedAt)
     // The projection lease (`NATIVE_COMPLETION_PROJECTION_LEASE_MS`), held while this request forwards the turn. While
@@ -193,10 +195,49 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
       projecting = false
       await renewing?.catch(() => {})
     }
+    /** Have the Workflow look now. It alone settles a turn, so a second wake, or one beside its own poll, settles nothing twice. */
+    const wake = async () => {
+      try {
+        await instance.sendEvent?.({ type: NATIVE_COMPLETION_WAKE, payload: {} })
+      } catch (error) {
+        // A finished instance takes no event. A running one looks again at its next poll.
+        console.warn('native completion wake skipped', error instanceof Error ? error.message : String(error))
+      }
+    }
+    /**
+     * Write a completed answer and free the lock here. False when the Workflow still has to, which it then does once woken.
+     * A read-only exact ledger observation cannot reclaim the request's relinquished lease. The request writes the answer
+     * only when it closed the admission itself: once the Workflow closed it, the Workflow writes it, and a late request
+     * write could replace the transcript the Workflow prepared or settled.
+     */
+    const releaseEarly = async (): Promise<boolean> => {
+      try {
+        const row = await store.read(executionId)
+        if (!row) return false
+        let claimed = false
+        const observation = await observeWith({ ...readonlyAdmission, async closeExpired(id, now) {
+          claimed = await store.closeExpired(id, now)
+          return store.admissionStore.read(id)
+        } }, row.payload, input.source)
+        if (observation.state === 'completed' && !claimed) return true
+        if (observation.state !== 'completed' || !await options.reconcile(row.payload, input.source)) return false
+        await store.vaultReconciled(executionId)
+        await persistTranscript(row.payload, observation.receipt)
+        await finalizeBuffer(row.payload, observation.receipt)
+        await releaseLock(row.payload)
+        return true
+      } catch (error) {
+        // The durable owner still writes the row and releases the lock.
+        console.warn('native completion early release skipped', error instanceof Error ? error.message : String(error))
+        return false
+      }
+    }
     await step('handoff', () => input.handoffCompletion({ projection: { renew,
       async end() {
+        const first = projecting
         await stopProjecting()
         await store.projectionEnded(executionId)
+        if (first) await wake()
       } } }))
     return {
       renew,
@@ -204,27 +245,7 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
         await stopProjecting()
         await store.checkpoint(executionId, snapshot())
         await store.projectionEnded(executionId)
-        if (!answered) return
-        // Read-only exact ledger observation cannot reclaim the request's relinquished lease. The request writes the
-        // answer only when it closed the admission itself: once the Workflow closed it, the Workflow writes it, and a
-        // late request write could replace the transcript the Workflow prepared or settled.
-        try {
-          const row = await store.read(executionId)
-          if (!row) return
-          let claimed = false
-          const observation = await observeWith({ ...readonlyAdmission, async closeExpired(id, now) {
-            claimed = await store.closeExpired(id, now)
-            return store.admissionStore.read(id)
-          } }, row.payload, input.source)
-          if (!claimed || observation.state !== 'completed' || !await options.reconcile(row.payload, input.source)) return
-          await store.vaultReconciled(executionId)
-          await persistTranscript(row.payload, observation.receipt)
-          await finalizeBuffer(row.payload, observation.receipt)
-          await releaseLock(row.payload)
-        } catch (error) {
-          // The durable owner still writes the row and releases the lock.
-          console.warn('native completion early release skipped', error instanceof Error ? error.message : String(error))
-        }
+        if (!answered || !await releaseEarly()) await wake()
       },
       async refused(error: unknown) {
         await stopProjecting()
@@ -268,10 +289,10 @@ export function createNativeCompletionOwner<TPayload extends NativeCompletionPay
       await Promise.all([store.register(input.payload, retained), holdRunning(input.payload)])
     })
     const owned = admitted.then(async () => {
-      await step('workflow', async () => ensureCloudflareWorkflowInstance(options.workflow.binding, {
-        id: await nativeCompletionWorkflowId(input.payload.executionId, options.workflow.prefix), params: input.payload,
+      const { instance } = await step('workflow', async () => ensureCloudflareWorkflowInstance(options.workflow.binding, {
+        id: await nativeCompletionWorkflowId(input.payload.executionId, options.workflow.prefix), params: { ...input.payload, wakes: true },
       }))
-      return own(input, retained, step)
+      return own(input, retained, step, instance)
     })
     // A product that awaits only one of the two still sees its rejection there.
     admitted.catch(() => {})

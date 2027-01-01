@@ -1055,6 +1055,99 @@ describe('createChatTurnRoutes — failover attribution through the full route a
   })
 })
 
+// The stream stops at a failure another model may not have, also when no other model is asked. Until its end was read behind
+// it, such a turn kept its lock and the conversation took no further message.
+describe('createChatTurnRoutes — the lock of a turn whose every model failed', () => {
+  const failure = DEAD_MODEL_SEQUENCE.at(-2)!, ended = DEAD_MODEL_SEQUENCE.at(-1)!
+  const quota = { type: 'error', data: { message: OPENCODE_QUOTA_MESSAGE, code: 'provider_quota_exhausted' } }
+  const gateway = { type: 'error', data: { message: 'opencode execution failed: the provider returned 502 (exit code 1)' } }
+
+  async function turn(models: string[], open: () => AsyncIterable<unknown>, emptyTurnRetries = 0) {
+    const { createChatTurnRoutes } = await import('../../src/chat-routes/index')
+    const lock: string[] = [], pending: Promise<unknown>[] = []
+    const routes = createChatTurnRoutes({
+      projectId: 'failover-lock-test',
+      authorize: async () => ({ ok: true, tenantId: 'ws-1', userId: 'u-1', context: undefined }),
+      store: { listMessages: async () => [], appendMessage: async (input: Record<string, unknown>) => ({ id: 'm', ...input }) } as never,
+      turnStore: createMemoryTurnEventStore(),
+      turnLock: {
+        acquire: async () => ({ acquired: true, handle: 'lock' }),
+        release: async () => { lock.push('released') },
+        park: async () => { lock.push('parked'); return true },
+      },
+      produce: () => createSandboxChatProducer({
+        model: models[0], fallbackModels: models.slice(1), errorNotice: true, openEvents: open, emptyTurnRetries, log: () => {},
+      }),
+      log: () => {},
+    })
+    const response = await routes.turn(
+      new Request('http://app.test/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ threadId: 't-1', content: 'q?' }) }),
+      { waitUntil: (p: Promise<unknown>) => void pending.push(p) },
+    )
+    const began = Date.now(), reader = response.body!.getReader(), decoder = new TextDecoder()
+    let text = '', failedAfterMs = -1
+    for (;;) {
+      const next = await reader.read()
+      if (next.done) break
+      text += decoder.decode(next.value, { stream: true })
+      if (failedAfterMs < 0 && text.includes('"type":"error"')) failedAfterMs = Date.now() - began
+    }
+    await Promise.all(pending)
+    return { lock, failedAfterMs }
+  }
+
+  it.each([
+    ['one model, unavailable', ['dead-a'], failure],
+    ['one model, out of quota', ['dead-a'], quota],
+    ['one model behind a 502', ['dead-a'], gateway],
+    ['two models, both unavailable', ['dead-a', 'dead-b'], failure],
+  ])('releases it once the box said the run ended: %s', async (_name, models, error) => {
+    expect((await turn(models, () => feed([error, ended]))).lock).toEqual(['released'])
+  })
+
+  it.each([
+    { first: EMPTY_COMPLETED_SEQUENCE, end: 'a blank result', expected: 'released' },
+    { first: [], end: 'EOF', expected: 'parked' },
+    { first: [{ type: 'done', data: { status: 'failed' } }], end: 'a synthetic failed done', expected: 'parked' },
+  ])('leaves the lock $expected when an outage follows a retry after $end', async ({ first, expected }) => {
+    let opens = 0
+    const result = await turn(['dead-a'], () => feed(++opens === 1 ? first : DEAD_MODEL_SEQUENCE), 1)
+    expect(opens).toBe(2)
+    expect(result.lock).toEqual([expected])
+  })
+
+  it.each([
+    { first: [failure], end: 'an outage with no receipt', expected: 'parked', retry: false },
+    { first: [failure, ended], end: 'a confirmed outage', expected: 'released', retry: false },
+    { first: [], end: 'a discarded EOF', expected: 'parked', retry: true },
+    { first: EMPTY_COMPLETED_SEQUENCE, end: 'a discarded result', expected: 'released', retry: true },
+  ])('checks $end even when the last model streams an ordinary error and done', async ({ first, expected, retry }) => {
+    const invalid = { type: 'error', data: { message: 'Invalid request', statusCode: 400 } }
+    let opens = 0
+    const result = await turn(retry ? ['first'] : ['first', 'fallback'],
+      () => feed(++opens === 1 ? first : [invalid, ended]), retry ? 1 : 0)
+    expect(opens).toBe(2)
+    expect(result.lock).toEqual([expected])
+  })
+
+  it('does not let a fallback result and done confirm an earlier run', async () => {
+    let opens = 0
+    const result = await turn(['first', 'fallback'], () => feed(++opens === 1 ? [failure] : HEALTHY_MODEL_SEQUENCE))
+    expect(opens).toBe(2)
+    expect(result.lock).toEqual(['parked'])
+  })
+
+  it('parks it when the box never says so, and shows the failure at once', async () => {
+    for (const rest of [[], [{ type: 'done', data: { status: 'failed' } }]]) {
+      expect((await turn(['dead-a'], () => feed([failure, ...rest]))).lock).toEqual(['parked'])
+    }
+    const silent = await turn(['dead-a'], async function* () { yield failure; await new Promise(() => {}) })
+    expect(silent.lock).toEqual(['parked'])
+    expect(silent.failedAfterMs).toBeGreaterThanOrEqual(0)
+    expect(silent.failedAfterMs).toBeLessThan(1_000)
+  })
+})
+
 describe('runDetachedTurn — failover attribution on the autonomous lane', () => {
   it('completes on the fallback and stamps the serving model + trail onto the result and the durable row', async () => {
     const store = createMemoryTurnEventStore()
@@ -1182,6 +1275,32 @@ describe('streamWithModelFailover — live lifecycle progress', () => {
     expect(handle.servingModel()).toBe('healthy')
     expect(handle.usedFallback()).toBe(true)
     expect(stepFinishTokenTotals(events)).toEqual([13954])
+  })
+
+  it('keeps the lock when cancelled while the fallback policy is still deciding', async () => {
+    const deciding = deferred<void>(), admit = deferred<boolean>()
+    const producer = createSandboxChatProducer({
+      model: 'first', fallbackModels: ['fallback'], liveLifecycleEvents: true,
+      openEvents: () => feed(DEAD_MODEL_SEQUENCE),
+      modelPolicy: {
+        catalog: [{ id: 'first' }, { id: 'fallback' }],
+        filter: ({ id }) => {
+          if (id === 'first') return true
+          deciding.resolve()
+          return admit.promise
+        },
+      },
+      log: () => {},
+    })
+    const iterator = producer.stream[Symbol.asyncIterator]()
+    try {
+      expect((await iterator.next()).done).toBe(false)
+      await deciding.promise
+      await iterator.return?.()
+      expect(producer.terminalObserved?.()).toBe(false)
+    } finally {
+      admit.resolve(false)
+    }
   })
 
   it('keeps the fully buffered probe by default', async () => {

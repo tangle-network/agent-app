@@ -378,6 +378,7 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
   let observedSourceEvent = false
   let preflightRefused = false
   async function* stream(): AsyncGenerator<ProducerWireEvent, void, unknown> {
+    let servingRunEnded = false
     try {
       for await (const raw of source) {
         observedSourceEvent = true
@@ -499,8 +500,9 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
           continue
         }
 
+        // A result followed by done still confirms just one run. SDK cleanup after transport loss confirms none.
+        servingRunEnded ||= isTerminalPromptEvent(record)
         if (event.type === 'result') {
-          projectionState.terminalObserved = true
           const finalText = asString(event.data?.finalText)
           if (finalText) Object.assign(projectionState, { fullText: finalText, answered: true })
           const reported = extractReportedTurnUsage(asRecord(event.data))
@@ -522,10 +524,6 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
         }
 
         if (event.type === 'done') {
-          // SDK transport-loss cleanup emits a failed done without a backend
-          // terminal receipt. Preserve an earlier result, but never unlock on
-          // that synthetic observation ending alone.
-          if (isTerminalPromptEvent(record)) projectionState.terminalObserved = true
           const reported = extractReportedTurnUsage(asRecord(event.data))
           if (reported) {
             applyTerminalUsage(reported, usage)
@@ -592,6 +590,9 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
         ...(statusCode !== undefined ? { statusCode } : {}), details: { failureNote: diagnostic.failureNote } } })
     } finally {
       reasoningClock.settle()
+      // A fallback can finish normally while an earlier run is still unconfirmed. Forward the events first,
+      // then check every open before allowing settlement to free the conversation.
+      projectionState.terminalObserved = failover ? await failover.runsEnded(servingRunEnded) : servingRunEnded
     }
   }
 

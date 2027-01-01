@@ -4,6 +4,8 @@
  */
 export interface CloudflareWorkflowInstanceLike<TStatus = unknown> {
   status(): Promise<TStatus>
+  /** Deliver an event to the instance's `step.waitForEvent` of the same type. It is kept until the instance waits for it. */
+  sendEvent?(event: { type: string; payload: unknown }): Promise<void>
 }
 
 /** The structural binding implemented by Cloudflare's `Workflow<TParams>`. */

@@ -184,6 +184,9 @@ export interface ChatComposerProps {
   /** The words use the whole width, with larger controls on a row under them, and the button for who answers joins
    *  the logos of the agent, the model's maker and the coding agent. */
   twoRows?: boolean
+  /** With `twoRows`, use one row until the input gets focus or holds a draft or file. A recording keeps its
+   *  starting layout. Transcription expands it. UI 12.0.71 and composers with `mention` ignore this option. */
+  oneRowWhileEmpty?: boolean
   placeholder?: string
 
   /** Controlled value. Omit for self-managed internal state (cleared on send by default). */

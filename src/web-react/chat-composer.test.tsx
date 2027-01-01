@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { ChatComposer as ComposerFrame } from '@tangle-network/ui/chat'
+import type { ReactNode } from 'react'
 
 import { ChatComposer } from './chat-composer'
 
@@ -1007,6 +1009,29 @@ describe('ChatComposer messages to a running turn', () => {
     expect(onStopAndSend).toHaveBeenCalledExactlyOnceWith('stop, answer only the first question')
     expect(input.value).toBe('stop, answer only the first question')
     expect(screen.getByText('The turn already ended.')).toBeTruthy()
+  })
+
+  it('hides draft actions only when the UI reports a resting composer', () => {
+    // Probe the peer directly. A lost prop or callback argument in our wrapper must fail on a supporting UI.
+    const frame = render(<ComposerFrame twoRows value="" onValueChange={vi.fn()} onSend={vi.fn()} canSend={false}
+      actions={(_primary: ReactNode, box?: { resting: boolean }) =>
+        <span data-testid="frame-contract">{box ? 'with-state' : 'legacy'}</span>} />)
+    const suppliesState = frame.getByTestId('frame-contract').textContent === 'with-state'
+    frame.unmount()
+
+    const props = { onSend: vi.fn(), onCancel: vi.fn(), onStopAndSend: vi.fn(), sendWhileStreaming: true, isStreaming: true, twoRows: true }
+    const { rerender } = render(<ChatComposer {...props} />)
+    const shown = () => ['Stop response', 'Stop and send', 'Send'].filter((name) => screen.queryByLabelText(name))
+    expect(shown()).toEqual(['Stop response', 'Stop and send', 'Send'])
+
+    rerender(<ChatComposer {...props} oneRowWhileEmpty />)
+    expect(shown()).toEqual(suppliesState ? ['Stop response'] : ['Stop response', 'Stop and send', 'Send'])
+    const input = screen.getByRole('textbox', { name: 'Message input' })
+    act(() => input.focus())
+    expect(shown()).toEqual(['Stop response', 'Stop and send', 'Send'])
+    type(input, 'Use the latest readings')
+    fireEvent.click(screen.getByLabelText('Send'))
+    expect(props.onSend).toHaveBeenCalledExactlyOnceWith('Use the latest readings')
   })
 
   it('shows Stop alone without the flag, and Send alone once the turn ends', () => {
