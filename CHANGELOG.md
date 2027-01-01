@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.0.273
+
+- Choose a subscription first or paste a key and find its company (#1927)
+- Leave folders with their own lockfile alone when an app is upgraded (#1931)
+
 ## 4.0.272
 
 - Cancel superseded Agent App catalog builds (#1930)
