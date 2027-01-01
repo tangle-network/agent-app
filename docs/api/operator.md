@@ -4,7 +4,7 @@
 
 Source: `src/operator/index.ts`
 
-63 exports.
+68 exports.
 
 ### `ChatOperatorAdapterOptions`
 
@@ -131,7 +131,7 @@ interface GatewayVerifiedApiKey
 `function` — Match a pathname under the base path to its route and decoded parameters.
 
 ```ts
-(method: string, pathname: string, basePath?: string) => { route: { readonly id: "describe"; readonly method: "GET"; re…
+(method: string, pathname: string, basePath?: string) => { route: { readonly id: "describe"; readonly title: "See the a…
 ```
 
 ### `OPERATOR_ACCESS`
@@ -168,10 +168,10 @@ readonly ("operator:read" | "operator:write" | "operator:run")[]
 
 ### `OPERATOR_ROUTES`
 
-`const` — Route table: method, path pattern under the base path, and required scopes.
+`const` — Route table: what the route does, its method, path pattern under the base path, and required scopes.
 
 ```ts
-readonly [{ readonly id: "describe"; readonly method: "GET"; readonly path: ""; readonly scopes: readonly ["operator:re…
+readonly [{ readonly id: "describe"; readonly title: "See the app, this key, and what it may do"; readonly method: "GET…
 ```
 
 ### `OPERATOR_SCOPE_DEPENDENCIES`
@@ -204,6 +204,30 @@ readonly OperatorTurnState[]
 
 ```ts
 "operator:workspace:"
+```
+
+### `OperatorAction`
+
+`interface` — One thing a key can or cannot do, as `GET /api/operator/v1` answers it.
+
+```ts
+interface OperatorAction
+```
+
+### `OperatorActionDefinition`
+
+`interface` — One route of the app's own that an operator key may call, beside the standard ones.
+
+```ts
+interface OperatorActionDefinition
+```
+
+### `OperatorActionNeeds`
+
+`interface` — What a caller is missing for an action.
+
+```ts
+interface OperatorActionNeeds
 ```
 
 ### `OperatorAdapter`
@@ -294,6 +318,14 @@ interface OperatorClientOptions
 interface OperatorContext
 ```
 
+### `OperatorDescription`
+
+`interface` — The answer of `GET /api/operator/v1`: one call that says what the app is, which key this is, and what it may do.
+
+```ts
+interface OperatorDescription
+```
+
 ### `OperatorError`
 
 `class` — A refusal with a stable code; adapters throw it for expected failures.
@@ -372,6 +404,14 @@ interface OperatorMetric
 
 ```ts
 interface OperatorPrincipalInfo
+```
+
+### `OperatorRequestContext`
+
+`interface` — What the platform gives one request: a Worker's `ctx`, or the context `TurnStreamDO` passes to its `turnRoutes`.
+
+```ts
+interface OperatorRequestContext
 ```
 
 ### `OperatorResult`

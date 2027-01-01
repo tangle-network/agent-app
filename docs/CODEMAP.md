@@ -80,7 +80,7 @@ _168 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./object-store`](api/object-store.md) | 20 | `crypto` |
 | [`./openui`](api/openui.md) | 37 | `web` |
 | [`./openui-react`](api/openui-react.md) | 8 | `openui` |
-| [`./operator`](api/operator.md) | 63 | `chat-routes`, `crypto`, `platform`, `stream`, `turn-health`, `web` |
+| [`./operator`](api/operator.md) | 68 | `chat-routes`, `crypto`, `platform`, `stream`, `turn-health`, `turn-stream`, `web` |
 | [`./peer-floors/check`](api/peer-floors-check.md) | 23 | `signoff` |
 | [`./peer-floors/cli`](api/peer-floors-cli.md) | 1 | `signoff` |
 | [`./peer-floors/upgrade-cli`](api/peer-floors-upgrade-cli.md) | 2 | `signoff` |
@@ -93,8 +93,8 @@ _168 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./preflight/cli`](api/preflight-cli.md) | 2 | `signoff` |
 | [`./preset-cloudflare`](api/preset-cloudflare.md) | 51 | `billing`, `chat-routes`, `crypto`, `knowledge`, `sandbox`, `stream`, `tools`, `turn-stream`, `turn-trace`, `web` |
 | [`./profile`](api/profile.md) | 86 | `copy-quality`, `crypto`, `skills` |
-| [`./profile-editor`](api/profile-editor.md) | 23 | `skills` |
-| [`./profile-editor/server`](api/profile-editor-server.md) | 38 | `skills` |
+| [`./profile-editor`](api/profile-editor.md) | 23 | `skills`, `web` |
+| [`./profile-editor/server`](api/profile-editor-server.md) | 38 | `skills`, `web` |
 | [`./prompt`](api/prompt.md) | 3 | — |
 | [`./public-consultation`](api/public-consultation.md) | 11 | `chat-routes`, `runtime`, `stream`, `tools` |
 | [`./reach`](api/reach.md) | 56 | `chat-routes`, `crypto`, `email`, `object-store`, `tasks`, `theme`, `tools`, `web` |
@@ -105,9 +105,9 @@ _168 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./rollout`](api/rollout.md) | 14 | `chat-routes`, `signoff`, `turn-trace` |
 | [`./rollout/cli`](api/rollout-cli.md) | 3 | `chat-routes`, `signoff`, `turn-trace` |
 | [`./rollout/d1`](api/rollout-d1.md) | 10 | `chat-routes`, `signoff`, `turn-trace` |
-| [`./runtime`](api/runtime.md) | 113 | `tools`, `turn-trace` |
-| [`./runtime/router-turn`](api/runtime-router-turn.md) | 31 | `tools`, `turn-trace` |
-| [`./runtime/telemetry-cap`](api/runtime-telemetry-cap.md) | 4 | `tools`, `turn-trace` |
+| [`./runtime`](api/runtime.md) | 113 | `crypto`, `tools`, `turn-trace` |
+| [`./runtime/router-turn`](api/runtime-router-turn.md) | 31 | `crypto`, `tools`, `turn-trace` |
+| [`./runtime/telemetry-cap`](api/runtime-telemetry-cap.md) | 4 | `crypto`, `tools`, `turn-trace` |
 | [`./sandbox`](api/sandbox.md) | 327 | `chat-routes`, `harness`, `model-resolution`, `profile`, `redact`, `runtime`, `tools`, `turn-stream`, `turn-trace`, `web` |
 | [`./sequences`](api/sequences.md) | 113 | `tools`, `web` |
 | [`./sequences-react`](api/sequences-react.md) | 106 | `sequences`, `web-react` |
@@ -145,7 +145,7 @@ _168 entries — tsup.config `entry`. Regenerate with `agent-docs`._
 | [`./tools`](api/tools.md) | 66 | `crypto`, `eval`, `openui` |
 | [`./trace`](api/trace.md) | 13 | `missions` |
 | [`./turn-health`](api/turn-health.md) | 31 | `alerting`, `launch-invariants` |
-| [`./turn-stream`](api/turn-stream.md) | 79 | `chat-routes`, `crypto`, `stream` |
+| [`./turn-stream`](api/turn-stream.md) | 80 | `chat-routes`, `crypto`, `stream` |
 | [`./turn-trace`](api/turn-trace.md) | 33 | `redact` |
 | [`./vault`](api/vault.md) | 22 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
 | [`./vault/collaboration`](api/vault-collaboration.md) | 13 | `crypto`, `sandbox`, `store`, `teams`, `web`, `web-react` |
@@ -857,11 +857,11 @@ Depends on: `openui`
 
 ## `./operator`
 
-Source: `src/operator/index.ts` · 63 exports
+Source: `src/operator/index.ts` · 68 exports
 
-Depends on: `chat-routes`, `crypto`, `platform`, `stream`, `turn-health`, `web`
+Depends on: `chat-routes`, `crypto`, `platform`, `stream`, `turn-health`, `turn-stream`, `web`
 
-`ChatOperatorAdapterOptions`, `ChatOperatorAdmission`, `ChatOperatorAdmissionStore`, `ChatOperatorMessage`, `ChatOperatorTerminalStatus`, `ChatOperatorThread`, `ChatOperatorWorkspace`, `createChatOperatorAdapter`, `createGatewayOperatorKeys`, `createOperatorApi`, `createOperatorClient`, `GatewayOperatorKey`, `GatewayOperatorKeysOptions`, `GatewayRequestClaim`, `GatewayVerifiedApiKey`, `matchOperatorRoute`, `OPERATOR_ACCESS`, `OPERATOR_API_BASE_PATH`, `OPERATOR_API_SCOPES`, `OPERATOR_API_VERSION`, `OPERATOR_ROUTES`, `OPERATOR_SCOPE_DEPENDENCIES`, `OPERATOR_SETTLED_STATES`, `OPERATOR_TURN_CANCELLED_CODE`, `OPERATOR_WORKSPACE_SCOPE_PREFIX`, `OperatorAdapter`, `OperatorApi`, `OperatorApiOptions`, `OperatorAppInfo`, `OperatorApproval`, `OperatorApprovalKind`, `OperatorAssetRef`, `OperatorCapability`, `OperatorClient`, `OperatorClientOptions`, `OperatorContext`, `OperatorError`, `OperatorErrorBody`, `OperatorFile`, `OperatorFileChange`, `OperatorFileEntry`, `OperatorJournalEntry`, `OperatorKeyStore`, `operatorKeyWorkspaces`, `OperatorMetric`, `OperatorPrincipalInfo`, `OperatorResult`, `OperatorRole`, `OperatorRouteId`, `OperatorScope`, `OperatorScorecard`, `OperatorThread`, `OperatorTurn`, `OperatorTurnState`, `operatorTurnUsage`, `OperatorWorkspace`, `operatorWorkspaceScope`, `PlatformAgentKeyAccess`, `PlatformAgentKeyContext`, `PlatformAgentOperatorKey`, `StartTurnInput`, `WaitForTurnOptions`, `withPlatformAgentKeys`
+`ChatOperatorAdapterOptions`, `ChatOperatorAdmission`, `ChatOperatorAdmissionStore`, `ChatOperatorMessage`, `ChatOperatorTerminalStatus`, `ChatOperatorThread`, `ChatOperatorWorkspace`, `createChatOperatorAdapter`, `createGatewayOperatorKeys`, `createOperatorApi`, `createOperatorClient`, `GatewayOperatorKey`, `GatewayOperatorKeysOptions`, `GatewayRequestClaim`, `GatewayVerifiedApiKey`, `matchOperatorRoute`, `OPERATOR_ACCESS`, `OPERATOR_API_BASE_PATH`, `OPERATOR_API_SCOPES`, `OPERATOR_API_VERSION`, `OPERATOR_ROUTES`, `OPERATOR_SCOPE_DEPENDENCIES`, `OPERATOR_SETTLED_STATES`, `OPERATOR_TURN_CANCELLED_CODE`, `OPERATOR_WORKSPACE_SCOPE_PREFIX`, `OperatorAction`, `OperatorActionDefinition`, `OperatorActionNeeds`, `OperatorAdapter`, `OperatorApi`, `OperatorApiOptions`, `OperatorAppInfo`, `OperatorApproval`, `OperatorApprovalKind`, `OperatorAssetRef`, `OperatorCapability`, `OperatorClient`, `OperatorClientOptions`, `OperatorContext`, `OperatorDescription`, `OperatorError`, `OperatorErrorBody`, `OperatorFile`, `OperatorFileChange`, `OperatorFileEntry`, `OperatorJournalEntry`, `OperatorKeyStore`, `operatorKeyWorkspaces`, `OperatorMetric`, `OperatorPrincipalInfo`, `OperatorRequestContext`, `OperatorResult`, `OperatorRole`, `OperatorRouteId`, `OperatorScope`, `OperatorScorecard`, `OperatorThread`, `OperatorTurn`, `OperatorTurnState`, `operatorTurnUsage`, `OperatorWorkspace`, `operatorWorkspaceScope`, `PlatformAgentKeyAccess`, `PlatformAgentKeyContext`, `PlatformAgentOperatorKey`, `StartTurnInput`, `WaitForTurnOptions`, `withPlatformAgentKeys`
 
 [Full API →](api/operator.md)
 
@@ -983,7 +983,7 @@ Depends on: `copy-quality`, `crypto`, `skills`
 
 Source: `src/profile-editor/index.ts` · 23 exports
 
-Depends on: `skills`
+Depends on: `skills`, `web`
 
 `createProfileEditorClient`, `GitHubCommitSummary`, `GitHubFileEntry`, `GitHubFileList`, `GitHubRepositorySummary`, `GitHubSourceCheck`, `GitHubSourceFailure`, `GitHubSourceOutcome`, `GitHubSourceProblem`, `GitHubSourcePurpose`, `GitHubSourceRequest`, `isCommitSha`, `McpHealth`, `McpHealthProblem`, `McpTool`, `parseGitHubLocation`, `PROFILE_EDITOR_ROUTES`, `ProfileEditorClient`, `ProfileEditorClientOptions`, `ProfileEditorGitHubPort`, `ProfileEditorMcpPort`, `publicHttpsUrlProblem`, `readSkillFrontmatter`
 
@@ -993,7 +993,7 @@ Depends on: `skills`
 
 Source: `src/profile-editor/server.ts` · 38 exports
 
-Depends on: `skills`
+Depends on: `skills`, `web`
 
 `checkMcpServer`, `createGitHubRestReader`, `createGitHubSourceService`, `createMcpHealthChecker`, `createProfileEditorClient`, `GitHubCommitRecord`, `GitHubCommitSummary`, `GitHubFileEntry`, `GitHubFileList`, `githubPayload`, `GitHubReadError`, `GitHubRepositoryRecord`, `GitHubRepositorySummary`, `GitHubRestReaderOptions`, `GitHubSourceCheck`, `GitHubSourceFailure`, `GitHubSourceOutcome`, `GitHubSourceProblem`, `GitHubSourcePurpose`, `GitHubSourceReader`, `GitHubSourceRequest`, `GitHubSourceServiceOptions`, `GitHubTreeRecord`, `handleProfileEditorRequest`, `isCommitSha`, `McpHealth`, `McpHealthCheckOptions`, `McpHealthProblem`, `McpTool`, `parseGitHubLocation`, `PROFILE_EDITOR_ROUTES`, `ProfileEditorClient`, `ProfileEditorClientOptions`, `ProfileEditorGitHubPort`, `ProfileEditorHandlerOptions`, `ProfileEditorMcpPort`, `publicHttpsUrlProblem`, `readSkillFrontmatter`
 
@@ -1097,7 +1097,7 @@ Depends on: `chat-routes`, `signoff`, `turn-trace`
 
 Source: `src/runtime/index.ts` · 113 exports
 
-Depends on: `tools`, `turn-trace`
+Depends on: `crypto`, `tools`, `turn-trace`
 
 `AnySurfaceKind`, `AppToolLoopOptions`, `asksForLanguage`, `budgetTurnKnowledge`, `buildCatalog`, `canonicalRouterModelId`, `CatalogModel`, `catalogModelForId`, `CertifiedDelivery`, `CertifiedDeliveryConfig`, `CheckpointWorkspaceStore`, `composeRouterTurnPrompt`, `composeRouterTurnPromptSections`, `createCertifiedDelivery`, `createOpenAICompatCompletionTurn`, `createOpenAICompatStreamTurn`, `createOpenAIResponsesTurn`, `createRouterProtectedModelPort`, `createSurfaceRegistry`, `createTangleRouterModelConfig`, `CreateTangleRouterModelConfigOptions`, `DEFAULT_TANGLE_BILLING_ENFORCEMENT_ENV_VAR`, `DEFAULT_TANGLE_ROUTER_BASE_URL`, `defineSurfaceKind`, `DURABLE_HOP_BUDGET_MS`, `fetchModelCatalog`, `isChatCapableModel`, `isModelAvailable`, `isOpenAIResponsesModel`, `isTangleBillingEnforcementDisabled`, `isTangleExecutionKeyError`, `LoopAssistantToolCall`, `LoopEvent`, `LoopMessage`, `LoopToolCall`, `MAX_RECOMMENDED_MODELS`, `mergeSurfaceOverlay`, `ModelCatalog`, `narratesBefore`, `normalizeModelId`, `OpenAICompatServedModel`, `OpenAICompatStreamTurnOptions`, `OpenAIStreamChunk`, `perTurnPrefixBytes`, `placeRouterTurn`, `ProtectedModelSettlementError`, `ProtectedRouterTurnOptions`, `ProtectedRouterTurnOutcome`, `replyLanguageInstruction`, `resolveCatalogModelId`, `ResolvedAgentProfile`, `ResolvedTangleExecutionKey`, `ResolveModelOptions`, `resolveTangleDevOrUserKey`, `ResolveTangleDevOrUserKeyOptions`, `resolveTangleExecutionEnvironment`, `resolveTangleModelConfig`, `resolveUserTangleExecutionKey`, `resolveUserTangleExecutionKeyForUser`, `ResolveUserTangleExecutionKeyForUserOptions`, `ResolveUserTangleExecutionKeyOptions`, `routerFunctionName`, `RouterModel`, `RouterProtectedModelPortOptions`, `RouterProtectedModelSettlement`, `RouterTurnContinuation`, `RouterTurnEvent`, `RouterTurnFailure`, `RouterTurnGrant`, `RouterTurnOptions`, `RouterTurnOutcome`, `RouterTurnPlacementInput`, `RouterTurnPromptOptions`, `RouterTurnPromptSections`, `RouterTurnSettlement`, `RouterTurnTool`, `RouterTurnToolContext`, `RouterTurnToolEvent`, `RouterTurnToolOutcome`, `runAppToolLoop`, `runProtectedRouterTurn`, `runRouterTurn`, `sortModelsByFreshness`, `streamAppToolLoop`, `StreamAppToolLoopOptions`, `StreamLoopYield`, `SurfaceKindDefinition`, `SurfaceMcpServer`, `SurfaceMergeBase`, `SurfaceOverlay`, `SurfacePermissionValue`, `SurfaceRegistry`, `TangleBillingEnforcementOptions`, `TangleExecutionEnvironment`, `TangleExecutionKeyError`, `TangleExecutionKeyErrorCode`, `tangleExecutionKeyHttpError`, `TangleExecutionKeyHttpError`, `TangleExecutionKeySource`, `TangleModelConfig`, `toLoopEvents`, `ToolLoopEvent`, `ToolLoopResult`, `ToolLoopStopReason`, `toResponsesInput`, `trimOrNull`, `turnCheckpointPath`, `TurnCheckpointStore`, `TurnKnowledgeBudget`, `TurnKnowledgeFile`, `turnKnowledgeInstructions`, `workspaceKnowledgeForTurn`, `workspaceTurnCheckpoints`
 
@@ -1107,7 +1107,7 @@ Depends on: `tools`, `turn-trace`
 
 Source: `src/runtime/router-turn.ts` · 31 exports
 
-Depends on: `tools`, `turn-trace`
+Depends on: `crypto`, `tools`, `turn-trace`
 
 `asksForLanguage`, `budgetTurnKnowledge`, `CheckpointWorkspaceStore`, `composeRouterTurnPrompt`, `composeRouterTurnPromptSections`, `DURABLE_HOP_BUDGET_MS`, `narratesBefore`, `perTurnPrefixBytes`, `placeRouterTurn`, `replyLanguageInstruction`, `routerFunctionName`, `RouterTurnContinuation`, `RouterTurnEvent`, `RouterTurnFailure`, `RouterTurnOptions`, `RouterTurnOutcome`, `RouterTurnPlacementInput`, `RouterTurnPromptOptions`, `RouterTurnPromptSections`, `RouterTurnTool`, `RouterTurnToolContext`, `RouterTurnToolEvent`, `RouterTurnToolOutcome`, `runRouterTurn`, `turnCheckpointPath`, `TurnCheckpointStore`, `TurnKnowledgeBudget`, `TurnKnowledgeFile`, `turnKnowledgeInstructions`, `workspaceKnowledgeForTurn`, `workspaceTurnCheckpoints`
 
@@ -1117,7 +1117,7 @@ Depends on: `tools`, `turn-trace`
 
 Source: `src/runtime/telemetry-cap.ts` · 4 exports
 
-Depends on: `tools`, `turn-trace`
+Depends on: `crypto`, `tools`, `turn-trace`
 
 `CappedRuntimeTelemetry`, `createCappedRuntimeTelemetry`, `RuntimeTelemetryCaps`, `RuntimeTelemetryTruncation`
 
@@ -1467,11 +1467,11 @@ Depends on: `alerting`, `launch-invariants`
 
 ## `./turn-stream`
 
-Source: `src/turn-stream/index.ts` · 79 exports
+Source: `src/turn-stream/index.ts` · 80 exports
 
 Depends on: `chat-routes`, `crypto`, `stream`
 
-`acquireDurableTurnLock`, `AcquireDurableTurnLockInput`, `activeTurnLock`, `ACTIVITY_TTL_MS`, `broadcastThreadCreated`, `broadcastWorkspaceActivity`, `connectDurableTurnCancellation`, `connectHostedTurnCancellation`, `createDurableObjectTurnEventStore`, `createDurableTurnLock`, `CreateDurableTurnLockOptions`, `createMemoryTurnStreamHarness`, `createTurnLock`, `createTurnStreamUpgradeHandler`, `CreateTurnStreamUpgradeHandlerOptions`, `DEFAULT_TURN_LOCK_LOCATION_HINT`, `DurableTurnLock`, `forwardTurnToHost`, `HolderBoxReport`, `interruptedReleaseApplies`, `MAX_RECENT_CREATED`, `MEMORY_TURN_STREAM_AUTH_SECRET`, `MemoryTurnStreamChannel`, `MemoryTurnStreamHarness`, `MemoryTurnStreamSocket`, `mintTurnStreamToken`, `parkDurableTurnLock`, `peekDurableTurnLock`, `pruneStaleThreads`, `reconcileStaleDurableTurnLock`, `ReconcileStaleDurableTurnLockOptions`, `reconcileTurnLockFromStoreAndBox`, `releaseDurableTurnLock`, `releaseInterruptedDurableTurnLock`, `requestDurableTurnCancellation`, `requestHostedTurnCancellation`, `scopeIndexChannelKey`, `threadChannelKey`, `TURN_HOST_CANCEL_PATH`, `TURN_HOST_CONTROL_PATH`, `TURN_LOCK_TTL_MS`, `TURN_STREAM_PATHS`, `TURN_STREAM_STORAGE_KEYS`, `TURN_STREAM_TOKEN_HEADER`, `TURN_STREAM_TOKEN_TTL_MS`, `TurnCancellationConnection`, `TurnCancellationIdentity`, `TurnCancellationRequestedError`, `TurnControlUnavailableError`, `turnEventStorageKey`, `TurnHost`, `turnHostChannelKey`, `TurnHostControlNamespace`, `TurnHostControlTarget`, `TurnLockAcquireInput`, `TurnLockAcquireResult`, `turnLockChannelKey`, `TurnLockInterruptedReleaseInput`, `turnLockMatchesRelease`, `TurnLockReleaseInput`, `TurnLockScope`, `TurnLockSeamArgs`, `TurnLockSeamResult`, `turnLockStorageKey`, `turnStorageChannelKey`, `TurnStreamAuth`, `TurnStreamDO`, `TurnStreamDOOptions`, `TurnStreamDOState`, `TurnStreamEvent`, `TurnStreamLocationHint`, `TurnStreamNamespaceLike`, `TurnStreamSocket`, `TurnStreamStorage`, `TurnStreamStubLike`, `TurnStreamTokenClaims`, `TurnStreamUpgradeAuthorization`, `verifyTurnStreamToken`, `workspaceChannelKey`
+`acquireDurableTurnLock`, `AcquireDurableTurnLockInput`, `activeTurnLock`, `ACTIVITY_TTL_MS`, `broadcastThreadCreated`, `broadcastWorkspaceActivity`, `connectDurableTurnCancellation`, `connectHostedTurnCancellation`, `createDurableObjectTurnEventStore`, `createDurableTurnLock`, `CreateDurableTurnLockOptions`, `createMemoryTurnStreamHarness`, `createTurnLock`, `createTurnStreamUpgradeHandler`, `CreateTurnStreamUpgradeHandlerOptions`, `DEFAULT_TURN_LOCK_LOCATION_HINT`, `DurableTurnLock`, `forwardTurnToHost`, `HolderBoxReport`, `interruptedReleaseApplies`, `MAX_RECENT_CREATED`, `MEMORY_TURN_STREAM_AUTH_SECRET`, `MemoryTurnStreamChannel`, `MemoryTurnStreamHarness`, `MemoryTurnStreamSocket`, `mintTurnStreamToken`, `parkDurableTurnLock`, `peekDurableTurnLock`, `pruneStaleThreads`, `reconcileStaleDurableTurnLock`, `ReconcileStaleDurableTurnLockOptions`, `reconcileTurnLockFromStoreAndBox`, `releaseDurableTurnLock`, `releaseInterruptedDurableTurnLock`, `requestDurableTurnCancellation`, `requestHostedTurnCancellation`, `runOnTurnHost`, `scopeIndexChannelKey`, `threadChannelKey`, `TURN_HOST_CANCEL_PATH`, `TURN_HOST_CONTROL_PATH`, `TURN_LOCK_TTL_MS`, `TURN_STREAM_PATHS`, `TURN_STREAM_STORAGE_KEYS`, `TURN_STREAM_TOKEN_HEADER`, `TURN_STREAM_TOKEN_TTL_MS`, `TurnCancellationConnection`, `TurnCancellationIdentity`, `TurnCancellationRequestedError`, `TurnControlUnavailableError`, `turnEventStorageKey`, `TurnHost`, `turnHostChannelKey`, `TurnHostControlNamespace`, `TurnHostControlTarget`, `TurnLockAcquireInput`, `TurnLockAcquireResult`, `turnLockChannelKey`, `TurnLockInterruptedReleaseInput`, `turnLockMatchesRelease`, `TurnLockReleaseInput`, `TurnLockScope`, `TurnLockSeamArgs`, `TurnLockSeamResult`, `turnLockStorageKey`, `turnStorageChannelKey`, `TurnStreamAuth`, `TurnStreamDO`, `TurnStreamDOOptions`, `TurnStreamDOState`, `TurnStreamEvent`, `TurnStreamLocationHint`, `TurnStreamNamespaceLike`, `TurnStreamSocket`, `TurnStreamStorage`, `TurnStreamStubLike`, `TurnStreamTokenClaims`, `TurnStreamUpgradeAuthorization`, `verifyTurnStreamToken`, `workspaceChannelKey`
 
 [Full API →](api/turn-stream.md)
 

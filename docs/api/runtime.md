@@ -504,7 +504,7 @@ interface ResolveUserTangleExecutionKeyOptions
 
 ### `RouterModel`
 
-`interface` — Model catalogue from the Tangle Router.
+`interface`
 
 ```ts
 interface RouterModel

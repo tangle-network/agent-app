@@ -2438,7 +2438,7 @@
           "name": "RouterModel",
           "kind": "interface",
           "signature": "interface RouterModel",
-          "doc": "Model catalogue from the Tangle Router."
+          "doc": null
         },
         {
           "name": "sortModelsByFreshness",
@@ -14087,6 +14087,7 @@
         "platform",
         "stream",
         "turn-health",
+        "turn-stream",
         "web"
       ],
       "error": null,
@@ -14184,7 +14185,7 @@
         {
           "name": "matchOperatorRoute",
           "kind": "function",
-          "signature": "(method: string, pathname: string, basePath?: string) => { route: { readonly id: \"describe\"; readonly method: \"GET\"; re…",
+          "signature": "(method: string, pathname: string, basePath?: string) => { route: { readonly id: \"describe\"; readonly title: \"See the a…",
           "doc": "Match a pathname under the base path to its route and decoded parameters."
         },
         {
@@ -14214,8 +14215,8 @@
         {
           "name": "OPERATOR_ROUTES",
           "kind": "const",
-          "signature": "readonly [{ readonly id: \"describe\"; readonly method: \"GET\"; readonly path: \"\"; readonly scopes: readonly [\"operator:re…",
-          "doc": "Route table: method, path pattern under the base path, and required scopes."
+          "signature": "readonly [{ readonly id: \"describe\"; readonly title: \"See the app, this key, and what it may do\"; readonly method: \"GET…",
+          "doc": "Route table: what the route does, its method, path pattern under the base path, and required scopes."
         },
         {
           "name": "OPERATOR_SCOPE_DEPENDENCIES",
@@ -14240,6 +14241,24 @@
           "kind": "const",
           "signature": "\"operator:workspace:\"",
           "doc": "A key carrying one or more of these scopes reaches only the named workspaces and cannot create workspaces."
+        },
+        {
+          "name": "OperatorAction",
+          "kind": "interface",
+          "signature": "interface OperatorAction",
+          "doc": "One thing a key can or cannot do, as `GET /api/operator/v1` answers it."
+        },
+        {
+          "name": "OperatorActionDefinition",
+          "kind": "interface",
+          "signature": "interface OperatorActionDefinition",
+          "doc": "One route of the app's own that an operator key may call, beside the standard ones."
+        },
+        {
+          "name": "OperatorActionNeeds",
+          "kind": "interface",
+          "signature": "interface OperatorActionNeeds",
+          "doc": "What a caller is missing for an action."
         },
         {
           "name": "OperatorAdapter",
@@ -14308,6 +14327,12 @@
           "doc": "The verified caller of one operator request."
         },
         {
+          "name": "OperatorDescription",
+          "kind": "interface",
+          "signature": "interface OperatorDescription",
+          "doc": "The answer of `GET /api/operator/v1`: one call that says what the app is, which key this is, and what it may do."
+        },
+        {
           "name": "OperatorError",
           "kind": "class",
           "signature": "class OperatorError",
@@ -14366,6 +14391,12 @@
           "kind": "interface",
           "signature": "interface OperatorPrincipalInfo",
           "doc": null
+        },
+        {
+          "name": "OperatorRequestContext",
+          "kind": "interface",
+          "signature": "interface OperatorRequestContext",
+          "doc": "What the platform gives one request: a Worker's `ctx`, or the context `TurnStreamDO` passes to its `turnRoutes`."
         },
         {
           "name": "OperatorResult",
@@ -16864,7 +16895,8 @@
       "id": "./profile-editor",
       "source": "src/profile-editor/index.ts",
       "dependsOn": [
-        "skills"
+        "skills",
+        "web"
       ],
       "error": null,
       "exports": [
@@ -17012,7 +17044,8 @@
       "id": "./profile-editor/server",
       "source": "src/profile-editor/server.ts",
       "dependsOn": [
-        "skills"
+        "skills",
+        "web"
       ],
       "error": null,
       "exports": [
@@ -18400,6 +18433,7 @@
       "id": "./runtime",
       "source": "src/runtime/index.ts",
       "dependsOn": [
+        "crypto",
         "tools",
         "turn-trace"
       ],
@@ -18781,7 +18815,7 @@
           "name": "RouterModel",
           "kind": "interface",
           "signature": "interface RouterModel",
-          "doc": "Model catalogue from the Tangle Router."
+          "doc": null
         },
         {
           "name": "RouterProtectedModelPortOptions",
@@ -19089,6 +19123,7 @@
       "id": "./runtime/router-turn",
       "source": "src/runtime/router-turn.ts",
       "dependsOn": [
+        "crypto",
         "tools",
         "turn-trace"
       ],
@@ -19286,6 +19321,7 @@
       "id": "./runtime/telemetry-cap",
       "source": "src/runtime/telemetry-cap.ts",
       "dependsOn": [
+        "crypto",
         "tools",
         "turn-trace"
       ],
@@ -28607,7 +28643,7 @@
           "name": "forwardTurnToHost",
           "kind": "function",
           "signature": "(host: TurnHost, request: Request) => Promise<Response>",
-          "doc": "Send a browser's turn request, unread and with its cookies, to a new object of the host binding, and return that object's streamed response."
+          "doc": "Send a turn request, unread and with its credentials, to a new object of the host binding, and return that object's streamed response."
         },
         {
           "name": "HolderBoxReport",
@@ -28716,6 +28752,12 @@
           "kind": "function",
           "signature": "(namespace: TurnHostControlNamespace, target: TurnHostControlTarget, auth: TurnStreamAuth) => Promise<{ requested: bool…",
           "doc": "Call only after product identity/editor/actual-thread authorization."
+        },
+        {
+          "name": "runOnTurnHost",
+          "kind": "function",
+          "signature": "(host: TurnHost, request: Request, unreachable: (error: unknown) => Promise<Response>) => Promise<Response>",
+          "doc": "Answer a turn request from a new object of the host binding."
         },
         {
           "name": "scopeIndexChannelKey",
