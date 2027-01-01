@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.267
+
+- Make shared insight examples clear and responsive (#1914)
+
 ## 4.0.266
 
 - Mask a private key block whole again (#1918)
