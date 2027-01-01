@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { ScenePage, PageBleed } from '../../design-canvas/model'
 import { matchPreset, SIZE_PRESETS } from '../../design-canvas/export-presets'
 import { BleedGlyph } from './glyphs'
-import { BTN, BTN_ACTIVE } from './icon-button'
+import { BTN } from './icon-button'
 import { SEP, FIELD_LABEL, NumberInput, SelectControl, ColorSwatch } from './toolbar-fields'
 
 interface PagePropsControlsProps {

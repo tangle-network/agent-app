@@ -1,3 +1,4 @@
+import { isRecord } from '../records'
 import { authenticateToolRequest, type ToolHeaderNames } from './auth'
 import { dispatchAppTool, outcomeStatus, type DispatchOptions } from './dispatch'
 import { buildAppToolOpenAITools, type AppToolName } from './openai'
@@ -19,10 +20,6 @@ export interface HandleToolRequestOptions extends DispatchOptions {
   priorityValues?: readonly string[]
   /** Optional success-message builder for a friendlier tool result. */
   message?: (result: unknown) => string
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function isMcpRequest(request: Request, value: unknown): boolean {

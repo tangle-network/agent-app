@@ -4,12 +4,12 @@ import type { TaskD1Database } from '../tasks'
 import { createD1ReachStore, type ReachBefore, type ReachPending, type ReachRests } from './d1'
 import { REPORT_LIMIT, reachReport } from './report'
 import {
-  addressKey, addressOf, askFor, canAnswer, channelsOf, CONSENT_NEEDED, consentOf, contentHashOf, DAY, fileType, hasEnded, isAboutNow, isSpanish, isVoice, isWords, linkFits, matchReply, newLink, newReachId, noticeText,
+  addressKey, addressOf, askFor, canAnswer, channelsOf, CONSENT_NEEDED, consentOf, contentHashOf, DAY, fileType, hasEnded, isAboutNow, isSpanish, isWords, linkFits, matchReply, newLink, newReachId, noticeText,
   onlyKey, openAsks, prepare, reachAddress, readQuiet, standing, takesAnswers, tokenId, unique, usedAddresses, type ReachConsentNeed,
 } from './rules'
 import { readAction } from './action'
 import { createVault, type ReachSeal } from './seal'
-import { changed, claim, finishAs, gave, goesNext, heard, LEASE, messageFor, nextReminder, versionOf, type Change, type Step } from './state'
+import { changed, claim, finishAs, gave, goesNext, heard, LEASE, messageFor, nextReminder, versionOf, type Change } from './state'
 import type {
   InboundReach, NewReach, ReachAddress, ReachAsk, ReachBlock, ReachChannel, ReachEvent, ReachFile, ReachNotice, ReachOutcome, ReachReason, ReachReceipt, ReachReceived, ReachRequest, ReachResult, ReachSender, ReachTemplate, ReachUpload,
 } from './types'

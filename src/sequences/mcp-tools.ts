@@ -1,4 +1,5 @@
-import { isRecord, requireMcpString, requireEnum, objectSchema } from '../tools/mcp-arguments'
+import { isRecord } from '../records'
+import { requireMcpString, requireEnum, objectSchema } from '../tools/mcp-arguments'
 /**
  * The sequences MCP tool registry — what the in-sandbox agent sees over the
  * live agent→timeline channel. Each entry carries an LLM-facing description,

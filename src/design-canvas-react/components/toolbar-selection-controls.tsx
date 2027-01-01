@@ -4,7 +4,7 @@ import type { SceneElement, TextElement, RectElement, EllipseElement, ImageEleme
 import type { SceneAttrsPatch } from '../../design-canvas/operations'
 import { AlignCenterGlyph, AlignLeftGlyph, AlignRightGlyph, BoldGlyph, BringFrontGlyph, GroupGlyph, ItalicGlyph, LockGlyph, SendBackGlyph, SlotGlyph, SwapGlyph, TrashGlyph, UngroupGlyph, UnlockGlyph } from './glyphs'
 import { BTN, BTN_ACTIVE } from './icon-button'
-import { SEP, POPOVER_PANEL, FIELD_LABEL, Popover, NumberInput, SelectControl, FontPicker, ColorSwatch } from './toolbar-fields'
+import { SEP, POPOVER_PANEL, Popover, NumberInput, SelectControl, FontPicker, ColorSwatch } from './toolbar-fields'
 
 interface SelectionControlsProps {
   elements: SceneElement[]

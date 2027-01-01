@@ -35,19 +35,11 @@ import {
   type CommandPaletteItem,
 } from '../session-shell/index'
 import { OVERLAY_SHADOW, POPOVER_SURFACE_ATTR } from './controls'
+import { SearchGlyph } from './control-glyphs'
 
 // The item type IS the palette's prop surface — a consumer builds items for
 // this component, so it imports the type from here, not a second subpath.
 export type { CommandPaletteItem } from '../session-shell/index'
-
-function SearchGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
-  )
-}
 
 export interface CommandPaletteProps {
   /** The full item list, build-ordered (recent-first sessions, then actions).

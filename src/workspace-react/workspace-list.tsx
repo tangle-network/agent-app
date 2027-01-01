@@ -3,7 +3,7 @@ import { DropdownMenuItem, DropdownMenuSeparator, Input, ItemActions, PageHeader
 
 import { ActionDialog, ActionDialogButton } from '../web-react/action-dialog'
 import { WorkspaceInitial } from '../web-react/workspace-switcher'
-import { DEFAULT_WORKSPACE_NOUN, type AgentWorkspaceNoun } from './rail-identity'
+import { capitalize, DEFAULT_WORKSPACE_NOUN, DefaultLink, type AgentWorkspaceNoun } from './rail-identity'
 
 /** One workspace as the listing shows it. */
 export interface WorkspaceListItem {
@@ -90,14 +90,6 @@ const SEARCH_THRESHOLD = 8
 // Fixed widths keep every row's columns on the same x, whatever a date or value renders as.
 const FIELD_CELL = 'hidden w-32 min-w-0 shrink-0 md:block'
 const DATE_CELL = 'w-20 shrink-0 text-right sm:w-24'
-
-function DefaultLink({ href, to, ...props }: { href?: string; to?: string; [key: string]: unknown }) {
-  return <a href={href ?? to} {...props} />
-}
-
-function capitalize(text: string): string {
-  return text.charAt(0).toLocaleUpperCase() + text.slice(1)
-}
 
 function defaultFormatDate(value: Date): string {
   const sameYear = value.getFullYear() === new Date().getFullYear()

@@ -9,6 +9,7 @@
  * the freshness check happens in the host's decision transport.
  */
 
+import { sha256Hex } from '../crypto/digest'
 import type { HubApprovalItem } from './types'
 
 /** Deterministic JSON for digesting: object keys sorted, no whitespace. */
@@ -32,9 +33,7 @@ export interface HubApprovalBindingParts {
 /** Compute the digest that binds one approval card to exactly what it shows. */
 export async function hubApprovalDigest(parts: HubApprovalBindingParts): Promise<string> {
   const material = stableJson([parts.actionPath, parts.input, parts.account ?? null])
-  const bytes = new TextEncoder().encode(material)
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return `sha256:${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`
+  return `sha256:${await sha256Hex(material)}`
 }
 
 /** Thrown when the current binding no longer matches the rendered card. */

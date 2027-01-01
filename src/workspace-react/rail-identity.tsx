@@ -45,7 +45,7 @@ export interface AgentWorkspaceIdentity {
 /** The number of workspaces past which the switcher offers a search field. */
 const SEARCH_THRESHOLD = 7
 
-function capitalize(text: string): string {
+export function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase() + text.slice(1)
 }
 

@@ -29,6 +29,7 @@ import type {
   ChatFreeTextField,
 } from './chat-interactions'
 import { isTerminalInteractionStatus } from './chat-interactions'
+import { CheckGlyph } from './control-glyphs'
 import { staggerStyle } from './motion'
 import {
   buildAnswerData,
@@ -46,14 +47,6 @@ import {
 } from './interaction-card-support'
 
 // ── glyphs + primitives (no icon-library / UI-kit dependency) ───────────────
-
-function CheckGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  )
-}
 
 export type InteractionBadgeVariant = 'outline' | 'default' | 'destructive'
 

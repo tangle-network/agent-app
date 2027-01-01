@@ -7,6 +7,7 @@
  * a `write` produced earlier (and that `write` row folds into the call), and a search can mark the results a later
  * read opened.
  */
+import { isRecord } from '../../records'
 import type { ReactNode } from 'react'
 import type { ChatToolCallInfo } from '../chat-message-types'
 import { DEFAULT_MASK_LABELS, type MaskLabels } from './mask'
@@ -276,10 +277,6 @@ export function createToolRegistry(kinds: Record<string, ToolRenderer>, options:
   }
 
   return { renderer, resolveTurn, labels, mark: options.mark }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** A row's state across merged calls: running while any runs, failed when any failed. */

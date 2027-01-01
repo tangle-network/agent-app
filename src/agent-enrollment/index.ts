@@ -1,3 +1,4 @@
+import { sha256Hex } from '../crypto/digest'
 import type { EnsureInstanceOptions, Sandbox, SandboxInstance } from '@tangle-network/sandbox/core'
 
 export { createEnrolledApplicationLineHandler } from './application'
@@ -97,8 +98,7 @@ async function configurationDigest(request: AgentEnrollmentRequest): Promise<str
     throw new EnrollmentTargetError('invalid_request')
   }
   if (!serialized) throw new EnrollmentTargetError('invalid_request')
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(serialized))
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+  return sha256Hex(serialized)
 }
 
 function snapshotRequest(request: AgentEnrollmentRequest): AgentEnrollmentRequest {

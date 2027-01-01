@@ -1,12 +1,6 @@
-
-
 // ---------------------------------------------------------------------------
 // Argument readers — fail loud with name + expected type
 // ---------------------------------------------------------------------------
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 export function requireMcpString(args: Record<string, unknown>, name: string): string {
   const value = args[name]

@@ -1,6 +1,7 @@
 import type { McpToolDefinition } from '../tools/mcp-rpc'
 import { type DesignCanvasMcpToolEnv, applyPlan } from './mcp-context'
-import { objectSchema, requireMcpString, isRecord } from '../tools/mcp-arguments'
+import { isRecord } from '../records'
+import { objectSchema, requireMcpString } from '../tools/mcp-arguments'
 import { colorProp, optionalString, optionalNumber, optionalNonNegativeInteger, requireNumber } from './mcp-input'
 
 export const CANVAS_PAGES_TOOLS: McpToolDefinition<DesignCanvasMcpToolEnv>[] = [

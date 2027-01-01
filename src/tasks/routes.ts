@@ -1,3 +1,4 @@
+import { isRecord } from '../records'
 import { taskSummary, type TaskSummary } from './summary'
 import type { TaskActor, TaskCallResult, TaskEvent, TaskKind, TaskRecord, TaskRefusalCode, TaskService } from './types'
 
@@ -88,8 +89,6 @@ const LIST_PAGES = 10
 
 const answer = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store' } })
 const refuse = (error: string, status: number, code?: string) => answer({ error, ...(code ? { code } : {}) }, status)
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /** A same-origin JSON body, or the refusal. The content type keeps another site's form from posting with the person's cookie. */
 async function readBody(request: Request): Promise<Record<string, unknown> | Response> {
   if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') return refuse('Send JSON.', 415)
@@ -97,7 +96,7 @@ async function readBody(request: Request): Promise<Record<string, unknown> | Res
   if (text.length > MAX_BODY) return refuse('This is too large. Attach it as a file.', 413)
   try {
     const value: unknown = JSON.parse(text)
-    if (isObject(value)) return value
+    if (isRecord(value)) return value
   } catch { /* Refused below. */ }
   return refuse('Check the request.', 400)
 }
@@ -223,7 +222,7 @@ export function createTaskRoutes<Member extends TaskMember = TaskMember>(options
       case 'cancel': return note ? service.cancel(task.id, { reason: note, actor }) : refuse('Say why it stops.', 400)
       case 'steer': return note ? service.steer(task.id, note, { actor }) : refuse('Write the guidance first.', 400)
       case 'change':
-        if (!options.change || !isObject(body.input)) return refuse('This task has nothing to change.', 422)
+        if (!options.change || !isRecord(body.input)) return refuse('This task has nothing to change.', 422)
         await options.change(task, body.input, member, service)
         return { succeeded: true, value: null }
       default: return refuse('Choose an action.', 400)
@@ -254,7 +253,7 @@ export function createTaskRoutes<Member extends TaskMember = TaskMember>(options
       if (!taskId) {
         const { kind, requestId, input } = body
         if (typeof kind !== 'string' || typeof requestId !== 'string' || !/^[\w-]{8,100}$/.test(requestId)) return refuse('Send a kind and a request id.', 400)
-        const started = await start(kind, isObject(input) ? input : {}, requestId, member)
+        const started = await start(kind, isRecord(input) ? input : {}, requestId, member)
         if (!started.succeeded) return refuse(started.error, STATUS[started.code], started.code)
         await advance(started.value.id)
         return answer({ task: (await read(started.value.id, member))?.task ?? started.value }, 201)

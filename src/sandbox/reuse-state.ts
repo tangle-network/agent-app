@@ -13,6 +13,8 @@
  * runtime environment.
  */
 
+import { isRecord } from '../records'
+
 export interface ReuseChecks {
   /** What tells one run of the box from the next (see `boxIdentity`). */
   identity: string
@@ -49,10 +51,6 @@ const CACHE_NAME = 'agent-app-sandbox-reuse'
 const KEY_ORIGIN = 'https://sandbox-reuse.agent-app.invalid/'
 /** Longer than any check's trust, so the entry never outlives what it records by much. */
 const ENTRY_MAX_AGE_SECONDS = 15 * 60
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function stamped(value: unknown, field: string): { text: string; at: number } | undefined {
   if (!isRecord(value) || typeof value.at !== 'number' || typeof value[field] !== 'string') return undefined

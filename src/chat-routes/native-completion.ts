@@ -4,6 +4,7 @@
  * `driveTurn`, or cancels a run.
  */
 
+import { asRecord } from '../records'
 import { readTokenCostUsd } from '@tangle-network/agent-core/telemetry'
 import type { SandboxInstance, SessionInfo, SessionMessage } from '@tangle-network/sandbox'
 import type { ChatTurnUsage } from './turn-routes'
@@ -194,14 +195,8 @@ function timestamp(value: Date | number | null | undefined): number | undefined 
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined
-}
-
 function isSandboxNotFoundError(value: unknown): boolean {
-  const error = record(value)
+  const error = asRecord(value)
   return error?.name === 'NotFoundError' || error?.code === 'NOT_FOUND' || error?.status === 404
 }
 
@@ -229,7 +224,7 @@ function terminalFailureMessage(error: string, provenUserStop: boolean): string 
 
 /** The SDK reads this execution's replay; reject contradictory terminal identity. */
 function exactFailedResult(value: unknown, turnId: string, sessionId: string): Record<string, unknown> | undefined {
-  const result = record(value)
+  const result = asRecord(value)
   if (result?.executionId !== turnId || (result.sessionId !== undefined && result.sessionId !== sessionId)) return undefined
   if (result.success !== false || !['error', 'failed', 'cancelled'].includes(String(result.status))) return undefined
   return typeof result.error === 'string' && result.error.trim() ? result : undefined
@@ -248,7 +243,7 @@ async function failedResultUsage(
   let harnessCostUsd: number | undefined
   try {
     for await (const event of session.events({ since: '0', executionId, signal: AbortSignal.timeout(HARNESS_COST_REPLAY_MS) })) {
-      if (['result', 'error', 'done'].includes(event.type)) harnessCostUsd = readTokenCostUsd(record(event.data) ?? {}) ?? harnessCostUsd
+      if (['result', 'error', 'done'].includes(event.type)) harnessCostUsd = readTokenCostUsd(asRecord(event.data) ?? {}) ?? harnessCostUsd
     }
   } catch { /* unknown, never zero */ }
   const ledger = typeof result.costUsd === 'number' && Number.isFinite(result.costUsd) && result.costUsd >= 0 ? result.costUsd : undefined

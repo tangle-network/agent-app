@@ -1,3 +1,4 @@
+import { sha256Hex } from '../crypto/digest'
 import { assistantRowIdForTurn, createAssistantDraftWriter } from '../chat-routes/draft-persistence'
 import {
   nativeCompletionTranscriptParts, observeNativeCompletion, USER_STOPPED_ERROR, type NativeCompletionAdmissionStore, type NativeCompletionReceipt,
@@ -25,8 +26,7 @@ const PROJECTION_RENEW_EVERY_MS = NATIVE_COMPLETION_PROJECTION_LEASE_MS / 4
 const encoder = new TextEncoder()
 
 export async function nativeCompletionWorkflowId(executionId: string, prefix: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(executionId))
-  return `${prefix}-${Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')}`
+  return `${prefix}-${await sha256Hex(executionId)}`
 }
 
 /** A handed-off projection must never export the durable owner's root early. */

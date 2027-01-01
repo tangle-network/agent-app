@@ -20,7 +20,6 @@ import {
   useMemo,
   useState,
   type CSSProperties,
-  type JSX,
 } from 'react'
 import {
   ArrowLeft,

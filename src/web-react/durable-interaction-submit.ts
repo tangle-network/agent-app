@@ -1,7 +1,5 @@
 import {
-  INTERACTION_SUBMIT_TIMEOUT_MESSAGE,
-  INTERACTION_SUBMIT_TIMEOUT_MS,
-  responseErrorMessage,
+  createInteractionAnswerSubmitter,
   type InteractionAnswerSubmission,
   type InteractionAnswerSubmitterOptions,
   type SubmitInteractionAnswer,
@@ -93,8 +91,6 @@ function defaultAttemptKey(): string {
 export function createDurableInteractionAnswerSubmitter(
   options: DurableInteractionAnswerSubmitterOptions,
 ): SubmitInteractionAnswer {
-  const timeoutMs = options.timeoutMs ?? INTERACTION_SUBMIT_TIMEOUT_MS
-  const fetchImpl = options.fetchImpl ?? fetch
   return async (submission) => {
     const signature = interactionSubmissionSignature(submission)
     let attemptKey: string
@@ -111,41 +107,21 @@ export function createDurableInteractionAnswerSubmitter(
         message: cause instanceof Error ? cause.message : 'Failed to submit the answer',
       }
     }
-    const url = typeof options.url === 'function' ? options.url(submission) : options.url
-    const extra = typeof options.body === 'function' ? options.body(submission) : options.body ?? {}
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(INTERACTION_SUBMIT_TIMEOUT_MESSAGE), timeoutMs)
-    try {
-      const response = await fetchImpl(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          ...extra,
-          id: submission.id,
-          outcome: submission.outcome,
-          attemptKey,
-          ...(submission.data ? { data: submission.data } : {}),
-        }),
-      })
-      if (response.ok) {
-        options.attempts.delete(submission.id, signature)
-        return { ok: true }
-      }
-      const failure = await responseErrorMessage(response)
-      if (response.status < 500) options.attempts.delete(submission.id, signature)
-      return { ok: false, expired: response.status === 410, message: failure.message }
-    } catch (cause) {
-      if (controller.signal.aborted) {
-        return { ok: false, expired: false, message: INTERACTION_SUBMIT_TIMEOUT_MESSAGE }
-      }
-      return {
-        ok: false,
-        expired: false,
-        message: cause instanceof Error ? cause.message : 'Failed to submit the answer',
-      }
-    } finally {
-      clearTimeout(timer)
-    }
+    let settled = false
+    const result = await createInteractionAnswerSubmitter({
+      ...options,
+      body: {
+        ...(typeof options.body === 'function' ? options.body(submission) : options.body),
+        attemptKey,
+      },
+      fetchImpl: async (...request) => {
+        const response = await (options.fetchImpl ?? fetch)(...request)
+        settled = response.ok || response.status < 500
+        return response
+      },
+    })(submission)
+    // No answer, or a 5xx, leaves the outcome unknown: the next try repeats the same key.
+    if (settled) options.attempts.delete(submission.id, signature)
+    return result
   }
 }

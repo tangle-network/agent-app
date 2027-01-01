@@ -22,10 +22,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { BrandKnot } from './BrandKnot'
+import { BrandMark } from '../../web-react/brand-mark'
 import type { SceneDocument, SceneElement } from '../../design-canvas/model'
 import { findElement, requirePage } from '../../design-canvas/model'
-import type { SceneAttrsPatch, SceneOperation } from '../../design-canvas/operations'
+import type { SceneAttrsPatch } from '../../design-canvas/operations'
 import type { PageBleed } from '../../design-canvas/model'
 import type { DesignCanvasProps, ExportTriggerOptions, SceneCommand } from '../contracts'
 import { createSceneCommandStack } from '../engine/command-stack'
@@ -36,7 +36,6 @@ import {
   deletePageCommand,
   duplicatePageCommand,
   groupElementsCommand,
-  multiSetAttrsCommand,
   reorderElementCommand,
   reorderPageCommand,
   setAttrsCommand,
@@ -46,7 +45,6 @@ import {
 } from '../engine/commands'
 import { clampIndex, indexBackward, indexForward, topIndex } from './ruler-math'
 import { BleedTrimOverlay } from './BleedTrimOverlay'
-import { LayersPanel } from './LayersPanel'
 import { PagesStrip } from './PagesStrip'
 import { Rulers } from './Rulers'
 import { Toolbar } from './Toolbar'
@@ -257,7 +255,7 @@ function useDesignCanvasViewState({
     },
     [stack, editorState.selectedElementIds],
   )
-  const { handleSetAttrs, handleMultiSetAttrs, handleReorder, handleDelete, handleGroup,
+  const { handleSetAttrs, handleReorder, handleDelete, handleGroup,
     handleUngroup, handleBindSlot, handleSetPageProps, handleSetPageGuides, handleAddPage,
     handleDuplicatePage, handleDeletePage, handleReorderPage } = useDesignCanvasCommands({ editorState,
     commit, setActivePage })
@@ -479,7 +477,7 @@ function DesignCanvasView({ activePage, className, editorState, renderSidePanel,
             clean, on-brand notice instead of a broken canvas. The full editor
             area renders from sm: up. */}
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 text-center sm:hidden">
-          <BrandKnot size={32} className="shrink-0" />
+          <BrandMark size={32} className="shrink-0" />
           <div className="flex flex-col gap-1">
             <p className="text-sm font-semibold text-[var(--text-primary)]">Best edited on a larger screen</p>
             <p className="text-xs leading-5 text-[var(--text-secondary)]">
@@ -635,24 +633,6 @@ function useDesignCanvasCommands({ editorState, commit,
     [commit, editorState.activePageId, editorState.document],
   )
 
-  const handleMultiSetAttrs = useCallback(
-    (patches: Array<{ elementId: string; attrs: SceneAttrsPatch }>) => {
-      const page = requirePage(editorState.document, editorState.activePageId)
-      const entries = patches.flatMap(({ elementId, attrs }) => {
-        const found = findElement(page, elementId)
-        // Skip elements that are missing (concurrent delete) or locked.
-        if (!found || found.element.locked) return []
-        const priorAttrs = Object.fromEntries(
-          Object.keys(attrs).map((k) => [k, (found.element as unknown as Record<string, unknown>)[k]]),
-        ) as SceneAttrsPatch
-        return [{ pageId: editorState.activePageId, elementId, attrs, priorAttrs }]
-      })
-      if (entries.length === 0) return
-      commit(multiSetAttrsCommand(entries))
-    },
-    [commit, editorState.activePageId, editorState.document],
-  )
-
   const handleReorder = useCallback(
     (elementId: string, toIndex: number, ownerLength: number, direction: 'front' | 'back' | 'forward' | 'backward') => {
       const page = requirePage(editorState.document, editorState.activePageId)
@@ -764,7 +744,7 @@ function useDesignCanvasCommands({ editorState, commit,
     },
     [commit],
   )
-  return { handleSetAttrs, handleMultiSetAttrs, handleReorder, handleDelete, handleGroup,
+  return { handleSetAttrs, handleReorder, handleDelete, handleGroup,
     handleUngroup, handleBindSlot, handleSetPageProps, handleSetPageGuides, handleAddPage,
     handleDuplicatePage, handleDeletePage, handleReorderPage }
 }

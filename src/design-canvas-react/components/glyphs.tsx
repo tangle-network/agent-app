@@ -167,3 +167,7 @@ export const ShapesGlyph = glyph(
     <path d="M8.5 3 13 11H4z" />
   </>,
 )
+
+export const SparkleGlyph = glyph(
+  <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1" />,
+)

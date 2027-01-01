@@ -14,7 +14,7 @@
  * next to the workspace canvas.
  */
 
-import { useCallback, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { PageGuides } from '../../design-canvas/model'
 import { buildRulerTicks, screenToDocumentPosition, selectTickStep } from './ruler-math'
 
