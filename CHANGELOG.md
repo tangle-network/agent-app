@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.283
+
+- Fix local hooks so they check the pushed commit and fail when formatting fails. (#1945)
+
 ## 4.0.282
 
 - Add local Git hooks for staged formatting and pre-push type checks. (#1944)
