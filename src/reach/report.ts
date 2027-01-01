@@ -26,13 +26,15 @@ export function reachReport(newest: ReachEvent[], limit = REPORT_LIMIT): ReachRe
   const requests = new Map<string, ReachEvent[]>()
   for (const event of events) requests.set(event.requestId, requests.get(event.requestId) ?? []).get(event.requestId)!.push(event)
   const all = [...requests.values()], has = (steps: ReachEvent[], type: ReachEvent['type']) => steps.some((step) => step.type === type), reached = (type: ReachEvent['type']) => all.filter((steps) => has(steps, type))
-  // A sender that delivers at once never says `sent`. A delivery alone is of a message that left before this report begins.
-  const sent = all.filter((steps) => has(steps, 'sent') || has(steps, 'sending') && has(steps, 'delivered'))
+  /** The message a delivery is of, leaving. Empty when it left before this report begins. */
+  const leaving = (steps: ReachEvent[], { at, message }: ReachEvent) => steps.filter((step) => (step.type === 'sending' || step.type === 'sent') && step.message === message && step.at <= at)
+  // A sender that delivers at once never says `sent`.
+  const sent = all.filter((steps) => has(steps, 'sent') || steps.some((step) => step.type === 'delivered' && leaving(steps, step).length > 0))
   const time = (type: ReachEvent['type']) => {
     const took = all.flatMap((every) => {
-      const steps = every.filter((step) => !step.reminder), to = steps.find((step) => step.type === type), left = steps.filter((step) => (step.type === 'sending' || step.type === 'sent') && step.at <= (to?.at ?? 0))
-      // A delivery is of the last message before it. Everything else is counted from the first.
-      const from = type === 'delivered' ? left.at(-1) : left[0]
+      const steps = every.filter((step) => !step.reminder), delivery = type === 'delivered', to = steps.find((step) => step.type === type && (!delivery || leaving(steps, step).length > 0))
+      // A delivery is timed from its own message. Everything else is counted from the first.
+      const from = to && (delivery ? leaving(steps, to).at(-1) : steps.find((step) => (step.type === 'sending' || step.type === 'sent') && step.at <= to.at))
       return from && to ? [to.at - from.at] : []
     }).sort((a, b) => a - b)
     const at = (share: number) => took[Math.ceil(took.length * share) - 1]!
