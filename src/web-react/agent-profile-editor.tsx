@@ -193,7 +193,8 @@ type Panel =
   | { kind: 'edit'; section: 'skills' | 'tools' | 'files'; index: number }
 
 interface InlineDraft { name: string; content: string; path: string; executable: boolean }
-function useAgentProfileEditorViewState({ value, onChange, disabled = false, className, config, allowedResourceKinds,
+
+export function AgentProfileEditor({ value, onChange, disabled = false, className, config, allowedResourceKinds,
   filePathPrefix, allowExecutableFiles = true, requireGitHubCommitSha = false, requireUniqueSkillNames = false,
   showToolsAndPermissions = true, publicHttpsMcpOnly = false, registry, onSaveStateChange }: AgentProfileEditorProps) {
   const id = useId()
@@ -373,29 +374,7 @@ function useAgentProfileEditorViewState({ value, onChange, disabled = false, cla
 
   const countLabel = (count: number, noun: string) => count ? `${count} ${noun}${count === 1 ? '' : 's'}` : undefined
   const toolNames = Object.keys(value.tools ?? {})
-  return { className, error, jsonDirty, unsupportedResources, value, constrainedEntryCount,
-    invalidMcpCount, show, config, id, editingDisabled, emit, prompt, moreOpen, setMoreOpen,
-    modelField, harness, changeHarness, catalog, selectedModel, thinkingStops, model, modelNotice, countLabel,
-    toolNames, showAllTools, setShowAllTools, newTool, setNewTool, setError, skills, panel, refList,
-    addButtons, registry, skillIssue, resources, toolFiles, publicHttpsMcpOnly, setMcpPending, files,
-    fileIssue, rowActions, github, githubEditor, inlineEditor, workspaceFilePrefix, openPanel,
-    setFiles, disabled, json, setJson, setJsonDirty, applyJson }
-}
 
-type AgentProfileEditorViewState = ReturnType<typeof useAgentProfileEditorViewState>
-
-export function AgentProfileEditor(props: AgentProfileEditorProps) {
-  const view = useAgentProfileEditorViewState(props)
-  return <AgentProfileEditorView {...view} />
-}
-
-function AgentProfileEditorView({ className, error, jsonDirty, unsupportedResources, value,
-  constrainedEntryCount, invalidMcpCount, show, config, id, editingDisabled, emit, prompt, moreOpen,
-  setMoreOpen, modelField, harness, changeHarness, catalog, selectedModel, thinkingStops, model, modelNotice,
-  countLabel, toolNames, showAllTools, setShowAllTools, newTool, setNewTool, setError, skills, panel,
-  refList, addButtons, registry, skillIssue, resources, toolFiles, publicHttpsMcpOnly, setMcpPending,
-  files, fileIssue, rowActions, github, githubEditor, inlineEditor, workspaceFilePrefix, openPanel,
-  setFiles, disabled, json, setJson, setJsonDirty, applyJson }: AgentProfileEditorViewState) {
   return (<TooltipProvider delayDuration={150}>
     <div className={`@container/profile-editor min-w-0 space-y-4 ${className ?? ''}`} aria-label="Agent profile editor">
       {error && <Notice tone="error">{error}</Notice>}

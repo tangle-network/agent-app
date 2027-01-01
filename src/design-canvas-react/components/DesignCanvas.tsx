@@ -170,7 +170,7 @@ function useCommitCommand(
     [stack, onApplyOperations, canWrite, setError],
   )
 }
-function useDesignCanvasViewState({
+export function DesignCanvas({
   document: initialDocument,
   rev: initialRev,
   canWrite,
@@ -363,26 +363,6 @@ function useDesignCanvasViewState({
   }, [activePage, editorState.selectedElementIds])
 
   const review = mode === 'review'
- return { activePage, className, editorState, renderSidePanel, review, selectedElements, canWrite,
-   mode, stack, handleUndo, handleRedo, handleSetAttrs, handleSetPageProps, handleSetPageGuides,
-   handleReorder, handleGroup, handleUngroup, handleDelete, handleBindSlot, pageSizeLabel,
-   enableBleedLabel, onExport, exportDefaults, exportRef, commitError, setCommitError,
-   renderWorkspace, fitRef, fitOnMount, onReady, render, showEmptyState, onAskAgent, setZoom, setPan,
-   setSelectedElements, renderThumbnail, setActivePage, handleAddPage, handleDuplicatePage,
-   handleDeletePage, handleReorderPage, fitLabel, renderAgentPanel }
-}
-type DesignCanvasViewState = ReturnType<typeof useDesignCanvasViewState>
-export function DesignCanvas(props: DesignCanvasFullProps) {
- const view = useDesignCanvasViewState(props)
- return <DesignCanvasView {...view} />
-}
-function DesignCanvasView({ activePage, className, editorState, renderSidePanel, review,
-  selectedElements, canWrite, mode, stack, handleUndo, handleRedo, handleSetAttrs,
-  handleSetPageProps, handleSetPageGuides, handleReorder, handleGroup, handleUngroup, handleDelete,
-  handleBindSlot, pageSizeLabel, enableBleedLabel, onExport, exportDefaults, exportRef, commitError,
-  setCommitError, renderWorkspace, fitRef, fitOnMount, onReady, render, showEmptyState, onAskAgent,
-  setZoom, setPan, setSelectedElements, renderThumbnail, setActivePage, handleAddPage,
-  handleDuplicatePage, handleDeletePage, handleReorderPage, fitLabel, renderAgentPanel }: DesignCanvasViewState) {
 
   if (!activePage) {
     return (

@@ -44,7 +44,7 @@ const IDENTITY_CODEC: VaultMarkdownCodec = {
 
 /** How many recent files the empty document pane offers. */
 const RECENT_SHOWN = 5
-function useVaultPaneViewState(props: VaultPaneProps, ref: import('react').ForwardedRef<VaultPaneHandle>) {
+export const VaultPane = forwardRef<VaultPaneHandle, VaultPaneProps>(function VaultPane(props: VaultPaneProps, ref: import('react').ForwardedRef<VaultPaneHandle>) {
   const {
     port,
     renderTree,
@@ -297,42 +297,6 @@ function useVaultPaneViewState(props: VaultPaneProps, ref: import('react').Forwa
   }
 
   const cancelCreate = () => { setCreateOpen(false); setNewPath(''); setCreateError(null) }
- return { treeLoaded, treeLoading, treeError, label, retryTree, noun, setTreeError, vaultEmpty,
-   trimmedQuery, treeEmptyState, canCreate, openCreate, nameMatches, contentResults, onQueryChange,
-   renderTree, visibleRoot, resolvedSelectedPath, handleTreeSelect, activeFolder, handleFolderToggle,
-   treeStateKey, guardedOpen, retryContentSearch, commitPath, setSelectedFile, rootRef, className,
-   selectedPath, showFiles, showFileList, showDocument, treeHeadingId, headerActions, refresh,
-   setFolderPath, query, canSearchContent, searchRef, documentRef, selectedFile, pathBarClassName,
-   canWrite, isMarkdownCapable, editorMode, showRichMode, showSourceMode, canShowHistory, historyOpen,
-   isDirty, setHistoryOpen, renderDock, persistentDock, dockInline, dockButtonLabel, dockOpen,
-   dockBlockedByDraft, dockLabel, dockToggleCfg, setDockOpen, onDownloadFile, canDelete,
-   setDeleteError, setDeleteOpen, fileActions, saveError, saveCurrent, setSaveError, readError,
-   setReloadNonce, setReadError, fileLoading, listRevisions, readRevision, renderArtifact,
-   activeCodec, restoreRevision, sourceDraft, saving, onSourceChange, richDraft, savedRichDraft,
-   onRichChange, emptyState, recentToOffer, createOpen, newPath, creating, createError, setNewPath,
-   handleCreate, cancelCreate, deleteOpen, deleting, handleDelete, deleteError, pendingNav,
-   confirmDiscard, finishPendingOpen, setPendingNav }
-}
-type VaultPaneViewState = ReturnType<typeof useVaultPaneViewState>
-export const VaultPane = forwardRef<VaultPaneHandle, VaultPaneProps>(function VaultPane(props, ref) {
- const view = useVaultPaneViewState(props, ref)
- return <VaultPaneView {...view} />
-})
-function VaultPaneView({ treeLoaded, treeLoading, treeError, label, retryTree, noun, setTreeError,
-  vaultEmpty, trimmedQuery, treeEmptyState, canCreate, openCreate, nameMatches, contentResults,
-  onQueryChange, renderTree, visibleRoot, resolvedSelectedPath, handleTreeSelect, activeFolder,
-  handleFolderToggle, treeStateKey, guardedOpen, retryContentSearch, commitPath, setSelectedFile,
-  rootRef, className, selectedPath, showFiles, showFileList, showDocument, treeHeadingId,
-  headerActions, refresh, setFolderPath, query, canSearchContent, searchRef, documentRef,
-  selectedFile, pathBarClassName, canWrite, isMarkdownCapable, editorMode, showRichMode,
-  showSourceMode, canShowHistory, historyOpen, isDirty, setHistoryOpen, renderDock, persistentDock,
-  dockInline, dockButtonLabel, dockOpen, dockBlockedByDraft, dockLabel, dockToggleCfg, setDockOpen,
-  onDownloadFile, canDelete, setDeleteError, setDeleteOpen, fileActions, saveError, saveCurrent,
-  setSaveError, readError, setReloadNonce, setReadError, fileLoading, listRevisions, readRevision,
-  renderArtifact, activeCodec, restoreRevision, sourceDraft, saving, onSourceChange, richDraft,
-  savedRichDraft, onRichChange, emptyState, recentToOffer, createOpen, newPath, creating,
-  createError, setNewPath, handleCreate, cancelCreate, deleteOpen, deleting, handleDelete,
-  deleteError, pendingNav, confirmDiscard, finishPendingOpen, setPendingNav }: VaultPaneViewState) {
 
   let treeContent: ReactNode
   if (!treeLoaded && (treeLoading || !treeError)) {
@@ -534,9 +498,7 @@ function VaultPaneView({ treeLoaded, treeLoading, treeError, label, retryTree, n
       </div>
     </EditorErrorBoundary>
   )
-
-}
-
+})
 
 function useVaultTreeProjection({ tree, selectedPath, folderPath, label,
   port }: { tree: VaultTreeNode[]; selectedPath: string | null; folderPath: string | null;
