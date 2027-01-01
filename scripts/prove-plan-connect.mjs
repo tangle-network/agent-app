@@ -264,6 +264,8 @@ const tiles = page => page.getByRole('list', { name: 'Your subscription' }).loca
 const chooseCompany = async (page, name) => {
   await page.getByRole('button', { name: /^Company:/ }).click()
   const list = page.getByRole('dialog', { name: 'Company' })
+  await expect(list).toHaveAttribute('data-agent-app-popover', /.+/)
+  await expect(list.getByLabel('Find company')).toBeFocused()
   await list.getByLabel('Find company').fill(name)
   await list.getByRole('button', { name, exact: true }).click()
 }
@@ -731,10 +733,15 @@ const cases = [
     const find = page.getByLabel('Find company')
     await find.fill('deep')
     await expect(page.getByRole('button', { name: /^DeepSeek ·/ })).toHaveText(['DeepSeek · Chats and plays', 'DeepSeek · Chats'])
+    await find.press('ArrowDown')
+    await expect(page.getByRole('button', { name: /^DeepSeek ·/ }).first()).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await expect(find).toBeFocused()
     await find.fill('nobody')
     await expect(page.getByText('No matches. Try another search.')).toBeVisible()
     await find.press('Escape')
     await expect(find).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Company:/ })).toBeFocused()
     await expect(page.getByRole('button', { name: /^Disconnect/ })).toHaveCount(0)
     await expect(row('kimi-code').getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', 'https://example.com/')
     // What a plan can't do here is known before the press, to an eye and to a screen reader, and stays while it is connected.
