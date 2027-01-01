@@ -26,10 +26,10 @@ on:
 permissions:
   contents: read
 
-# Every catalog deployment retains its own build and immutable artifact.
+# A newer main catalog replaces one still building. The hosted catalog is the latest main build.
 concurrency:
-  group: component-catalog-${{ github.sha }}
-  cancel-in-progress: false
+  group: component-catalog-main
+  cancel-in-progress: true
 
 jobs:
   build:
