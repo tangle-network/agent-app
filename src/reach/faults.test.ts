@@ -672,6 +672,30 @@ describe('14. numbers and lists', () => {
     expect((await t.reach.report({ workspaceId: 'ws_a' })).times.deliver).toBeNull()
   })
 
+  it('a message its sender delivers at once counts as sent, and once', async () => {
+    const t = app()
+    await t.agree()
+    t.outcome.next = () => ({ state: 'delivered', providerId: 't_now' })
+    await t.send(question)
+    expect(await t.reach.report({ workspaceId: 'ws_a' })).toMatchObject({ drafted: 1, sent: 1, times: { deliver: { count: 1 } } })
+    t.outcome.next = () => ({ state: 'sent', providerId: 't_later' })
+    const later = await t.send({ ...question, record: { client: 'c_13' } })
+    await t.reach.settle(later, { state: 'delivered', providerId: 't_later' })
+    t.outcome.next = () => ({ state: 'failed', reason: 'unreachable' })
+    await t.send({ ...question, record: { client: 'c_14' } })
+    expect(await t.reach.report({ workspaceId: 'ws_a' })).toMatchObject({ drafted: 3, sent: 2 })
+  })
+
+  it('a message that left before the report begins is not sent again by its delivery', async () => {
+    const t = app()
+    await t.agree()
+    const request = await t.send(question)
+    t.time.now += HOUR
+    await t.reach.settle(request, { state: 'delivered', providerId: 't_1' })
+    expect(await t.reach.report({ workspaceId: 'ws_a', since: t.time.now })).toMatchObject({ drafted: 0, sent: 0 })
+    expect(await t.reach.report({ workspaceId: 'ws_a' })).toMatchObject({ drafted: 1, sent: 1 })
+  })
+
   it('a list by state reads its own index', async () => {
     const t = app()
     const [plan] = t.sqlite.prepare(`EXPLAIN QUERY PLAN SELECT * FROM reach_request WHERE workspace_id = ? AND state = ? ORDER BY created_at DESC, id DESC LIMIT ?`).all('ws_a', 'sent', 10) as { detail: string }[]
