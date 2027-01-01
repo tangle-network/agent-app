@@ -47,8 +47,8 @@ function workspaceTakes(appDir: string): (folder: string) => boolean {
   const globs = listed.map(glob => ({
     takes: !glob.startsWith('!'),
     manifest: new RegExp(`^${`${glob.replace(/^!/, '').replace(/^\.\//, '').replace(/\/$/, '')}/package.json`
-      .replace(/[.+^$()|[\]\\]/g, '\\$&').replace(/\{([^}]*)\}/g, (_, either: string) => `(?:${either.replace(/,/g, '|')})`)
-      .replace(/\?/g, '[^/]').replace(/\*\*\/|\*/g, star => star === '*' ? '[^/]*' : '(?:.*/)?')}$`),
+      .replace(/[.+^$()|[\]\\]/g, '\\$&').replace(/\?/g, '[^/]').replace(/\{([^}]*)\}/g, (_, either: string) => `(?:${either.replace(/,/g, '|')})`)
+      .replace(/\*\*\/|\*/g, star => star === '*' ? '[^/]*' : '(?:.*/)?')}$`),
   }))
   const matches = (folder: string, takes: boolean) => globs.some(glob => glob.takes === takes && glob.manifest.test(`${folder}/package.json`))
   return folder => !listed.length || (matches(folder, true) && !matches(folder, false))
