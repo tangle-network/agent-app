@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.275
+
+- Keep one cached model list per Router address, key and default (#1933)
+
 ## 4.0.274
 
 - Read workspace patterns with braces when an app is upgraded (#1932)
