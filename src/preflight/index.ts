@@ -23,6 +23,8 @@
  * must never reach a browser bundle.
  */
 
+import { sanitizeUpstreamMessage } from '../redact/upstream-message'
+
 /** One probe's outcome. `detail` should name the secret to rotate on failure. */
 export interface PreflightProbeResult {
   ok: boolean
@@ -70,15 +72,6 @@ function nowMs(): number {
 
 function isAbortLike(err: unknown): boolean {
   return err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')
-}
-
-/** Strip bearer tokens / key material before an upstream string is surfaced in
- *  a report (deploy logs are not always private). */
-function sanitizeUpstreamMessage(input: unknown): string {
-  const message = input instanceof Error ? input.message : String(input)
-  return message
-    .replace(/Bearer\s+[^\s]+/gi, 'Bearer [redacted]')
-    .replace(/\b(?:sk|pk|tc)[_-][A-Za-z0-9_-]{8,}\b/g, '[redacted-key]')
 }
 
 function snippet(body: string): string {

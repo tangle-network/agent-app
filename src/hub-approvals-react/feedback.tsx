@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { Button, Input, Label, Textarea } from '@tangle-network/ui/primitives'
 import { presentHubAction, type HubActionPreview, type HubApprovalFeedback, type HubApprovalItem } from '../hub-approvals'
+import { asRecord, recordOrEmpty } from '../records'
 
 export interface HubPreviewFeedbackProps {
   item: HubApprovalItem
@@ -39,12 +40,11 @@ export const ReviewFeedbackForm = forwardRef<ReviewFeedbackFormHandle, ReviewFee
   const id = useId()
   const scoreInput = useRef<HTMLInputElement>(null)
   const commentInput = useRef<HTMLTextAreaElement>(null)
-  const original = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : {}
+  const original = recordOrEmpty(input)
   const priorInput = saved?.editedInput !== undefined ? saved.editedInput : input
-  const prior = priorInput && typeof priorInput === 'object' && !Array.isArray(priorInput) ? priorInput as Record<string, unknown> : {}
+  const prior = recordOrEmpty(priorInput)
   const kind = preview?.kind
-  const container = kind === 'post' && original.container && typeof original.container === 'object' && !Array.isArray(original.container)
-    ? original.container as Record<string, unknown> : null
+  const container = kind === 'post' ? asRecord(original.container) : undefined
   const nestedCaption = container && typeof container.caption === 'string'
   const copyField = ['text', 'commentary', 'caption', 'message', 'title'].find((key) => typeof original[key] === 'string')
   const editablePost = kind === 'post' && (nestedCaption || copyField)

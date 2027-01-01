@@ -54,7 +54,7 @@
  * { reportSectionZeroStates: true }` turns it back on.
  */
 
-import { elementAt, type JsxElement } from '../source'
+import { elementAt, matchingParen, type JsxElement } from '../source'
 import type { ScannedFile } from '../scan'
 import type { EmptyStateOptions, RawFinding } from '../types'
 
@@ -186,19 +186,6 @@ function listIterations(masked: string): { start: number; end: number }[] {
     if (end !== -1) spans.push({ start: open, end })
   }
   return spans
-}
-
-function matchingParen(masked: string, open: number): number {
-  let depth = 0
-  for (let i = open; i < masked.length; i++) {
-    const ch = masked[i]
-    if (ch === '(') depth++
-    else if (ch === ')') {
-      depth--
-      if (depth === 0) return i + 1
-    }
-  }
-  return -1
 }
 
 /**

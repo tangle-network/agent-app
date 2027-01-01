@@ -26,7 +26,6 @@ import {
   assertPositiveFinite,
   assertSceneMediaSrc,
   collectSlots,
-  findElement,
   requireElement,
   requirePage,
 } from './model'

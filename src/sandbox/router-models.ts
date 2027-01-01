@@ -11,6 +11,7 @@
  * Creative #739, Legal #546 and GTM each kept a copy of this read; a computer
  * step asked for a model its box key refuses failed every call.
  */
+import { sha256Hex } from '../crypto/digest'
 import { fail, ok, type Outcome } from './outcome'
 
 export interface ReadSandboxRouterModelsOptions {
@@ -28,8 +29,7 @@ const MAX_ENTRIES = 256
 const answers = new Map<string, { allowedModels: string[] | null; at: number }>()
 
 async function keyDigest(apiKey: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(apiKey))
-  return Array.from(new Uint8Array(digest).slice(0, 16), byte => byte.toString(16).padStart(2, '0')).join('')
+  return (await sha256Hex(apiKey)).slice(0, 32)
 }
 
 /** Platform's model policy for a box minted under the payer of `apiKey`: the allowed models, or `null` for any. */

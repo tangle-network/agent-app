@@ -49,9 +49,7 @@ import {
   secondsToFrames,
   trackIntervals,
 } from '../../sequences/model'
-import type { SequenceApplyResult } from '../../sequences/apply'
 import type { SequenceClip, SequenceMediaKind } from '../../sequences/model'
-import type { SequenceOperation } from '../../sequences/operations'
 import type { PlaybackClock, SnapPoint, TimelineCommand, TimelineEditorProps, VideoFrameProvider } from '../contracts'
 import { DEFAULT_TIMELINE_LABELS } from '../contracts'
 import { createCommandStack } from '../engine/command-stack'

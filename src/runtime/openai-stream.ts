@@ -15,6 +15,7 @@
  * or the Vercel AI SDK and pipe their stream through {@link toLoopEvents}.
  */
 import { SSEFrameParser } from '@tangle-network/agent-core/sse'
+import { recordOrEmpty } from '../records'
 import type { LoopEvent, LoopMessage, LoopToolCall } from './loop'
 import { normalizeModelId } from './model-catalog'
 
@@ -164,8 +165,7 @@ export async function* toLoopEvents(chunks: AsyncIterable<OpenAIStreamChunk>): A
 function safeParse(s: string): Record<string, unknown> {
   if (!s.trim()) return {}
   try {
-    const v = JSON.parse(s)
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}
+    return recordOrEmpty(JSON.parse(s))
   } catch {
     return {}
   }

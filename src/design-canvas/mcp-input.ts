@@ -1,4 +1,5 @@
-import { isRecord, requireEnum } from '../tools/mcp-arguments'
+import { isRecord } from '../records'
+import { requireEnum } from '../tools/mcp-arguments'
 
 export function optionalString(args: Record<string, unknown>, name: string): string | undefined {
   const value = args[name]

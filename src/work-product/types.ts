@@ -4,13 +4,15 @@
  * lineage), exceptions, quality checks, version history, and run provenance,
  * produced by an agent and signed off by a professional.
  *
- * Import-free and client-safe by construction: the queue projection and the
+ * Client-safe by construction (its one import is import-free): the queue projection and the
  * React surfaces re-validate these shapes at JSON boundaries, so every type
  * and codec here must load in a browser bundle. Every domain word — artifact
  * `kind`, evidence `target`, exception `kind`, check `name`, `scopeKey`
  * format — is a STRING PARAMETER validated against product-supplied
  * vocabularies in the tool layer; nothing domain-specific is baked here.
  */
+
+import { asRecord } from '../records'
 
 // ── identity / status ────────────────────────────────────────────────────────
 
@@ -309,10 +311,6 @@ function fail<T>(field: string, error: string): WorkProductParseResult<T> {
 
 function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
 /** Validate one raw evidence entry field-by-field. `path` prefixes the failure

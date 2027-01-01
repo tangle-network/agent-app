@@ -14,6 +14,8 @@
  * touching `value`.
  */
 
+import { base64ToBytes } from '../crypto/base64'
+
 /** The `box.exec` surface these helpers use — structural, so a caller can pass
  *  the sandbox SDK's `SandboxInstance` directly or a narrower test double. */
 export interface SandboxExecChannel {
@@ -45,16 +47,6 @@ export type SandboxFileBytesOutcome =
  *  arbitrary, so spaces, quotes and `$` are ordinary content, not syntax. */
 export function shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'"'"'`)}'`
-}
-
-/** Decodes with `atob` rather than `Buffer.from(s, 'base64')`: Buffer SKIPS
- *  characters outside the alphabet, so a corrupted payload would decode to
- *  something plausible instead of throwing. */
-function base64ToBytes(base64: string): Uint8Array {
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
-  return bytes
 }
 
 function execInSandbox(box: SandboxExecChannel, command: string, options?: SandboxExecOptions) {

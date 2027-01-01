@@ -13,6 +13,7 @@
  * an invented one and not a disabled one.
  */
 
+import { isRecord } from '../records'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ChatComposer, ComposerModelPicker } from '@tangle-network/ui/chat'
 import {
@@ -214,10 +215,6 @@ export interface StudioComposerProps {
    *  inverted foreground/background canon; `primary` uses host brand tokens. */
   sendTone?: 'contrast' | 'primary'
   className?: string
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function isMediaCatalog(value: unknown): value is MediaModelCatalogResponse {

@@ -63,6 +63,7 @@
  */
 
 import { buildScannedFile, evidenceOf, type ScannedFile } from '../scan'
+import { matchingParen } from '../source'
 import { readFileSync } from 'node:fs'
 import type { RawFinding, ReachabilityOptions } from '../types'
 
@@ -190,19 +191,6 @@ function endOfStatement(masked: string, from: number): number {
     if (ch === ';' || ch === '\n') return i
   }
   return masked.length
-}
-
-function matchingParen(masked: string, open: number): number {
-  let depth = 0
-  for (let i = open; i < masked.length; i++) {
-    const ch = masked[i]
-    if (ch === '(') depth++
-    else if (ch === ')') {
-      depth--
-      if (depth === 0) return i + 1
-    }
-  }
-  return -1
 }
 
 function joinPath(parts: readonly string[]): string {

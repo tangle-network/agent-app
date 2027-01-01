@@ -5,6 +5,7 @@
  * an interrupted pass leaves durable progress and the next call resumes from
  * the recorded cursor.
  */
+import { base64ToBytes } from '../../crypto/base64'
 import type { Outcome } from '../../sandbox/outcome'
 import { shellQuote } from '../../sandbox/binary-read'
 import { sha256Hex } from '../../crypto/digest'
@@ -545,9 +546,3 @@ function boxPath(config: SandboxVaultSyncConfig, vaultPath: string): string {
   return `${config.root}/${vaultPath}`
 }
 
-function base64ToBytes(base64: string): Uint8Array {
-  const binary = atob(base64.replace(/\s+/g, ''))
-  const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
-  return bytes
-}

@@ -1,4 +1,4 @@
-import type { HubApiKeyConnectionMetadata, HubConnection, HubPolicyDecision, HubProvider } from '@tangle-network/hub-sdk'
+import type { HubApiKeyConnectionMetadata, HubPolicyDecision, HubProvider } from '@tangle-network/hub-sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { confirmWrite, useAsyncResource, useConfirmedMutation } from '../web-react/async'
 import type { HubIntegrationsClient, HubIntegrationsIdentity } from './client'

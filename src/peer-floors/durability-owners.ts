@@ -14,8 +14,8 @@ import { sourceDirectoryEntries } from './source-entries'
  * <reason>` on it or within the three lines above it, so every exception is
  * named where a reviewer sees it.
  */
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { relative, sep } from 'node:path'
 
 interface DurabilityRule {
   readonly id: string

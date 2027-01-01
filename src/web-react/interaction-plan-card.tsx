@@ -25,22 +25,7 @@ import {
   type SubmitInteractionAnswer,
 } from './interaction-card-support'
 import { InteractionActionButton, InteractionBadge } from './interaction-question-card'
-
-function CheckGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  )
-}
-
-function ChevronDownGlyph({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  )
-}
+import { CheckGlyph, ChevronDown } from './control-glyphs'
 
 export interface InteractionPlanCardProps {
   interaction: ChatInteraction
@@ -244,7 +229,7 @@ export function InteractionPlanCard({
               onClick={() => setExpanded((prev) => !prev)}
               className="relative z-10 mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground transition hover:text-foreground"
             >
-              <ChevronDownGlyph className={`h-3 w-3 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`h-3 w-3 transition-transform ${expanded ? 'rotate-180' : ''}`} />
               {expanded ? 'Collapse plan' : 'Show full plan'}
             </button>
           )}

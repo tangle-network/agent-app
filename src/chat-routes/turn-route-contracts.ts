@@ -10,7 +10,6 @@ import type { InteractionAnswerRoute, InteractionAnswerRouteOptions } from '../i
 import type { ModelFailoverAttempt } from '../model-resolution/failover'
 import type { ModelPolicy } from '../policy-filters/index'
 import type { PersistedChatMessageForTurn, TurnEventStore } from '../stream/index'
-import type { D1LikeForTurns } from '../stream/turn-buffer'
 import type { TurnStreamAuth } from '../turn-stream/adapters'
 import type { TurnHostControlNamespace } from '../turn-stream/cancellation'
 import type { TurnSpan, TurnSpanAttrs, TurnTrace, TurnTraceSink, TurnTraceSummary } from '../turn-trace/recorder'

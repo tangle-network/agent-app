@@ -17,6 +17,8 @@
  * answered 401 (GTM #1492).
  */
 
+import { sha256Hex } from '../crypto/digest.js'
+
 /** Longest a verified result may be served while the store cannot answer. A larger configured TTL is capped here. */
 export const AUTH_LOOKUP_TTL_MS = 60_000
 /** A store read slower than this is treated as unavailable; a healthy D1 lookup answers in tens of milliseconds. */
@@ -118,9 +120,8 @@ export function createAuthLookupCache<V>(options: AuthLookupCacheOptions): AuthL
 }
 
 /** A credential's cache key: its SHA-256 in hex, so the cache never holds the secret. */
-export async function credentialCacheKey(secret: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+export function credentialCacheKey(secret: string): Promise<string> {
+  return sha256Hex(secret)
 }
 
 function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {

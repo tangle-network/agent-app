@@ -11,7 +11,6 @@ import type { SpendLedgerStorePort } from './store'
 import {
   SPEND_CHECKS,
   type BilledDurationBasis,
-  type CeilingBasis,
   type SettlementRow,
   type SpendBoxLiveness,
   type SpendBoxRecord,

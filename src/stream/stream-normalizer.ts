@@ -1,3 +1,4 @@
+import { asRecord } from '../records'
 import {
   canTransitionInteractionStatus,
   persistedPartToInteraction,
@@ -11,6 +12,8 @@ import {
   type ChatPlanStatus,
 } from '../plans/index'
 
+export { asRecord }
+
 /** Represent a JSON-compatible object with string keys and values of any type */
 export type JsonRecord = Record<string, unknown>
 
@@ -18,13 +21,6 @@ export type JsonRecord = Record<string, unknown>
 export interface StreamEvent {
   type: string
   data?: JsonRecord
-}
-
-/** Resolve an unknown value to a JsonRecord if it is a non-array object or return undefined */
-export function asRecord(value: unknown): JsonRecord | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as JsonRecord
-    : undefined
 }
 
 /** Resolve a non-empty string from a value or return undefined */

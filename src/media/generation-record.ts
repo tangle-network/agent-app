@@ -4,6 +4,7 @@
  * and the decoding of provider image output. Storage and persistence stay with
  * the product.
  */
+import { recordOrEmpty } from '../records'
 import type { GenerationStatus, GenerationType } from '../studio/generation'
 import type { RouterMediaSource } from './router-client'
 import { requiredText } from './generate-request'
@@ -86,10 +87,10 @@ export interface ProviderJobStatus {
 
 /** Read a provider job's status response or webhook payload (video or avatar) into the three states a generation row has. */
 export function normalizeProviderJobStatus(value: unknown): ProviderJobStatus {
-  const record = recordValue(value)
+  const record = recordOrEmpty(value)
   const rawStatus = text(record.status) ?? 'running'
   // A poll response carries the URL at the top level; a webhook payload may nest it under `result` or `output`.
-  const resultUrl = [record, recordValue(record.result), recordValue(record.output)]
+  const resultUrl = [record, recordOrEmpty(record.result), recordOrEmpty(record.output)]
     .map((source) => text(source.video_url) ?? text(source.url) ?? text(source.result_url) ?? text(source.output_url))
     .find(Boolean)
   const error = text(record.error) ?? text(record.message)
@@ -141,10 +142,6 @@ function imageBytesFromBase64(value: string | null, mimeType = 'image/png'): { b
   } catch {
     throw new Error('Image provider returned invalid image bytes')
   }
-}
-
-function recordValue(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 }
 
 function text(value: unknown): string | undefined {

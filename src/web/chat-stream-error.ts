@@ -5,6 +5,8 @@
  * injected; everything else is the shared wire shape.
  */
 
+import { isRecord } from '../records'
+
 /** A chat failure the UI can render as a structured error. */
 export interface ChatStreamError {
   message: string
@@ -45,10 +47,6 @@ export interface ChatStreamErrorOptions {
   readinessGapLabels?: Readonly<Record<string, string>>
   /** Message for an HTTP failure whose body carries a code but no message. */
   codeMessages?: Readonly<Record<string, string>>
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function stringField(source: Record<string, unknown> | undefined, key: string): string | undefined {

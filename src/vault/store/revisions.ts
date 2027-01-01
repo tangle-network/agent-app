@@ -8,6 +8,7 @@
  * readers use `readVaultHeadState`, which hides a batch that has not
  * committed by answering with its parent revision.
  */
+import { isRecord } from '../../records'
 import { sha256Hex } from '../../crypto/digest'
 import type { KVStore } from '../../store'
 import {
@@ -267,10 +268,6 @@ export interface VaultSandboxBaseline {
   files: Record<string, VaultSandboxBaselineFile>
   progress?: VaultSandboxProgress
   updatedAt: string
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
 export function parseVaultHeadMetadata(value: unknown): VaultHeadMetadata | null {

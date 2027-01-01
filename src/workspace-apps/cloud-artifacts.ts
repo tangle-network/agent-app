@@ -16,6 +16,7 @@
  * Agent HTML is served only from a separate origin (`./cloud-artifact-origin`),
  * never from the product's origin, where it could act with a session.
  */
+import { sha256Hex } from '../crypto/digest'
 import { constantTimeEqual, hmacSha256Base64Url } from '../crypto/web-token'
 import type { ObjectStore } from '../object-store'
 import { createExpiringCapabilityToken, verifyExpiringCapabilityToken } from '../tools/capability'
@@ -134,14 +135,6 @@ function mediaType(contentType: string): string {
   return contentType.split(';')[0]!.trim().toLowerCase()
 }
 
-function hex(bytes: ArrayBuffer): string {
-  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
-async function sha256(bytes: Uint8Array): Promise<string> {
-  return hex(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
-}
-
 export interface CloudArtifactInputFile {
   path: string
   body: Uint8Array | string
@@ -179,7 +172,7 @@ export async function prepareCloudArtifact(input: {
       throw new CloudArtifactError('too_large', `${file.path} is larger than ${CLOUD_ARTIFACT_MAX_FILE_BYTES} bytes`)
     }
     total += bytes.byteLength
-    const digest = await sha256(bytes)
+    const digest = await sha256Hex(bytes)
     bodies.set(digest, bytes)
     files.set(file.path, { path: file.path, contentType, size: bytes.byteLength, sha256: digest })
   }
@@ -202,7 +195,7 @@ export async function prepareCloudArtifact(input: {
   }
   const sorted = [...files.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   const manifest = JSON.stringify([kind, input.entry, sorted.map((file) => [file.path, file.contentType, file.sha256])])
-  const id = (await sha256(new TextEncoder().encode(manifest))).slice(0, 32)
+  const id = (await sha256Hex(manifest)).slice(0, 32)
   return {
     version: { id, kind, entry: input.entry, files: sorted, createdAt: input.createdAt ?? new Date().toISOString() },
     bodies,
@@ -375,7 +368,7 @@ function viewSubject(artifactId: string, segment: string): string {
 
 /** A random 32-hex id for an artifact or a share. */
 export function createCloudArtifactId(): string {
-  return hex(crypto.getRandomValues(new Uint8Array(16)).buffer as ArrayBuffer)
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
 function encodePath(path: string): string {

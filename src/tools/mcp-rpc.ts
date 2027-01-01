@@ -17,6 +17,8 @@
  * retries. Protocol misuse becomes a JSON-RPC error object.
  */
 
+import { isRecord } from '../records'
+
 export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const
 /** Resolve a valid protocol version from the predefined MCP_PROTOCOL_VERSIONS array */
 export type McpProtocolVersion = (typeof MCP_PROTOCOL_VERSIONS)[number]
@@ -62,10 +64,6 @@ type JsonRpcId = string | number | null
 export interface McpToolCallContent {
   content: Array<{ type: 'text'; text: string }>
   isError?: true
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function rpcResult(id: JsonRpcId, result: unknown): Response {

@@ -10,6 +10,7 @@
  * across hosts — only the base URL and the auth headers vary.
  */
 
+import { asRecord } from "../records";
 import { readSSEEvents } from "./sse";
 import type {
   AssistantDeliveryMode,
@@ -160,12 +161,6 @@ function resolveDeliveryMode(value: unknown): AssistantDeliveryMode {
 /** A parsed event payload narrowed to a plain (non-array) object, or null. The
  *  shared parser JSON-parses each `data:` payload; a non-object (e.g. a
  *  malformed frame it left as a raw string) is dropped. */
-function asObject(v: unknown): Record<string, unknown> | null {
-  return v && typeof v === "object" && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : null;
-}
-
 /** A required wire string: the value when it's a non-empty string, else null so
  *  a malformed frame is dropped rather than coerced to "undefined". */
 function reqStr(v: unknown): string | null {
@@ -241,7 +236,7 @@ function parseRequirements(v: unknown): ConnectionRequirement[] | undefined {
  *  absent or has no title or button, so the card describes the call itself; a
  *  malformed row is dropped. */
 function parseDisplay(v: unknown): ProposalDisplay | undefined {
-  const obj = asObject(v);
+  const obj = asRecord(v);
   const title = reqStr(obj?.title);
   const confirmLabel = reqStr(obj?.confirmLabel);
   if (!obj || !title || !confirmLabel) return undefined;
@@ -249,7 +244,7 @@ function parseDisplay(v: unknown): ProposalDisplay | undefined {
   const done = reqStr(obj.done);
   const rows: NonNullable<ProposalDisplay["rows"]> = [];
   for (const row of Array.isArray(obj.rows) ? obj.rows : []) {
-    const cells = asObject(row);
+    const cells = asRecord(row);
     const label = reqStr(cells?.label);
     const value = reqStr(cells?.value);
     // A card missing a change is not one to approve: show the arguments instead.
@@ -281,7 +276,7 @@ function toStreamEvent(
   event: string | null,
   data: unknown,
 ): AssistantStreamEvent | null {
-  const obj = asObject(data);
+  const obj = asRecord(data);
   if (!obj) return null;
   switch (event) {
     case "thread": {

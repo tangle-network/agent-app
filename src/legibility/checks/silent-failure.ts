@@ -46,7 +46,7 @@
  * `readerlessPaths: []`.
  */
 
-import { enclosingBlock } from '../source'
+import { enclosingBlock, matchingParen } from '../source'
 import type { ScannedFile } from '../scan'
 import { evidenceOf } from '../scan'
 import type { RawFinding, SilentFailureOptions } from '../types'
@@ -299,19 +299,6 @@ function blockFrom(masked: string, braceAt: number): { start: number; end: numbe
     }
   }
   return null
-}
-
-function matchingParen(masked: string, open: number): number {
-  let depth = 0
-  for (let i = open; i < masked.length; i++) {
-    const ch = masked[i]
-    if (ch === '(') depth++
-    else if (ch === ')') {
-      depth--
-      if (depth === 0) return i + 1
-    }
-  }
-  return -1
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { McpToolDefinition } from '../tools/mcp-rpc'
 import { type DesignCanvasMcpToolEnv, resolvePageId, applyPlan } from './mcp-context'
-import { objectSchema, requireMcpString, requireEnum, isRecord } from '../tools/mcp-arguments'
+import { isRecord } from '../records'
+import { objectSchema, requireMcpString, requireEnum } from '../tools/mcp-arguments'
 import {
   pageIdProp,
   xProp,

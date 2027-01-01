@@ -31,6 +31,7 @@
  * The product keeps the prompt path when it has its own (`run`); otherwise the
  * step uses agent-app's `runSandboxPrompt` over the product's shell.
  */
+import { sha256Hex } from '../crypto/digest'
 import type { SandboxInstance } from '@tangle-network/sandbox'
 import type { SandboxRuntimeConfig } from './configuration'
 import type { StreamSandboxPromptOptions } from './prompt-options'
@@ -104,11 +105,6 @@ export interface ComputerStep {
 }
 
 const ALLOW_LIST_BUDGET_MS = 5_000
-
-async function digestHex(value: unknown): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)))
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
-}
 
 function errorText(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).slice(0, 300)
@@ -192,7 +188,7 @@ export function createComputerStep(options: ComputerStepOptions): ComputerStep {
     const parent = options.parentExecutionId?.trim()
     const call = callId?.trim()
     // The runtime's admission is keyed by this id: the same turn, session and tool call is the same run.
-    const stepId = parent ? await digestHex([parent, session?.id, call || crypto.randomUUID()]) : undefined
+    const stepId = parent ? await sha256Hex(JSON.stringify([parent, session?.id, call || crypto.randomUUID()])) : undefined
     const report = (state: string, extra: Record<string, unknown>) => taskOptions.emit('computer_receipt', {
       stepId: stepId ?? null, sessionId: session?.id ?? null, state, ...extra })
 

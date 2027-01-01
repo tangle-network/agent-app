@@ -1,3 +1,4 @@
+import { isRecord } from '../records'
 import type { WorkspaceAppRecord } from './index'
 
 const protocol = 'tangle.workspace-app-data.v1'
@@ -51,9 +52,6 @@ type Packet = {
   revision?: number
   error?: 'invalid' | 'conflict' | 'unavailable'
 }
-function object(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 function key(value: unknown): value is string {
   return typeof value === 'string' && keyPattern.test(value) && value !== '.' && value !== '..'
 }
@@ -76,7 +74,7 @@ function origin(value: string): string {
   return url.origin
 }
 function packet(value: unknown): value is Packet {
-  return object(value) && value.protocol === protocol &&
+  return isRecord(value) && value.protocol === protocol &&
     typeof value.appId === 'string' && typeof value.requestId === 'string' &&
     /^[A-Za-z0-9_-]{1,64}$/.test(value.requestId) &&
     typeof value.action === 'string' && ['ready', 'read', 'write', 'remove'].includes(value.action)
@@ -197,7 +195,7 @@ export function createWorkspaceAppDataClient(options: WorkspaceAppDataClientOpti
       if (!key(value)) throw new Error('Invalid workspace app data key')
       await ready()
       const response = await send('read', { key: value })
-      if (response.entry !== null && (!object(response.entry) ||
+      if (response.entry !== null && (!isRecord(response.entry) ||
         !bounded(response.entry.value) || !revision(response.entry.revision))) {
         throw new Error('Invalid workspace app data response')
       }
