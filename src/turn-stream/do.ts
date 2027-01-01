@@ -11,6 +11,7 @@
  */
 
 import { DurableTurnCancellation, readTurnCancellationIdentity, type TurnCancellationIdentity, type TurnCancellationSocketMeta } from './cancellation-do'
+import { asRecord } from '../records'
 import { DEFAULT_RUNNING_TURN_LEASE_MS } from '../stream/turn-buffer'
 import type { ChatTurnRequestContext } from '../chat-routes/turn-route-contracts'
 import type { TurnHostControlTarget } from '../chat-routes/turn-progress'
@@ -93,8 +94,7 @@ function stringValue(value: unknown): string | null {
 }
 
 async function jsonBody(request: Request): Promise<Record<string, unknown> | null> {
-  const body = await request.json().catch(() => null)
-  return body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null
+  return asRecord(await request.json().catch(() => null)) ?? null
 }
 
 /** The storage key a lock request names: a thread-scope request its thread's

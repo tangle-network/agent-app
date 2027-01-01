@@ -18,6 +18,7 @@ import {
 import type { RouterMediaSource } from '../../media/router-client'
 import { fetchBoundedAudio, type RouterAvatarRequest, type RouterTranscriptionRequest } from '../../media/router-generation'
 import type { SpeechInput } from '../../media/speech-script'
+import { recordOrEmpty } from '../../records'
 import { ToolInputError } from '../../tools/errors'
 import { withTimeout } from '../../web/timeout'
 import type { GenerationStatus } from '../generation'
@@ -462,7 +463,7 @@ async function cleanupPersistedImages<Context>(config: GeneratedMediaFlowsConfig
 // scalar video settings, never the prompt, signed input URLs or arbitrary
 // product fields. Keep the catalog's wire values, including "auto" and "8s".
 function videoAssetSettings(inputs: unknown): Record<string, unknown> {
-  const { duration, resolution, aspectRatio, audio } = metadataRecord(inputs)
+  const { duration, resolution, aspectRatio, audio } = recordOrEmpty(inputs)
   const settings: Record<string, unknown> = {}
   if ((typeof duration === 'number' && Number.isFinite(duration) && duration > 0)
     || (typeof duration === 'string' && /^(?:auto|[1-9]\d{0,4}s?)$/.test(duration))) {
@@ -488,7 +489,7 @@ async function refreshProviderJob<Context>(config: GeneratedMediaFlowsConfig<Con
   userId: string
   apiKey: string
 }): Promise<ProviderJobRefresh> {
-  const metadata = metadataRecord(row.metadata)
+  const metadata = recordOrEmpty(row.metadata)
   const status = stringValue(metadata.generationStatus)
   if (status !== 'running' && status !== 'pending') return { kind: 'unchanged' }
 
@@ -595,10 +596,6 @@ async function refreshProviderJob<Context>(config: GeneratedMediaFlowsConfig<Con
 }
 
 export type GeneratedMediaFlows<Context> = ReturnType<typeof createGeneratedMediaFlows<Context>>
-
-function metadataRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-}
 
 function stringValue(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined

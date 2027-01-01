@@ -10,6 +10,7 @@
  */
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import type { AnySQLiteColumn, AnySQLiteTable, BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core'
+import { recordOrEmpty } from '../../records'
 import { validateVaultFilePath } from '../../vault/store/paths'
 import {
   extensionForGeneratedMimeType,
@@ -154,10 +155,6 @@ export interface GeneratedMediaStoreConfig<Context> {
 
 const ASSET_VERSION_QUERY_BATCH_SIZE = 200
 
-function metadataRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-}
-
 function stringValue(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined
 }
@@ -198,7 +195,7 @@ function createGeneratedMediaQueries<Context>(config: GeneratedMediaStoreConfig<
       .orderBy(desc(generations.createdAt)) as unknown as GenerationRow[]
 
     const assetVersionIds = generationRows
-      .map((generation) => stringValue(metadataRecord(generation.metadata).assetVersionId))
+      .map((generation) => stringValue(recordOrEmpty(generation.metadata).assetVersionId))
       .filter((id): id is string => Boolean(id))
     const uniqueAssetVersionIds = [...new Set(assetVersionIds)]
     if (uniqueAssetVersionIds.length === 0) return []
@@ -208,7 +205,7 @@ function createGeneratedMediaQueries<Context>(config: GeneratedMediaStoreConfig<
     const entries: GeneratedMediaVaultEntry[] = []
 
     for (const generation of generationRows) {
-      const assetVersionId = stringValue(metadataRecord(generation.metadata).assetVersionId)
+      const assetVersionId = stringValue(recordOrEmpty(generation.metadata).assetVersionId)
       if (!assetVersionId) continue
       const row = versionById.get(assetVersionId)
       if (!row) continue
@@ -256,8 +253,8 @@ function createGeneratedMediaQueries<Context>(config: GeneratedMediaStoreConfig<
       .limit(1) as unknown as GeneratedAssetVersionRow[]
     if (!row) return null
 
-    const versionMetadata = metadataRecord(row.version.metadata)
-    const assetMetadata = metadataRecord(row.asset.metadata)
+    const versionMetadata = recordOrEmpty(row.version.metadata)
+    const assetMetadata = recordOrEmpty(row.asset.metadata)
     const generationType = stringValue(versionMetadata.generationType) ?? stringValue(assetMetadata.generationType)
     if (!isGeneratedMediaType(generationType)) return null
 
@@ -622,7 +619,7 @@ function createGeneratedMediaDeletes<Context>(config: GeneratedMediaStoreConfig<
     if (rows.length === 0) return { deleted: 0 }
 
     const assetVersionIds = [...new Set(rows
-      .map((row) => stringValue(metadataRecord(row.metadata).assetVersionId))
+      .map((row) => stringValue(recordOrEmpty(row.metadata).assetVersionId))
       .filter((id): id is string => Boolean(id)))]
     const versionRows = assetVersionIds.length === 0
       ? []
@@ -725,10 +722,10 @@ function buildGeneratedMediaVaultEntry(
   generation: GenerationRow,
   row: GeneratedAssetVersionRow,
 ): GeneratedMediaVaultEntry | null {
-  const generationMetadata = metadataRecord(generation.metadata)
+  const generationMetadata = recordOrEmpty(generation.metadata)
   const assetVersionId = stringValue(generationMetadata.assetVersionId) ?? row.version.id
-  const assetMetadata = metadataRecord(row.asset.metadata)
-  const versionMetadata = metadataRecord(row.version.metadata)
+  const assetMetadata = recordOrEmpty(row.asset.metadata)
+  const versionMetadata = recordOrEmpty(row.version.metadata)
   const generationType = stringValue(versionMetadata.generationType) ?? stringValue(assetMetadata.generationType)
   if (!isGeneratedMediaType(generationType) || generationType !== generation.type) return null
 
@@ -784,7 +781,7 @@ function buildGeneratedMediaVaultEntry(
 }
 
 function persistedGeneratedMediaFromRow(workspaceId: string, row: GeneratedAssetVersionRow): PersistedGeneratedMedia {
-  const versionMetadata = metadataRecord(row.version.metadata)
+  const versionMetadata = recordOrEmpty(row.version.metadata)
   const r2Key = stringValue(row.version.r2Key)
   const vaultPath = stringValue(row.asset.vaultPath)
   const mimeType = stringValue(versionMetadata.mimeType)

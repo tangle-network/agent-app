@@ -6,6 +6,8 @@
  * persisted message parts that products can render and restore.
  */
 
+import { asRecord } from '../records'
+
 export const PLAN_SUBMITTED_EVENT = 'plan.submitted' as const
 
 /** Sandbox plan lifecycle. `preparing` is the transient submission state and
@@ -52,12 +54,6 @@ const PLAN_STATUSES: ReadonlySet<string> = new Set([
   'superseded',
   'withdrawn',
 ])
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null
-}
 
 function requiredString(record: Record<string, unknown>, key: string): string | null {
   const value = record[key]

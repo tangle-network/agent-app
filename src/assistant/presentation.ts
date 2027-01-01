@@ -5,6 +5,7 @@
  * testable in isolation.
  */
 
+import { recordOrEmpty } from "../records";
 import type { PendingProposal } from "./types";
 
 /** USD balance below which the panel surfaces a low-balance warning. Mirrors
@@ -109,12 +110,6 @@ interface ProposalView {
   destructive?: boolean;
 }
 
-function asRecord(args: unknown): Record<string, unknown> {
-  return args && typeof args === "object" && !Array.isArray(args)
-    ? (args as Record<string, unknown>)
-    : {};
-}
-
 function str(v: unknown): string {
   if (v == null) return "";
   return typeof v === "string" ? v : JSON.stringify(v);
@@ -132,7 +127,7 @@ function parseProposalSkills(v: unknown): ProposalSkill[] | undefined {
   if (!Array.isArray(v) || v.length === 0) return undefined;
   const out: ProposalSkill[] = [];
   for (const item of v) {
-    const rec = asRecord(item);
+    const rec = recordOrEmpty(item);
     const name = nonEmptyStr(rec.name);
     if (!name) continue;
     out.push({ name, description: nonEmptyStr(rec.description) });
@@ -174,7 +169,7 @@ export function describeProposal(proposal: PendingProposal): ProposalView {
 }
 
 function describeArguments(proposal: PendingProposal): ProposalView {
-  const args = asRecord(proposal.args);
+  const args = recordOrEmpty(proposal.args);
   const workflowYaml = nonEmptyStr(args.yaml);
   const workflowPreview = workflowYaml
     ? {
@@ -286,11 +281,11 @@ function describeArguments(proposal: PendingProposal): ProposalView {
  * defensive: the output shape is the tool's return value, which varies by tool.
  */
 function describeOutcome(name: string, output: unknown): string {
-  const o = asRecord(output);
+  const o = recordOrEmpty(output);
   switch (name) {
     case "author_workflow":
     case "create_workflow": {
-      const wf = asRecord(o.workflow);
+      const wf = recordOrEmpty(o.workflow);
       const skillCount = Array.isArray(o.skills) ? o.skills.length : 0;
       if (wf.name) {
         return skillCount > 0
@@ -300,13 +295,13 @@ function describeOutcome(name: string, output: unknown): string {
       return "Workflow created.";
     }
     case "update_workflow": {
-      const wf = asRecord(o.workflow);
+      const wf = recordOrEmpty(o.workflow);
       return wf.name
         ? `Updated workflow "${str(wf.name)}".`
         : "Workflow updated.";
     }
     case "set_workflow_enabled": {
-      const wf = asRecord(o.workflow);
+      const wf = recordOrEmpty(o.workflow);
       return wf.enabled ? "Workflow enabled." : "Workflow disabled.";
     }
     case "create_api_key":
@@ -333,12 +328,12 @@ function describeOutcome(name: string, output: unknown): string {
  * defensive: the shape varies by tool.
  */
 function describeFailure(output: unknown): string {
-  const o = asRecord(output);
+  const o = recordOrEmpty(output);
   const errors = Array.isArray(o.errors) ? o.errors : [];
   const joined = errors
     // An element may be a structured `{ message }` (the workflow compiler shape)
     // or a bare string — surface either rather than dropping a string-only error.
-    .map((e) => (typeof e === "string" ? e : str(asRecord(e).message)))
+    .map((e) => (typeof e === "string" ? e : str(recordOrEmpty(e).message)))
     .filter((m) => m.length > 0)
     .join("; ");
   if (joined) return joined;
@@ -390,7 +385,7 @@ export function resolveConfirmation(
   done?: string,
 ): ConfirmResolution {
   if (result.ok) {
-    const out = asRecord(result.output);
+    const out = recordOrEmpty(result.output);
     // Match the precise structured signal, not a substring of the whole output —
     // scanning the serialized blob false-positives on unrelated text (e.g. a
     // workflow named "…NotConnected").

@@ -12,6 +12,7 @@
  * audit record.
  */
 import { formatAgentCode, generateAgentCode, normalizeAgentCode } from './code.js'
+import { asRecord } from '../records.js'
 import { roleOf, type AgentAccessRole } from './roles.js'
 import { agentAccessSchemaStatements } from './schema.js'
 
@@ -157,8 +158,7 @@ function hex32(): string {
 }
 
 async function body(request: Request): Promise<Record<string, unknown> | null> {
-  const value = await request.json().catch(() => null)
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+  return asRecord(await request.json().catch(() => null)) ?? null
 }
 
 function sharedContext(options: AgentAccessOptions) {

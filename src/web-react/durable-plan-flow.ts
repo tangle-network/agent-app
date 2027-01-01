@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
+import { asRecord } from '../records'
 import type { ChatPlan } from '../plans/index'
 
 /** Represent durable plan decisions as either approved or rejected */
@@ -69,14 +70,8 @@ export interface DurablePlanDecisionClientOptions {
   fetchImpl?: typeof fetch
 }
 
-function recordOf(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null
-}
-
 function readPlan(value: unknown): ChatPlan | null {
-  const plan = recordOf(value)
+  const plan = asRecord(value)
   if (!plan) return null
   const planId = typeof plan.planId === 'string' ? plan.planId : typeof plan.id === 'string' ? plan.id : null
   if (!planId || typeof plan.revision !== 'number' || typeof plan.body !== 'string' ||
@@ -91,10 +86,10 @@ function receiptIdentity(plan: ChatPlan, followUp: Record<string, unknown>): str
 }
 
 function parseDecisionResult(value: unknown): DurablePlanDecisionResult | null {
-  const body = recordOf(value)
+  const body = asRecord(value)
   const plan = readPlan(body?.plan)
   if (!body || !plan) return null
-  const rawFollowUp = recordOf(body.followUp) ?? recordOf(body.receipt)
+  const rawFollowUp = asRecord(body.followUp) ?? asRecord(body.receipt)
   const followUp = rawFollowUp && typeof rawFollowUp.turnId === 'string'
     ? {
         receiptId: receiptIdentity(plan, rawFollowUp),
@@ -124,7 +119,7 @@ export function createDurablePlanDecisionClient(
     typeof options.url === 'function' ? options.url(input) : options.url
 
   const read = async (response: Response): Promise<DurablePlanDecisionResult> => {
-    const body = recordOf(await response.json().catch(() => null)) ?? {}
+    const body = asRecord(await response.json().catch(() => null)) ?? {}
     const result = parseDecisionResult(body)
     if (response.ok && result) return result
     const currentPlan = readPlan(body.plan) ?? undefined

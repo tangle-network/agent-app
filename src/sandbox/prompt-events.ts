@@ -1,4 +1,5 @@
 import type { SandboxInstance } from '@tangle-network/sandbox'
+import { asRecord } from '../records'
 import type { PromptInputPart } from './prompt-profile'
 import type { StreamSandboxPromptOptions } from './prompt-options'
 
@@ -306,16 +307,12 @@ export type SandboxStepTransition =
   | { kind: 'step-start' }
   | { kind: 'step-finish'; reason: string; severed: boolean }
 
-function asPlainRecord(v: unknown): Record<string, unknown> | null {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null
-}
-
 /** Resolve the severed stream event to a corresponding sandbox step transition or null */
 export function classifySeveredStream(event: unknown): SandboxStepTransition | null {
-  const root = asPlainRecord(event)
+  const root = asRecord(event)
   if (!root || root.type !== 'message.part.updated') return null
-  const body = asPlainRecord(root.properties) ?? asPlainRecord(root.data) ?? root
-  const part = asPlainRecord(body.part)
+  const body = asRecord(root.properties) ?? asRecord(root.data) ?? root
+  const part = asRecord(body.part)
   if (!part) return null
   if (part.type === 'step-start') return { kind: 'step-start' }
   if (part.type !== 'step-finish') return null
@@ -325,13 +322,13 @@ export function classifySeveredStream(event: unknown): SandboxStepTransition | n
 
 /** A backend result or terminal event, excluding SDK cleanup after observation loss. */
 export function isTerminalPromptEvent(event: unknown): boolean {
-  const root = asPlainRecord(event)
-  return root?.type === 'result' || (root?.type === 'done' && asPlainRecord(root.data)?.status !== 'failed')
+  const root = asRecord(event)
+  return root?.type === 'result' || (root?.type === 'done' && asRecord(root.data)?.status !== 'failed')
 }
 
 /** A box agent's ask (or its withdrawal) that the member answers: what a computer step relays to the turn. */
 export function isComputerInteractionEvent(event: unknown): boolean {
-  const type = asPlainRecord(event)?.type
+  const type = asRecord(event)?.type
   return type === 'interaction' || type === 'interaction.cancel'
 }
 
@@ -339,21 +336,21 @@ export function isComputerInteractionEvent(event: unknown): boolean {
 // streamSandboxPrompt when disallowQuestions is set.
 /** Resolve the interactive question text from a structured event or return null if none found */
 export function detectInteractiveQuestion(event: unknown): string | null {
-  const root = asPlainRecord(event)
+  const root = asRecord(event)
   if (!root) return null
   const type = typeof root.type === 'string' ? root.type : undefined
-  const data = asPlainRecord(root.data)
-  const props = asPlainRecord(root.properties)
+  const data = asRecord(root.data)
+  const props = asRecord(root.properties)
   const body = props ?? data ?? root
   if (type === 'question.asked' || type === 'question') return firstQuestionText(body)
   // The runtime's structured ask: `interaction` carries an InteractionRequest under
   // `request`, whose `kind` names it and whose `title` is the question.
   if (type === 'interaction') {
-    const request = asPlainRecord(body.request) ?? body
+    const request = asRecord(body.request) ?? body
     if (request.kind !== 'question') return null
     return typeof request.title === 'string' && request.title ? request.title : firstQuestionText(request)
   }
-  const part = asPlainRecord(data?.part) ?? asPlainRecord(body.part)
+  const part = asRecord(data?.part) ?? asRecord(body.part)
   const tool =
     (typeof part?.tool === 'string' && part.tool) ||
     (typeof part?.name === 'string' && part.name) ||
@@ -361,19 +358,19 @@ export function detectInteractiveQuestion(event: unknown): string | null {
     undefined
   const isQ =
     type === 'message.part.updated' &&
-    (tool === 'question' || asPlainRecord(part)?.type === 'question')
+    (tool === 'question' || asRecord(part)?.type === 'question')
   if (!isQ) return null
-  const state = asPlainRecord(asPlainRecord(part)?.state)
-  return firstQuestionText(asPlainRecord(state?.input) ?? state ?? part ?? body)
+  const state = asRecord(asRecord(part)?.state)
+  return firstQuestionText(asRecord(state?.input) ?? state ?? part ?? body)
 }
 
 function firstQuestionText(value: Record<string, unknown> | null): string {
   const arr = Array.isArray(value?.questions)
     ? value!.questions
-    : Array.isArray(asPlainRecord(value?.input)?.questions)
-      ? (asPlainRecord(value!.input)!.questions as unknown[])
+    : Array.isArray(asRecord(value?.input)?.questions)
+      ? (asRecord(value!.input)!.questions as unknown[])
       : []
-  const first = asPlainRecord(arr[0])
+  const first = asRecord(arr[0])
   const q =
     (typeof first?.question === 'string' && first.question) ||
     (typeof first?.prompt === 'string' && first.prompt) ||

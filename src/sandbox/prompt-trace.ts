@@ -10,11 +10,10 @@
  * clock; only their durations are used, and the wait that no phase holds (the
  * SDK, the API, the orchestrator and the host, both ways) is `sandbox.transit`.
  */
+import { asRecord } from '../records'
 import type { TurnSpan, TurnSpanAttrs, TurnTrace } from '../turn-trace/recorder'
 import { nextCallIndex } from '../turn-trace/traced-fetch'
 
-type Rec = Record<string, unknown>
-const asRec = (value: unknown): Rec | undefined => value && typeof value === 'object' && !Array.isArray(value) ? value as Rec : undefined
 const asNum = (value: unknown): number | undefined => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
 
 /** The sidecar's phase order, and what each one's span is called. */
@@ -33,7 +32,7 @@ function createPromptTrace(trace: TurnTrace, parent: TurnSpan | undefined, meta:
   let firstEventAt: number | undefined
   let firstTextAt: number | undefined
   let generation: TurnSpan | undefined
-  let phases: { offsets: Rec; spans: unknown[]; warm: boolean | null; model?: string } | undefined
+  let phases: { offsets: Record<string, unknown>; spans: unknown[]; warm: boolean | null; model?: string } | undefined
   let events = 0
   const tools = new Map<string, TurnSpan>()
   // The last moment this side saw each open tool. A tool the stream never closes is written at this time, not at the
@@ -59,16 +58,16 @@ function createPromptTrace(trace: TurnTrace, parent: TurnSpan | undefined, meta:
 
   const observe = (raw: unknown) => {
     try {
-      const event = asRec(raw)
+      const event = asRecord(raw)
       if (!event) return
       const now = Date.now()
       events++
       firstEventAt ??= now
       const type = typeof event.type === 'string' ? event.type : ''
-      const data = asRec(event.data)
+      const data = asRecord(event.data)
       if (type === 'result') {
-        const report = asRec(data?.firstTextPhases)
-        const offsets = asRec(report?.phasesMs)
+        const report = asRecord(data?.firstTextPhases)
+        const offsets = asRecord(report?.phasesMs)
         if (offsets) {
           phases = {
             offsets,
@@ -90,7 +89,7 @@ function createPromptTrace(trace: TurnTrace, parent: TurnSpan | undefined, meta:
         return
       }
       if (type !== 'message.part.updated') return
-      const part = asRec(data?.part)
+      const part = asRecord(data?.part)
       const partType = String(part?.type ?? '')
       if (partType === 'text' && firstTextAt === undefined && ((typeof data?.delta === 'string' && data.delta) || (typeof part?.text === 'string' && part.text))) {
         firstTextAt = now
@@ -98,9 +97,9 @@ function createPromptTrace(trace: TurnTrace, parent: TurnSpan | undefined, meta:
       } else if (partType === 'tool') {
         const id = String(part?.id ?? part?.callID ?? '')
         if (!id) return
-        const state = asRec(part?.state)
+        const state = asRecord(part?.state)
         const status = String(state?.status ?? part?.status ?? '')
-        const ranMs = (asNum(asRec(state?.time)?.end) ?? NaN) - (asNum(asRec(state?.time)?.start) ?? NaN)
+        const ranMs = (asNum(asRecord(state?.time)?.end) ?? NaN) - (asNum(asRecord(state?.time)?.start) ?? NaN)
         // OpenCode reports a tool part only once it finished, with the box's own start and end: the duration is the box's,
         // the end is when this side heard of it (the two clocks differ, so only the difference is used).
         if (!tools.has(id) && (status === 'completed' || status === 'error') && ranMs >= 0) {
@@ -130,7 +129,7 @@ function createPromptTrace(trace: TurnTrace, parent: TurnSpan | undefined, meta:
           const origin = firstTextAt - firstText
           prompt.record('sandbox.transit', 'sandbox', startedAt, origin, { note: 'sdk, api, orchestrator and host hops, both ways' })
           for (const raw of phases.spans) {
-            const span = asRec(raw)
+            const span = asRecord(raw)
             const start = asNum(span?.startMs)
             const end = asNum(span?.endMs)
             if (typeof span?.name !== 'string' || !/^[a-zA-Z0-9_.-]{1,100}$/.test(span.name)
