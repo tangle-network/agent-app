@@ -4,7 +4,7 @@
 
 Source: `src/turn-stream/index.ts`
 
-79 exports.
+80 exports.
 
 ### `acquireDurableTurnLock`
 
@@ -144,7 +144,7 @@ interface DurableTurnLock
 
 ### `forwardTurnToHost`
 
-`function` — Send a browser's turn request, unread and with its cookies, to a new object of the host binding, and return that object's streamed response.
+`function` — Send a turn request, unread and with its credentials, to a new object of the host binding, and return that object's streamed response.
 
 ```ts
 (host: TurnHost, request: Request) => Promise<Response>
@@ -292,6 +292,14 @@ interface ReconcileStaleDurableTurnLockOptions
 
 ```ts
 (namespace: TurnHostControlNamespace, target: TurnHostControlTarget, auth: TurnStreamAuth) => Promise<{ requested: bool…
+```
+
+### `runOnTurnHost`
+
+`function` — Answer a turn request from a new object of the host binding.
+
+```ts
+(host: TurnHost, request: Request, unreachable: (error: unknown) => Promise<Response>) => Promise<Response>
 ```
 
 ### `scopeIndexChannelKey`

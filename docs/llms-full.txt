@@ -3095,7 +3095,7 @@ interface ModelCatalog
 
 ### `RouterModel`
 
-`interface` — Model catalogue from the Tangle Router.
+`interface`
 
 ```ts
 interface RouterModel
@@ -18149,7 +18149,7 @@ interface UseOpenUIActionsOptions
 
 ## `./operator`
 
-Source: `src/operator/index.ts` · depends on `chat-routes`, `crypto`, `platform`, `stream`, `turn-health`, `web`
+Source: `src/operator/index.ts` · depends on `chat-routes`, `crypto`, `platform`, `stream`, `turn-health`, `turn-stream`, `web`
 
 ### `ChatOperatorAdapterOptions`
 
@@ -18276,7 +18276,7 @@ interface GatewayVerifiedApiKey
 `function` — Match a pathname under the base path to its route and decoded parameters.
 
 ```ts
-(method: string, pathname: string, basePath?: string) => { route: { readonly id: "describe"; readonly method: "GET"; re…
+(method: string, pathname: string, basePath?: string) => { route: { readonly id: "describe"; readonly title: "See the a…
 ```
 
 ### `OPERATOR_ACCESS`
@@ -18313,10 +18313,10 @@ readonly ("operator:read" | "operator:write" | "operator:run")[]
 
 ### `OPERATOR_ROUTES`
 
-`const` — Route table: method, path pattern under the base path, and required scopes.
+`const` — Route table: what the route does, its method, path pattern under the base path, and required scopes.
 
 ```ts
-readonly [{ readonly id: "describe"; readonly method: "GET"; readonly path: ""; readonly scopes: readonly ["operator:re…
+readonly [{ readonly id: "describe"; readonly title: "See the app, this key, and what it may do"; readonly method: "GET…
 ```
 
 ### `OPERATOR_SCOPE_DEPENDENCIES`
@@ -18349,6 +18349,30 @@ readonly OperatorTurnState[]
 
 ```ts
 "operator:workspace:"
+```
+
+### `OperatorAction`
+
+`interface` — One thing a key can or cannot do, as `GET /api/operator/v1` answers it.
+
+```ts
+interface OperatorAction
+```
+
+### `OperatorActionDefinition`
+
+`interface` — One route of the app's own that an operator key may call, beside the standard ones.
+
+```ts
+interface OperatorActionDefinition
+```
+
+### `OperatorActionNeeds`
+
+`interface` — What a caller is missing for an action.
+
+```ts
+interface OperatorActionNeeds
 ```
 
 ### `OperatorAdapter`
@@ -18439,6 +18463,14 @@ interface OperatorClientOptions
 interface OperatorContext
 ```
 
+### `OperatorDescription`
+
+`interface` — The answer of `GET /api/operator/v1`: one call that says what the app is, which key this is, and what it may do.
+
+```ts
+interface OperatorDescription
+```
+
 ### `OperatorError`
 
 `class` — A refusal with a stable code; adapters throw it for expected failures.
@@ -18517,6 +18549,14 @@ interface OperatorMetric
 
 ```ts
 interface OperatorPrincipalInfo
+```
+
+### `OperatorRequestContext`
+
+`interface` — What the platform gives one request: a Worker's `ctx`, or the context `TurnStreamDO` passes to its `turnRoutes`.
+
+```ts
+interface OperatorRequestContext
 ```
 
 ### `OperatorResult`
@@ -21726,7 +21766,7 @@ interface UserSkill
 
 ## `./profile-editor`
 
-Source: `src/profile-editor/index.ts` · depends on `skills`
+Source: `src/profile-editor/index.ts` · depends on `skills`, `web`
 
 ### `createProfileEditorClient`
 
@@ -21915,7 +21955,7 @@ interface ProfileEditorMcpPort
 
 ## `./profile-editor/server`
 
-Source: `src/profile-editor/server.ts` · depends on `skills`
+Source: `src/profile-editor/server.ts` · depends on `skills`, `web`
 
 ### `checkMcpServer`
 
@@ -23658,7 +23698,7 @@ interface TurnTimingRow
 
 ## `./runtime`
 
-Source: `src/runtime/index.ts` · depends on `tools`, `turn-trace`
+Source: `src/runtime/index.ts` · depends on `crypto`, `tools`, `turn-trace`
 
 ### `AnySurfaceKind`
 
@@ -24158,7 +24198,7 @@ interface ResolveUserTangleExecutionKeyOptions
 
 ### `RouterModel`
 
-`interface` — Model catalogue from the Tangle Router.
+`interface`
 
 ```ts
 interface RouterModel
@@ -24567,7 +24607,7 @@ interface TurnKnowledgeFile
 
 ## `./runtime/router-turn`
 
-Source: `src/runtime/router-turn.ts` · depends on `tools`, `turn-trace`
+Source: `src/runtime/router-turn.ts` · depends on `crypto`, `tools`, `turn-trace`
 
 ### `asksForLanguage`
 
@@ -24820,7 +24860,7 @@ interface TurnKnowledgeFile
 
 ## `./runtime/telemetry-cap`
 
-Source: `src/runtime/telemetry-cap.ts` · depends on `tools`, `turn-trace`
+Source: `src/runtime/telemetry-cap.ts` · depends on `crypto`, `tools`, `turn-trace`
 
 ### `CappedRuntimeTelemetry`
 
@@ -36905,7 +36945,7 @@ interface DurableTurnLock
 
 ### `forwardTurnToHost`
 
-`function` — Send a browser's turn request, unread and with its cookies, to a new object of the host binding, and return that object's streamed response.
+`function` — Send a turn request, unread and with its credentials, to a new object of the host binding, and return that object's streamed response.
 
 ```ts
 (host: TurnHost, request: Request) => Promise<Response>
@@ -37053,6 +37093,14 @@ interface ReconcileStaleDurableTurnLockOptions
 
 ```ts
 (namespace: TurnHostControlNamespace, target: TurnHostControlTarget, auth: TurnStreamAuth) => Promise<{ requested: bool…
+```
+
+### `runOnTurnHost`
+
+`function` — Answer a turn request from a new object of the host binding.
+
+```ts
+(host: TurnHost, request: Request, unreachable: (error: unknown) => Promise<Response>) => Promise<Response>
 ```
 
 ### `scopeIndexChannelKey`

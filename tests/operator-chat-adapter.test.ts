@@ -505,7 +505,7 @@ describe('a start that does not wait for its turn (#1729)', () => {
     expect(app.ran).toEqual([])
   })
 
-  it.each<[string, Parameters<typeof deployed>[0], string[]]>([
+  it.each<[string, NonNullable<Parameters<typeof deployed>[0]>, string[]]>([
     ['has no host', {}, []],
     ['cannot reach its host', { host: 'unreachable' }, ['Network connection lost.']],
     ['cannot tell a running turn from a finished one', { host: 'reachable', runningTurns: false }, []],
