@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.272
+
+- Cancel superseded Agent App catalog builds (#1930)
+
 ## 4.0.271
 
 - Free failed conversations after confirmed run completion and add phone chat options (#1923)
