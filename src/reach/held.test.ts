@@ -195,6 +195,162 @@ describe('a yes and a stop', () => {
     await t.reach.allow({ ...yes, channel: 'whatsapp', at: t.time.now })
     expect([await can(t, 'whatsapp', '5'), await can(t, 'sms', '6')]).toEqual([true, false])
   })
+  /** Does `meanwhile` after the next thing to be saved was decided, and before it is saved. */
+  const beforeSaving = (t: ReturnType<typeof app>, meanwhile: () => Promise<unknown>) => {
+    const batch = t.d1.batch
+    t.d1.batch = async (statements) => { t.d1.batch = batch; await meanwhile(); return batch(statements) }
+  }
+  const kinds = (t: ReturnType<typeof app>) => (t.sqlite.prepare(`SELECT record ->> 'kind' AS kind FROM reach_consent WHERE channel = 'sms' ORDER BY seq`).all() as { kind: string }[]).map((row) => row.kind)
+  const desk = (t: ReturnType<typeof app>) => t.reach.stop({ workspaceId: 'ws_a', channel: 'sms', address: PHONE, source: 'desk' })
+  it('a stop that comes while an older yes is being saved wins, and only a new yes counts after it', async () => {
+    for (const confirmed of [true, false]) {
+      const t = app({ consent: { sms: confirmed ? 'confirmed' : 'agreed' } }), old = { ...yes, confirmed, channel: 'sms' as const, at: NOON }
+      beforeSaving(t, () => desk(t))
+      expect(await t.reach.allow(old)).toMatchObject({ code: 'closed' })
+      expect(kinds(t)).toEqual(['stopped'])
+      expect(await can(t, 'sms', '1')).toBe(false)
+      t.time.now += HOUR
+      expect(await t.reach.allow(old)).toMatchObject({ code: 'closed' })
+      expect(await t.reach.allow({ ...old, at: t.time.now })).toMatchObject({ succeeded: true })
+      expect(await can(t, 'sms', '2')).toBe(true)
+    }
+  })
+  it('the same yes twice at once is kept once, and a stop beside them still wins', async () => {
+    const t = app(), old = { ...yes, channel: 'sms' as const, at: NOON }
+    expect(await Promise.all([t.reach.allow(old), t.reach.allow(old)])).toMatchObject([{ succeeded: true }, { succeeded: true }])
+    expect(kinds(t)).toEqual(['agreed', 'confirmed'])
+    const other = app()
+    let second: unknown
+    beforeSaving(other, async () => { await desk(other); second = await other.reach.allow({ ...old, personId: 'p_lee' }) })
+    expect([await other.reach.allow(old), second]).toMatchObject([{ code: 'closed' }, { code: 'closed' }])
+    expect(kinds(other)).toEqual(['stopped'])
+  })
+  it('an old confirmed yes sent again does not confirm the new one given after a stop', async () => {
+    const t = app(), old = { ...yes, channel: 'sms' as const, at: NOON }
+    await t.reach.allow(old)
+    t.time.now += HOUR
+    await desk(t)
+    t.time.now += HOUR
+    const fresh = { ...old, confirmed: false, at: t.time.now }
+    expect(await t.reach.allow(fresh)).toMatchObject({ succeeded: true })
+    expect(await t.reach.allow(old)).toMatchObject({ code: 'closed' })
+    expect(await can(t, 'sms', '1')).toBe(false)
+    // Also when an earlier version had saved it.
+    t.sqlite.prepare(`INSERT INTO reach_consent (workspace_id, channel, address, record) SELECT workspace_id, channel, address, record FROM reach_consent WHERE seq = 2`).run()
+    expect(kinds(t).at(-1)).toBe('confirmed')
+    expect(await can(t, 'sms', '2')).toBe(false)
+    expect(await t.reach.allow({ ...fresh, confirmed: true })).toMatchObject({ succeeded: true })
+    expect(await can(t, 'sms', '3')).toBe(true)
+  })
+  it('an older yes that an earlier version saved after the stop does not count, and a new one still can', async () => {
+    const t = app(), old = { ...yes, channel: 'sms' as const, at: NOON }
+    await t.reach.allow(old)
+    t.time.now += HOUR
+    await desk(t)
+    t.sqlite.prepare(`INSERT INTO reach_consent (workspace_id, channel, address, record) SELECT workspace_id, channel, address, record FROM reach_consent WHERE channel = 'sms' AND seq <= 2 ORDER BY seq`).run()
+    expect(kinds(t)).toEqual(['agreed', 'confirmed', 'stopped', 'agreed', 'confirmed'])
+    expect(await can(t, 'sms', '1')).toBe(false)
+    expect(await t.reach.allow({ ...old, at: NOON + HOUR / 2 })).toMatchObject({ code: 'closed' })
+    t.time.now += HOUR
+    expect(await t.reach.allow({ ...old, at: t.time.now })).toMatchObject({ succeeded: true })
+    expect(await can(t, 'sms', '2')).toBe(true)
+  })
+  it('the same YES twice at once is one YES, and holds nobody up', async () => {
+    const t = app()
+    await t.reach.allow({ ...yes, confirmed: false, channel: 'sms', at: NOON })
+    const same = text(PHONE, 'YES', { at: NOON })
+    beforeSaving(t, () => t.reach.receive(same))
+    await t.reach.receive(same)
+    expect(kinds(t)).toEqual(['agreed', 'confirmed'])
+    expect(await t.held()).toEqual([])
+    expect(await can(t, 'sms', '1')).toBe(true)
+  })
+  it('a YES that is sent again after a fault, when it had already confirmed, is still that YES', async () => {
+    const t = app(), batch = t.d1.batch, same = text(PHONE, 'YES', { at: NOON })
+    await t.reach.allow({ ...yes, confirmed: false, channel: 'sms', at: NOON })
+    let saves = 0
+    t.d1.batch = async (statements) => { if (++saves === 2) throw new Error('database is down'); return batch(statements) }
+    await expect(t.reach.receive(same)).rejects.toThrow('database is down')
+    expect(kinds(t)).toEqual(['agreed', 'confirmed'])
+    expect((await t.reach.receive(same)).outcome).toBe('confirmed')
+    expect(await t.held()).toEqual([])
+    expect(kinds(t)).toEqual(['agreed', 'confirmed'])
+  })
+  it('a form whose clock runs ahead cannot make a yes that an earlier YES confirms', async () => {
+    const t = app(), first = { ...yes, confirmed: false, channel: 'sms' as const, at: NOON }
+    await t.reach.allow(first)
+    t.time.now += 30_000
+    await desk(t)
+    t.time.now += 1_000
+    const ahead = { ...first, at: t.time.now + 60_000 }
+    expect(await t.reach.allow(ahead)).toMatchObject({ code: 'closed' })
+    await t.reach.receive(text(PHONE, 'YES', { at: NOON }))
+    expect(await can(t, 'sms', '1')).toBe(false)
+    // Sent again a minute later, it is taken.
+    t.time.now += 60_000
+    expect(await t.reach.allow(ahead)).toMatchObject({ succeeded: true })
+  })
+  it('a yes that cannot be settled is refused aloud and nothing of it is kept', async () => {
+    const t = app(), batch = t.d1.batch
+    await t.reach.allow({ ...yes, confirmed: false, channel: 'sms', at: NOON })
+    t.d1.batch = async (statements) => {
+      t.sqlite.prepare(`INSERT INTO reach_consent (workspace_id, channel, address, record) SELECT workspace_id, channel, address, record FROM reach_consent WHERE seq = 1`).run()
+      return batch(statements)
+    }
+    await expect(t.reach.allow({ ...yes, wording: 'Text me.', channel: 'sms', at: NOON })).rejects.toThrow('Nothing was kept')
+    await expect(t.reach.receive(text(PHONE, 'YES', { at: NOON }))).rejects.toThrow('Nothing was kept')
+    t.d1.batch = batch
+    expect(new Set(kinds(t))).toEqual(new Set(['agreed']))
+    expect(await t.held()).toEqual([])
+  })
+  it('a YES from the phone that comes late confirms nothing newer than itself', async () => {
+    const t = app(), first = { ...yes, confirmed: false, channel: 'sms' as const, at: NOON }, again = async () => {
+      await desk(t)
+      t.time.now += HOUR
+      expect(await t.reach.allow({ ...first, at: t.time.now })).toMatchObject({ succeeded: true })
+    }
+    await t.reach.allow(first)
+    const late = text(PHONE, 'YES', { at: NOON })
+    beforeSaving(t, again)
+    await t.reach.receive(late)
+    expect(kinds(t)).toEqual(['agreed', 'stopped', 'agreed'])
+    // The same when it was only slow to arrive.
+    await t.reach.receive(text(PHONE, 'YES', { at: NOON }))
+    expect(await can(t, 'sms', '1')).toBe(false)
+    await t.reach.receive(text(PHONE, 'YES', { at: t.time.now }))
+    expect(kinds(t).at(-1)).toBe('confirmed')
+  })
+  it('a YES that a stop overtakes confirms nothing', async () => {
+    const t = app()
+    await t.reach.allow({ ...yes, confirmed: false, channel: 'sms', at: NOON })
+    beforeSaving(t, () => desk(t))
+    await t.reach.receive(text(PHONE, 'YES', { at: NOON }))
+    expect(kinds(t)).toEqual(['agreed', 'stopped'])
+    expect(await can(t, 'sms', '1')).toBe(false)
+  })
+  it('a stop that ends a yes given a moment before is told to the team and the line', async () => {
+    const t = app(), told: string[] = []
+    t.options.senders!.sms = { ...t.options.senders!.sms!, stop: async (address) => void told.push(address) }
+    await desk(t)
+    beforeSaving(t, async () => { t.time.now += HOUR; await t.reach.allow({ ...yes, channel: 'sms', at: t.time.now }) })
+    await desk(t)
+    expect(kinds(t).at(-1)).toBe('stopped')
+    expect(t.notices.filter((notice) => notice.why === 'stopped')).toHaveLength(2)
+    expect(told).toEqual([PHONE, PHONE])
+  })
+  it('a stop is saved and told however often others write at the same moment', async () => {
+    const t = app(), batch = t.d1.batch
+    await t.reach.allow({ ...yes, channel: 'sms', at: NOON })
+    let others = 0
+    t.d1.batch = async (statements) => {
+      if (others++ < 20) t.sqlite.prepare(`INSERT INTO reach_consent (workspace_id, channel, address, record) SELECT workspace_id, channel, address, record FROM reach_consent WHERE seq = 1`).run()
+      return batch(statements)
+    }
+    expect(await desk(t)).toBe(true)
+    expect(others).toBeGreaterThan(20)
+    expect(kinds(t).at(-1)).toBe('stopped')
+    expect(t.notices.filter((notice) => notice.why === 'stopped')).toHaveLength(1)
+  })
   it('unread words from a number hold up every channel that uses it', async () => {
     const t = app()
     for (const channel of ['sms', 'whatsapp'] as const) await t.reach.allow({ ...yes, channel, at: NOON - HOUR })
