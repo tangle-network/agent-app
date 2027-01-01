@@ -351,9 +351,8 @@ export interface ModelFailoverStreamHandle {
   attempts(): ModelFailoverAttempt[]
   /** True when the preferred model did not serve — the attributability signal. */
   usedFallback(): boolean
-  /** After every model failed: whether the box itself said that each of their runs ended. The stream stops at a failure,
-   *  so the end behind it is read here, for 2 s at most. Without it a run may still be going on. */
-  runsEnded(): Promise<boolean>
+  /** After draining, combine the serving stream's terminal receipt (if any) with the ends of all discarded runs. */
+  runsEnded(servingRunEnded: boolean): Promise<boolean>
 }
 
 /** How long the box's own end of a failed run is waited for. It follows the failure at once. */
@@ -658,8 +657,12 @@ export function streamWithModelFailover(
     servingModel: () => serving,
     attempts: () => trail,
     usedFallback: () => fellBack,
-    runsEnded: async () => attemptState.ends.length === attemptState.index && attemptState.index > 0
-      && (await Promise.all(attemptState.ends)).every(Boolean),
+    runsEnded: async (servingRunEnded) => {
+      // Cancelling during live progress can leave a fallback admission in flight.
+      if (!progress.closed) return false
+      const accounted = attemptState.ends.length + (servingRunEnded ? 1 : 0)
+      return accounted > 0 && accounted === attemptState.index && (await Promise.all(attemptState.ends)).every(Boolean)
+    },
   }
 }
 
@@ -671,6 +674,7 @@ const PROGRESS_CLOSED: unique symbol = Symbol('progress-closed')
  * before it, so a consumer never loses a progress event to the verdict.
  */
 function createProgressQueue(): {
+  readonly closed: boolean
   push(event: unknown): void
   close(): void
   pull(): Promise<unknown>
@@ -684,6 +688,7 @@ function createProgressQueue(): {
     else items.push(value)
   }
   return {
+    get closed() { return closed },
     push(event) {
       if (closed) return
       deliver(event)

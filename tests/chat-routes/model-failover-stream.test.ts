@@ -1116,6 +1116,27 @@ describe('createChatTurnRoutes — the lock of a turn whose every model failed',
     expect(result.lock).toEqual([expected])
   })
 
+  it.each([
+    { first: [failure], end: 'an outage with no receipt', expected: 'parked', retry: false },
+    { first: [failure, ended], end: 'a confirmed outage', expected: 'released', retry: false },
+    { first: [], end: 'a discarded EOF', expected: 'parked', retry: true },
+    { first: EMPTY_COMPLETED_SEQUENCE, end: 'a discarded result', expected: 'released', retry: true },
+  ])('checks $end even when the last model streams an ordinary error and done', async ({ first, expected, retry }) => {
+    const invalid = { type: 'error', data: { message: 'Invalid request', statusCode: 400 } }
+    let opens = 0
+    const result = await turn(retry ? ['first'] : ['first', 'fallback'],
+      () => feed(++opens === 1 ? first : [invalid, ended]), retry ? 1 : 0)
+    expect(opens).toBe(2)
+    expect(result.lock).toEqual([expected])
+  })
+
+  it('does not let a fallback result and done confirm an earlier run', async () => {
+    let opens = 0
+    const result = await turn(['first', 'fallback'], () => feed(++opens === 1 ? [failure] : HEALTHY_MODEL_SEQUENCE))
+    expect(opens).toBe(2)
+    expect(result.lock).toEqual(['parked'])
+  })
+
   it('parks it when the box never says so, and shows the failure at once', async () => {
     for (const rest of [[], [{ type: 'done', data: { status: 'failed' } }]]) {
       expect((await turn(['dead-a'], () => feed([failure, ...rest]))).lock).toEqual(['parked'])
@@ -1254,6 +1275,32 @@ describe('streamWithModelFailover — live lifecycle progress', () => {
     expect(handle.servingModel()).toBe('healthy')
     expect(handle.usedFallback()).toBe(true)
     expect(stepFinishTokenTotals(events)).toEqual([13954])
+  })
+
+  it('keeps the lock when cancelled while the fallback policy is still deciding', async () => {
+    const deciding = deferred<void>(), admit = deferred<boolean>()
+    const producer = createSandboxChatProducer({
+      model: 'first', fallbackModels: ['fallback'], liveLifecycleEvents: true,
+      openEvents: () => feed(DEAD_MODEL_SEQUENCE),
+      modelPolicy: {
+        catalog: [{ id: 'first' }, { id: 'fallback' }],
+        filter: ({ id }) => {
+          if (id === 'first') return true
+          deciding.resolve()
+          return admit.promise
+        },
+      },
+      log: () => {},
+    })
+    const iterator = producer.stream[Symbol.asyncIterator]()
+    try {
+      expect((await iterator.next()).done).toBe(false)
+      await deciding.promise
+      await iterator.return?.()
+      expect(producer.terminalObserved?.()).toBe(false)
+    } finally {
+      admit.resolve(false)
+    }
   })
 
   it('keeps the fully buffered probe by default', async () => {

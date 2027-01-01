@@ -378,6 +378,7 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
   let observedSourceEvent = false
   let preflightRefused = false
   async function* stream(): AsyncGenerator<ProducerWireEvent, void, unknown> {
+    let servingRunEnded = false
     try {
       for await (const raw of source) {
         observedSourceEvent = true
@@ -499,8 +500,9 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
           continue
         }
 
+        // A result followed by done still confirms just one run. SDK cleanup after transport loss confirms none.
+        servingRunEnded ||= isTerminalPromptEvent(record)
         if (event.type === 'result') {
-          projectionState.terminalObserved = true
           const finalText = asString(event.data?.finalText)
           if (finalText) Object.assign(projectionState, { fullText: finalText, answered: true })
           const reported = extractReportedTurnUsage(asRecord(event.data))
@@ -522,10 +524,6 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
         }
 
         if (event.type === 'done') {
-          // SDK transport-loss cleanup emits a failed done without a backend
-          // terminal receipt. Preserve an earlier result, but never unlock on
-          // that synthetic observation ending alone.
-          if (isTerminalPromptEvent(record)) projectionState.terminalObserved = true
           const reported = extractReportedTurnUsage(asRecord(event.data))
           if (reported) {
             applyTerminalUsage(reported, usage)
@@ -590,11 +588,11 @@ export function createSandboxChatProducer(options: SandboxChatProducerOptions): 
       // The status goes with the reason, so the event reads on the wire as the text above reads.
       yield toProducerWireEvent({ type: 'error', data: { message: diagnostic.reason, code: diagnostic.code, retryable,
         ...(statusCode !== undefined ? { statusCode } : {}), details: { failureNote: diagnostic.failureNote } } })
-      // The failover stream stops at a failure, before the box's end of the run. The person has the failure by now; the
-      // stream's own end waits for that word, because without it the route keeps the turn's lock.
-      if (await failover?.runsEnded()) projectionState.terminalObserved = true
     } finally {
       reasoningClock.settle()
+      // A fallback can finish normally while an earlier run is still unconfirmed. Forward the events first,
+      // then check every open before allowing settlement to free the conversation.
+      projectionState.terminalObserved = failover ? await failover.runsEnded(servingRunEnded) : servingRunEnded
     }
   }
 
