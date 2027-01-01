@@ -505,10 +505,10 @@ describe('a start that does not wait for its turn (#1729)', () => {
     expect(app.ran).toEqual([])
   })
 
-  it.each([
+  it.each<[string, Parameters<typeof deployed>[0], string[]]>([
     ['has no host', {}, []],
-    ['cannot reach its host', { host: 'unreachable' as const }, ['Network connection lost.']],
-    ['cannot tell a running turn from a finished one', { host: 'reachable' as const, runningTurns: false }, []],
+    ['cannot reach its host', { host: 'unreachable' }, ['Network connection lost.']],
+    ['cannot tell a running turn from a finished one', { host: 'reachable', runningTurns: false }, []],
   ])('holds a start to its end when the app %s', async (_case, options, reported) => {
     const app = deployed(options)
     const start = app.client.startTurn('ws-a', { content: 'Held report' })

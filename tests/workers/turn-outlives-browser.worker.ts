@@ -127,7 +127,7 @@ function operator(env: Env, where: Where) {
           await env.DB.prepare('INSERT INTO proof_threads (id,workspace_id,title) VALUES (?,?,?)').bind(input.id, input.workspaceId, input.title).run()
           return input
         },
-        listMessages: id => messages(env.DB).listMessages(id),
+        listMessages: async id => (await messages(env.DB).listMessages(id)).map(message => ({ ...message, parts: message.parts ?? null })),
       },
       runningTurns: async (_ctx, _workspaceId, threadId) => await createD1TurnEventStore(env.DB).listRunning?.(threadId) ?? null,
       runTurn: (_ctx, { workspaceId, threadId, turnId, content }, turn) => routes(env, where).turn(new Request(`https://proof.example/chat/${workspaceId}`, {
