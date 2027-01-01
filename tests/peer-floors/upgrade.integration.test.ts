@@ -179,6 +179,36 @@ it('raises an override that forces an old version, and names the ones it leaves 
   expect(report).toContain('4 changes by hand')
 })
 
+it('leaves a folder with its own lockfile or outside the workspace alone, and names both', async () => {
+  releases = {
+    [`${T}agent-app`]: { '4.0.80': { files: { old: 'export declare const x: 1' } }, '4.0.256': { peerDependencies: { [`${T}ui`]: '^2.0.0' } } },
+    [`${T}ui`]: { '1.0.0': {}, '2.0.0': {}, '3.0.0': {} },
+  }
+  const manifest = `{ "dependencies": { "${T}agent-app": "4.0.80", "${T}ui": "1.0.0" } }`
+  const own = { 'tools/npm': 'package-lock.json', 'apps/yarn': 'yarn.lock', 'tools/pnpm': 'pnpm-lock.yaml' }
+  const kept = [...Object.keys(own), 'tools/pnpm/packages/inner', 'examples/demo', 'apps/draft'].map(folder => `${folder}/package.json`)
+  write(app(), {
+    'package.json': manifest,
+    'pnpm-lock.yaml': '',
+    'pnpm-workspace.yaml': `packages:\n  - 'apps/*'\n  - '!apps/draft'\n`,
+    'apps/web/package.json': manifest,
+    ...Object.fromEntries(kept.map(file => [file, manifest])),
+    ...Object.fromEntries(Object.entries(own).map(([folder, lock]) => [`${folder}/${lock}`, ''])),
+    'tools/npm/src/a.ts': `import { x } from '${T}agent-app/old'\n`,
+    'tools/plain/package.json': '{}',
+  })
+  const report = await upgradeApp({ appDir: app(), registry, write: true })
+  for (const file of ['package.json', 'apps/web/package.json']) expect(JSON.parse(read(file)).dependencies, file).toEqual({ [`${T}agent-app`]: '4.0.256', [`${T}ui`]: '2.0.0' })
+  for (const file of kept) expect(read(file), file).toBe(manifest)
+  for (const folder of Object.keys(own)) expect(report).toContain(`  ${folder} has its own lockfile\n`)
+  for (const folder of ['examples/demo', 'apps/draft']) expect(report).toContain(`  ${folder} is not in the app's workspace\n`)
+  expect(report).not.toMatch(/inner|plain|is gone/)
+
+  // Each is an app of its own when the command runs in it.
+  await upgradeApp({ appDir: join(app(), 'tools/npm'), registry, write: true })
+  expect(JSON.parse(read('tools/npm/package.json')).dependencies[`${T}agent-app`]).toBe('4.0.256')
+})
+
 it('writes nothing until every package is read, so a second try still sees what is gone', async () => {
   releases = { [`${T}agent-app`]: { '4.0.80': { files: { old: 'export declare const x: 1' } }, '4.0.256': { files: { web: 'export declare const y: 1' } } } }
   const manifest = `{ "dependencies": { "${T}agent-app": "4.0.80" } }`

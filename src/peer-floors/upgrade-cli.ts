@@ -16,7 +16,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { leftByHand, readManifests, rewritePins } from './pins'
+import { leftAlone, leftByHand, readManifests, rewritePins } from './pins'
 import {
   likelyCopies, matchingSet, outgrownNeeds, pinnedVersions, readImports, readPackageNames, removedImports,
   type PackageNames, type PublishedVersion, type Registry,
@@ -50,9 +50,10 @@ export async function upgradeApp({ appDir, to, write = false, registry: url = 'h
   }
   const manifests = readManifests(appDir)
   const pinned = pinnedVersions(manifests)
+  const others = leftAlone(appDir)
   if (!pinned[SHELL]) {
     const [found] = manifests.flatMap(({ file, places }) => places.filter(({ target }) => target?.name === SHELL).map(({ value }) => `${file} has it as ${value}`))
-    throw new Error(`${appDir} pins no version of ${SHELL}${found ? `; ${found}` : ''}`)
+    throw new Error(`${appDir} pins no version of ${SHELL}${[found, ...others].filter(Boolean).map(why => `; ${why}`).join('')}`)
   }
 
   const packuments = Object.fromEntries(await Promise.all(Object.keys(pinned).map(async (name): Promise<[string, Packument]> =>
@@ -71,6 +72,8 @@ export async function upgradeApp({ appDir, to, write = false, registry: url = 'h
   section('Stays, though newer is published', Object.entries(versions)
     .filter(([name, version]) => !moved.includes(name) && registry[name]!.latest !== version)
     .map(([name, version]) => `${name} ${version} (latest ${registry[name]!.latest})`))
+
+  section('Left alone: run this in each one that should move too', others)
 
   const imports = readImports(appDir)
   const before: PackageNames = new Map()
