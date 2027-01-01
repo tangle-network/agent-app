@@ -138,7 +138,7 @@ export interface OperatorApiOptions<Key extends RequestApiKey, Identity> {
 export interface OperatorApi {
   /** True when the request addresses this API's base path. */
   matches(request: Request): boolean
-  /** Pass the platform's `ctx`: a turn with a durable owner then returns once that owner holds it. */
+  /** Pass the platform's `ctx`, or the context `TurnStreamDO` gives `turnRoutes`: a hosted start answers only with it. */
   handle(request: Request, execution?: OperatorRequestContext): Promise<Response>
 }
 
@@ -344,10 +344,17 @@ export function createOperatorApi<Key extends RequestApiKey, Identity>(
     const host = execution?.hosted ? undefined : options.turnHost
     const start = host && request.headers.has('Authorization')
       && matchOperatorRoute(request.method, new URL(request.url).pathname, basePath)?.route.id === 'turns.start'
-    return start ? runOnTurnHost(host, request, (error) => {
+    if (!start) return answer(request, execution)
+    try {
+      return await runOnTurnHost(host, request, (error) => {
+        options.onError?.(error, 'turns.start')
+        return answer(request, execution)
+      })
+    } catch (error) {
+      // The object itself failed, so the turn may have started there: a retry with the same turn id finds out.
       options.onError?.(error, 'turns.start')
-      return answer(request, execution)
-    }) : answer(request, execution)
+      return refusal(500, 'operator.internal', 'The operation failed', true)
+    }
   }
 
   async function answer(request: Request, execution: OperatorRequestContext | undefined): Promise<Response> {

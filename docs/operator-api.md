@@ -181,9 +181,9 @@ turnRoutes: () => ({
 
 - The start goes to a new object unread. The key is verified, and counted, once, there. The response is the 202 of a turn that reads `working`, as soon as the chat route has admitted it. A refusal keeps its status and code.
 - The object finishes the turn whether or not anyone is connected. The class needs the compatibility flag and the code update strategy that `createChatTurnRoutes`' `turnHost` names.
-- An object that cannot be reached leaves the start to the request, and `onError` is told.
-- An app whose chat route hands turns to a durable owner (`completionOwner`) needs no host for this: with `waitUntil` and `turn` passed through, its start returns once that owner holds the turn.
-- The app must be able to tell a running turn from a finished one, through `turnStatus` or `runningTurns`. Without either, and without a host or an owner, a start returns once the turn settles, as before.
+- An object that cannot be reached leaves the start to the request, and `onError` is told. An object that fails on the start answers 500 `operator.internal`; a retry with the same `turnId` is safe.
+- An app whose chat route hands turns to a durable owner (`completionOwner`) needs the host too. The owner settles a turn whose run was sent, but the request still has to send that run, and a computer that is waking can take minutes to accept it.
+- The app must be able to tell a running turn from a finished one, through `turnStatus` or `runningTurns`. Without either, or without a host, a start returns once the turn settles, as before.
 
 New chat apps from `create-agent-app` are set up this way.
 

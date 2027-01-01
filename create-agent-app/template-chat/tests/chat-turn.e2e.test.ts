@@ -1033,8 +1033,12 @@ describe('external-agent HTTP customer journey', () => {
       // A start answers while the turn runs; the agent follows it with held reads.
       const follow = async (threadId: string, turnId: string): Promise<OperatorTurn> => {
         for (;;) {
-          const { turn } = await (await authorized(read.key, `/workspaces/${workspace}/threads/${threadId}/turns/${turnId}?wait=3`)).json() as { turn: OperatorTurn }
+          const response = await authorized(read.key, `/workspaces/${workspace}/threads/${threadId}/turns/${turnId}?wait=3`)
+          expect(response.status).toBe(200)
+          const { turn } = await response.json() as { turn: OperatorTurn }
           if (turn.state === 'succeeded' || turn.state === 'failed') return turn
+          // An open decision ends a held read at once, and a key has a request limit per minute.
+          await new Promise(resolve => setTimeout(resolve, 500))
         }
       }
       expect(outcomes[1]!.turn.threadId).toBe(outcomes[0]!.turn.threadId)

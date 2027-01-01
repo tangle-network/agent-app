@@ -415,7 +415,7 @@ describe('authoritative turn completion', () => {
 
 
 /** One app as it is deployed: a Worker and its turn-stream class run the same operator API over the same storage. */
-function deployed(options: { host?: 'reachable' | 'unreachable'; runningTurns?: boolean; owned?: Promise<void> } = {}) {
+function deployed(options: { host?: 'reachable' | 'unreachable' | 'failing'; runningTurns?: boolean } = {}) {
   const rows: ChatOperatorMessage[] = []
   const threads = new Map<string, ChatOperatorThread>()
   const running = new Set<string>()
@@ -445,12 +445,11 @@ function deployed(options: { host?: 'reachable' | 'unreachable'; runningTurns?: 
         listMessages: async () => rows,
       },
       ...(options.runningTurns === false ? {} : { runningTurns: async () => [...running] }),
-      runTurn: async (_ctx, input, turn) => {
+      runTurn: async (_ctx, input) => {
         if (input.content === 'Unpaid') return Response.json({ error: 'Seat required', code: 'billing.seat_required' }, { status: 402 })
         ran.push(where)
         running.add(input.turnId)
         rows.push({ id: `u-${input.turnId}`, role: 'user', content: input.content, parts: [{ type: 'text', text: input.content, turnId: input.turnId }] })
-        void options.owned?.then(turn.onTurnOwned)
         return new Response(new ReadableStream({
           async start(controller) {
             await model
@@ -465,8 +464,9 @@ function deployed(options: { host?: 'reachable' | 'unreachable'; runningTurns?: 
   const reachable = createMemoryTurnStreamHarness((state, secret) => new TurnStreamDO(state, undefined, {
     authSecret: secret, turnRoutes: () => ({ turn: (request, ctx) => api('object').handle(request, ctx) }),
   })).namespace
-  const host: TurnHost['namespace'] | undefined = options.host === 'unreachable'
-    ? { ...reachable, get: () => ({ fetch: async () => { throw new Error('Network connection lost.') } }) }
+  const host: TurnHost['namespace'] | undefined = options.host === 'unreachable' || options.host === 'failing'
+    // The platform marks an error thrown by the object's own code with `remote`.
+    ? { ...reachable, get: () => ({ fetch: async () => { throw Object.assign(new Error('Network connection lost.'), { remote: options.host === 'failing' }) } }) }
     : options.host && reachable
   const client = createOperatorClient({ origin: ORIGIN, getApiKey: () => 'lak_ok',
     fetchImpl: (input, init) => api('worker').handle(new Request(input, init), { waitUntil: (work) => { workerWork.push(work) } }) })
@@ -497,30 +497,25 @@ describe('a start that does not wait for its turn (#1729)', () => {
     expect(await app.client.startTurn('ws-a', { content: 'Unpaid' })).toMatchObject({ succeeded: false, status: 402, code: 'billing.seat_required' })
   })
 
-  it('answers once a durable owner holds the turn, and not before', async () => {
-    let own!: () => void
-    const app = deployed({ owned: new Promise<void>((resolve) => { own = resolve }) })
-    const start = app.client.startTurn('ws-a', { content: 'Owned report' })
-    expect(await answersWhileRunning(start)).toBe(false)
-    own()
-    expect(await start).toMatchObject({ succeeded: true, value: { state: 'working' } })
-    // The rest of the stream is still read, for the dispatch that follows the owner's registration.
-    expect(app.workerWork).toHaveLength(1)
-    app.answer()
-    await Promise.all(app.workerWork)
+  it('answers a failure of the host object itself in the API’s own form, and runs nothing twice', async () => {
+    const app = deployed({ host: 'failing' })
+    expect(await app.client.startTurn('ws-a', { content: 'Lost report' }))
+      .toMatchObject({ succeeded: false, status: 500, code: 'operator.internal' })
+    expect(app.errors.map((error) => (error as Error).message)).toEqual(['Network connection lost.'])
+    expect(app.ran).toEqual([])
   })
 
   it.each([
-    ['has neither a host nor an owner', {}, []],
+    ['has no host', {}, []],
     ['cannot reach its host', { host: 'unreachable' as const }, ['Network connection lost.']],
-    ['cannot tell a running turn from a finished one', { owned: Promise.resolve(), runningTurns: false }, []],
+    ['cannot tell a running turn from a finished one', { host: 'reachable' as const, runningTurns: false }, []],
   ])('holds a start to its end when the app %s', async (_case, options, reported) => {
     const app = deployed(options)
     const start = app.client.startTurn('ws-a', { content: 'Held report' })
     expect(await answersWhileRunning(start)).toBe(false)
     app.answer()
     expect(await start).toMatchObject({ succeeded: true, value: { state: 'succeeded', reply: { content: 'Done: Held report' } } })
-    expect(app.ran).toEqual(['worker'])
+    expect(app.ran).toEqual([options.host === 'reachable' ? 'object' : 'worker'])
     expect(app.errors.map((error) => (error as Error).message)).toEqual(reported)
   })
 })

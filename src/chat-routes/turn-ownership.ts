@@ -23,7 +23,6 @@ export function createChatTurnOwnership(state: OwnershipState,
   log: (message: string, meta?: Record<string, unknown>) => void, turnStreamId: string,
   options: { turnLock?: Pick<ChatTurnLock<unknown>, 'release' | 'park' | 'holdForHandoff'>; turnStore?: Pick<TurnEventStore, 'setStatus'> },
   scopeId?: string,
-  onOwned?: () => void,
 ) {
   // A cleanup step that fails is logged and never stops the steps after it.
   const attempt = async (step: string, run: () => unknown): Promise<void> => {
@@ -86,7 +85,6 @@ export function createChatTurnOwnership(state: OwnershipState,
             await state.closeCancellation?.()
           }
         }
-        onOwned?.()
       })()
     }
     return state.completionHandoffPromise
