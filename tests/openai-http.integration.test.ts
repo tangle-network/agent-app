@@ -69,6 +69,32 @@ it('preserves fragmented UTF-8, tool arguments, usage and per-request reasoning 
   }
 })
 
+it('reads the last frame of a stream that closes without a newline or [DONE]', async () => {
+  const last: Record<string, unknown> = {
+    '/v1/chat/completions': { choices: [{ delta: { content: 'end' } }], usage: { prompt_tokens: 7, completion_tokens: 3 } },
+    '/v1/responses': { type: 'response.completed', response: { status: 'completed', usage: { input_tokens: 7, output_tokens: 3 },
+      output: [{ id: 'msg_0', type: 'message', content: [{ type: 'output_text', text: 'end' }] }] } },
+  }
+  const server = createServer((request, response) => {
+    request.resume().on('end', () => {
+      response.writeHead(200, { 'content-type': 'text/event-stream' })
+      response.end(`data: ${JSON.stringify(last[request.url!])}`)
+    })
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const options = { baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, apiKey: 'local-integration-only', model: 'fixture-model' }
+    for (const turn of [createOpenAICompatStreamTurn(options), createOpenAIResponsesTurn(options)]) {
+      const seen = []
+      for await (const event of turn([{ role: 'user', content: 'ask' }])) seen.push(event)
+      expect(seen).toContainEqual({ type: 'text', text: 'end' })
+      expect(seen).toContainEqual(expect.objectContaining({ type: 'usage', usage: { promptTokens: 7, completionTokens: 3 } }))
+    }
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+  }
+})
+
 it('separates two message items in one Responses call with a blank line', async () => {
   const events = [
     { type: 'response.output_text.delta', item_id: 'msg_0', output_index: 0, content_index: 0, delta: 'A.' },

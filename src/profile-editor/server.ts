@@ -6,6 +6,7 @@
  * fetch-based and runs in Workers and Node.
  */
 import { z } from 'zod'
+import { streamSSEFrames, type SSEFrame } from '@tangle-network/agent-core/sse'
 import type { AgentProfileConfigValue, AgentProfileMcpServer } from '@tangle-network/agent-interface/profile'
 import {
   isCommitSha, PROFILE_EDITOR_ROUTES, publicHttpsUrlProblem, readSkillFrontmatter,
@@ -376,36 +377,16 @@ function publicHeaders(server: AgentProfileMcpServer): Record<string, string> {
   return headers
 }
 
-/** Read Server-Sent Events from a stream, yielding each complete event. */
-async function* sseEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<{ event: string; data: string }> {
-  const reader = body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
+/** The stream's events, refusing one that sends more than a tool listing needs. An event without a name is a `message`. */
+function sseEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<SSEFrame> {
   let total = 0
-  try {
-    for (;;) {
-      const chunk = await reader.read()
-      if (chunk.done) break
-      total += chunk.value.byteLength
+  return streamSSEFrames(body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      total += chunk.byteLength
       if (total > MAX_MCP_BODY_BYTES) throw new McpCheckFailure('protocol-error', 'The server sent more data than a tool listing needs.')
-      buffer += decoder.decode(chunk.value, { stream: true }).replace(/\r\n/g, '\n')
-      let boundary = buffer.indexOf('\n\n')
-      while (boundary >= 0) {
-        const block = buffer.slice(0, boundary)
-        buffer = buffer.slice(boundary + 2)
-        let event = 'message'
-        const data: string[] = []
-        for (const line of block.split('\n')) {
-          if (line.startsWith('event:')) event = line.slice(6).trim()
-          else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''))
-        }
-        if (data.length) yield { event, data: data.join('\n') }
-        boundary = buffer.indexOf('\n\n')
-      }
-    }
-  } finally {
-    await reader.cancel().catch(() => undefined)
-  }
+      controller.enqueue(chunk)
+    },
+  })))
 }
 
 async function readJson(response: Response): Promise<unknown> {
@@ -524,7 +505,7 @@ async function checkStreamableHttp(url: string, headers: Record<string, string>,
     if (type.includes('text/event-stream')) {
       if (!response.body) throw new McpCheckFailure('protocol-error', 'The server opened an empty event stream.')
       for await (const event of sseEvents(response.body)) {
-        if (event.event !== 'message') continue
+        if ((event.event || 'message') !== 'message') continue
         let parsed: unknown
         try { parsed = JSON.parse(event.data) } catch { continue }
         const items = Array.isArray(parsed) ? parsed : [parsed]
@@ -586,7 +567,7 @@ async function checkSse(url: string, headers: Record<string, string>, send: Send
       for (;;) {
         const next = await events.next()
         if (next.done) throw new McpCheckFailure('protocol-error', 'The server closed the stream before answering.')
-        if (next.value.event !== 'message') continue
+        if ((next.value.event || 'message') !== 'message') continue
         let parsed: unknown
         try { parsed = JSON.parse(next.value.data) } catch { continue }
         if (parsed && typeof parsed === 'object' && (parsed as JsonRpcResponse).id === id) return rpcResult(parsed, id)
