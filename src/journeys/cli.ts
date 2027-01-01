@@ -40,7 +40,7 @@ import { readPlants } from './plants.js'
 import { QUESTIONS, writePacket, writeVerdict } from './questions.js'
 import { collectJourneyFiles, renderIndex, type CriticResult } from './report.js'
 import { scoreboardRows, type JourneySummary } from './scoreboard.js'
-import { assertNoSecrets, scrubTrace } from './scrub.js'
+import { assertNoSecrets, blankError, scrubTrace } from './scrub.js'
 import { secretNeedles, storageStateFor } from './session.js'
 import { printed, strangerCheck, type Account, type Usage } from './stranger-check.js'
 import { messageOf } from './stranger-net.js'
@@ -299,7 +299,8 @@ export async function main(argv: readonly string[]): Promise<number> {
 if (invokedAsScript(import.meta.url, process.argv[1])) {
   main(process.argv.slice(2)).then(
     (code) => process.exit(code),
-    (error: unknown) => {
+    (thrown: unknown) => {
+      const error = blankError(thrown)
       if (error instanceof UsageError) {
         console.error(`agent-app-journeys: ${error.message}\n${USAGE}`)
         process.exit(2)

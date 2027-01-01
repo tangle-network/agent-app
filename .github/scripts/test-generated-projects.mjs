@@ -139,7 +139,8 @@ function browserEvidenceDir() {
   } catch (error) {
     // A verification host may mount an existing state directory read-only.
     // Preserve the recording outside the project's scrubbed scratch tree.
-    if (!['EACCES', 'EPERM', 'EROFS'].includes(error.code)) throw error
+    // Creating parents there, Node answers ENOENT in place of EROFS.
+    if (!['EACCES', 'EPERM', 'EROFS', 'ENOENT'].includes(error.code)) throw error
     return mkdtempSync(join(tmpdir(), 'agent-app-generated-proof-'))
   }
 }

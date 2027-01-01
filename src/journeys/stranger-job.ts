@@ -108,13 +108,16 @@ const NOT = /\b(not|never|none|nobody|without|cannot|unknown|(is|are|was|were|do
 /** Whether an answer that was read out is this value and no other: one day, one amount, or the words without a "not". */
 export function same(answer: string, value: string | string[]): boolean {
   const words = bare(answer)
+  // A reader puts " / " between two different things the screens say. One side with this value and one without contradict each other.
+  const sides = answer.split(' / ').map((side) => [value].flat().some((one) => spellings(one).some((spelling) => ` ${bare(side)} `.includes(` ${bare(spelling)} `))))
+  const contradicts = sides.includes(true) && sides.includes(false)
   return [value].flat().some((one) => {
     // Two answers read out as "yes / no" contradict each other, whichever comes first.
     if (YES_NO.test(one)) return words.split(' ')[0] === one && !answer.split(' / ').some((side) => bare(side).split(' ')[0] === (one === 'yes' ? 'no' : 'yes'))
     const number = AMOUNT.exec(plain(one))
     if (number) {
       const want = amount(number)
-      // A reader puts " / " between two different things the screens say, so the amount on each side has to be this one.
+      // The amount on each side has to be this one. A side without an amount, as in "$1,524.40 / month", says nothing else.
       const found = answer.split(' / ').flatMap((side) => {
         const all = amounts(side).filter(({ percent }) => percent === want.percent), sums = all.filter(({ money, exact }) => money || exact)
         return sums.length ? sums : all
@@ -125,7 +128,7 @@ export function same(answer: string, value: string | string[]): boolean {
     if (found === undefined) return false
     const rest = ` ${words} `.replace(` ${found} `, ' ').trim()
     if (DAY.test(one)) return !OTHER_DAY.test(rest)
-    return (words.match(NOT) ?? []).length === (found.match(NOT) ?? []).length && rest.split(' ').length <= 12
+    return !contradicts && (words.match(NOT) ?? []).length === (found.match(NOT) ?? []).length && rest.split(' ').length <= 12
   })
 }
 /** Whether a day was read out as the right one, but without its year. */

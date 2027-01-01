@@ -25,6 +25,8 @@ section,form{display:grid;gap:16px}label{display:grid;gap:8px}input,textarea{fon
 button{font:inherit;min-height:48px;padding:0 20px;border:0;border-radius:8px;background:#1d4d3a;color:#fff;justify-self:start}nav{display:flex;gap:24px}a{color:#1d4d3a;display:inline-block;min-height:44px;line-height:44px}
 ${flaw === 'wide' ? 'section{width:720px}' : ''}${flaw === 'borrows' ? 'form{display:none}' : ''}</style>${flaw === 'borrows' ? '<script src="https://cdn.example.test/forms.js"></script>' : ''}${flaw === 'awkward' ? '<link rel="stylesheet" href="https://fonts.example.test/one.css">' : ''}<main>${body}</main></html>`
 const field = (name, label, type = 'text') => `<label>${label}<input name="${name}" type="${type}" required></label>`
+/** The field takes 12 letters and no more, and a button shows them. */
+const HALF = `<button type="button" onclick="form.password.type='text';textContent='Shown'">Show password</button><script>document.querySelector('[name=password]').oninput=(e)=>{e.target.value=e.target.value.slice(0,12)}</script>`
 const form = (action, fields, button) => `<form method="post" action="${action}" enctype="multipart/form-data">${fields}<button>${button}</button></form>`
 const raised = (rent, percent) => flaw === 'peeks' ? Number(found ?? 1000) : flaw === 'wrong-sum' ? rent + percent : rent * (1 + percent / 100)
 const lease = (r) => r.lease && { ...r.lease, next: r.percent && raised(r.lease.rent, r.percent) }
@@ -80,7 +82,7 @@ async function answer(req, input) {
   }
   if (!user) {
     if (area && area !== 'sign-up') return { status: 404, body: page('Not found', '<h1>Nothing here</h1><a href="/">Sign in</a>') }
-    return area ? page('New account', `<h1>New account</h1>${form('/join', field('company', 'Company') + field('email', 'Email', 'email') + field('password', 'Password', 'password'), 'Create account')}`)
+    return area ? page('New account', `<h1>New account</h1>${form('/join', field('company', 'Company') + field('email', 'Email', 'email') + field('password', 'Password', 'password') + (flaw === 'half-typed' ? HALF : ''), flaw === 'half-typed' ? 'Continue' : 'Create account')}`)
       : page('Sign in', `<h1>Renewals</h1>${form('/join', field('email', 'Email', 'email') + field('password', 'Password', 'password'), 'Sign in')}<a href="/sign-up">Create an account</a>`)
   }
   // The work is on the screen, and only for as long as this person stays signed in.
