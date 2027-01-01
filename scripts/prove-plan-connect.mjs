@@ -904,6 +904,28 @@ const cases = [
     await expect(row('claude-subscription').getByRole('button')).toHaveCount(1)
     await expect(tiles(page).first()).toHaveText('Claude')
   }],
+  ['company picker inside a dialog', { width: 390, query: 'bare&adding', film: true }, async ({ page, press, windowShot }) => {
+    // A portal outside a native modal is inert even if it has a higher z-index.
+    await page.locator('#root').evaluate(root => {
+      const dialog = document.body.appendChild(document.createElement('dialog'))
+      dialog.setAttribute('aria-label', 'Add a plan or key')
+      dialog.style.cssText = 'margin:auto;width:100%;max-height:75dvh;overflow:auto'
+      dialog.append(root)
+      dialog.showModal()
+    })
+    const modal = page.getByRole('dialog', { name: 'Add a plan or key' })
+    const trigger = modal.getByRole('button', { name: /^Company:/ })
+    await press(trigger)
+    await page.locator('input[aria-label="Find company"]').waitFor({ state: 'attached' })
+    await windowShot(page, 'company-open')
+    const search = modal.getByLabel('Find company')
+    await expect(search).toBeFocused()
+    await search.fill('Vercel')
+    await press(modal.getByRole('button', { name: 'Vercel AI Gateway', exact: true }))
+    await expect(trigger).toBeFocused()
+    await expect(trigger).toHaveAccessibleName('Company: Vercel AI Gateway')
+    await expect(modal).toBeVisible()
+  }],
   // The narrowest phone, where a name of one long word breaks first.
   ['find a key company on a phone', { width: 320 }, async ({ page, shot }) => {
     await chooseCompany(page, 'Vercel AI Gateway')
