@@ -230,8 +230,7 @@ function planWindow(target: Window, { words, look, signIn: asks }: PlanWindowSet
   function renew() {
     known = undefined
     since = Date.now()
-    // The page behind ends the one before first.
-    heardAt = since + 5_000
+    heardAt = since
     starts = 0
     offered = false
     opening()
@@ -239,7 +238,7 @@ function planWindow(target: Window, { words, look, signIn: asks }: PlanWindowSet
 
   /** The person pressed "Try again" here. The page behind does it, if it is running. */
   function again() {
-    const before = known && !ended() ? known.id : '', { page } = own
+    const { page } = own
     let answered = false
     renew()
     if (asks!.ask) starts = STARTS
@@ -247,8 +246,8 @@ function planWindow(target: Window, { words, look, signIn: asks }: PlanWindowSet
       if (answered) return
       answered = true
       if (!asks!.ask) return
-      const end = before ? ask('DELETE', '/' + encodeURIComponent(before)).catch(() => undefined) : Promise.resolve()
-      asking = end.then(() => { starts = 0; return start() }).finally(() => { asking = undefined })
+      starts = 0
+      asking = start().finally(() => { asking = undefined })
     }
     target.setTimeout(byItself, 600)
     try { page?.awake(() => { if (!answered) { answered = true; page.retry() } }) } catch { byItself() }

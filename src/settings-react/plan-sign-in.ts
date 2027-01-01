@@ -58,7 +58,7 @@ export type PlanStep =
   | { at: 'idle' }
   /** The app's own consent is open in the window. */
   | { at: 'account'; blocked?: string; back?: boolean }
-  /** `slow` once it takes longer than usual: the person can start it again. */
+  /** `slow` once it takes longer than usual: the person can ask for it again. */
   | { at: 'opening'; slow?: boolean }
   | {
     at: 'waiting'
@@ -123,8 +123,6 @@ const OPENING_READ_MS = 10_000
 const STALE_MS = 2_000
 /** The server may work inside any other request, so it gets longer than its own limits. */
 const REQUEST_MS = 45_000
-/** How long a new sign-in waits for the one before it to end. */
-const CANCEL_MS = 5_000
 
 const TIMED_OUT = 'That took too long, so the sign-in ran out.'
 /** The server no longer has it: it ended, or another page started one for the same vendor. */
@@ -357,16 +355,17 @@ export class PlanSignInFlow {
   /** From the row, once it takes long. Once the vendor's page is known, the window goes there. */
   readonly retry = () => { if (this.run?.slow && !this.run.sentTo) this.restart(this.run) }
 
-  /** Ends a sign-in that does not open and starts a new one in the same window: a press in there cannot open another. */
+  /** Asks the server again, in the same window: a press in there cannot open another. It answers with the sign-in that is still opening,
+   *  so the person does not pay for a second sandbox, and with a new one once that has failed. */
   private restart(run: Run) {
-    const { provider, connection, consented, code, left, signIn } = run, mine = planWindowOf(run.window)
+    const { provider, connection, consented, code, left } = run, mine = planWindowOf(run.window)
     run.controller.abort()
     const next: Run = { provider, connection, consented, code, left, window: consented || mine ? run.window : openWindow(), controller: new AbortController(), turn: 0 }
     this.run = next
     if (mine) mine.renew()
     else this.fill(next)
     this.show(next, { at: 'opening' })
-    void this.start(next, signIn)
+    void this.start(next)
   }
 
   /** The vendor's page again, with its code copied again. */
@@ -520,15 +519,10 @@ export class PlanSignInFlow {
     }
   }
 
-  /** `before` is one that did not open. While it is there, the server answers with it again. */
-  private async start(run: Run, before?: PlanSignIn) {
+  private async start(run: Run) {
     const { signal } = run.controller
     void pause(SLOW_MS, signal).then(() => this.saySlow(run))
     try {
-      if (before && !ended(before)) {
-        await Promise.race([this.options.client.cancel(before.id).catch(() => undefined), pause(CANCEL_MS, signal)])
-        if (signal.aborted) return
-      }
       // Not ended with the run: what the server starts for a person who gave up is known only by its answer.
       const signIn = await this.options.client.start(run.provider.id, AbortSignal.timeout(REQUEST_MS), run.connection)
       if (signal.aborted) {
@@ -555,7 +549,7 @@ export class PlanSignInFlow {
     if (this.run?.provider.id !== provider.id || this.run.connection !== connection) void this.options.client.cancel(signIn.id).catch(() => undefined)
   }
 
-  /** Still opening: the row says so, as the window does by itself, and a press in either starts it again. */
+  /** Still opening: the row says so, as the window does by itself, and a press in either asks again. */
   private saySlow(run: Run) {
     if (this.run !== run || this.snapshot.step.at !== 'opening') return
     run.slow = true

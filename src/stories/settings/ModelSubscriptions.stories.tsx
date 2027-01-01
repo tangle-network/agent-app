@@ -32,8 +32,8 @@ export const WhichAppsUseThem: Story = { args: { connected: ['claude-subscriptio
 export const SignedOutAtTheVendor: Story = { args: { connected: ['claude-subscription', 'codex'], ended: 'claude-subscription' } }
 export const WithApiKeys: Story = { args: { connected: ['codex'], keys: true } }
 /** ChatGPT has no paid plan, Kimi's code runs out, Grok's sign-in can't start, Copilot was signed out. Gemini doesn't open: after 15 seconds
- *  the row and the window say it takes long, and Try again opens it. */
-export const EachProblem: Story = { args: { cases: { codex: 'no-plan', 'kimi-code': 'expires', grok: 'refused', 'github-copilot': 'signed-out', gemini: 'stuck' } } }
+ *  the row and the window say it takes long. Try again goes on with it, and it opens after 24 seconds. */
+export const EachProblem: Story = { args: { cases: { codex: 'no-plan', 'kimi-code': 'expires', grok: 'refused', 'github-copilot': 'signed-out', gemini: 'late' } } }
 /** For a dialog over a list of what is connected: ChatGPT is, so it is only another account here. Claude says on its tile what it can't run.
  *  Grok has a sentence to read, on pointing and after the press. One plan can't be connected here yet, and says so. */
 export const OnlyWhatCanBeAdded: Story = { args: { adding: true, connected: ['codex'], keys: true, off: 'Not here yet',
