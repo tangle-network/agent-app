@@ -12,7 +12,7 @@ import { SandboxRunError } from '../sandbox/sandbox-run-error'
 import { asRecord, asString, type JsonRecord } from '../stream/index'
 import { getChatFundingRecovery } from '../web/turn-funding-recovery'
 import { FAILURE_SENTENCES, MODEL_KEY_REFUSED_CODE, PROVIDER_WAIT_OPENING, REFUSAL_CLASS_BY_CODE,
-  SESSION_BUSY_CODE, type FailureSentenceClass } from '../web/turn-failure-retry'
+  SESSION_BUSY_CODE, SUBSCRIPTION_UNCONFIRMED_CODE, type FailureSentenceClass } from '../web/turn-failure-retry'
 import { ModelFailoverTimeoutError } from './model-failover-stream'
 import { WITHHELD_FAILURE } from './turn-event-stream'
 import { TURN_USAGE_KEYS } from './sandbox-turn-usage'
@@ -93,6 +93,11 @@ const FILE_PLACE = /\bline (\d{1,7}), column (\d{1,7})\b/
 /** A model failover trail: `All N model(s) failed. <model>: <reason> | <model>: <reason>`. */
 const FAILOVER_TRAIL = /^All \d+ model\(s\) failed\. /
 
+/** The Sandbox's sentence for `STORED_LOGIN_ENDED`. It names the secret the login is kept under, so it is never shown. */
+const SUBSCRIPTION_ENDED_UPSTREAM = /\bThe login saved as \S+ has ended\b/
+/** The same for `STORED_LOGIN_RENEWAL_UNCONFIRMED`. */
+const SUBSCRIPTION_UNCONFIRMED_UPSTREAM = /\bThe login saved as \S+ is due for renewal and no answer confirmed it\b/
+
 /** A failover trail read for its last attempt only; any other reason as it is. */
 function lastAttempt(reason: string): string {
   if (!FAILOVER_TRAIL.test(reason)) return reason
@@ -108,6 +113,7 @@ function classify(reason: string, code: string | undefined, status: unknown): Fa
   const refusal = REFUSAL_CLASS_BY_CODE.get(code ?? '')
   if (refusal) return { class: refusal, shown: SENTENCES[refusal] }
   if (code === SESSION_BUSY_CODE) return { class: 'session_busy', shown: SENTENCES.session_busy }
+  if (code === SUBSCRIPTION_UNCONFIRMED_CODE) return { class: 'subscription_unconfirmed', shown: SENTENCES.subscription_unconfirmed }
   const funding = getChatFundingRecovery({ code: code === 'PAYMENT_REQUIRED' ? 'insufficient_credits' : code })
   const last = lastAttempt(reason)
   if (!funding) {
@@ -115,6 +121,9 @@ function classify(reason: string, code: string | undefined, status: unknown): Fa
     if (wait) return { class: 'provider_wait', shown: wait }
     const kind = modelKeyRefusedSentence(last) ? 'model_key_refused'
       : PROVIDER_QUOTA_UPSTREAM.test(last) ? 'provider_quota'
+      // A turn's durable owner keeps the refusal's sentence, not its code.
+      : SUBSCRIPTION_ENDED_UPSTREAM.test(last) ? 'subscription_ended'
+      : SUBSCRIPTION_UNCONFIRMED_UPSTREAM.test(last) ? 'subscription_unconfirmed'
       : ROUTER_BUDGET.some((phrase) => last.includes(phrase)) ? 'budget_exhausted'
       : last.includes('Available credits cannot cover') ? 'balance_low' : undefined
     if (kind) return { class: kind, shown: SENTENCES[kind] }
@@ -303,7 +312,8 @@ export function sandboxStreamFailureDiagnostic(error: unknown): { failureNote: s
   } else if (error instanceof ModelFailoverExhaustedError) {
     code = last?.errorCode ?? (last && error.attempts.every((attempt) => attempt.reason?.includes(' is not admitted by policy: '))
       ? 'model_policy_denied' : code)
-  } else if (ownCode && (REFUSAL_CLASS_BY_CODE.has(ownCode) || ownCode === SESSION_BUSY_CODE || getChatFundingRecovery({ code: ownCode })
+  } else if (ownCode && (REFUSAL_CLASS_BY_CODE.has(ownCode) || ownCode === SESSION_BUSY_CODE
+    || ownCode === SUBSCRIPTION_UNCONFIRMED_CODE || getChatFundingRecovery({ code: ownCode })
     || ownCode === 'PAYMENT_REQUIRED' || ownCode.startsWith('settlement_'))) {
     code = ownCode
   }

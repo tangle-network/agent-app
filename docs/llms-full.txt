@@ -26923,6 +26923,14 @@ interface StorageConfig
 interface StreamSandboxPromptOptions
 ```
 
+### `SubscriptionLogin`
+
+`interface` — A stored subscription login, named the way the platform's model-credential grant names it.
+
+```ts
+interface SubscriptionLogin
+```
+
 ### `syncSandboxMemberAdd`
 
 `function` — Always fails with {@link SandboxMemberPermissionsUnsupportedError}; see its note.

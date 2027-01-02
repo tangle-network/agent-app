@@ -10,6 +10,7 @@
  * hold a lock on a box that never comes back. The policy backs off from 5 s
  * to a 60 s ceiling and gives up after 15 minutes.
  */
+import { SUBSCRIPTION_ENDED_CODE, SUBSCRIPTION_UNCONFIRMED_CODE } from '../web/turn-failure-retry'
 import { isSandboxApiTransientFailure, serializeSandboxProvisioningError } from './diagnostics'
 
 export type SandboxTransientFailureCode =
@@ -119,6 +120,8 @@ function networkTransient(chain: Record<string, unknown>[]): SandboxTransientFai
 
 /** The typed transient failure `error` carries anywhere in its cause chain, or null. */
 export function classifySandboxTransientFailure(error: unknown, options: SandboxTransientClassifyOptions = {}): SandboxTransientFailure | null {
+  // An unconfirmed renewal answers 503 too. The person is told at once and can send again; it is no computer to wait for.
+  if (causeChain(error).some(cause => NEVER_STARTED.has(cause.code))) return null
   for (const cause of causeChain(error)) {
     const message = typeof cause.message === 'string' ? cause.message : ''
     if (cause.code === 'FILESYSTEM_INCARNATION_NOT_READY' || FILESYSTEM_NOT_READY.test(message)) {
@@ -142,16 +145,19 @@ export function classifySandboxTransientFailure(error: unknown, options: Sandbox
 /** 4xx answers to the run dispatch that do not prove the run absent: a timeout (408) may have been admitted, and a
  *  conflict (409) may name an execution that already exists. */
 const ADMISSION_UNPROVEN = new Set([408, 409])
+/** Codes that prove it whatever their status: the Sandbox found the person's own subscription login ended, or could not
+ *  confirm its renewal, before it started a run. A login that ended answers 409. */
+const NEVER_STARTED = new Set<unknown>([SUBSCRIPTION_ENDED_CODE, SUBSCRIPTION_UNCONFIRMED_CODE])
 
 /**
- * Whether the Sandbox answered the run dispatch itself (`agents/run/stream`) with a 4xx, so no execution was
+ * Whether the Sandbox answered the run dispatch itself (`agents/run/stream`) with a refusal, so no execution was
  * admitted: the opposite of a transient failure, as a resend gets the same answer. Disco's 400 of 19 Dec (#1738)
  * is one. Read it only for a dispatch that delivered no event; an admitted run's own failures are not refusals.
  */
 export function isSandboxRunDispatchRefusal(error: unknown): boolean {
   return causeChain(error).some(cause => {
     const code = status(cause.status)
-    return code !== undefined && code >= 400 && code < 500 && !ADMISSION_UNPROVEN.has(code)
+    return (NEVER_STARTED.has(cause.code) || (code !== undefined && code >= 400 && code < 500 && !ADMISSION_UNPROVEN.has(code)))
       && typeof cause.endpoint === 'string' && RUN_DISPATCH_ENDPOINT.test(cause.endpoint)
   })
 }

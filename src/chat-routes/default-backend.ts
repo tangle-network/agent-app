@@ -168,7 +168,9 @@ export function createDefaultChatBackend<TContext, TResource>(projectId: string,
       // The Router can cap total output but not a separate reasoning subset.
       && !(args.executionLimits?.maxReasoningTokens)
       // A model with its own provider (`providers`) runs where that provider does: the sandbox lane.
-      && !config.providers?.[args.body.model ?? env.MODEL_NAME ?? config.model ?? ''],
+      && !config.providers?.[args.body.model ?? env.MODEL_NAME ?? config.model ?? '']
+      // A person's own login pays only in the harness that is signed in with it.
+      && !shell.provider?.cliAuth,
     async router(args: ChatTurnProduceArgs<TContext, TResource>): Promise<ChatTurnHybridConfiguration> {
       const model = modelFor(args)
       if (modelPolicy) await assertPolicy({ kind: 'model', id: model, ...modelPolicy })

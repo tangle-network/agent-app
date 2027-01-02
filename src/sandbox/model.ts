@@ -25,6 +25,19 @@ export interface ProviderResolutionConfig {
   // provider catalog, e.g. a free model), so the platform mints no Router key
   // and injects no managed credential. Sent as `backend.model.mode`.
   mode?: 'api' | 'cli'
+  // The person's own subscription, signed in to the harness's own CLI. Caller-owned
+  // auth by reference: the platform's egress proxy holds the login, the box gets
+  // placeholders and the platform mints no Router key. It says who pays, so a key,
+  // endpoint or mode beside it is refused instead of outranking it, and so is a login without a model or `providerName`.
+  cliAuth?: SubscriptionLogin
+}
+
+/** A stored subscription login, named the way the platform's model-credential grant names it. Never the login itself. */
+export interface SubscriptionLogin {
+  account: string
+  /** The stored secret, and the box variable that holds its placeholder. */
+  secretEnv: string
+  format: 'token' | 'bundle' | 'files'
 }
 
 /** Represent a fully configured model with optional API key and base URL for sandbox platform integration */
@@ -35,7 +48,7 @@ export interface ProviderResolutionConfig {
  * drops a flat `modelId` from every turn.
  */
 export function backendModelFields(model: ResolvedModel): {
-  model: { model: string; provider: string; apiKey?: string; apiKeyEnv?: string; baseUrl?: string; mode?: 'api' | 'cli' };
+  model: { model: string; provider: string; apiKey?: string; apiKeyEnv?: string; baseUrl?: string; mode?: 'api' | 'cli'; authMode?: 'oauth'; cliAuth?: SubscriptionLogin };
 } {
   return { model: {
     model: model.model,
@@ -44,6 +57,7 @@ export function backendModelFields(model: ResolvedModel): {
     ...(model.apiKeyEnv !== undefined ? { apiKeyEnv: model.apiKeyEnv } : {}),
     ...(model.baseUrl !== undefined ? { baseUrl: model.baseUrl } : {}),
     ...(model.mode !== undefined ? { mode: model.mode } : {}),
+    ...(model.cliAuth !== undefined ? { authMode: 'oauth' as const, cliAuth: model.cliAuth } : {}),
   } }
 }
 
@@ -58,6 +72,8 @@ export interface ResolvedModel {
   baseUrl?: string
   /** See {@link ProviderResolutionConfig.mode}. */
   mode?: 'api' | 'cli'
+  /** See {@link ProviderResolutionConfig.cliAuth}. */
+  cliAuth?: SubscriptionLogin
 }
 
 /**
@@ -159,11 +175,19 @@ export function resolveModelSelection(
     configModel ??
     (provider === 'openai' || provider === 'openai-compat' ? defaultModel : null)
 
+  // A login says who pays, so it is never dropped for the box's default model.
+  if (c.cliAuth && (!modelName || !provider)) throw new Error('A subscription login needs a model and a provider name.')
   if (!modelName) return { succeeded: true, value: undefined }
 
   const source: ModelSelectionSource = overrideModel ? 'override' : configModel ? 'config' : 'default'
 
   if (!provider) return { succeeded: false, error: 'no_provider', model: modelName, source }
+
+  if (c.cliAuth) {
+    if (explicitApiKey || openaiApiKey || trimOrNull(c.apiKeyEnv) || explicitBaseUrl || c.mode)
+      throw new Error('A model runs on a subscription login or on a key, never on both: remove the key, endpoint and mode beside cliAuth.')
+    return { succeeded: true, value: { model: modelName, provider, cliAuth: c.cliAuth } }
+  }
 
   const apiKey = explicitApiKey ?? (provider === 'openai' ? openaiApiKey : undefined)
   const apiKeyEnv = apiKey ? null : trimOrNull(c.apiKeyEnv)
