@@ -28,7 +28,7 @@ export interface ProviderResolutionConfig {
   // The person's own subscription, signed in to the harness's own CLI. Caller-owned
   // auth by reference: the platform's egress proxy holds the login, the box gets
   // placeholders and the platform mints no Router key. It says who pays, so a key,
-  // endpoint or mode beside it is refused instead of outranking it.
+  // endpoint or mode beside it is refused instead of outranking it, and so is a login without a model or `providerName`.
   cliAuth?: SubscriptionLogin
 }
 
@@ -175,6 +175,8 @@ export function resolveModelSelection(
     configModel ??
     (provider === 'openai' || provider === 'openai-compat' ? defaultModel : null)
 
+  // A login says who pays, so it is never dropped for the box's default model.
+  if (c.cliAuth && (!modelName || !provider)) throw new Error('A subscription login needs a model and a provider name.')
   if (!modelName) return { succeeded: true, value: undefined }
 
   const source: ModelSelectionSource = overrideModel ? 'override' : configModel ? 'config' : 'default'

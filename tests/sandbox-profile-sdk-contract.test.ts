@@ -82,6 +82,14 @@ describe('composed file profile through the published Sandbox SDK', () => {
     expect(() => resolveModelSelection(provider, { modelApiKey: 'sk-paid' })).toThrow(/never on both/)
   })
 
+  it.each([
+    ['model', { providerName: 'anthropic', defaultModel: 'opus' }],
+    ['provider name', { modelName: 'opus' }],
+  ])('refuses a subscription login that names no %s', (_missing, named) => {
+    const cliAuth = { account: 'plan-1', secretEnv: 'MODEL_PLAN_1', format: 'token' as const }
+    expect(() => resolveModelSelection({ ...named, cliAuth })).toThrow('A subscription login needs a model and a provider name.')
+  })
+
   // Exact bodies: an app that names no subscription login sends what it sent before there was one.
   it.each([
     ['its own key', { apiKey: 'sk-app', routerBaseUrl: 'https://router.example.invalid/v1' }, { apiKey: 'sk-app', baseUrl: 'https://router.example.invalid/v1' }],

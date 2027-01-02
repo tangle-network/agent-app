@@ -268,6 +268,19 @@ it.each([
   } finally { await peer.close() }
 }, 15_000)
 
+it('answers a plain message in the sandbox when the app runs on a login, with the router option left out', async () => {
+  const peer = await boundary('codex')
+  try {
+    const cliAuth = { account: 'plan-1', secretEnv: 'MODEL_PLAN_1', format: 'bundle' as const }
+    const shell = defaultChatShell('refused-dispatch', { SANDBOX_API_KEY: 'loopback-only-sandbox-key', SANDBOX_GATEWAY_URL: peer.origin }, {})
+    const answer = await peer.send({ harness: 'codex', completionOwner: peer.completionOwner,
+      shell: { ...shell, provider: { providerName: 'openai', modelName: 'native/model', cliAuth } } }, 'spent-router-left-out')
+    expect(answer.text).toContain(FAILURE_SENTENCES.provider_quota)
+    expect(peer.models).toEqual([{ model: 'native/model', provider: 'openai', authMode: 'oauth', cliAuth }])
+    expect(peer.requests.filter(request => /completions|\/keys|billing/.test(request))).toEqual([])
+  } finally { await peer.close() }
+}, 15_000)
+
 it('keeps a dispatch whose outcome is unknown with its owner: a 500 may have admitted the run, so the workspace stays held', async () => {
   const peer = await boundary()
   try {
