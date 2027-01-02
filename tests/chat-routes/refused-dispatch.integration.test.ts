@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import type { SandboxInstance } from '@tangle-network/sandbox'
 import { expect, it } from 'vitest'
 import { createChatTurnRoutes, type ChatTurnDefaultBackend, type ChatTurnMessageStore } from '../../src/chat-routes/index'
+import { defaultChatShell } from '../../src/chat-routes/default-backend'
 import { NATIVE_DISPATCH_REFUSED_ERROR } from '../../src/chat-routes/native-completion'
 import { ANSWER_NOT_ARRIVED_TEXT } from '../../src/chat-routes/failure-wording'
 import { FAILURE_SENTENCES } from '../../src/web/turn-failure-retry'
@@ -32,7 +33,7 @@ const ENDED = 'The login saved as MODEL_PLAN_1 has ended and its provider does n
 const UNCONFIRMED = 'The login saved as MODEL_PLAN_1 is due for renewal and no answer confirmed it. Try again shortly; if it repeats, sign in again and save the new login as MODEL_PLAN_1.'
 const auth = { secret: MEMORY_TURN_STREAM_AUTH_SECRET }
 
-async function boundary() {
+async function boundary(harness: 'opencode' | 'codex' = 'opencode') {
   // The admission table as products migrate it (Disco 0013): `state` admits only open and closed.
   const db = sqliteD1(`${TURN_EVENTS_MIGRATION_SQL};${WARM_RECEIPT_TABLE_DDL};${PREWARM_CLAIM_TABLE_DDL};
     CREATE TABLE message(id TEXT PRIMARY KEY, thread TEXT, role TEXT, content TEXT, parts TEXT);
@@ -40,9 +41,11 @@ async function boundary() {
       state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'closed')), owner_lease_until INTEGER NOT NULL,
       closed_at INTEGER, updated_at INTEGER NOT NULL, finalized_at INTEGER, vault_reconciled_at INTEGER)`)
   const requests: string[] = []
+  /** The model each run was asked for: what it runs on and who pays. */
+  const models: unknown[] = []
   let origin = ''
   const box = () => ({
-    id: 'refused-box', name: `refused-dispatch-${WORKSPACE}`, status: 'running', metadata: { app: 'refused-dispatch', harness: 'opencode' },
+    id: 'refused-box', name: `refused-dispatch-${WORKSPACE}`, status: 'running', metadata: { app: 'refused-dispatch', harness },
     filesystemIncarnationId: 'refused-incarnation', filesystemIncarnationProvenance: 'fresh', filesystemIncarnationReadiness: 'ready',
     connection: { runtimeUrl: `${origin}/v1/sandboxes/refused-box/runtime` },
   })
@@ -58,7 +61,12 @@ async function boundary() {
       if (path === '/v1/sandboxes/refused-box/runtime/messages/turns') return void response.writeHead(204).end()
       if (path.startsWith('/v1/sandboxes/refused-box/runtime/agents/sessions/')) return json(404, { error: { code: 'NOT_FOUND', message: 'No such session.' } })
       if (request.method === 'POST' && path === '/v1/sandboxes/refused-box/runtime/agents/run/stream') {
-        const sessionId = (JSON.parse(body) as { sessionId: string }).sessionId
+        const { sessionId, backend } = JSON.parse(body) as { sessionId: string; backend: { model: unknown } }
+        models.push(backend.model)
+        if (sessionId.startsWith('spent-')) {
+          response.writeHead(200, { 'content-type': 'text/event-stream' })
+          return void response.end(`event: error\ndata: ${JSON.stringify({ code: 'provider_quota_exhausted', message: 'The usage limit has been reached.' })}\n\n`)
+        }
         if (sessionId.startsWith('unknown-')) return json(500, { error: { code: 'INTERNAL_ERROR', message: 'The sidecar failed before it answered.' } })
         if (sessionId.startsWith('ended-')) return json(409, { error: { code: 'STORED_LOGIN_ENDED', message: ENDED } })
         if (sessionId.startsWith('unconfirmed-')) return json(503, { error: { code: 'STORED_LOGIN_RENEWAL_UNCONFIRMED', message: UNCONFIRMED } })
@@ -138,7 +146,7 @@ async function boundary() {
       'SELECT state, checkpoint, finalized_at FROM native_completion WHERE execution_id = ?').get(executionId)!
     return { state: row.state, finalized: row.finalized_at !== null, refusal: (JSON.parse(row.checkpoint) as { dispatchRefusal?: { error: string } }).dispatchRefusal }
   }
-  return { db, store, owner, completionOwner, registered, boxes, requests, send, statusOf, admission,
+  return { db, store, owner, completionOwner, registered, boxes, requests, models, origin, send, statusOf, admission,
     heldLock: () => peekDurableTurnLock(durable.namespace, { workspaceId: WORKSPACE, scope: 'workspace' }, auth),
     close: async () => {
       server.closeAllConnections()
@@ -237,6 +245,26 @@ it('settles a turn at once whose subscription login ended: the Sandbox answers 4
     await peer.send({ router: false, completionOwner: peer.completionOwner }, 'conflict-thread')
     expect(peer.admission(peer.registered[2]!.executionId)).toMatchObject({ state: 'open', refusal: undefined })
     expect(await peer.heldLock()).toMatchObject({ executionId: peer.registered[2]!.executionId })
+  } finally { await peer.close() }
+}, 15_000)
+
+// A plan that can't pay ends the turn in its own words. Nothing else is asked to pay: not the app's key, a balance or a minted key.
+it.each([
+  ['its limit is used up', 'spent-thread', FAILURE_SENTENCES.provider_quota],
+  ['its login ended', 'ended-plan', FAILURE_SENTENCES.subscription_ended],
+])("asks nobody else to pay when a person's plan can't: %s", async (_why, threadId, shown) => {
+  const peer = await boundary('codex')
+  try {
+    const cliAuth = { account: 'plan-1', secretEnv: 'MODEL_PLAN_1', format: 'bundle' as const }
+    const shell = defaultChatShell('refused-dispatch', { SANDBOX_API_KEY: 'loopback-only-sandbox-key', SANDBOX_GATEWAY_URL: peer.origin }, {})
+    const answer = await peer.send({ router: false, completionOwner: peer.completionOwner, resolveSandboxBinding: async () => ({
+      harness: 'codex', model: 'gpt-6.2-sol',
+      shell: { ...shell, provider: { providerName: 'openai', modelName: 'gpt-6.2-sol', defaultModel: 'gpt-6.2-sol', cliAuth } },
+    }) }, threadId)
+    expect(answer.text).toContain(shown)
+    expect(peer.models).toEqual([{ model: 'gpt-6.2-sol', provider: 'openai', authMode: 'oauth', cliAuth }])
+    expect(peer.requests.filter(request => /completions|\/keys|billing/.test(request))).toEqual([])
+    expect(answer.text).not.toMatch(/MODEL_PLAN|loopback-only/)
   } finally { await peer.close() }
 }, 15_000)
 

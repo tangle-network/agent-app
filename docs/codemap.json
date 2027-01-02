@@ -20899,6 +20899,12 @@
           "doc": "Define options for configuring and controlling a streaming sandbox prompt session"
         },
         {
+          "name": "SubscriptionLogin",
+          "kind": "interface",
+          "signature": "interface SubscriptionLogin",
+          "doc": "A stored subscription login, named the way the platform's model-credential grant names it."
+        },
+        {
           "name": "syncSandboxMemberAdd",
           "kind": "function",
           "signature": "(_box: SandboxInstance, _seam: MemberSyncSeam, _userId: string, _role: string) => Promise<Outcome<void>>",

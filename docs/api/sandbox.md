@@ -4,7 +4,7 @@
 
 Source: `src/sandbox/index.ts`
 
-327 exports.
+328 exports.
 
 ### `adaptSandboxStream`
 
@@ -2028,6 +2028,14 @@ interface StorageConfig
 
 ```ts
 interface StreamSandboxPromptOptions
+```
+
+### `SubscriptionLogin`
+
+`interface` — A stored subscription login, named the way the platform's model-credential grant names it.
+
+```ts
+interface SubscriptionLogin
 ```
 
 ### `syncSandboxMemberAdd`

@@ -81,4 +81,18 @@ describe('composed file profile through the published Sandbox SDK', () => {
       expect(() => resolveModelSelection({ ...provider, ...paid })).toThrow(/never on both/)
     expect(() => resolveModelSelection(provider, { modelApiKey: 'sk-paid' })).toThrow(/never on both/)
   })
+
+  // Exact bodies: an app that names no subscription login sends what it sent before there was one.
+  it.each([
+    ['its own key', { apiKey: 'sk-app', routerBaseUrl: 'https://router.example.invalid/v1' }, { apiKey: 'sk-app', baseUrl: 'https://router.example.invalid/v1' }],
+    ['a stored key by name', { apiKeyEnv: 'MODEL_PLAN_KEY', mode: 'api' as const }, { apiKeyEnv: 'MODEL_PLAN_KEY', mode: 'api' }],
+    ['no key', { allowKeylessModel: true, mode: 'cli' as const }, { mode: 'cli' }],
+  ])('sends an app that runs on %s no login field', async (_payer, payer, expected) => {
+    const provider = { providerName: 'openai-compat', modelName: 'openai/gpt-5', defaultModel: 'openai/gpt-5', ...payer }
+    const model = { model: 'openai/gpt-5', provider: 'openai-compat', ...expected }
+    const backend = await resolveSandboxPromptBackend({ provider }, {
+      profile: { name: 'director', harness: 'opencode', prompt: { systemPrompt: 'Direct.' } } })
+    expect(backend.model).toStrictEqual(model)
+    expect(backendModelFields(requireTransportableModel(resolveModelSelection(provider), 'create')!).model).toStrictEqual(model)
+  })
 })
