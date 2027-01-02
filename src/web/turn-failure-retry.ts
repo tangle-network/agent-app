@@ -24,6 +24,8 @@ export const FAILURE_SENTENCES = {
   provider_quota: "The model provider's usage limit for this model is used up. Choose another model or wait for the limit "
     + 'to reset, then send again.',
   session_busy: 'The chat is still answering an earlier message. Send yours again when that answer is done.',
+  subscription_ended: 'The sign-in to your subscription ended, so this message was not answered. Connect it again, then send your message.',
+  subscription_unconfirmed: 'The sign-in to your subscription could not be renewed just now, so this message was not answered. Send it again in a minute.',
 }
 
 /** A class a person reads in its fixed sentence above. */
@@ -37,18 +39,24 @@ const PROVIDER_QUOTA_CODE = 'provider_quota_exhausted'
  *  works once that answer has ended, so this class is no refusal below and keeps Try again. */
 export const SESSION_BUSY_CODE = 'SESSION_BUSY'
 
+/** The Sandbox's typed codes for a turn it did not run on the person's own subscription (`cliAuth`, agent-container
+ *  `stored-seat-credentials.md`): the vendor no longer renews the login, which only signing in again mends, or the renewal
+ *  could not be confirmed, which sending again may. Neither turn reached a model, on the subscription or on anything else. */
+export const SUBSCRIPTION_ENDED_CODE = 'STORED_LOGIN_ENDED'
+export const SUBSCRIPTION_UNCONFIRMED_CODE = 'STORED_LOGIN_RENEWAL_UNCONFIRMED'
+
 /** How a provider wait's sentence opens; its time follows. */
 export const PROVIDER_WAIT_OPENING = 'The model provider asked us to wait.'
 
 type RefusalClass = 'model_policy' | 'budget_exhausted' | 'grant_model_unsupported' | 'grant_activation_missing'
-  | 'profile_unsupported' | 'model_key_refused' | 'provider_quota'
+  | 'profile_unsupported' | 'model_key_refused' | 'provider_quota' | 'subscription_ended'
 
 /** Refusals by code, each read as its class's fixed sentence: they fail the same way again, so none offers Try again. */
 export const REFUSAL_CLASS_BY_CODE: ReadonlyMap<string, RefusalClass> = new Map<string, RefusalClass>([
   ['MODEL_REFUSED', 'model_policy'], ['model_policy_denied', 'model_policy'], ['budget_exceeded', 'budget_exhausted'],
   ['grant_model_unsupported', 'grant_model_unsupported'], ['grant_activation_missing', 'grant_activation_missing'],
   ['profile_unsupported', 'profile_unsupported'], [MODEL_KEY_REFUSED_CODE, 'model_key_refused'],
-  [PROVIDER_QUOTA_CODE, 'provider_quota'],
+  [PROVIDER_QUOTA_CODE, 'provider_quota'], [SUBSCRIPTION_ENDED_CODE, 'subscription_ended'],
 ])
 
 /** Failure classes that offer no Try again: every refusal (a spent provider quota among them), funding, a low balance, a

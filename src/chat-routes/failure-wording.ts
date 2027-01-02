@@ -12,7 +12,7 @@ import { SandboxRunError } from '../sandbox/sandbox-run-error'
 import { asRecord, asString, type JsonRecord } from '../stream/index'
 import { getChatFundingRecovery } from '../web/turn-funding-recovery'
 import { FAILURE_SENTENCES, MODEL_KEY_REFUSED_CODE, PROVIDER_WAIT_OPENING, REFUSAL_CLASS_BY_CODE,
-  SESSION_BUSY_CODE, type FailureSentenceClass } from '../web/turn-failure-retry'
+  SESSION_BUSY_CODE, SUBSCRIPTION_UNCONFIRMED_CODE, type FailureSentenceClass } from '../web/turn-failure-retry'
 import { ModelFailoverTimeoutError } from './model-failover-stream'
 import { WITHHELD_FAILURE } from './turn-event-stream'
 import { TURN_USAGE_KEYS } from './sandbox-turn-usage'
@@ -108,6 +108,7 @@ function classify(reason: string, code: string | undefined, status: unknown): Fa
   const refusal = REFUSAL_CLASS_BY_CODE.get(code ?? '')
   if (refusal) return { class: refusal, shown: SENTENCES[refusal] }
   if (code === SESSION_BUSY_CODE) return { class: 'session_busy', shown: SENTENCES.session_busy }
+  if (code === SUBSCRIPTION_UNCONFIRMED_CODE) return { class: 'subscription_unconfirmed', shown: SENTENCES.subscription_unconfirmed }
   const funding = getChatFundingRecovery({ code: code === 'PAYMENT_REQUIRED' ? 'insufficient_credits' : code })
   const last = lastAttempt(reason)
   if (!funding) {
@@ -303,7 +304,8 @@ export function sandboxStreamFailureDiagnostic(error: unknown): { failureNote: s
   } else if (error instanceof ModelFailoverExhaustedError) {
     code = last?.errorCode ?? (last && error.attempts.every((attempt) => attempt.reason?.includes(' is not admitted by policy: '))
       ? 'model_policy_denied' : code)
-  } else if (ownCode && (REFUSAL_CLASS_BY_CODE.has(ownCode) || ownCode === SESSION_BUSY_CODE || getChatFundingRecovery({ code: ownCode })
+  } else if (ownCode && (REFUSAL_CLASS_BY_CODE.has(ownCode) || ownCode === SESSION_BUSY_CODE
+    || ownCode === SUBSCRIPTION_UNCONFIRMED_CODE || getChatFundingRecovery({ code: ownCode })
     || ownCode === 'PAYMENT_REQUIRED' || ownCode.startsWith('settlement_'))) {
     code = ownCode
   }

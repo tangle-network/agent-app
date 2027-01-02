@@ -359,7 +359,7 @@ async function prepareWorkspacePayload(
   let model = shell.backendModelAtCreate
     ? requireTransportableModel(resolveModelSelection(await shell.providerAtCreate?.() ?? shell.provider), `backendModelAtCreate for ${name}`)
     : undefined
-  if (model && shell.childKeyMint && model.provider === 'openai-compat') {
+  if (model && !model.cliAuth && shell.childKeyMint && model.provider === 'openai-compat') {
     const minted = await shell.childKeyMint(scope)
     signal?.throwIfAborted()
     if (minted.succeeded) model = { ...model, apiKey: minted.value }

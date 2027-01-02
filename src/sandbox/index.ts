@@ -32,6 +32,7 @@ export {
 
 export type {
   ProviderResolutionConfig,
+  SubscriptionLogin,
   ResolvedModel,
   ModelSelection,
   ModelSelectionFailure,
