@@ -500,3 +500,44 @@ cannot resolve. Existing boxes await `setRuntimeEnv` acknowledgement before
 bootstrap/dispatch; failure preserves the box and refuses the turn. Deploy a
 matching Sandbox runtime before adoption: upgrading the package does not update
 already-running sidecars.
+
+### Check whether a running turn survives reuse
+
+[A missed health probe once cost nine turns](https://github.com/tangle-network/agent-app/pull/981).
+When investigating a missed probe, use a dedicated test workspace. A restart
+can end every turn in the box.
+
+1. Record the box ID, the start time of its first process (`ps -o lstart= -p 1`)
+   and a session ID that `box.sessions()` reports as running.
+2. Have the app call `ensureWorkspaceSandbox` again for that workspace with
+   `livenessProbe.cacheTtlMs` set to `0` in the test configuration. Record
+   `onProgress`, the outcome of `echo alive` and the runtime's session listing.
+3. Check that the probe missed while the runtime still reported the active
+   session. The [reuse path](../src/sandbox/box-health.ts#L152-L215) may
+   return the same box or raise `SandboxBoxBusyError`. In either case the
+   original turn must finish on the same boot with no `container-start` event.
+
+A successful probe never exercised recovery. A missing session listing or
+unreadable start time leaves the result inconclusive.
+
+### Check whether a Sandbox honors a model override
+
+[A nonexistent model once appeared to answer](https://github.com/tangle-network/agent-app/pull/278).
+Use the [streaming CLI](https://github.com/tangle-network/agent-container/blob/f9f34235900a6b6851a032b9f9b68ecf330c1316/products/sandbox/cli/src/commands/agent.ts#L380-L428)
+on a route without automatic substitution to isolate the Sandbox from app
+failover. Set `TEST_BOX` to a running OpenCode test box with a project and
+`TEST_MODEL` to a model it can use. Both turns can incur charges. Each starts
+a fresh session in the same box.
+
+```sh
+question='Which README instruction is out of date? Check the source, cite the file and make no edits.'
+tangle --json agent prompt --box "${TEST_BOX:?}" --stream --harness opencode \
+  --model "${TEST_MODEL:?}" "$question" &&
+tangle --json agent prompt --box "${TEST_BOX:?}" --stream --harness opencode \
+  --model "no-such-model-$(date +%s)" "$question"
+```
+
+Keep both session IDs. Read the final `result` for each turn. Expect a
+successful answer first, then a model-specific refusal with no answer
+(exit 1). A second answer means the model choice was ignored or replaced.
+A timeout, an access error or an empty stream proves neither case.
