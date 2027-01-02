@@ -1,10 +1,12 @@
 /** Saved connections, subscription choices and one API key field share a single sign-in flow. */
 import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentPropsWithoutRef, type FocusEvent, type FormEvent, type ReactNode } from 'react'
 import {
-  Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Input, Popover, PopoverContent, PopoverTrigger, Progress, Skeleton, Switch, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
+  Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Input, Progress, Skeleton, Switch, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '@tangle-network/ui/primitives'
 import { ArrowUpRight, Check, ChevronDown, Copy, Plus, Unplug, X } from 'lucide-react'
 import { planPage } from './plan-window'
+import { OVERLAY_SHADOW, PopoverSurface, usePopover } from '../web-react/controls'
+import { bindSearchPickerNavigation } from '../web-react/focus-navigation'
 import { ProviderLogo } from '../web-react/provider-logo'
 import { useAsyncResource } from '../web-react/async/use-async-resource'
 import type { MutationOutcome } from '../web-react/async'
@@ -298,6 +300,21 @@ function ApiKey({ choices, flow }: { choices: ModelPlanProvider[]; flow: PlanSig
     ? { ...row, label: row.label + ' · ' + (row.runs || row.account || row.id) } : row)
   const provider = companies.find(({ id }) => id === company)
   const [open, toggle] = useState(false), [query, search] = useState('')
+  const panelId = useId(), find = useRef<HTMLInputElement>(null)
+  const setOpen = useCallback((next: boolean) => {
+    toggle(next)
+    if (!next) search('')
+  }, [])
+  const { containerRef, triggerRef, panelRef, triggerProps } = usePopover(open, setOpen)
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!open || !panel) return
+    find.current?.focus({ preventScroll: true })
+    return bindSearchPickerNavigation({
+      panel, input: () => find.current, trigger: () => triggerRef.current,
+      onClose: () => setOpen(false), buttonSelector: 'button[aria-pressed]',
+    })
+  }, [open, panelRef, setOpen, triggerRef])
   const page = planPage(provider?.keyPage)
   const visible = companies.filter(row => row.label.toLowerCase().includes(query.trim().toLowerCase()))
   const needsLink = !!flow.options.account && provider?.kind !== 'api-key'
@@ -326,24 +343,30 @@ function ApiKey({ choices, flow }: { choices: ModelPlanProvider[]; flow: PlanSig
           if (!text) manual.current = false
           if (!manual.current) select(suggestedCompany(text, choices))
         }}/>
-      <Popover open={open} onOpenChange={next => { toggle(next); search('') }}>
-        <PopoverTrigger asChild>
-          <Button type="button" variant="outline" aria-label={'Company: ' + (provider?.label ?? 'Choose company')}
-            className="h-10 min-w-0 justify-between px-2 pointer-coarse:h-11">
-            <span className="truncate">{provider?.label ?? 'Company'}</span><ChevronDown aria-hidden/>
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" collisionPadding={12} aria-label="Company" className="grid max-h-[min(22rem,60dvh)] grid-rows-[auto_minmax(0,1fr)] gap-1 p-2">
-          <Input aria-label="Find company" placeholder="Find company" value={query} onChange={event => search(event.target.value)}
+      <div ref={containerRef} className="min-w-0">
+        <Button type="button" variant="outline" {...triggerProps} aria-label={'Company: ' + (provider?.label ?? 'Choose company')}
+          aria-haspopup="dialog" aria-controls={open ? panelId : undefined} onClick={() => setOpen(!open)}
+          className="h-10 w-full min-w-0 justify-between px-2 pointer-coarse:h-11">
+          <span className="truncate">{provider?.label ?? 'Company'}</span><ChevronDown aria-hidden/>
+        </Button>
+        <PopoverSurface open={open} triggerRef={triggerRef} panelRef={panelRef} id={panelId} role="dialog"
+          aria-label="Company" align="end" side="below" contentKey={query}
+          className={`grid w-72 max-h-[min(22rem,60dvh)] grid-rows-[auto_minmax(0,1fr)] gap-1 overflow-hidden rounded-xl border border-card-edge bg-popover p-2 text-foreground ${OVERLAY_SHADOW}`}>
+          <Input ref={find} aria-label="Find company" placeholder="Find company" value={query} onChange={event => search(event.target.value)}
             onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }}/>
           <div className="overflow-y-auto">
             {visible.map(({ id, label }) => <Button key={id} type="button" variant="ghost" aria-pressed={company === id}
-              className="h-auto min-h-11 w-full justify-start whitespace-normal text-left" onClick={() => { select(id); manual.current = true; toggle(false); search('') }}>
+              className="h-auto min-h-11 w-full justify-start whitespace-normal text-left" onClick={() => {
+                select(id)
+                manual.current = true
+                setOpen(false)
+                triggerRef.current?.focus({ preventScroll: true })
+              }}>
               <ProviderLogo provider={providerMark(id)} size={20}/>{label}</Button>)}
             {!visible.length && <p role="status" className="p-2 text-sm">No matches. Try another search.</p>}
           </div>
-        </PopoverContent>
-      </Popover>
+        </PopoverSurface>
+      </div>
       <Button type="submit" className="h-10 pointer-coarse:h-11" disabled={!provider || !!needsLink}>Add</Button>
     </div>
     {provider && <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
@@ -535,7 +558,7 @@ export function PlanRows({ plans, data, apps, errand, adding, only, keepOrder }:
     if (!now.active) return
     const find = (which: string) => root.current?.querySelector<HTMLElement>(which), plan = `[data-plan="${CSS.escape(now.active)}"]`
     const saved = now.connection ?? (adding ? undefined : joinedId)
-    const row = (saved && find(`[data-connection="${CSS.escape(saved)}"]`)) || find(plan + '[data-active=true]') || find(plan) || (kimi(now.active) ? find('[data-plan="kimi-code-global"]') : find('[aria-label^="Company: "]')?.parentElement)
+    const row = (saved && find(`[data-connection="${CSS.escape(saved)}"]`)) || find(plan + '[data-active=true]') || find(plan) || (kimi(now.active) ? find('[data-plan="kimi-code-global"]') : find('[aria-label^="Company: "]')?.closest('form'))
     // The choice may be far below the row it became.
     if (started) row?.scrollIntoView({ block: 'nearest' })
     if (document.activeElement === document.body) (row?.querySelector<HTMLElement>('[data-plan-first]') ?? row ?? root.current)?.focus({ preventScroll: true })

@@ -264,6 +264,8 @@ const tiles = page => page.getByRole('list', { name: 'Your subscription' }).loca
 const chooseCompany = async (page, name) => {
   await page.getByRole('button', { name: /^Company:/ }).click()
   const list = page.getByRole('dialog', { name: 'Company' })
+  await expect(list).toHaveAttribute('data-agent-app-popover', /.+/)
+  await expect(list.getByLabel('Find company')).toBeFocused()
   await list.getByLabel('Find company').fill(name)
   await list.getByRole('button', { name, exact: true }).click()
 }
@@ -731,10 +733,15 @@ const cases = [
     const find = page.getByLabel('Find company')
     await find.fill('deep')
     await expect(page.getByRole('button', { name: /^DeepSeek ·/ })).toHaveText(['DeepSeek · Chats and plays', 'DeepSeek · Chats'])
+    await find.press('ArrowDown')
+    await expect(page.getByRole('button', { name: /^DeepSeek ·/ }).first()).toBeFocused()
+    await page.keyboard.press('ArrowUp')
+    await expect(find).toBeFocused()
     await find.fill('nobody')
     await expect(page.getByText('No matches. Try another search.')).toBeVisible()
     await find.press('Escape')
     await expect(find).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Company:/ })).toBeFocused()
     await expect(page.getByRole('button', { name: /^Disconnect/ })).toHaveCount(0)
     await expect(row('kimi-code').getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', 'https://example.com/')
     // What a plan can't do here is known before the press, to an eye and to a screen reader, and stays while it is connected.
@@ -896,6 +903,28 @@ const cases = [
     await expect(row('claude-subscription').getByRole('button', { name: 'Disconnect Claude' })).toBeVisible()
     await expect(row('claude-subscription').getByRole('button')).toHaveCount(1)
     await expect(tiles(page).first()).toHaveText('Claude')
+  }],
+  ['company picker inside a dialog', { width: 390, query: 'bare&adding', film: true }, async ({ page, press, windowShot }) => {
+    // A portal outside a native modal is inert even if it has a higher z-index.
+    await page.locator('#root').evaluate(root => {
+      const dialog = document.body.appendChild(document.createElement('dialog'))
+      dialog.setAttribute('aria-label', 'Add a plan or key')
+      dialog.style.cssText = 'margin:auto;width:100%;max-height:75dvh;overflow:auto'
+      dialog.append(root)
+      dialog.showModal()
+    })
+    const modal = page.getByRole('dialog', { name: 'Add a plan or key' })
+    const trigger = modal.getByRole('button', { name: /^Company:/ })
+    await press(trigger)
+    await page.locator('input[aria-label="Find company"]').waitFor({ state: 'attached' })
+    await windowShot(page, 'company-open')
+    const search = modal.getByLabel('Find company')
+    await expect(search).toBeFocused()
+    await search.fill('Vercel')
+    await press(modal.getByRole('button', { name: 'Vercel AI Gateway', exact: true }))
+    await expect(trigger).toBeFocused()
+    await expect(trigger).toHaveAccessibleName('Company: Vercel AI Gateway')
+    await expect(modal).toBeVisible()
   }],
   // The narrowest phone, where a name of one long word breaks first.
   ['find a key company on a phone', { width: 320 }, async ({ page, shot }) => {
